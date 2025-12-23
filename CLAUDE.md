@@ -244,6 +244,40 @@ darkCard: "#2D2D2D";
 
 ---
 
+## Dependency Management
+
+### Version Policy
+
+- **Always use stable, production-ready versions** of all dependencies
+- Run `npx expo install --fix` after adding new packages to ensure Expo compatibility
+- Avoid pre-release versions (alpha, beta, rc) unless specifically required
+
+### Updating Dependencies
+
+```bash
+# Check for outdated packages
+pnpm outdated
+
+# Fix Expo SDK compatibility issues
+npx expo install --fix
+
+# Update all dependencies to latest compatible versions
+pnpm update
+
+# Verify everything still works
+pnpm typecheck && pnpm lint
+```
+
+### Key Dependencies (keep up to date)
+
+- **Expo SDK**: Latest stable (currently 54)
+- **React Native**: Matched to Expo SDK
+- **TypeScript**: Latest stable 5.x
+- **Jotai**: Latest stable
+- **TanStack Query**: Latest stable v5
+
+---
+
 ## Important Notes
 
 1. **Primary Language**: German (de) - all user-facing text in German
@@ -252,3 +286,4 @@ darkCard: "#2D2D2D";
 4. **Booking Flow**: Instructor creates slots → Student requests → Instructor approves
 5. **Push Notifications**: expo-notifications (FCM/APNs)
 6. **Offline Mode**: Online only (MVP)
+7. **Use Stable Versions**: Always prefer stable, production-ready package versions

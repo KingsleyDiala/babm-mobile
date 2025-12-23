@@ -5,9 +5,8 @@
 
 import React from "react";
 import { View, Text, StyleSheet, ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
 import { useTheme } from "@/hooks/useTheme";
-import { spacing, borderRadius, textStyles } from "@/theme";
+import { spacing, textStyles } from "@/theme";
 
 type ProgressVariant = "primary" | "secondary" | "success" | "warning" | "error";
 type ProgressSize = "sm" | "md" | "lg";
@@ -19,7 +18,6 @@ interface ProgressBarProps {
   showLabel?: boolean;
   labelPosition?: "top" | "right" | "inside";
   label?: string;
-  animated?: boolean;
   style?: ViewStyle;
   testID?: string;
 }
@@ -31,7 +29,6 @@ export function ProgressBar({
   showLabel = false,
   labelPosition = "right",
   label,
-  animated = true,
   style,
   testID,
 }: ProgressBarProps) {
@@ -70,18 +67,6 @@ export function ProgressBar({
 
   const progressColor = getVariantColor();
   const height = getHeight();
-
-  const animatedStyle = useAnimatedStyle(() => {
-    return {
-      width: animated
-        ? withTiming(`${clampedProgress}%`, {
-            duration: 500,
-            easing: Easing.out(Easing.cubic),
-          })
-        : `${clampedProgress}%`,
-    };
-  }, [clampedProgress, animated]);
-
   const displayLabel = label ?? `${Math.round(clampedProgress)}%`;
 
   const renderProgress = () => (
@@ -95,15 +80,15 @@ export function ProgressBar({
         },
       ]}
     >
-      <Animated.View
+      <View
         style={[
           styles.fill,
           {
+            width: `${clampedProgress}%`,
             height,
             backgroundColor: progressColor,
             borderRadius: height / 2,
           },
-          animatedStyle,
         ]}
       />
       {showLabel && labelPosition === "inside" && size === "lg" && (
