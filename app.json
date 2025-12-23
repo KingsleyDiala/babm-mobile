@@ -1,30 +1,89 @@
 {
   "expo": {
-    "name": "babm-mobile",
-    "slug": "babm-mobile",
+    "name": "BA Fahrschule",
+    "slug": "ba-fahrschule",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "icon": "./assets/images/logo.png",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "scheme": "ba-fahrschule",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/images/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#003D82"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bafahrschule.mobile",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Zur schnellen Anmeldung mit Face ID",
+        "NSCameraUsageDescription": "Zum Hochladen von Dokumentenfotos",
+        "NSPhotoLibraryUsageDescription": "Zum Auswählen von Dokumentenfotos"
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/images/logo.png",
+        "backgroundColor": "#003D82"
       },
+      "package": "com.bafahrschule.mobile",
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE"
+      ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/images/logo.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-localization",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Zur schnellen Anmeldung mit Face ID"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/logo.png",
+          "color": "#003D82"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Zum Auswählen von Dokumentenfotos",
+          "cameraPermission": "Zum Aufnehmen von Dokumentenfotos"
+        }
+      ],
+      [
+        "expo-document-picker",
+        {
+          "iCloudContainerEnvironment": "Production"
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "your-project-id"
+      }
+    },
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

@@ -1,0 +1,254 @@
+# BA Fahrschule Mobile App - Claude Instructions
+
+## Project Overview
+
+Expo (React Native) mobile app for German driving school - student and instructor interfaces.
+
+**App Name:** BA Fahrschule
+**Tagline:** "Verbindung zwischen Fahrlehrer und Fahrschüler"
+
+---
+
+## Tech Stack
+
+- **Framework**: Expo SDK 54 + TypeScript
+- **Routing**: Expo Router (file-based)
+- **State**: Jotai (local) + TanStack Query (server)
+- **Forms**: React Hook Form + Zod
+- **Icons**: lucide-react-native
+- **i18n**: i18n-js + expo-localization (German primary)
+
+---
+
+## Commands
+
+```bash
+pnpm start              # Start dev server
+pnpm ios                # iOS simulator
+pnpm android            # Android emulator
+pnpm web                # Web browser
+pnpm lint               # Check linting
+pnpm lint:fix           # Fix linting issues
+pnpm format             # Format code
+pnpm typecheck          # TypeScript check
+pnpm test               # Run tests
+pnpm code-quality       # Format + lint + typecheck
+```
+
+---
+
+## Architecture (Enterprise Pattern)
+
+### Folder Structure Philosophy
+
+- **app/** - Only routing/screens, minimal logic
+- **src/api/** - API layer (axios calls only)
+- **src/hooks/** - Business logic via custom hooks
+- **src/store/** - Jotai atoms for local state
+- **src/components/** - Reusable UI components
+- **src/services/** - Non-API services (storage, push, analytics)
+- **src/types/** - TypeScript interfaces/types
+- **src/utils/** - Pure utility functions
+
+### Data Flow
+
+```
+Screen → Hook → API → Backend
+         ↓
+       Jotai (local state)
+         ↓
+       TanStack Query (server state cache)
+```
+
+### Component Architecture
+
+- **Screens**: Compose hooks + components, handle navigation
+- **Components**: Pure UI, receive data via props
+- **Hooks**: Encapsulate business logic, call APIs
+- **API**: HTTP calls only, no business logic
+
+---
+
+## Conventions
+
+### Naming
+
+- **Files**: kebab-case (`user-profile.tsx`)
+- **Components**: PascalCase (`UserProfile`)
+- **Functions**: camelCase (`getUserById`)
+- **Types**: PascalCase (`UserResponse`)
+- **API files**: `*.api.ts` (`auth.api.ts`)
+- **Hook files**: `use*.ts` (`useAuth.ts`)
+- **Atom files**: `*.atom.ts` (`auth.atom.ts`)
+
+### Language
+
+- **German** for UI text (primary language)
+- **English** for code and comments
+
+---
+
+## Component Pattern
+
+```typescript
+"use client"; // Not needed in RN, but convention for clarity
+
+import { StyleSheet, View, Text } from "react-native";
+import { useTranslation } from "@/i18n";
+import { colors } from "@/theme";
+
+interface Props {
+  title: string;
+  onPress?: () => void;
+}
+
+export function MyComponent({ title, onPress }: Props) {
+  const { t } = useTranslation();
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>{t(title)}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 16,
+    backgroundColor: colors.background,
+  },
+  title: {
+    fontSize: 16,
+    color: colors.text,
+  },
+});
+```
+
+---
+
+## API Pattern
+
+```typescript
+// src/api/auth.api.ts
+import { apiClient } from "./client";
+import type { LoginRequest, LoginResponse } from "@/types";
+
+export const authApi = {
+  login: (data: LoginRequest) => apiClient.post<LoginResponse>("/auth/login", data),
+
+  logout: () => apiClient.post("/auth/logout"),
+};
+
+// In hooks - use TanStack Query
+import { useMutation, useQuery } from "@tanstack/react-query";
+
+export function useLogin() {
+  return useMutation({
+    mutationFn: authApi.login,
+    onSuccess: (data) => {
+      // Handle success
+    },
+  });
+}
+```
+
+---
+
+## Swipeable Card Actions
+
+| Context             | Left Swipe     | Right Swipe   |
+| ------------------- | -------------- | ------------- |
+| Student Lessons     | Cancel Request | View Details  |
+| Student Booking     | Cancel         | View Status   |
+| Instructor Requests | Reject         | Approve       |
+| Instructor Students | Block          | View Progress |
+| Instructor Lessons  | Cancel         | Complete      |
+
+---
+
+## Critical Rules
+
+1. **German is PRIMARY** - All UI text in German first
+2. **Never hardcode strings** - Use i18n translation keys
+3. **Support dark mode** - ALL screens must support dark mode
+4. **Use Lucide icons** - Consistent icon library
+5. **Follow existing patterns** - Check similar components first
+6. **Custom illustrations** - Use for lesson type cards (visual appeal)
+7. **Remember user type** - Skip selection screen on return
+8. **"Book Again" feature** - Pre-fill wizard from past lessons
+
+---
+
+## Database Migration Rules (Backend)
+
+### CRITICAL: Schema Changes
+
+1. NEVER modify existing columns directly - always create migrations
+2. ALWAYS use `pnpm prisma migrate dev --name <descriptive-name>`
+3. Test migrations on a copy of production data before deploying
+4. Keep migrations small and focused (one feature per migration)
+5. NEVER use `prisma db push` in production
+
+### Migration Naming Convention
+
+- `add_push_tokens_table`
+- `add_booking_request_status_column`
+- `add_instructor_booking_settings`
+
+---
+
+## Before Committing
+
+```bash
+pnpm code-quality   # Runs lint:fix + format + typecheck
+pnpm test           # Run tests (optional but recommended)
+```
+
+Pre-commit hook automatically runs `lint-staged` and `typecheck`.
+
+---
+
+## Environment Variables
+
+Create `.env.local` (never commit this file):
+
+```bash
+EXPO_PUBLIC_API_URL=http://localhost:8000/api/v1
+```
+
+---
+
+## Theme Colors
+
+```typescript
+// Primary
+navy: "#003D82"; // Primary buttons, headers
+cyan: "#00A8CC"; // Secondary, instructor accent
+
+// Semantic
+success: "#2ECC71"; // Completed, verified
+warning: "#FF9500"; // Pending, attention
+error: "#E74C3C"; // Errors, cancellation
+
+// Neutral (Light Mode)
+background: "#FFFFFF";
+surface: "#F5F5F5";
+text: "#333333";
+textSecondary: "#757575";
+
+// Neutral (Dark Mode)
+darkBackground: "#121212";
+darkSurface: "#1E1E1E";
+darkCard: "#2D2D2D";
+```
+
+---
+
+## Important Notes
+
+1. **Primary Language**: German (de) - all user-facing text in German
+2. **Backend API**: ba-server on port 8000
+3. **Authentication**: JWT with httpOnly cookies + biometric
+4. **Booking Flow**: Instructor creates slots → Student requests → Instructor approves
+5. **Push Notifications**: expo-notifications (FCM/APNs)
+6. **Offline Mode**: Online only (MVP)
