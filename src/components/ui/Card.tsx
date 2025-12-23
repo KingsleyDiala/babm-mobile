@@ -4,9 +4,9 @@
  */
 
 import React from "react";
-import { View, StyleSheet, TouchableOpacity, ViewStyle, Pressable } from "react-native";
+import { View, StyleSheet, ViewStyle, Pressable, StyleProp } from "react-native";
 import { useTheme } from "@/hooks/useTheme";
-import { spacing, borderRadius, shadows, cardPadding } from "@/theme";
+import { borderRadius, shadows, cardPadding } from "@/theme";
 
 type CardVariant = "default" | "elevated" | "outlined" | "ghost";
 type CardPadding = "sm" | "base" | "lg" | "none";
@@ -16,7 +16,7 @@ interface CardProps {
   variant?: CardVariant;
   padding?: CardPadding;
   onPress?: () => void;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
@@ -28,7 +28,7 @@ export function Card({
   style,
   testID,
 }: CardProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
 
   const getVariantStyles = (): ViewStyle => {
     switch (variant) {
@@ -70,12 +70,7 @@ export function Card({
     }
   };
 
-  const cardStyles: ViewStyle[] = [
-    styles.container,
-    getVariantStyles(),
-    { padding: getPaddingValue() },
-    ...(style ? [style] : []),
-  ];
+  const cardStyles = [styles.container, getVariantStyles(), { padding: getPaddingValue() }, style];
 
   if (onPress) {
     return (

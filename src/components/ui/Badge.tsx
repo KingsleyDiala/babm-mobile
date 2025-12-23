@@ -6,6 +6,7 @@
 import React from "react";
 import { View, Text, StyleSheet, ViewStyle, TextStyle } from "react-native";
 import { useTheme } from "@/hooks/useTheme";
+import { useTranslation } from "@/i18n";
 import { spacing, borderRadius, textStyles } from "@/theme";
 
 type BadgeVariant = "default" | "primary" | "secondary" | "success" | "warning" | "error" | "info";
@@ -135,7 +136,6 @@ const statusConfig: Record<
 };
 
 export function StatusBadge({ status, size, style, testID }: StatusBadgeProps) {
-  const { useTranslation } = require("@/i18n");
   const { t } = useTranslation();
   const config = statusConfig[status];
 

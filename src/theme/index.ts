@@ -36,3 +36,15 @@ export {
 } from "./spacing";
 
 export { shadows, createShadow, getPlatformShadow, type ShadowLevel } from "./shadows";
+
+export {
+  containerStyles,
+  surfaceStyles,
+  formStyles,
+  headerStyles,
+  textStylesExtended,
+  dashboardStyles,
+  listStyles,
+  utilityStyles,
+} from "./commonStyles";
+export { default as commonStyles } from "./commonStyles";
