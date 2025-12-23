@@ -1,12 +1,13 @@
 /**
  * Card Component
- * Container component with consistent styling and shadow
+ * Container component with consistent styling, shadow, and animations
  */
 
-import React from "react";
-import { View, StyleSheet, ViewStyle, Pressable, StyleProp } from "react-native";
+import React, { useRef } from "react";
+import { View, StyleSheet, ViewStyle, Pressable, StyleProp, Animated } from "react-native";
 import { useTheme } from "@/hooks/useTheme";
 import { borderRadius, shadows, cardPadding } from "@/theme";
+import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 
 type CardVariant = "default" | "elevated" | "outlined" | "ghost";
 type CardPadding = "sm" | "base" | "lg" | "none";
@@ -16,6 +17,7 @@ interface CardProps {
   variant?: CardVariant;
   padding?: CardPadding;
   onPress?: () => void;
+  disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -25,10 +27,28 @@ export function Card({
   variant = "default",
   padding = "base",
   onPress,
+  disabled = false,
   style,
   testID,
 }: CardProps) {
   const { colors } = useTheme();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.timing(scaleAnim, {
+      toValue: SCALE.pressed,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.timing(scaleAnim, {
+      toValue: SCALE.normal,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const getVariantStyles = (): ViewStyle => {
     switch (variant) {
@@ -70,16 +90,27 @@ export function Card({
     }
   };
 
-  const cardStyles = [styles.container, getVariantStyles(), { padding: getPaddingValue() }, style];
+  const cardStyles: ViewStyle[] = [
+    styles.container,
+    getVariantStyles(),
+    { padding: getPaddingValue() },
+    style as ViewStyle,
+  ];
 
   if (onPress) {
     return (
       <Pressable
         onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
         testID={testID}
-        style={({ pressed }) => [...cardStyles, pressed && styles.pressed]}
       >
-        {children}
+        <Animated.View
+          style={[cardStyles, disabled && styles.disabled, { transform: [{ scale: scaleAnim }] }]}
+        >
+          {children}
+        </Animated.View>
       </Pressable>
     );
   }
@@ -96,8 +127,7 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.base,
     overflow: "hidden",
   },
-  pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
+  disabled: {
+    opacity: 0.6,
   },
 });

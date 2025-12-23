@@ -14,7 +14,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useTranslation } from "@/i18n";
 import { authUserAtom } from "@/store";
 import { Card, Button, Avatar, Badge } from "@/components/ui";
-import { spacing, textStyles, iconSizes, borderRadius } from "@/theme";
+import { spacing, textStyles, iconSizes } from "@/theme";
 
 export default function InstructorDashboard() {
   const { colors } = useTheme();
@@ -155,7 +155,7 @@ export default function InstructorDashboard() {
 
           {todaySchedule.length > 0 ? (
             <View style={styles.lessonsList}>
-              {todaySchedule.map((lesson, index) => (
+              {todaySchedule.map((lesson) => (
                 <Card
                   key={lesson.id}
                   style={styles.lessonCard}

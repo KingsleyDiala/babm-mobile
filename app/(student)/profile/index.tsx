@@ -97,7 +97,7 @@ export default function StudentProfile() {
 
         {/* Menu Items */}
         <View style={styles.menuSection}>
-          {menuItems.map((item, index) => (
+          {menuItems.map((item) => (
             <Card key={item.label} style={styles.menuItem} padding="base" onPress={item.onPress}>
               <View style={styles.menuItemContent}>
                 <View

@@ -3,7 +3,6 @@
  * Section title with optional "View All" action
  */
 
-import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";

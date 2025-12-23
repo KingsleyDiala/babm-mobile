@@ -74,7 +74,12 @@ export function isValidGermanDate(dateStr: string): boolean {
   const dateRegex = /^(0[1-9]|[12]\d|3[01])\.(0[1-9]|1[012])\.(\d{4})$/;
   if (!dateRegex.test(dateStr)) return false;
 
-  const [day, month, year] = dateStr.split(".").map(Number);
+  const parts = dateStr.split(".").map(Number);
+  const day = parts[0];
+  const month = parts[1];
+  const year = parts[2];
+  if (day === undefined || month === undefined || year === undefined) return false;
+
   const date = new Date(year, month - 1, day);
 
   return date.getDate() === day && date.getMonth() === month - 1 && date.getFullYear() === year;

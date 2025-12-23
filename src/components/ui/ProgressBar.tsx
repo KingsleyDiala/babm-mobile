@@ -3,7 +3,6 @@
  * Linear progress indicator with optional label
  */
 
-import React from "react";
 import { View, Text, StyleSheet, ViewStyle } from "react-native";
 import { useTheme } from "@/hooks/useTheme";
 import { spacing, textStyles } from "@/theme";

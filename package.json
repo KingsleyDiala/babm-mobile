@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
+    "start": "expo start --port 4000",
+    "android": "expo start --android --port 4000",
+    "ios": "expo start --ios --port 4000",
+    "web": "expo start --web --port 4000",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
@@ -15,11 +15,14 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "code-quality": "pnpm lint:fix && pnpm format && pnpm typecheck",
+    "clean": "rm -rf node_modules .expo dist .turbo && pnpm install",
+    "clean:cache": "expo start --clear",
+    "clean:all": "rm -rf node_modules .expo dist .turbo ios/Pods ios/build android/.gradle android/build && pnpm install",
     "prepare": "husky"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
-      "eslint --fix",
+      "eslint --fix --max-warnings=0",
       "prettier --write"
     ],
     "*.{json,md}": [
@@ -31,6 +34,7 @@
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@tanstack/react-query": "^5.90.12",
     "axios": "^1.13.2",
+    "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "expo": "~54.0.30",
     "expo-constants": "~18.0.12",
@@ -38,6 +42,7 @@
     "expo-document-picker": "^14.0.8",
     "expo-file-system": "^19.0.21",
     "expo-image-picker": "^17.0.10",
+    "expo-linear-gradient": "~15.0.8",
     "expo-linking": "~8.0.11",
     "expo-local-authentication": "^17.0.8",
     "expo-localization": "^17.0.8",
@@ -49,16 +54,20 @@
     "i18n-js": "^4.5.1",
     "jotai": "^2.16.0",
     "lucide-react-native": "^0.562.0",
+    "nativewind": "^4.2.1",
     "react": "19.1.0",
     "react-hook-form": "^7.69.0",
     "react-native": "0.81.5",
     "react-native-calendars": "^1.1313.0",
+    "react-native-css-interop": "^0.2.1",
     "react-native-gesture-handler": "~2.28.0",
     "react-native-reanimated": "~4.1.1",
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
     "react-native-signature-canvas": "^5.0.1",
     "react-native-svg": "^15.12.1",
+    "tailwind-merge": "^3.4.0",
+    "tailwindcss": "^3.4.19",
     "zod": "^4.2.1"
   },
   "devDependencies": {

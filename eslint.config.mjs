@@ -14,6 +14,9 @@ export default [
       "build/**",
       "coverage/**",
       "babel.config.js",
+      "metro.config.js",
+      "tailwind.config.js",
+      "jest.config.js",
     ],
   },
   {
@@ -59,14 +62,15 @@ export default [
       },
     },
     rules: {
-      // TypeScript rules
+      // TypeScript rules - strict mode
       "@typescript-eslint/no-unused-vars": [
-        "warn",
+        "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
-      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/explicit-function-return-type": "off",
       "@typescript-eslint/explicit-module-boundary-types": "off",
+      "@typescript-eslint/no-non-null-assertion": "warn",
 
       // React rules
       "react/react-in-jsx-scope": "off",
@@ -75,13 +79,15 @@ export default [
 
       // React Hooks rules
       "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
+      "react-hooks/exhaustive-deps": "error",
 
-      // General rules
-      "no-console": ["warn", { allow: ["warn", "error"] }],
+      // General rules - strict mode
+      "no-console": ["error", { allow: ["warn", "error"] }],
       "no-unused-vars": "off",
-      "prefer-const": "warn",
+      "prefer-const": "error",
       "no-undef": "off",
+      "no-debugger": "error",
+      "eqeqeq": ["error", "always"],
     },
   },
 ];

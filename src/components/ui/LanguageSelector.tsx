@@ -3,14 +3,13 @@
  * Allows users to switch between German and English
  */
 
-import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from "react-native";
 import { Check, Globe } from "lucide-react-native";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom } from "jotai";
 
 import { useTheme } from "@/hooks/useTheme";
 import { useTranslation, AVAILABLE_LOCALES, LOCALE_NAMES, LOCALE_FLAGS, type Locale } from "@/i18n";
-import { languagePreferenceAtom, setLanguageAtom } from "@/store";
+import { languagePreferenceAtom } from "@/store";
 import { spacing, borderRadius, textStyles, iconSizes } from "@/theme";
 import { Card } from "./Card";
 

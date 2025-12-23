@@ -32,8 +32,8 @@ export const colors = {
 
   // Light mode colors
   light: {
-    background: "#FFFFFF",
-    surface: "#F5F5F5",
+    background: "#F8FAFC", // Slightly off-white background
+    surface: "#FFFFFF", // Pure white for inputs (lighter than background)
     surfaceElevated: "#FFFFFF",
     card: "#FFFFFF",
     border: "#E0E0E0",

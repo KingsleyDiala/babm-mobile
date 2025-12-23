@@ -17,6 +17,8 @@ export default function AuthLayout() {
           backgroundColor: colors.background,
         },
         animation: "slide_from_right",
+        gestureEnabled: true,
+        gestureDirection: "horizontal",
       }}
     >
       <Stack.Screen name="login" />

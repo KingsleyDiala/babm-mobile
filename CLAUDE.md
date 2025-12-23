@@ -176,6 +176,65 @@ export function useLogin() {
 6. **Custom illustrations** - Use for lesson type cards (visual appeal)
 7. **Remember user type** - Skip selection screen on return
 8. **"Book Again" feature** - Pre-fill wizard from past lessons
+9. **Buttery smooth animations** - Always use react-native-reanimated for 60fps animations
+
+---
+
+## Animation Guidelines
+
+### Core Principles
+
+- **Always 60fps** - Use react-native-reanimated for all animations (runs on UI thread)
+- **Native driver** - Never use JS-driven animations for performance-critical UI
+- **Smooth transitions** - Use expo-router's native stack transitions
+- **Gesture-driven** - Use react-native-gesture-handler for interactive animations
+
+### Animation Libraries
+
+```typescript
+// PREFERRED: react-native-reanimated (UI thread, 60fps)
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  Easing,
+} from "react-native-reanimated";
+
+// For gestures
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+```
+
+### Common Patterns
+
+```typescript
+// Smooth spring animation
+const scale = useSharedValue(1);
+const animatedStyle = useAnimatedStyle(() => ({
+  transform: [{ scale: withSpring(scale.value) }],
+}));
+
+// Timing with easing
+const opacity = useSharedValue(0);
+const fadeIn = useAnimatedStyle(() => ({
+  opacity: withTiming(opacity.value, {
+    duration: 300,
+    easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+  }),
+}));
+
+// Page transitions - use layout animations
+import { FadeIn, FadeOut, SlideInRight } from "react-native-reanimated";
+<Animated.View entering={FadeIn} exiting={FadeOut}>
+```
+
+### Performance Rules
+
+1. **Use `useAnimatedStyle`** - Not inline styles for animated values
+2. **Use `useSharedValue`** - Not useState for animated values
+3. **Worklets** - Keep animation logic in worklets (UI thread)
+4. **Avoid re-renders** - Animations should not trigger React re-renders
+5. **Test on device** - Always test animations on physical devices
 
 ---
 

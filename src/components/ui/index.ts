@@ -20,3 +20,11 @@ export { DashboardHeader } from "./DashboardHeader";
 export { StatCard } from "./StatCard";
 export { SectionHeader } from "./SectionHeader";
 export { EmptyState } from "./EmptyState";
+
+// Brand components
+export { BrandLogo } from "./BrandLogo";
+export { GradientBackground } from "./GradientBackground";
+
+// Interactive components
+export { QuickActionButton } from "./QuickActionButton";
+export { StarRating } from "./StarRating";

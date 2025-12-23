@@ -3,11 +3,10 @@
  * User avatar with image or initials fallback
  */
 
-import React from "react";
 import { View, Text, Image, StyleSheet, ViewStyle } from "react-native";
 import { User } from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";
-import { avatarSizes, textStyles, iconSizes } from "@/theme";
+import { avatarSizes } from "@/theme";
 
 type AvatarSize = "xs" | "sm" | "md" | "base" | "lg" | "xl" | "2xl" | "3xl";
 
@@ -26,13 +25,18 @@ export function Avatar({ source, name, size = "base", style, testID }: AvatarPro
   const fontSize = avatarSize * 0.4;
   const iconSize = avatarSize * 0.5;
 
-  const getInitials = (name?: string): string => {
-    if (!name) return "";
-    const parts = name.trim().split(" ");
-    if (parts.length === 1) {
-      return parts[0].charAt(0).toUpperCase();
+  const getInitials = (fullName?: string): string => {
+    if (!fullName) return "";
+    const parts = fullName.trim().split(" ");
+    const firstPart = parts[0];
+    const lastPart = parts[parts.length - 1];
+    if (parts.length === 1 && firstPart) {
+      return firstPart.charAt(0).toUpperCase();
     }
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+    if (firstPart && lastPart) {
+      return (firstPart.charAt(0) + lastPart.charAt(0)).toUpperCase();
+    }
+    return "";
   };
 
   const containerStyle: ViewStyle = {

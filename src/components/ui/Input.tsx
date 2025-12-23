@@ -1,21 +1,23 @@
 /**
  * Input Component
- * Text input with label, validation, and various states
+ * Text input with label, validation, and animated shadow states
  */
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   TextInput,
   Text,
-  StyleSheet,
   TouchableOpacity,
   TextInputProps,
   ViewStyle,
+  Animated,
 } from "react-native";
 import { Eye, EyeOff } from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";
-import { spacing, borderRadius, inputHeights, textStyles, iconSizes } from "@/theme";
+import { iconSizes } from "@/theme";
+import { cn } from "@/utils/cn";
+import { ANIMATION_DURATION } from "@/utils/animations";
 
 interface InputProps extends Omit<TextInputProps, "style"> {
   label?: string;
@@ -45,49 +47,78 @@ export function Input({
   const { colors, isDark } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const shadowAnim = useRef(new Animated.Value(0)).current;
 
   const isPassword = secureTextEntry !== undefined;
   const showPassword = isPassword && isPasswordVisible;
 
-  const getBorderColor = () => {
-    if (error) return colors.error;
-    if (isFocused) return colors.primary;
-    return colors.border;
-  };
+  // Animate shadow on focus change - uses consistent app-wide timing
+  useEffect(() => {
+    Animated.timing(shadowAnim, {
+      toValue: isFocused ? 1 : 0,
+      duration: ANIMATION_DURATION.entrance,
+      useNativeDriver: false,
+    }).start();
+  }, [isFocused, shadowAnim]);
+
+  // Interpolate shadow values for smooth transition
+  const shadowOpacity = shadowAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.08, 0.15],
+  });
+
+  const shadowRadius = shadowAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [2, 6],
+  });
+
+  const elevation = shadowAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [2, 6],
+  });
 
   return (
-    <View style={[styles.container, containerStyle]}>
+    <View className="mb-4" style={containerStyle}>
       {label && (
-        <View style={styles.labelContainer}>
-          <Text style={[styles.label, { color: colors.text }]}>
+        <View className="flex-row mb-2">
+          <Text
+            className="text-sm font-medium"
+            style={{ color: error ? colors.error : colors.text }}
+          >
             {label}
             {required && <Text style={{ color: colors.error }}> *</Text>}
           </Text>
         </View>
       )}
 
-      <View
+      <Animated.View
+        className={cn("flex-row items-center h-14 rounded-3xl px-4")}
         style={[
-          styles.inputContainer,
           {
-            borderColor: getBorderColor(),
             backgroundColor: disabled ? colors.disabled : colors.surface,
+            borderWidth: error ? 1 : 0,
+            borderColor: error ? colors.error : "transparent",
+          },
+          !isDark && {
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity,
+            shadowRadius,
+            elevation,
           },
           inputStyle,
         ]}
       >
-        {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
+        {leftIcon && <View className="justify-center items-center">{leftIcon}</View>}
 
         <TextInput
           {...props}
-          style={[
-            styles.input,
-            {
-              color: colors.text,
-            },
-            leftIcon ? styles.inputWithLeftIcon : null,
-            rightIcon || isPassword ? styles.inputWithRightIcon : null,
-          ]}
+          className={cn(
+            "flex-1 h-full text-base",
+            leftIcon && "ml-2",
+            (rightIcon || isPassword) && "mr-2"
+          )}
+          style={{ color: colors.text }}
           placeholderTextColor={colors.placeholder}
           editable={!disabled}
           secureTextEntry={isPassword && !showPassword}
@@ -104,7 +135,8 @@ export function Input({
         {isPassword && (
           <TouchableOpacity
             onPress={() => setIsPasswordVisible(!isPasswordVisible)}
-            style={styles.rightIcon}
+            className="justify-center items-center p-1"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             {showPassword ? (
               <EyeOff size={iconSizes.md} color={colors.textSecondary} />
@@ -114,60 +146,22 @@ export function Input({
           </TouchableOpacity>
         )}
 
-        {rightIcon && !isPassword && <View style={styles.rightIcon}>{rightIcon}</View>}
-      </View>
+        {rightIcon && !isPassword && (
+          <View className="justify-center items-center p-1">{rightIcon}</View>
+        )}
+      </Animated.View>
 
-      {error && <Text style={[styles.error, { color: colors.error }]}>{error}</Text>}
+      {error && (
+        <Text className="text-xs mt-1" style={{ color: colors.error }}>
+          {error}
+        </Text>
+      )}
 
-      {hint && !error && <Text style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text>}
+      {hint && !error && (
+        <Text className="text-xs mt-1" style={{ color: colors.textSecondary }}>
+          {hint}
+        </Text>
+      )}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    marginBottom: spacing.base,
-  },
-  labelContainer: {
-    flexDirection: "row",
-    marginBottom: spacing.xs,
-  },
-  label: {
-    ...textStyles.label,
-  },
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    height: inputHeights.base,
-    borderWidth: 1,
-    borderRadius: borderRadius.base,
-    paddingHorizontal: spacing.md,
-  },
-  input: {
-    flex: 1,
-    height: "100%",
-    ...textStyles.body,
-    paddingVertical: 0,
-  },
-  inputWithLeftIcon: {
-    marginLeft: spacing.sm,
-  },
-  inputWithRightIcon: {
-    marginRight: spacing.sm,
-  },
-  leftIcon: {
-    marginRight: spacing.xs,
-  },
-  rightIcon: {
-    marginLeft: spacing.xs,
-    padding: spacing.xs,
-  },
-  error: {
-    ...textStyles.caption,
-    marginTop: spacing.xs,
-  },
-  hint: {
-    ...textStyles.caption,
-    marginTop: spacing.xs,
-  },
-});

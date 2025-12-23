@@ -27,7 +27,7 @@ export const languagePreferenceAtom = atomWithStorage<Locale | "system">(
  * Action atom to change language
  * Updates both the persisted preference and the i18n locale
  */
-export const setLanguageAtom = atom(null, (get, set, language: Locale | "system") => {
+export const setLanguageAtom = atom(null, (_get, set, language: Locale | "system") => {
   set(languagePreferenceAtom, language);
 
   // Update the i18n locale immediately

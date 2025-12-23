@@ -37,28 +37,28 @@ export default function InstructorLayout() {
         name="index"
         options={{
           title: t("navigation.home"),
-          tabBarIcon: ({ color, size }) => <Home size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <Home size={iconSizes.base} color={color} />,
         }}
       />
       <Tabs.Screen
         name="schedule"
         options={{
           title: t("navigation.schedule"),
-          tabBarIcon: ({ color, size }) => <Calendar size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <Calendar size={iconSizes.base} color={color} />,
         }}
       />
       <Tabs.Screen
         name="students"
         options={{
           title: t("navigation.students"),
-          tabBarIcon: ({ color, size }) => <Users size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <Users size={iconSizes.base} color={color} />,
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
           title: t("navigation.more"),
-          tabBarIcon: ({ color, size }) => <MoreHorizontal size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <MoreHorizontal size={iconSizes.base} color={color} />,
         }}
       />
       {/* Hidden routes accessible via navigation */}

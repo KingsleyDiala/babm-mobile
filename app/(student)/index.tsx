@@ -1,20 +1,28 @@
 /**
  * Student Dashboard
- * Overview with upcoming lessons and quick stats
+ * Overview with stats, quick actions, next lesson, instructor, and upcoming lessons
  */
 
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from "react-native";
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Animated } from "react-native";
 import { useState, useCallback } from "react";
 import { router } from "expo-router";
 import { useAtomValue } from "jotai";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Calendar, Clock, TrendingUp, Plus } from "lucide-react-native";
+import { Clock, Calendar, TrendingUp, CalendarPlus, Eye, Phone } from "lucide-react-native";
 
-import { useTheme } from "@/hooks/useTheme";
+import { useTheme, useStaggeredAnimation } from "@/hooks";
 import { useTranslation } from "@/i18n";
 import { authUserAtom } from "@/store";
-import { Card, Button, Avatar, Badge } from "@/components/ui";
-import { spacing, textStyles, iconSizes, borderRadius } from "@/theme";
+import {
+  Avatar,
+  StatCard,
+  SectionHeader,
+  QuickActionButton,
+  EmptyState,
+  Button,
+} from "@/components/ui";
+import { NextLessonCard, InstructorCard, LessonListItem } from "@/components/student";
+import { spacing, textStyles, iconSizes } from "@/theme";
 
 export default function StudentDashboard() {
   const { colors } = useTheme();
@@ -23,39 +31,94 @@ export default function StudentDashboard() {
 
   const [refreshing, setRefreshing] = useState(false);
 
+  // Staggered entrance animations for 6 sections
+  const { animations } = useStaggeredAnimation({ count: 6 });
+  const [headerAnim, statsAnim, actionsAnim, nextLessonAnim, instructorAnim, upcomingAnim] =
+    animations;
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     // TODO: Refetch data
     setTimeout(() => setRefreshing(false), 1500);
   }, []);
 
-  const handleBookLesson = () => {
-    router.push("/(student)/booking");
+  // Navigation handlers
+  const handleBookLesson = () => router.push("/(student)/booking");
+  const handleViewProgress = () => router.push("/(student)/progress");
+  const handleContactInstructor = () => {
+    // TODO: Navigate to chat or call instructor
+  };
+  const handleCallInstructor = () => {
+    // TODO: Initiate phone call
+  };
+  const handleMessageInstructor = () => {
+    // TODO: Open messaging
+  };
+  const handleLessonPress = (id: string) => {
+    router.push(`/(student)/lessons/${id}`);
+  };
+
+  // Get formatted current date
+  const getCurrentDate = () => {
+    const now = new Date();
+    const options: Intl.DateTimeFormatOptions = {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    };
+    return now.toLocaleDateString("de-DE", options);
   };
 
   // Mock data - replace with actual API data
   const stats = {
-    totalHours: 12,
-    completedLessons: 8,
-    progress: 35,
+    hoursCompleted: 12,
+    lessonsRemaining: 8,
+    progress: 60,
+  };
+
+  const nextLesson = {
+    date: "Dienstag, 24. Oktober 2023",
+    isTomorrow: true,
+    isToday: false,
+    time: "10:00 - 11:30",
+    type: "Autobahnpraxis",
+    duration: "1.5 Stunden",
+    location: "Hauptstraße 42, 10115 Berlin",
+  };
+
+  const instructor = {
+    name: "James Mitchell",
+    image: undefined,
+    rating: 5.0,
+    yearsExperience: 8,
+    isCertified: true,
   };
 
   const upcomingLessons = [
     {
       id: "1",
+      title: "Stadtfahrt",
       date: "Mo, 25. Dez",
-      time: "10:00 - 11:30",
-      type: "Normale Fahrstunde",
-      instructor: "Hans Müller",
-      status: "confirmed",
+      time: "10:00",
+      duration: "1.5 Stunden",
+      status: "planned" as const,
     },
     {
       id: "2",
+      title: "Autobahnfahrt",
       date: "Mi, 27. Dez",
-      time: "14:00 - 15:30",
-      type: "Autobahnfahrt",
-      instructor: "Hans Müller",
-      status: "pending",
+      time: "14:00",
+      duration: "2 Stunden",
+      status: "important" as const,
+    },
+    {
+      id: "3",
+      title: "Nachtfahrt",
+      date: "Fr, 29. Dez",
+      time: "19:00",
+      duration: "1.5 Stunden",
+      status: "confirmed" as const,
     },
   ];
 
@@ -70,104 +133,123 @@ export default function StudentDashboard() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.greeting}>
-            <Text style={[styles.greetingText, { color: colors.textSecondary }]}>
-              {t("student.dashboard.greeting", { name: user?.firstName || "" })}
-            </Text>
+        <Animated.View style={[styles.header, { opacity: headerAnim }]}>
+          <View style={styles.headerLeft}>
             <Text style={[styles.title, { color: colors.text }]}>
               {t("student.dashboard.title")}
             </Text>
+            <Text style={[styles.dateText, { color: colors.textSecondary }]}>
+              {getCurrentDate()}
+            </Text>
           </View>
-          <Avatar
-            source={user?.profileImage}
-            name={`${user?.firstName} ${user?.lastName}`}
-            size="lg"
+          <View style={styles.avatarWrapper}>
+            <Avatar
+              source={user?.profileImage}
+              name={`${user?.firstName || ""} ${user?.lastName || ""}`}
+              size="lg"
+            />
+            {/* Online indicator */}
+            <View style={[styles.onlineIndicator, { backgroundColor: colors.success }]} />
+          </View>
+        </Animated.View>
+
+        {/* Stats Section */}
+        <Animated.View style={[styles.statsContainer, { opacity: statsAnim }]}>
+          <StatCard
+            icon={<Clock size={iconSizes.lg} color={colors.info} />}
+            value={stats.hoursCompleted}
+            label={t("student.dashboard.hoursCompleted")}
+            iconBackgroundColor={colors.info + "20"}
+            showIconBackground
           />
-        </View>
+          <StatCard
+            icon={<Calendar size={iconSizes.lg} color={colors.warning} />}
+            value={stats.lessonsRemaining}
+            label={t("student.dashboard.lessonsRemaining")}
+            iconBackgroundColor={colors.warning + "20"}
+            showIconBackground
+          />
+          <StatCard
+            icon={<TrendingUp size={iconSizes.lg} color={colors.success} />}
+            value={`${stats.progress}%`}
+            label={t("student.dashboard.progress")}
+            iconBackgroundColor={colors.success + "20"}
+            showIconBackground
+          />
+        </Animated.View>
 
-        {/* Quick Stats */}
-        <View style={styles.statsContainer}>
-          <Card style={styles.statCard} padding="base">
-            <Clock size={iconSizes.base} color={colors.primary} />
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.totalHours}</Text>
-            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-              {t("student.dashboard.totalHours")}
-            </Text>
-          </Card>
+        {/* Quick Actions Section */}
+        <Animated.View style={[styles.section, { opacity: actionsAnim }]}>
+          <SectionHeader title={t("student.dashboard.quickActions")} />
+          <View style={styles.actionsRow}>
+            <QuickActionButton
+              icon={<CalendarPlus size={iconSizes.lg} color={colors.common.white} />}
+              label={t("student.dashboard.bookLesson")}
+              onPress={handleBookLesson}
+              variant="primary"
+            />
+            <QuickActionButton
+              icon={<Eye size={iconSizes.lg} color={colors.text} />}
+              label={t("student.dashboard.viewProgress")}
+              onPress={handleViewProgress}
+              variant="outline"
+            />
+            <QuickActionButton
+              icon={<Phone size={iconSizes.lg} color={colors.text} />}
+              label={t("student.dashboard.contactInstructor")}
+              onPress={handleContactInstructor}
+              variant="outline"
+            />
+          </View>
+        </Animated.View>
 
-          <Card style={styles.statCard} padding="base">
-            <Calendar size={iconSizes.base} color={colors.success} />
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.completedLessons}</Text>
-            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-              {t("student.dashboard.completedLessons")}
-            </Text>
-          </Card>
+        {/* Next Lesson Section */}
+        <Animated.View style={[styles.section, { opacity: nextLessonAnim }]}>
+          <SectionHeader title={t("student.dashboard.nextLesson")} />
+          <NextLessonCard lesson={nextLesson} onPress={() => handleLessonPress("next")} />
+        </Animated.View>
 
-          <Card style={styles.statCard} padding="base">
-            <TrendingUp size={iconSizes.base} color={colors.warning} />
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.progress}%</Text>
-            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-              {t("student.dashboard.progress")}
-            </Text>
-          </Card>
-        </View>
+        {/* Your Instructor Section */}
+        <Animated.View style={[styles.section, { opacity: instructorAnim }]}>
+          <SectionHeader title={t("student.dashboard.yourInstructor")} />
+          <InstructorCard
+            instructor={instructor}
+            onCall={handleCallInstructor}
+            onMessage={handleMessageInstructor}
+          />
+        </Animated.View>
 
-        {/* Book Lesson Button */}
-        <Button
-          title={t("student.dashboard.bookNow")}
-          onPress={handleBookLesson}
-          fullWidth
-          leftIcon={<Plus size={iconSizes.md} color={colors.common.white} />}
-          style={styles.bookButton}
-        />
-
-        {/* Upcoming Lessons */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {t("student.dashboard.upcomingLessons")}
-          </Text>
-
+        {/* Upcoming Lessons Section */}
+        <Animated.View style={[styles.section, { opacity: upcomingAnim }]}>
+          <SectionHeader
+            title={t("student.dashboard.upcomingLessons")}
+            actionText={t("common.all")}
+            onAction={() => router.push("/(student)/lessons")}
+          />
           {upcomingLessons.length > 0 ? (
             <View style={styles.lessonsList}>
               {upcomingLessons.map((lesson) => (
-                <Card
+                <LessonListItem
                   key={lesson.id}
-                  style={styles.lessonCard}
-                  onPress={() => router.push(`/(student)/lessons/${lesson.id}`)}
-                >
-                  <View style={styles.lessonHeader}>
-                    <View>
-                      <Text style={[styles.lessonDate, { color: colors.text }]}>{lesson.date}</Text>
-                      <Text style={[styles.lessonTime, { color: colors.textSecondary }]}>
-                        {lesson.time}
-                      </Text>
-                    </View>
-                    <Badge
-                      label={
-                        lesson.status === "confirmed" ? t("status.confirmed") : t("status.pending")
-                      }
-                      variant={lesson.status === "confirmed" ? "success" : "warning"}
-                      size="sm"
-                    />
-                  </View>
-                  <View style={styles.lessonDetails}>
-                    <Text style={[styles.lessonType, { color: colors.text }]}>{lesson.type}</Text>
-                    <Text style={[styles.lessonInstructor, { color: colors.textSecondary }]}>
-                      {lesson.instructor}
-                    </Text>
-                  </View>
-                </Card>
+                  lesson={lesson}
+                  onPress={() => handleLessonPress(lesson.id)}
+                />
               ))}
             </View>
           ) : (
-            <Card style={styles.emptyCard}>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                {t("student.dashboard.noUpcoming")}
-              </Text>
-            </Card>
+            <EmptyState
+              title={t("student.dashboard.noUpcoming")}
+              description={t("student.booking.noSlots")}
+              action={
+                <Button
+                  title={t("student.dashboard.bookNow")}
+                  onPress={handleBookLesson}
+                  size="md"
+                />
+              }
+            />
           )}
-        </View>
+        </Animated.View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -187,76 +269,40 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: spacing.xl,
   },
-  greeting: {},
-  greetingText: {
-    ...textStyles.bodySmall,
-  },
+  headerLeft: {},
   title: {
     ...textStyles.h3,
+  },
+  dateText: {
+    ...textStyles.bodySmall,
     marginTop: spacing.xs,
+  },
+  avatarWrapper: {
+    position: "relative",
+  },
+  onlineIndicator: {
+    position: "absolute",
+    bottom: 2,
+    right: 2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: "white",
   },
   statsContainer: {
     flexDirection: "row",
     gap: spacing.sm,
     marginBottom: spacing.xl,
   },
-  statCard: {
-    flex: 1,
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  statValue: {
-    ...textStyles.h3,
-    marginTop: spacing.xs,
-  },
-  statLabel: {
-    ...textStyles.captionSmall,
-    textAlign: "center",
-  },
-  bookButton: {
-    marginBottom: spacing.xl,
-  },
   section: {
     marginBottom: spacing.xl,
   },
-  sectionTitle: {
-    ...textStyles.h5,
-    marginBottom: spacing.md,
+  actionsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
   },
   lessonsList: {
     gap: spacing.md,
-  },
-  lessonCard: {
-    padding: spacing.base,
-  },
-  lessonHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: spacing.md,
-  },
-  lessonDate: {
-    ...textStyles.h6,
-  },
-  lessonTime: {
-    ...textStyles.caption,
-    marginTop: spacing["2xs"],
-  },
-  lessonDetails: {},
-  lessonType: {
-    ...textStyles.body,
-    fontWeight: "500",
-  },
-  lessonInstructor: {
-    ...textStyles.caption,
-    marginTop: spacing["2xs"],
-  },
-  emptyCard: {
-    padding: spacing.xl,
-    alignItems: "center",
-  },
-  emptyText: {
-    ...textStyles.body,
-    textAlign: "center",
   },
 });

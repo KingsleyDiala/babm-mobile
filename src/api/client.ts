@@ -90,7 +90,7 @@ const createApiClient = (): AxiosInstance => {
           }
 
           // Call refresh endpoint
-          const response = await axios.post(`${API_URL}/auth/refresh`, {
+          const response = await axios.post(`${API_URL}/accounts/refresh-token`, {
             refreshToken,
           });
 

@@ -145,8 +145,10 @@ export function getFileExtension(filename: string): string {
  * Mask sensitive data (e.g., email, phone)
  */
 export function maskEmail(email: string): string {
-  const [local, domain] = email.split("@");
-  if (!domain) return email;
+  const parts = email.split("@");
+  const local = parts[0];
+  const domain = parts[1];
+  if (!local || !domain) return email;
 
   const maskedLocal =
     local.length > 2 ? local.charAt(0) + "***" + local.charAt(local.length - 1) : "***";

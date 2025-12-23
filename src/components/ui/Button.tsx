@@ -1,20 +1,22 @@
 /**
  * Button Component
- * Primary UI button with multiple variants and states
+ * Primary UI button with multiple variants, states, and animations
  */
 
-import React from "react";
+import React, { useRef } from "react";
 import {
-  TouchableOpacity,
+  Pressable,
   Text,
-  StyleSheet,
   ActivityIndicator,
   View,
   ViewStyle,
   TextStyle,
+  Animated,
 } from "react-native";
 import { useTheme } from "@/hooks/useTheme";
-import { spacing, borderRadius, buttonHeights, textStyles } from "@/theme";
+import { buttonHeights, textStyles } from "@/theme";
+import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
+import { cn } from "@/utils/cn";
 
 type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
@@ -49,6 +51,23 @@ export function Button({
   testID,
 }: ButtonProps) {
   const { colors } = useTheme();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.timing(scaleAnim, {
+      toValue: SCALE.pressed,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.timing(scaleAnim, {
+      toValue: SCALE.normal,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const getVariantStyles = (): { container: ViewStyle; text: TextStyle } => {
     switch (variant) {
@@ -113,7 +132,7 @@ export function Button({
         return {
           container: {
             height: buttonHeights.sm,
-            paddingHorizontal: spacing.md,
+            paddingHorizontal: 12, // spacing.md
           },
           text: {
             ...textStyles.buttonSmall,
@@ -123,7 +142,7 @@ export function Button({
         return {
           container: {
             height: buttonHeights.lg,
-            paddingHorizontal: spacing.xl,
+            paddingHorizontal: 24, // spacing.xl
           },
           text: {
             ...textStyles.button,
@@ -134,7 +153,7 @@ export function Button({
         return {
           container: {
             height: buttonHeights.base,
-            paddingHorizontal: spacing.base,
+            paddingHorizontal: 16, // spacing.base
           },
           text: {
             ...textStyles.button,
@@ -147,57 +166,37 @@ export function Button({
   const sizeStyles = getSizeStyles();
 
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       disabled={disabled || loading}
-      activeOpacity={0.7}
       testID={testID}
-      style={[
-        styles.container,
-        sizeStyles.container,
-        variantStyles.container,
-        fullWidth && styles.fullWidth,
-        style,
-      ]}
     >
-      {loading ? (
-        <ActivityIndicator
-          color={variantStyles.text.color}
-          size={size === "sm" ? "small" : "small"}
-        />
-      ) : (
-        <View style={styles.content}>
-          {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
-          <Text style={[styles.text, sizeStyles.text, variantStyles.text, textStyle]}>{title}</Text>
-          {rightIcon && <View style={styles.rightIcon}>{rightIcon}</View>}
-        </View>
-      )}
-    </TouchableOpacity>
+      <Animated.View
+        className={cn("flex-row items-center justify-center rounded-3xl", fullWidth && "w-full")}
+        style={[
+          sizeStyles.container,
+          variantStyles.container,
+          { transform: [{ scale: scaleAnim }] },
+          style,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator
+            color={variantStyles.text.color}
+            size={size === "sm" ? "small" : "small"}
+          />
+        ) : (
+          <View className="flex-row items-center justify-center">
+            {leftIcon && <View className="mr-2">{leftIcon}</View>}
+            <Text className="text-center" style={[sizeStyles.text, variantStyles.text, textStyle]}>
+              {title}
+            </Text>
+            {rightIcon && <View className="ml-2">{rightIcon}</View>}
+          </View>
+        )}
+      </Animated.View>
+    </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: borderRadius.base,
-  },
-  fullWidth: {
-    width: "100%",
-  },
-  content: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  text: {
-    textAlign: "center",
-  },
-  leftIcon: {
-    marginRight: spacing.sm,
-  },
-  rightIcon: {
-    marginLeft: spacing.sm,
-  },
-});

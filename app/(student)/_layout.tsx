@@ -37,35 +37,35 @@ export default function StudentLayout() {
         name="index"
         options={{
           title: t("navigation.home"),
-          tabBarIcon: ({ color, size }) => <Home size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <Home size={iconSizes.base} color={color} />,
         }}
       />
       <Tabs.Screen
         name="booking"
         options={{
           title: t("navigation.booking"),
-          tabBarIcon: ({ color, size }) => <Calendar size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <Calendar size={iconSizes.base} color={color} />,
         }}
       />
       <Tabs.Screen
         name="lessons"
         options={{
           title: t("navigation.lessons"),
-          tabBarIcon: ({ color, size }) => <BookOpen size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <BookOpen size={iconSizes.base} color={color} />,
         }}
       />
       <Tabs.Screen
         name="progress"
         options={{
           title: t("navigation.progress"),
-          tabBarIcon: ({ color, size }) => <TrendingUp size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <TrendingUp size={iconSizes.base} color={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: t("navigation.profile"),
-          tabBarIcon: ({ color, size }) => <User size={iconSizes.base} color={color} />,
+          tabBarIcon: ({ color }) => <User size={iconSizes.base} color={color} />,
         }}
       />
       <Tabs.Screen

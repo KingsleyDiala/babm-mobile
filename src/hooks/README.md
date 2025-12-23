@@ -1,0 +1,105 @@
+# Custom Hooks
+
+Reusable React hooks for the BABM mobile app.
+
+## Hooks
+
+### useTheme
+
+Returns theme colors and dark mode state.
+
+```tsx
+import { useTheme } from "@/hooks";
+
+function MyComponent() {
+  const { colors, isDark, toggleTheme } = useTheme();
+
+  return (
+    <View style={{ backgroundColor: colors.background }}>
+      <Text style={{ color: colors.text }}>Hello</Text>
+      <Switch value={isDark} onValueChange={toggleTheme} />
+    </View>
+  );
+}
+```
+
+---
+
+### useAuth
+
+Authentication state and user management.
+
+```tsx
+import { useAuth } from "@/hooks";
+
+function MyComponent() {
+  const { user, isAuthenticated, setUser, setLoading } = useAuth();
+
+  if (!isAuthenticated) {
+    return <LoginScreen />;
+  }
+
+  return <Dashboard user={user} />;
+}
+```
+
+---
+
+### useStaggeredAnimation
+
+Creates staggered fade-in animations for multiple elements.
+
+```tsx
+import { useStaggeredAnimation } from "@/hooks";
+import { Animated } from "react-native";
+
+function Dashboard() {
+  // Create animations for 4 sections
+  const { animations, start, reset } = useStaggeredAnimation({ count: 4 });
+  const [headerAnim, statsAnim, actionsAnim, contentAnim] = animations;
+
+  return (
+    <View>
+      <Animated.View style={{ opacity: headerAnim }}>
+        <Header />
+      </Animated.View>
+      <Animated.View style={{ opacity: statsAnim }}>
+        <Stats />
+      </Animated.View>
+      <Animated.View style={{ opacity: actionsAnim }}>
+        <QuickActions />
+      </Animated.View>
+      <Animated.View style={{ opacity: contentAnim }}>
+        <Content />
+      </Animated.View>
+    </View>
+  );
+}
+```
+
+**Options:**
+
+| Option         | Type      | Default  | Description                     |
+| -------------- | --------- | -------- | ------------------------------- |
+| `count`        | `number`  | Required | Number of elements to animate   |
+| `staggerDelay` | `number`  | `150`    | Delay between each element (ms) |
+| `duration`     | `number`  | `400`    | Animation duration (ms)         |
+| `autoStart`    | `boolean` | `true`   | Start animation on mount        |
+
+**Returns:**
+
+| Property     | Type               | Description                  |
+| ------------ | ------------------ | ---------------------------- |
+| `animations` | `Animated.Value[]` | Array of animated values     |
+| `start`      | `() => void`       | Manually start the animation |
+| `reset`      | `() => void`       | Reset all values to 0        |
+
+**Animation Timing:**
+
+- Element 0: 0ms delay
+- Element 1: 150ms delay
+- Element 2: 300ms delay
+- Element 3: 450ms delay
+- ...and so on
+
+This creates a pleasing cascade effect where each section fades in sequentially.
