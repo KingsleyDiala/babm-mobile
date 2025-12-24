@@ -2,6 +2,18 @@
 
 Reusable React hooks for the BABM mobile app.
 
+## Table of Contents
+
+- [useTheme](#usetheme)
+- [useAuth](#useauth)
+- [useCopyToClipboard](#usecopytoclipboard)
+- [useNestedStackOptions](#usenestedstackoptions)
+- [useStaggeredAnimation](#usestaggeredanimation)
+- [useInstructorProfile](#useinstructorprofile)
+- [useStudentProfile](#usestudentprofile)
+
+---
+
 ## Hooks
 
 ### useTheme
@@ -103,3 +115,191 @@ function Dashboard() {
 - ...and so on
 
 This creates a pleasing cascade effect where each section fades in sequentially.
+
+---
+
+### useCopyToClipboard
+
+Copies text to clipboard with visual animations and haptic feedback.
+
+```tsx
+import { useCopyToClipboard } from "@/hooks";
+import { Animated, Pressable, Text, View } from "react-native";
+import { Copy, Check } from "lucide-react-native";
+
+function CopyButton({ textToCopy }: { textToCopy: string }) {
+  const { isCopied, scaleAnim, checkAnim, copyToClipboard } = useCopyToClipboard();
+
+  return (
+    <Pressable onPress={() => copyToClipboard(textToCopy)} disabled={isCopied}>
+      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+        {isCopied ? (
+          <Animated.View style={{ opacity: checkAnim }}>
+            <Check size={16} color="green" />
+            <Text>Copied!</Text>
+          </Animated.View>
+        ) : (
+          <View>
+            <Copy size={16} color="blue" />
+            <Text>Copy</Text>
+          </View>
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+```
+
+**Options:**
+
+| Option          | Type      | Default | Description                             |
+| --------------- | --------- | ------- | --------------------------------------- |
+| `resetDelay`    | `number`  | `2000`  | Time before resetting copied state (ms) |
+| `enableHaptics` | `boolean` | `true`  | Enable haptic feedback on copy          |
+
+**Returns:**
+
+| Property          | Type                              | Description                       |
+| ----------------- | --------------------------------- | --------------------------------- |
+| `isCopied`        | `boolean`                         | Whether content was just copied   |
+| `scaleAnim`       | `Animated.Value`                  | Scale animation for bounce effect |
+| `checkAnim`       | `Animated.Value`                  | Opacity animation for checkmark   |
+| `copyToClipboard` | `(text: string) => Promise<bool>` | Copy function, returns success    |
+
+**Features:**
+
+- Bounce animation on the copy button
+- Checkmark fade-in animation on success
+- Haptic feedback (success/error)
+- Auto-reset after configurable delay
+- Prevents double-tap during cooldown
+- Memory leak safe (cleanup on unmount)
+
+---
+
+### useNestedStackOptions
+
+Provides consistent stack screen options for nested navigators with swipe-back support.
+
+```tsx
+import { Stack } from "expo-router";
+import { useNestedStackOptions } from "@/hooks";
+
+function ProfileLayout() {
+  const screenOptions = useNestedStackOptions();
+
+  return (
+    <Stack screenOptions={screenOptions}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="edit" />
+    </Stack>
+  );
+}
+```
+
+**Returns:**
+
+| Property           | Value                 | Description                  |
+| ------------------ | --------------------- | ---------------------------- |
+| `headerShown`      | `false`               | Hides native header          |
+| `contentStyle`     | `{ backgroundColor }` | Theme-aware background color |
+| `animation`        | `"slide_from_right"`  | Slide animation on push      |
+| `gestureEnabled`   | `true`                | Enables swipe-back gesture   |
+| `gestureDirection` | `"horizontal"`        | Horizontal swipe direction   |
+| `presentation`     | `"card"`              | Card-style presentation      |
+
+**Use Cases:**
+
+- Profile sub-screens (edit profile, change password)
+- Settings sections
+- Any nested stack that needs consistent navigation
+
+---
+
+### useInstructorProfile
+
+Fetches and manages instructor profile data with React Query.
+
+```tsx
+import { useInstructorProfile } from "@/hooks";
+
+function InstructorProfile() {
+  const { profile, isLoading, isError, error, refetch } = useInstructorProfile();
+
+  if (isLoading) return <Skeleton />;
+  if (isError) return <ErrorState message={error.message} />;
+
+  return (
+    <View>
+      <Text>
+        {profile.first_name} {profile.last_name}
+      </Text>
+      <Text>{profile.email}</Text>
+      <VehicleCarousel vehicles={profile.vehicles} />
+    </View>
+  );
+}
+```
+
+**Returns:**
+
+| Property           | Type                | Description                  |
+| ------------------ | ------------------- | ---------------------------- |
+| `profile`          | `InstructorProfile` | Full instructor profile data |
+| `isLoading`        | `boolean`           | Initial loading state        |
+| `isInitialLoading` | `boolean`           | True only on first fetch     |
+| `isError`          | `boolean`           | Whether fetch failed         |
+| `error`            | `Error \| null`     | Error object if failed       |
+| `refetch`          | `() => void`        | Manually refetch data        |
+
+**Profile Data Includes:**
+
+- Personal info (name, email, phone, address)
+- License details (number, classes, expiry)
+- Assigned vehicles
+- Work schedule/availability
+- Statistics (lessons, students, ratings)
+
+---
+
+### useStudentProfile
+
+Fetches and manages student profile data with React Query.
+
+```tsx
+import { useStudentProfile } from "@/hooks";
+
+function StudentProfile() {
+  const { profile, isLoading, refetch } = useStudentProfile();
+
+  if (isLoading) return <Skeleton />;
+
+  return (
+    <View>
+      <Text>
+        {profile.first_name} {profile.last_name}
+      </Text>
+      <Text>Progress: {profile.progress}%</Text>
+    </View>
+  );
+}
+```
+
+**Returns:**
+
+| Property           | Type             | Description               |
+| ------------------ | ---------------- | ------------------------- |
+| `profile`          | `StudentProfile` | Full student profile data |
+| `isLoading`        | `boolean`        | Initial loading state     |
+| `isInitialLoading` | `boolean`        | True only on first fetch  |
+| `isError`          | `boolean`        | Whether fetch failed      |
+| `error`            | `Error \| null`  | Error object if failed    |
+| `refetch`          | `() => void`     | Manually refetch data     |
+
+**Profile Data Includes:**
+
+- Personal info (name, email, phone, birthdate)
+- Assigned instructor
+- Lesson history and progress
+- Documents status
+- Emergency contact

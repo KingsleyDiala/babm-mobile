@@ -415,6 +415,84 @@ darkCard: "#2D2D2D";
 
 ---
 
+## New Reusable Hooks
+
+### useCopyToClipboard
+
+Copy text with animations and haptic feedback:
+
+```typescript
+import { useCopyToClipboard } from "@/hooks";
+
+function CopyButton({ text }: { text: string }) {
+  const { isCopied, scaleAnim, copyToClipboard } = useCopyToClipboard();
+
+  return (
+    <Pressable onPress={() => copyToClipboard(text)} disabled={isCopied}>
+      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+        {isCopied ? <Check size={16} /> : <Copy size={16} />}
+      </Animated.View>
+    </Pressable>
+  );
+}
+```
+
+### useNestedStackOptions
+
+Consistent stack navigation options for nested screens:
+
+```typescript
+import { useNestedStackOptions } from "@/hooks";
+
+function ProfileLayout() {
+  const screenOptions = useNestedStackOptions();
+  return <Stack screenOptions={screenOptions}>{/* screens */}</Stack>;
+}
+```
+
+### useInstructorProfile / useStudentProfile
+
+React Query hooks for fetching profile data:
+
+```typescript
+const { profile, isLoading, refetch } = useInstructorProfile();
+const { profile, isLoading, refetch } = useStudentProfile();
+```
+
+---
+
+## New UI Components
+
+### VehicleCarousel
+
+Swipeable carousel for instructor vehicles:
+
+```typescript
+<VehicleCarousel vehicles={profile.vehicles} isLoading={isLoading} />
+```
+
+### AuthGuard
+
+Protects authenticated routes:
+
+```typescript
+<AuthGuard>
+  <Stack>{/* protected screens */}</Stack>
+</AuthGuard>
+```
+
+### ScreenContainer
+
+Consistent screen wrapper with SafeArea and pull-to-refresh:
+
+```typescript
+<ScreenContainer scrollable refreshing={refreshing} onRefresh={handleRefresh}>
+  {/* content */}
+</ScreenContainer>
+```
+
+---
+
 ## Dependency Management
 
 ### Version Policy
