@@ -1,6 +1,9 @@
 /**
  * Student Layout
  * Tab navigation for student app
+ *
+ * 5 visible tabs: Home, Booking, Lessons, Progress, Profile
+ * Help screen is hidden from tab bar but accessible via navigation
  */
 
 import { Tabs } from "expo-router";
@@ -24,12 +27,16 @@ export default function StudentLayout() {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           paddingTop: 8,
-          paddingBottom: 8,
-          height: 60,
+          paddingBottom: 28,
+          height: 80,
         },
         tabBarLabelStyle: {
           ...textStyles.captionSmall,
           fontWeight: "500",
+          marginTop: 4,
+        },
+        tabBarIconStyle: {
+          marginBottom: -4,
         },
       }}
     >
@@ -68,10 +75,12 @@ export default function StudentLayout() {
           tabBarIcon: ({ color }) => <User size={iconSizes.base} color={color} />,
         }}
       />
+      {/* Hidden screens */}
       <Tabs.Screen
         name="help"
         options={{
-          href: null, // Hide from tab bar, accessible via navigation
+          href: null,
+          tabBarStyle: { display: "none" },
         }}
       />
     </Tabs>

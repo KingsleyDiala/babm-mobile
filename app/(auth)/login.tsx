@@ -24,7 +24,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ChevronLeft, GraduationCap, ClipboardCheck } from "lucide-react-native";
 
-import { useTheme } from "@/hooks/useTheme";
+import { useStyles, createThemedStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
 import { Button, Input, GradientBackground } from "@/components/ui";
 import { userTypePreferenceAtom, setAuthUserAtom } from "@/store";
@@ -40,7 +40,8 @@ type LoginFormData = {
 };
 
 export default function LoginScreen() {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
+  const styles = useLoginStyles();
   const { t } = useTranslation();
 
   const [userType, setUserTypePreference] = useAtom(userTypePreferenceAtom);
@@ -122,7 +123,7 @@ export default function LoginScreen() {
       const { account } = response.data.data;
 
       // Block admin/staff accounts - they should use the web app
-      const allowedTypes = ["STUDENT", "DRIVING_INSTRUCTOR"];
+      const allowedTypes = ["STUDENT", "INSTRUCTOR"];
       if (!allowedTypes.includes(account.entity_type)) {
         Alert.alert(t("auth.adminNotAllowedTitle"), t("auth.adminNotAllowed"));
         return;
@@ -140,17 +141,40 @@ export default function LoginScreen() {
       // Determine user type based on entity_type
       const detectedUserType = account.entity_type === "STUDENT" ? "student" : "instructor";
 
-      // Store user data
-      // Note: firstName/lastName need to be fetched from entity profile
-      // For now, extract from email or set placeholder
-      const emailName = account.email.split("@")[0];
+      // Fetch entity profile to get proper name and profile image
+      let firstName = "";
+      let lastName = "";
+      let profileImage: string | undefined;
+
+      try {
+        const entityEndpoint =
+          detectedUserType === "student"
+            ? `/students/${account.entity_id}`
+            : `/instructors/${account.entity_id}`;
+
+        const entityResponse = await apiClient.get(entityEndpoint);
+        const entityData = entityResponse.data.data;
+
+        firstName = entityData.first_name || "";
+        lastName = entityData.last_name || "";
+        // Profile image might be in image object or direct URL
+        profileImage = entityData.image?.url || entityData.profile_image || entityData.image_url;
+      } catch (entityError) {
+        // Fallback to email name if entity fetch fails
+        console.warn("Failed to fetch entity profile:", entityError);
+        firstName = account.email.split("@")[0];
+      }
+
+      // Store user data with proper name and profile image
       const userData = {
         id: account.id,
+        entityId: account.entity_id, // The actual instructor/student ID for API calls
         email: account.email,
-        firstName: emailName, // TODO: Fetch from entity profile
-        lastName: "", // TODO: Fetch from entity profile
+        firstName,
+        lastName,
         role: account.entity_type as import("@/types").AccountRole,
         userType: detectedUserType as "student" | "instructor",
+        profileImage,
       };
 
       await tokenManager.setUserData(userData);
@@ -195,42 +219,40 @@ export default function LoginScreen() {
   };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Gradient Background */}
       <GradientBackground />
 
-      <SafeAreaView className="flex-1">
+      <SafeAreaView style={styles.safeArea}>
         <TouchableWithoutFeedback onPress={dismissKeyboard}>
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
-            className="flex-1"
+            style={styles.keyboardView}
           >
             <ScrollView
-              contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: 32 }}
+              contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
               {/* Back Button */}
-              <TouchableOpacity className="self-start mt-2 mb-3" onPress={handleBackToUserType}>
-                <View
-                  className="w-10 h-10 rounded-full items-center justify-center"
-                  style={{ backgroundColor: colors.surface }}
-                >
+              <TouchableOpacity style={styles.backButton} onPress={handleBackToUserType}>
+                <View style={[styles.backButtonCircle, { backgroundColor: colors.surface }]}>
                   <ChevronLeft size={iconSizes.md} color={colors.text} />
                 </View>
               </TouchableOpacity>
 
               {/* User Type Icon */}
               <Animated.View
-                className="items-center mb-5"
-                style={{
-                  opacity: logoFadeAnim,
-                  transform: [{ scale: logoScaleAnim }],
-                }}
+                style={[
+                  styles.iconContainer,
+                  {
+                    opacity: logoFadeAnim,
+                    transform: [{ scale: logoScaleAnim }],
+                  },
+                ]}
               >
                 <View
-                  className="w-20 h-20 rounded-lg items-center justify-center"
-                  style={{ backgroundColor: brandColors.primary.cyan + "20" }}
+                  style={[styles.iconBox, { backgroundColor: brandColors.primary.cyan + "20" }]}
                 >
                   {userType === "instructor" ? (
                     <ClipboardCheck size={40} color={brandColors.primary.cyan} />
@@ -242,18 +264,19 @@ export default function LoginScreen() {
 
               {/* Title */}
               <Animated.View
-                className="items-center mb-6"
-                style={{
-                  opacity: titleFadeAnim,
-                  transform: [{ translateY: titleSlideAnim }],
-                }}
+                style={[
+                  styles.titleContainer,
+                  {
+                    opacity: titleFadeAnim,
+                    transform: [{ translateY: titleSlideAnim }],
+                  },
+                ]}
               >
-                <Text className="text-center mb-1" style={[textStyles.h2, { color: colors.text }]}>
+                <Text style={[styles.titleText, textStyles.h2, { color: colors.text }]}>
                   {getLoginTitle()}
                 </Text>
                 <Text
-                  className="text-center"
-                  style={[textStyles.body, { color: colors.textSecondary }]}
+                  style={[styles.subtitleText, textStyles.body, { color: colors.textSecondary }]}
                 >
                   {t("auth.welcomeBack")}! {t("auth.enterCredentials")}
                 </Text>
@@ -261,11 +284,13 @@ export default function LoginScreen() {
 
               {/* Form */}
               <Animated.View
-                className="flex-1 mt-5"
-                style={{
-                  opacity: formFadeAnim,
-                  transform: [{ translateY: formSlideAnim }],
-                }}
+                style={[
+                  styles.formContainer,
+                  {
+                    opacity: formFadeAnim,
+                    transform: [{ translateY: formSlideAnim }],
+                  },
+                ]}
               >
                 <Controller
                   control={control}
@@ -303,7 +328,7 @@ export default function LoginScreen() {
                 />
 
                 {/* Forgot Password */}
-                <TouchableOpacity onPress={handleForgotPassword} className="self-end mb-5 -mt-1">
+                <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotPassword}>
                   <Text
                     style={[
                       textStyles.bodySmall,
@@ -315,7 +340,7 @@ export default function LoginScreen() {
                 </TouchableOpacity>
 
                 {/* Login Button */}
-                <View className="mb-5">
+                <View style={styles.loginButton}>
                   <Button
                     title={t("auth.loginButton")}
                     onPress={handleSubmit(onSubmit)}
@@ -325,21 +350,22 @@ export default function LoginScreen() {
                 </View>
 
                 {/* Divider */}
-                <View className="flex-row items-center mb-5">
-                  <View className="flex-1 h-px" style={{ backgroundColor: colors.border }} />
+                <View style={styles.divider}>
+                  <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
                   <Text
                     style={[
                       textStyles.caption,
-                      { color: colors.textSecondary, marginHorizontal: 12, fontWeight: "500" },
+                      styles.dividerText,
+                      { color: colors.textSecondary },
                     ]}
                   >
                     {t("common.or").toUpperCase()}
                   </Text>
-                  <View className="flex-1 h-px" style={{ backgroundColor: colors.border }} />
+                  <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
                 </View>
 
                 {/* Register Link - Disabled until register screen is implemented */}
-                {/* <View className="flex-row justify-center items-center mb-6">
+                {/* <View style={styles.registerLink}>
                   <Text style={[textStyles.body, { color: colors.textSecondary }]}>
                     {t("auth.noAccount") || "Sie haben noch kein Konto?"}{" "}
                   </Text>
@@ -352,7 +378,7 @@ export default function LoginScreen() {
               </Animated.View>
 
               {/* Footer */}
-              <View className="mt-auto pt-5">
+              <View style={styles.footer}>
                 <Text
                   style={[
                     textStyles.caption,
@@ -369,3 +395,89 @@ export default function LoginScreen() {
     </View>
   );
 }
+
+const useLoginStyles = createThemedStyles(() => ({
+  container: {
+    flex: 1,
+  },
+  safeArea: {
+    flex: 1,
+  },
+  keyboardView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingBottom: 32,
+  },
+  backButton: {
+    alignSelf: "flex-start",
+    marginTop: 8,
+    marginBottom: 12,
+  },
+  backButtonCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 9999,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconContainer: {
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  iconBox: {
+    width: 80,
+    height: 80,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  titleContainer: {
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  titleText: {
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  subtitleText: {
+    textAlign: "center",
+  },
+  formContainer: {
+    flex: 1,
+    marginTop: 20,
+  },
+  forgotPassword: {
+    alignSelf: "flex-end",
+    marginBottom: 20,
+    marginTop: -4,
+  },
+  loginButton: {
+    marginBottom: 20,
+  },
+  divider: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  dividerText: {
+    marginHorizontal: 12,
+    fontWeight: "500",
+  },
+  registerLink: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  footer: {
+    marginTop: "auto",
+    paddingTop: 20,
+  },
+}));

@@ -4,27 +4,39 @@
 
 import { View, Text, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useTheme } from "@/hooks/useTheme";
+import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { spacing, textStyles } from "@/theme";
 
 export default function ResetPasswordScreen() {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
   const { t } = useTranslation();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.text }]}>{t("auth.resetPassword")}</Text>
-        <Text style={[styles.placeholder, { color: colors.textSecondary }]}>Coming soon...</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Coming soon...</Text>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { flex: 1, padding: spacing.base, justifyContent: "center", alignItems: "center" },
-  title: { ...textStyles.h3, marginBottom: spacing.md },
-  placeholder: { ...textStyles.body },
+  container: {
+    flex: 1,
+  },
+  content: {
+    flex: 1,
+    padding: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "600",
+    marginBottom: 16,
+  },
+  subtitle: {
+    fontSize: 16,
+  },
 });

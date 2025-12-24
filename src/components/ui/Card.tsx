@@ -4,15 +4,14 @@
  */
 
 import React, { useRef } from "react";
-import { View, StyleSheet, ViewStyle, Pressable, StyleProp, Animated } from "react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { borderRadius, shadows, cardPadding } from "@/theme";
+import { View, ViewStyle, Pressable, StyleProp, Animated } from "react-native";
+import { useStyles } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 
 type CardVariant = "default" | "elevated" | "outlined" | "ghost";
-type CardPadding = "sm" | "base" | "lg" | "none";
+type CardPadding = "none" | "xs" | "sm" | "base" | "md" | "lg" | "xl";
 
-interface CardProps {
+export interface CardProps {
   children: React.ReactNode;
   variant?: CardVariant;
   padding?: CardPadding;
@@ -31,7 +30,7 @@ export function Card({
   style,
   testID,
 }: CardProps) {
-  const { colors } = useTheme();
+  const { colors, shadows, spacing, borderRadius } = useStyles();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -50,12 +49,11 @@ export function Card({
     }).start();
   };
 
-  const getVariantStyles = (): ViewStyle => {
+  const getVariantStyle = (): ViewStyle => {
     switch (variant) {
       case "elevated":
         return {
           backgroundColor: colors.card,
-          ...shadows.md,
         };
       case "outlined":
         return {
@@ -71,31 +69,44 @@ export function Card({
       default:
         return {
           backgroundColor: colors.card,
-          ...shadows.base,
         };
     }
   };
 
   const getPaddingValue = (): number => {
     switch (padding) {
-      case "sm":
-        return cardPadding.sm;
-      case "lg":
-        return cardPadding.lg;
       case "none":
         return 0;
+      case "xs":
+        return spacing[1];
+      case "sm":
+        return spacing[2];
+      case "md":
+        return spacing[3];
+      case "lg":
+        return spacing[5];
+      case "xl":
+        return spacing[6];
       case "base":
       default:
-        return cardPadding.base;
+        return spacing[4];
     }
   };
 
-  const cardStyles: ViewStyle[] = [
-    styles.container,
-    getVariantStyles(),
-    { padding: getPaddingValue() },
-    style as ViewStyle,
-  ];
+  const getShadowStyle = (): ViewStyle => {
+    if (variant === "elevated") return shadows.md;
+    if (variant === "default") return shadows.base;
+    return shadows.none;
+  };
+
+  const cardStyle: ViewStyle = {
+    borderRadius: borderRadius.base,
+    overflow: "hidden",
+    ...getVariantStyle(),
+    padding: getPaddingValue(),
+    ...getShadowStyle(),
+    ...(disabled && { opacity: 0.6 }),
+  };
 
   if (onPress) {
     return (
@@ -106,9 +117,7 @@ export function Card({
         disabled={disabled}
         testID={testID}
       >
-        <Animated.View
-          style={[cardStyles, disabled && styles.disabled, { transform: [{ scale: scaleAnim }] }]}
-        >
+        <Animated.View style={[cardStyle, style, { transform: [{ scale: scaleAnim }] }]}>
           {children}
         </Animated.View>
       </Pressable>
@@ -116,18 +125,8 @@ export function Card({
   }
 
   return (
-    <View style={cardStyles} testID={testID}>
+    <View style={[cardStyle, style]} testID={testID}>
       {children}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    borderRadius: borderRadius.base,
-    overflow: "hidden",
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-});

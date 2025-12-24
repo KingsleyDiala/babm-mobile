@@ -1,11 +1,373 @@
 /**
- * Change Password Screen - Placeholder
+ * Change Password Screen
+ * Allows students to update their password
  */
 
-import { PlaceholderScreen } from "@/components/ui";
+import { useState, useRef, useEffect } from "react";
+import {
+  View,
+  Text,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Alert,
+  Animated,
+} from "react-native";
+import { router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { CheckCircle, Circle } from "lucide-react-native";
+
+import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
+import { Button, Input } from "@/components/ui";
+import { validatePassword } from "@/utils/validation";
+import { ANIMATION_DURATION, ANIMATION_EASING } from "@/utils/animations";
+
+interface ChangePasswordFormData {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
 
 export default function ChangePasswordScreen() {
   const { t } = useTranslation();
-  return <PlaceholderScreen title={t("student.profile.changePassword")} />;
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Animation refs for each element
+  const currentPasswordFade = useRef(new Animated.Value(0)).current;
+  const currentPasswordSlide = useRef(new Animated.Value(20)).current;
+
+  const newPasswordFade = useRef(new Animated.Value(0)).current;
+  const newPasswordSlide = useRef(new Animated.Value(20)).current;
+
+  const confirmPasswordFade = useRef(new Animated.Value(0)).current;
+  const confirmPasswordSlide = useRef(new Animated.Value(20)).current;
+
+  const requirementsHeaderFade = useRef(new Animated.Value(0)).current;
+  const requirementsHeaderSlide = useRef(new Animated.Value(20)).current;
+
+  const requirement1Fade = useRef(new Animated.Value(0)).current;
+  const requirement1Slide = useRef(new Animated.Value(20)).current;
+
+  const requirement2Fade = useRef(new Animated.Value(0)).current;
+  const requirement2Slide = useRef(new Animated.Value(20)).current;
+
+  const requirement3Fade = useRef(new Animated.Value(0)).current;
+  const requirement3Slide = useRef(new Animated.Value(20)).current;
+
+  const requirement4Fade = useRef(new Animated.Value(0)).current;
+  const requirement4Slide = useRef(new Animated.Value(20)).current;
+
+  const buttonFade = useRef(new Animated.Value(0)).current;
+  const buttonSlide = useRef(new Animated.Value(20)).current;
+
+  // Trigger animations on mount
+  useEffect(() => {
+    const createEntranceAnimation = (
+      fadeValue: Animated.Value,
+      slideValue: Animated.Value,
+      delay: number
+    ) => {
+      return Animated.parallel([
+        Animated.timing(fadeValue, {
+          toValue: 1,
+          duration: ANIMATION_DURATION.entrance,
+          delay,
+          easing: ANIMATION_EASING.decelerate,
+          useNativeDriver: true,
+        }),
+        Animated.timing(slideValue, {
+          toValue: 0,
+          duration: ANIMATION_DURATION.entrance,
+          delay,
+          easing: ANIMATION_EASING.decelerate,
+          useNativeDriver: true,
+        }),
+      ]);
+    };
+
+    // Stagger animations with 100ms delay between elements
+    Animated.stagger(100, [
+      createEntranceAnimation(currentPasswordFade, currentPasswordSlide, 0),
+      createEntranceAnimation(newPasswordFade, newPasswordSlide, 0),
+      createEntranceAnimation(confirmPasswordFade, confirmPasswordSlide, 0),
+      createEntranceAnimation(requirementsHeaderFade, requirementsHeaderSlide, 0),
+      createEntranceAnimation(requirement1Fade, requirement1Slide, 0),
+      createEntranceAnimation(requirement2Fade, requirement2Slide, 0),
+      createEntranceAnimation(requirement3Fade, requirement3Slide, 0),
+      createEntranceAnimation(requirement4Fade, requirement4Slide, 0),
+      createEntranceAnimation(buttonFade, buttonSlide, 0),
+    ]).start();
+  }, [
+    currentPasswordFade,
+    currentPasswordSlide,
+    newPasswordFade,
+    newPasswordSlide,
+    confirmPasswordFade,
+    confirmPasswordSlide,
+    requirementsHeaderFade,
+    requirementsHeaderSlide,
+    requirement1Fade,
+    requirement1Slide,
+    requirement2Fade,
+    requirement2Slide,
+    requirement3Fade,
+    requirement3Slide,
+    requirement4Fade,
+    requirement4Slide,
+    buttonFade,
+    buttonSlide,
+  ]);
+
+  // Create localized validation schema
+  const changePasswordSchema = z
+    .object({
+      currentPassword: z.string().min(1, t("auth.passwordRequired")),
+      newPassword: z.string().min(8, t("student.profile.minLength")),
+      confirmPassword: z.string(),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+      message: t("student.profile.passwordMismatch"),
+      path: ["confirmPassword"],
+    });
+
+  const {
+    control,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<ChangePasswordFormData>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
+
+  // Watch the newPassword field for real-time validation
+  const newPassword = watch("newPassword");
+  const validation = validatePassword(newPassword || "");
+
+  const onSubmit = async (_data: ChangePasswordFormData) => {
+    setIsLoading(true);
+    try {
+      // TODO: Call API to change password
+      // const response = await apiClient.post("/accounts/change-password", _data);
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Simulate API
+      Alert.alert(t("common.success"), t("student.profile.passwordUpdated"));
+      router.back();
+    } catch {
+      Alert.alert(t("common.error"), "Failed to update password");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const { colors } = useStyles();
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top"]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: 20,
+            paddingTop: 20,
+            paddingBottom: 32,
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Current Password */}
+          <Animated.View
+            style={{
+              opacity: currentPasswordFade,
+              transform: [{ translateY: currentPasswordSlide }],
+            }}
+          >
+            <Controller
+              control={control}
+              name="currentPassword"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label={t("student.profile.currentPassword")}
+                  placeholder={t("student.profile.currentPasswordPlaceholder")}
+                  secureTextEntry
+                  autoComplete="password"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.currentPassword?.message}
+                />
+              )}
+            />
+          </Animated.View>
+
+          {/* New Password */}
+          <Animated.View
+            style={{
+              opacity: newPasswordFade,
+              transform: [{ translateY: newPasswordSlide }],
+            }}
+          >
+            <Controller
+              control={control}
+              name="newPassword"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label={t("student.profile.newPassword")}
+                  placeholder={t("student.profile.newPasswordPlaceholder")}
+                  secureTextEntry
+                  autoComplete="password-new"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.newPassword?.message}
+                />
+              )}
+            />
+          </Animated.View>
+
+          {/* Confirm New Password */}
+          <Animated.View
+            style={{
+              opacity: confirmPasswordFade,
+              transform: [{ translateY: confirmPasswordSlide }],
+            }}
+          >
+            <Controller
+              control={control}
+              name="confirmPassword"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label={t("student.profile.confirmNewPassword")}
+                  placeholder={t("student.profile.confirmNewPasswordPlaceholder")}
+                  secureTextEntry
+                  autoComplete="password-new"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.confirmPassword?.message}
+                />
+              )}
+            />
+          </Animated.View>
+
+          {/* Password Requirements */}
+          <View style={{ marginBottom: 24, padding: 16, borderRadius: 12 }}>
+            <Animated.View
+              style={{
+                opacity: requirementsHeaderFade,
+                transform: [{ translateY: requirementsHeaderSlide }],
+              }}
+            >
+              <Text
+                style={{ fontSize: 14, fontWeight: "600", color: colors.text, marginBottom: 12 }}
+              >
+                {t("student.profile.passwordRequirements")}:
+              </Text>
+            </Animated.View>
+
+            <Animated.View
+              style={{
+                opacity: requirement1Fade,
+                transform: [{ translateY: requirement1Slide }],
+              }}
+            >
+              <PasswordRequirement
+                label={t("student.profile.minLength")}
+                isMet={validation.hasMinLength}
+              />
+            </Animated.View>
+
+            <Animated.View
+              style={{
+                opacity: requirement2Fade,
+                transform: [{ translateY: requirement2Slide }],
+              }}
+            >
+              <PasswordRequirement
+                label={t("student.profile.hasUppercase")}
+                isMet={validation.hasUppercase}
+              />
+            </Animated.View>
+
+            <Animated.View
+              style={{
+                opacity: requirement3Fade,
+                transform: [{ translateY: requirement3Slide }],
+              }}
+            >
+              <PasswordRequirement
+                label={t("student.profile.hasNumber")}
+                isMet={validation.hasNumber}
+              />
+            </Animated.View>
+
+            <Animated.View
+              style={{
+                opacity: requirement4Fade,
+                transform: [{ translateY: requirement4Slide }],
+              }}
+            >
+              <PasswordRequirement
+                label={t("student.profile.hasSpecialChar")}
+                isMet={validation.hasSpecialChar}
+              />
+            </Animated.View>
+          </View>
+
+          {/* Update Button */}
+          <Animated.View
+            style={{
+              opacity: buttonFade,
+              transform: [{ translateY: buttonSlide }],
+            }}
+          >
+            <Button
+              title={t("student.profile.updatePassword")}
+              onPress={handleSubmit(onSubmit)}
+              loading={isLoading}
+              fullWidth
+            />
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+interface PasswordRequirementProps {
+  label: string;
+  isMet: boolean;
+}
+
+function PasswordRequirement({ label, isMet }: PasswordRequirementProps) {
+  const { colors } = useStyles();
+
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
+      {isMet ? (
+        <CheckCircle size={16} color={colors.success} />
+      ) : (
+        <Circle size={16} color={colors.textSecondary} />
+      )}
+      <Text
+        style={{
+          fontSize: 14,
+          marginLeft: 8,
+          color: isMet ? colors.success : colors.textSecondary,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
 }

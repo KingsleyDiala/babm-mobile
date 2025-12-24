@@ -3,44 +3,42 @@
  * TODO: Implement calendar view
  */
 
-import { View, Text, StyleSheet } from "react-native";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useTheme } from "@/hooks/useTheme";
+import { Calendar } from "lucide-react-native";
 import { useTranslation } from "@/i18n";
-import { spacing, textStyles } from "@/theme";
+import { EmptyState } from "@/components/ui";
+import { createThemedStyles } from "@/styles";
 
 export default function ScheduleScreen() {
-  const { colors } = useTheme();
+  const styles = useScreenStyles();
   const { t } = useTranslation();
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      edges={["top"]}
-    >
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>{t("instructor.schedule.title")}</Text>
-        <Text style={[styles.placeholder, { color: colors.textSecondary }]}>Coming soon...</Text>
+        <EmptyState
+          icon={<Calendar size={48} color={styles.icon.color} />}
+          title={t("instructor.schedule.noLessons")}
+          asCard={false}
+        />
       </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useScreenStyles = createThemedStyles((colors) => ({
   container: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   content: {
     flex: 1,
-    padding: spacing.base,
+    padding: 16,
     justifyContent: "center",
     alignItems: "center",
   },
-  title: {
-    ...textStyles.h3,
-    marginBottom: spacing.md,
+  icon: {
+    color: colors.textSecondary,
   },
-  placeholder: {
-    ...textStyles.body,
-  },
-});
+}));

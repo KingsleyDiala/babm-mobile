@@ -28,8 +28,8 @@ import type { UserType, AccountRole } from "@/types";
  * Permission check helpers based on user role
  */
 function createPermissions(role: AccountRole | undefined) {
-  const isAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
-  const isInstructor = role === "DRIVING_INSTRUCTOR";
+  const isAdmin = role === "USER"; // USER role represents admin/staff in EntityType
+  const isInstructor = role === "INSTRUCTOR";
   const isStudent = role === "STUDENT";
 
   return {

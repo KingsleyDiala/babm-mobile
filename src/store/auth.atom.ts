@@ -10,7 +10,10 @@ import type { UserType, AccountRole } from "@/types";
 
 // User data interface
 export interface AuthUser {
+  /** Account ID (for authentication) */
   id: string;
+  /** Entity ID - the actual instructor/student ID for fetching profile data */
+  entityId: string;
   email: string;
   firstName: string;
   lastName: string;
@@ -100,4 +103,6 @@ export const clearAuthAtom = atom(null, (_, set) => {
     ...initialAuthState,
     isLoading: false,
   });
+  // Clear user type preference to show user type selection screen
+  set(userTypePreferenceAtom, null);
 });

@@ -3,10 +3,9 @@
  * User avatar with image or initials fallback
  */
 
-import { View, Text, Image, StyleSheet, ViewStyle } from "react-native";
+import { View, Text, Image, ViewStyle } from "react-native";
 import { User } from "lucide-react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { avatarSizes } from "@/theme";
+import { useStyles } from "@/styles";
 
 type AvatarSize = "xs" | "sm" | "md" | "base" | "lg" | "xl" | "2xl" | "3xl";
 
@@ -19,7 +18,7 @@ interface AvatarProps {
 }
 
 export function Avatar({ source, name, size = "base", style, testID }: AvatarProps) {
-  const { colors } = useTheme();
+  const { colors, avatarSizes, palette } = useStyles();
 
   const avatarSize = avatarSizes[size];
   const fontSize = avatarSize * 0.4;
@@ -43,17 +42,26 @@ export function Avatar({ source, name, size = "base", style, testID }: AvatarPro
     width: avatarSize,
     height: avatarSize,
     borderRadius: avatarSize / 2,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
+  };
+
+  const baseContainerStyle = {
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    overflow: "hidden" as const,
   };
 
   // If we have a valid image source
   if (source) {
     return (
-      <View style={[containerStyle, style]} testID={testID}>
-        <Image source={{ uri: source }} style={styles.image} resizeMode="cover" />
+      <View
+        style={[baseContainerStyle, { backgroundColor: colors.primary }, containerStyle, style]}
+        testID={testID}
+      >
+        <Image
+          source={{ uri: source }}
+          style={{ width: "100%", height: "100%" }}
+          resizeMode="cover"
+        />
       </View>
     );
   }
@@ -61,15 +69,16 @@ export function Avatar({ source, name, size = "base", style, testID }: AvatarPro
   // If we have a name, show initials
   if (name) {
     return (
-      <View style={[containerStyle, style]} testID={testID}>
+      <View
+        style={[baseContainerStyle, { backgroundColor: colors.primary }, containerStyle, style]}
+        testID={testID}
+      >
         <Text
-          style={[
-            styles.initials,
-            {
-              fontSize,
-              color: colors.common.white,
-            },
-          ]}
+          style={{
+            fontSize,
+            color: palette.common.white,
+            fontWeight: "600",
+          }}
         >
           {getInitials(name)}
         </Text>
@@ -79,18 +88,11 @@ export function Avatar({ source, name, size = "base", style, testID }: AvatarPro
 
   // Default: show user icon
   return (
-    <View style={[containerStyle, { backgroundColor: colors.surface }, style]} testID={testID}>
+    <View
+      style={[baseContainerStyle, { backgroundColor: colors.surface }, containerStyle, style]}
+      testID={testID}
+    >
       <User size={iconSize} color={colors.textSecondary} />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  image: {
-    width: "100%",
-    height: "100%",
-  },
-  initials: {
-    fontWeight: "600",
-  },
-});

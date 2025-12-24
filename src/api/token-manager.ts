@@ -10,12 +10,16 @@ const REFRESH_TOKEN_KEY = "ba_refresh_token";
 const USER_DATA_KEY = "ba_user_data";
 
 export interface StoredUserData {
+  /** Account ID (for authentication) */
   id: string;
+  /** Entity ID - the actual instructor/student ID for fetching profile data */
+  entityId: string;
   email: string;
   firstName: string;
   lastName: string;
   role: string;
   userType: "student" | "instructor";
+  profileImage?: string;
 }
 
 /**
@@ -103,11 +107,15 @@ export const tokenManager = {
   },
 
   /**
-   * Check if user has valid tokens stored
+   * Check if user has valid session stored
+   * A valid session requires both access token AND user data
+   * OR at minimum user data (for cases where backend uses cookies)
    */
   async hasValidSession(): Promise<boolean> {
-    const accessToken = await this.getAccessToken();
-    return accessToken !== null;
+    const [_accessToken, userData] = await Promise.all([this.getAccessToken(), this.getUserData()]);
+    // Valid session if we have user data (token is optional if using cookie auth)
+    // Note: _accessToken kept for potential future use when backend returns tokens
+    return userData !== null;
   },
 };
 

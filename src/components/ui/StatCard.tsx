@@ -4,10 +4,9 @@
  */
 
 import React from "react";
-import { View, Text, StyleSheet, ViewStyle } from "react-native";
-import { useTheme } from "@/hooks/useTheme";
+import { View, Text, ViewStyle } from "react-native";
+import { createThemedStyles, useStyles } from "@/styles";
 import { Card } from "./Card";
-import { spacing, textStyles, borderRadius } from "@/theme";
 
 interface StatCardProps {
   /** Icon to display */
@@ -26,6 +25,33 @@ interface StatCardProps {
   style?: ViewStyle;
 }
 
+const useStatCardStyles = createThemedStyles((colors) => ({
+  container: {
+    flex: 1,
+    alignItems: "center",
+    gap: 4,
+  },
+  iconBackground: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  value: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: colors.text,
+    marginTop: 4,
+  },
+  label: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    textAlign: "center",
+  },
+}));
+
 export function StatCard({
   icon,
   value,
@@ -35,7 +61,8 @@ export function StatCard({
   onPress,
   style,
 }: StatCardProps) {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
+  const styles = useStatCardStyles();
 
   return (
     <Card style={[styles.container, style]} padding="base" onPress={onPress}>
@@ -43,7 +70,7 @@ export function StatCard({
         <View
           style={[
             styles.iconBackground,
-            { backgroundColor: iconBackgroundColor || colors.primary + "20" },
+            { backgroundColor: iconBackgroundColor || colors.primary + "33" },
           ]}
         >
           {icon}
@@ -51,32 +78,8 @@ export function StatCard({
       ) : (
         icon
       )}
-      <Text style={[styles.value, { color: colors.text }]}>{value}</Text>
-      <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={styles.value}>{value}</Text>
+      <Text style={styles.label}>{label}</Text>
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  iconBackground: {
-    width: 40,
-    height: 40,
-    borderRadius: borderRadius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.xs,
-  },
-  value: {
-    ...textStyles.h4,
-    marginTop: spacing.xs,
-  },
-  label: {
-    ...textStyles.captionSmall,
-    textAlign: "center",
-  },
-});

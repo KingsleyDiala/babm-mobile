@@ -3,16 +3,16 @@
  * Overview with stats, quick actions, next lesson, instructor, and upcoming lessons
  */
 
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Animated } from "react-native";
+import { View, Text, ScrollView, RefreshControl, Animated } from "react-native";
 import { useState, useCallback } from "react";
 import { router } from "expo-router";
-import { useAtomValue } from "jotai";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Clock, Calendar, TrendingUp, CalendarPlus, Eye, Phone } from "lucide-react-native";
 
-import { useTheme, useStaggeredAnimation } from "@/hooks";
+import { useStaggeredAnimation } from "@/hooks";
 import { useTranslation } from "@/i18n";
-import { authUserAtom } from "@/store";
+import { useAuth } from "@/hooks/useAuth";
+import { createThemedStyles, useStyles } from "@/styles";
 import {
   Avatar,
   StatCard,
@@ -22,12 +22,13 @@ import {
   Button,
 } from "@/components/ui";
 import { NextLessonCard, InstructorCard, LessonListItem } from "@/components/student";
-import { spacing, textStyles, iconSizes } from "@/theme";
+import { iconSizes } from "@/theme";
 
 export default function StudentDashboard() {
-  const { colors } = useTheme();
+  const styles = useStudentDashboardStyles();
+  const { colors } = useStyles();
   const { t } = useTranslation();
-  const user = useAtomValue(authUserAtom);
+  const { user, fullName } = useAuth();
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -123,33 +124,22 @@ export default function StudentDashboard() {
   ];
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      edges={["top"]}
-    >
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Header */}
         <Animated.View style={[styles.header, { opacity: headerAnim }]}>
-          <View style={styles.headerLeft}>
-            <Text style={[styles.title, { color: colors.text }]}>
-              {t("student.dashboard.title")}
-            </Text>
-            <Text style={[styles.dateText, { color: colors.textSecondary }]}>
-              {getCurrentDate()}
-            </Text>
+          <View>
+            <Text style={styles.title}>{t("student.dashboard.title")}</Text>
+            <Text style={styles.subtitle}>{getCurrentDate()}</Text>
           </View>
-          <View style={styles.avatarWrapper}>
-            <Avatar
-              source={user?.profileImage}
-              name={`${user?.firstName || ""} ${user?.lastName || ""}`}
-              size="lg"
-            />
+          <View style={styles.avatarContainer}>
+            <Avatar source={user?.profileImage} name={fullName} size="lg" />
             {/* Online indicator */}
-            <View style={[styles.onlineIndicator, { backgroundColor: colors.success }]} />
+            <View style={styles.onlineIndicator} />
           </View>
         </Animated.View>
 
@@ -181,9 +171,9 @@ export default function StudentDashboard() {
         {/* Quick Actions Section */}
         <Animated.View style={[styles.section, { opacity: actionsAnim }]}>
           <SectionHeader title={t("student.dashboard.quickActions")} />
-          <View style={styles.actionsRow}>
+          <View style={styles.actionsContainer}>
             <QuickActionButton
-              icon={<CalendarPlus size={iconSizes.lg} color={colors.common.white} />}
+              icon={<CalendarPlus size={iconSizes.lg} color="#FFFFFF" />}
               label={t("student.dashboard.bookLesson")}
               onPress={handleBookLesson}
               variant="primary"
@@ -227,7 +217,7 @@ export default function StudentDashboard() {
             onAction={() => router.push("/(student)/lessons")}
           />
           {upcomingLessons.length > 0 ? (
-            <View style={styles.lessonsList}>
+            <View style={styles.lessonsContainer}>
               {upcomingLessons.map((lesson) => (
                 <LessonListItem
                   key={lesson.id}
@@ -255,29 +245,28 @@ export default function StudentDashboard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStudentDashboardStyles = createThemedStyles((colors) => ({
   container: {
     flex: 1,
-  },
-  scrollContent: {
-    padding: spacing.base,
-    paddingBottom: spacing["3xl"],
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: spacing.xl,
+    marginBottom: 24,
   },
-  headerLeft: {},
   title: {
-    ...textStyles.h3,
+    fontSize: 24,
+    fontWeight: "700",
+    color: colors.text,
   },
-  dateText: {
-    ...textStyles.bodySmall,
-    marginTop: spacing.xs,
+  subtitle: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginTop: 4,
   },
-  avatarWrapper: {
+  avatarContainer: {
     position: "relative",
   },
   onlineIndicator: {
@@ -286,23 +275,24 @@ const styles = StyleSheet.create({
     right: 2,
     width: 12,
     height: 12,
-    borderRadius: 6,
+    borderRadius: 9999,
     borderWidth: 2,
-    borderColor: "white",
+    borderColor: "#FFFFFF",
+    backgroundColor: colors.success,
   },
   statsContainer: {
     flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.xl,
+    gap: 8,
+    marginBottom: 24,
   },
   section: {
-    marginBottom: spacing.xl,
+    marginBottom: 24,
   },
-  actionsRow: {
+  actionsContainer: {
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: 8,
   },
-  lessonsList: {
-    gap: spacing.md,
+  lessonsContainer: {
+    gap: 12,
   },
-});
+}));

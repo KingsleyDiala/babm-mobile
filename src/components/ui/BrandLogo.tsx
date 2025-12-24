@@ -3,7 +3,7 @@
  * Displays the BAFahrschule logo with image and styled text
  */
 
-import { View, Text, Image, ViewStyle } from "react-native";
+import { View, Text, Image, ViewStyle, StyleSheet } from "react-native";
 import { useTheme } from "@/hooks/useTheme";
 import { colors } from "@/theme/colors";
 
@@ -34,33 +34,30 @@ export function BrandLogo({
   const sizeConfig = logoSizes[size];
 
   return (
-    <View className="items-center" style={style}>
+    <View style={[styles.container, style]}>
       <Image
         source={require("../../../assets/images/logo.png")}
-        className="mb-2"
-        style={{ width: sizeConfig.image, height: sizeConfig.image }}
+        style={[styles.image, { width: sizeConfig.image, height: sizeConfig.image }]}
         resizeMode="contain"
       />
       {showText && (
-        <View className="flex-row items-center">
-          <Text className="font-bold" style={{ fontSize: sizeConfig.fontSize }}>
-            <Text className="font-extrabold" style={{ color: colors.primary.navy }}>
-              BA
-            </Text>
-            <Text className="font-semibold" style={{ color: colors.primary.cyan }}>
-              Fahrschule
-            </Text>
+        <View style={styles.textContainer}>
+          <Text style={[styles.textBold, { fontSize: sizeConfig.fontSize }]}>
+            <Text style={[styles.textExtrabold, { color: colors.primary.navy }]}>BA</Text>
+            <Text style={[styles.textSemibold, { color: colors.primary.cyan }]}>Fahrschule</Text>
           </Text>
         </View>
       )}
       {showTagline && (
         <Text
-          className="text-center mt-2"
-          style={{
-            fontSize: sizeConfig.taglineSize,
-            color: isDark ? colors.dark.textSecondary : colors.light.textSecondary,
-            lineHeight: 20,
-          }}
+          style={[
+            styles.tagline,
+            {
+              fontSize: sizeConfig.taglineSize,
+              color: isDark ? colors.dark.textSecondary : colors.light.textSecondary,
+              lineHeight: 20,
+            },
+          ]}
         >
           Verbindung zwischen{"\n"}Fahrlehrer und Fahrschüler
         </Text>
@@ -68,3 +65,29 @@ export function BrandLogo({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    alignItems: "center",
+  },
+  image: {
+    marginBottom: 8,
+  },
+  textContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  textBold: {
+    fontWeight: "700",
+  },
+  textExtrabold: {
+    fontWeight: "800",
+  },
+  textSemibold: {
+    fontWeight: "600",
+  },
+  tagline: {
+    textAlign: "center",
+    marginTop: 8,
+  },
+});

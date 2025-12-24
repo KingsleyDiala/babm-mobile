@@ -4,10 +4,9 @@
  */
 
 import React from "react";
-import { View, Text, StyleSheet, ViewStyle, TextStyle } from "react-native";
-import { useTheme } from "@/hooks/useTheme";
+import { View, Text, ViewStyle, TextStyle } from "react-native";
+import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { spacing, borderRadius, textStyles } from "@/theme";
 
 type BadgeVariant = "default" | "primary" | "secondary" | "success" | "warning" | "error" | "info";
 
@@ -32,45 +31,45 @@ export function Badge({
   textStyle,
   testID,
 }: BadgeProps) {
-  const { colors } = useTheme();
+  const { colors, spacing, fontSize } = useStyles();
 
-  const getVariantStyles = (): { bg: string; text: string } => {
+  const getVariantStyles = (): { backgroundColor: string; textColor: string } => {
     switch (variant) {
       case "primary":
         return {
-          bg: colors.primary + "20",
-          text: colors.primary,
+          backgroundColor: colors.primary + "33", // 20% opacity
+          textColor: colors.primary,
         };
       case "secondary":
         return {
-          bg: colors.secondary + "20",
-          text: colors.secondary,
+          backgroundColor: colors.surface,
+          textColor: colors.textSecondary,
         };
       case "success":
         return {
-          bg: colors.success + "20",
-          text: colors.success,
+          backgroundColor: colors.success + "33", // 20% opacity
+          textColor: colors.success,
         };
       case "warning":
         return {
-          bg: colors.warning + "20",
-          text: colors.warning,
+          backgroundColor: colors.warning + "33", // 20% opacity
+          textColor: colors.warning,
         };
       case "error":
         return {
-          bg: colors.error + "20",
-          text: colors.error,
+          backgroundColor: colors.error + "33", // 20% opacity
+          textColor: colors.error,
         };
       case "info":
         return {
-          bg: colors.info + "20",
-          text: colors.info,
+          backgroundColor: colors.info + "33", // 20% opacity
+          textColor: colors.info,
         };
       case "default":
       default:
         return {
-          bg: colors.surface,
-          text: colors.textSecondary,
+          backgroundColor: colors.surface,
+          textColor: colors.textSecondary,
         };
     }
   };
@@ -81,19 +80,29 @@ export function Badge({
   return (
     <View
       style={[
-        styles.container,
         {
-          backgroundColor: variantStyles.bg,
-          paddingVertical: isSmall ? spacing["2xs"] : spacing.xs,
-          paddingHorizontal: isSmall ? spacing.sm : spacing.md,
+          flexDirection: "row",
+          alignItems: "center",
+          borderRadius: 9999,
+          alignSelf: "flex-start",
+          backgroundColor: variantStyles.backgroundColor,
+          paddingVertical: isSmall ? 2 : spacing[1],
+          paddingHorizontal: isSmall ? spacing[2] : spacing[3],
         },
         style,
       ]}
       testID={testID}
     >
-      {icon && <View style={styles.icon}>{icon}</View>}
+      {icon && <View style={{ marginRight: spacing[1] }}>{icon}</View>}
       <Text
-        style={[isSmall ? styles.textSmall : styles.text, { color: variantStyles.text }, textStyle]}
+        style={[
+          {
+            fontWeight: "600",
+            fontSize: isSmall ? 10 : fontSize.xs,
+            color: variantStyles.textColor,
+          },
+          textStyle,
+        ]}
       >
         {label}
       </Text>
@@ -149,23 +158,3 @@ export function StatusBadge({ status, size, style, testID }: StatusBadgeProps) {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: borderRadius.full,
-    alignSelf: "flex-start",
-  },
-  icon: {
-    marginRight: spacing.xs,
-  },
-  text: {
-    ...textStyles.labelSmall,
-    fontWeight: "600",
-  },
-  textSmall: {
-    ...textStyles.captionSmall,
-    fontWeight: "600",
-  },
-});

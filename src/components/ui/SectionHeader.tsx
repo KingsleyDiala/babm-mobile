@@ -3,10 +3,9 @@
  * Section title with optional "View All" action
  */
 
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { ChevronRight } from "lucide-react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { spacing, textStyles, iconSizes } from "@/theme";
+import { createThemedStyles, useStyles } from "@/styles";
 
 interface SectionHeaderProps {
   /** Section title */
@@ -19,44 +18,48 @@ interface SectionHeaderProps {
   showChevron?: boolean;
 }
 
+const useSectionHeaderStyles = createThemedStyles((colors) => ({
+  container: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  actionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 4,
+  },
+  actionText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.primary,
+  },
+}));
+
 export function SectionHeader({
   title,
   actionText,
   onAction,
   showChevron = true,
 }: SectionHeaderProps) {
-  const { colors } = useTheme();
+  const { colors, iconSizes } = useStyles();
+  const styles = useSectionHeaderStyles();
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      <Text style={styles.title}>{title}</Text>
       {actionText && onAction && (
         <Pressable onPress={onAction} style={styles.actionButton}>
-          <Text style={[styles.actionText, { color: colors.secondary }]}>{actionText}</Text>
-          {showChevron && <ChevronRight size={iconSizes.sm} color={colors.secondary} />}
+          <Text style={styles.actionText}>{actionText}</Text>
+          {showChevron && <ChevronRight size={iconSizes.sm} color={colors.primary} />}
         </Pressable>
       )}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: spacing.md,
-  },
-  title: {
-    ...textStyles.h5,
-  },
-  actionButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: spacing.xs,
-  },
-  actionText: {
-    ...textStyles.bodySmall,
-    fontWeight: "500",
-  },
-});

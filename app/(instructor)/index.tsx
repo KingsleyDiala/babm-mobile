@@ -3,23 +3,21 @@
  * Overview with today's schedule and pending requests
  */
 
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from "react-native";
+import { View, Text, ScrollView, RefreshControl } from "react-native";
 import { useState, useCallback } from "react";
 import { router } from "expo-router";
-import { useAtomValue } from "jotai";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Calendar, Users, Clock, Bell, ChevronRight } from "lucide-react-native";
 
-import { useTheme } from "@/hooks/useTheme";
 import { useTranslation } from "@/i18n";
-import { authUserAtom } from "@/store";
+import { useAuth } from "@/hooks/useAuth";
 import { Card, Button, Avatar, Badge } from "@/components/ui";
-import { spacing, textStyles, iconSizes } from "@/theme";
+import { createThemedStyles } from "@/styles";
 
 export default function InstructorDashboard() {
-  const { colors } = useTheme();
+  const styles = useScreenStyles();
   const { t } = useTranslation();
-  const user = useAtomValue(authUserAtom);
+  const { user, fullName } = useAuth();
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -61,10 +59,7 @@ export default function InstructorDashboard() {
   ];
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      edges={["top"]}
-    >
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -72,84 +67,69 @@ export default function InstructorDashboard() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <View style={styles.greeting}>
-            <Text style={[styles.greetingText, { color: colors.textSecondary }]}>
+          <View>
+            <Text style={styles.greeting}>
               {t("instructor.dashboard.greeting", {
                 name: user?.firstName || "",
               })}
             </Text>
-            <Text style={[styles.title, { color: colors.text }]}>
-              {t("instructor.dashboard.title")}
-            </Text>
+            <Text style={styles.title}>{t("instructor.dashboard.title")}</Text>
           </View>
-          <Avatar
-            source={user?.profileImage}
-            name={`${user?.firstName} ${user?.lastName}`}
-            size="lg"
-          />
+          <Avatar source={user?.profileImage} name={fullName} size="lg" />
         </View>
 
         {/* Quick Stats */}
         <View style={styles.statsContainer}>
-          <Card
-            style={styles.statCard}
-            padding="base"
-            onPress={() => router.push("/(instructor)/requests")}
-          >
-            <View style={[styles.statIcon, { backgroundColor: colors.warning + "20" }]}>
-              <Bell size={iconSizes.md} color={colors.warning} />
-            </View>
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.pendingRequests}</Text>
-            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-              {t("instructor.dashboard.pendingRequests")}
-            </Text>
-          </Card>
+          <View style={styles.statItem}>
+            <Card padding="base" onPress={() => router.push("/(instructor)/requests")}>
+              <View style={styles.statContent}>
+                <View style={[styles.statIcon, styles.warningIconBg]}>
+                  <Bell size={20} color={styles.warning.color} />
+                </View>
+                <Text style={styles.statNumber}>{stats.pendingRequests}</Text>
+                <Text style={styles.statLabel}>{t("instructor.dashboard.pendingRequests")}</Text>
+              </View>
+            </Card>
+          </View>
 
-          <Card
-            style={styles.statCard}
-            padding="base"
-            onPress={() => router.push("/(instructor)/students")}
-          >
-            <View style={[styles.statIcon, { backgroundColor: colors.primary + "20" }]}>
-              <Users size={iconSizes.md} color={colors.primary} />
-            </View>
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.activeStudents}</Text>
-            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-              {t("instructor.dashboard.studentsActive")}
-            </Text>
-          </Card>
+          <View style={styles.statItem}>
+            <Card padding="base" onPress={() => router.push("/(instructor)/students")}>
+              <View style={styles.statContent}>
+                <View style={[styles.statIcon, styles.primaryIconBg]}>
+                  <Users size={20} color={styles.primary.color} />
+                </View>
+                <Text style={styles.statNumber}>{stats.activeStudents}</Text>
+                <Text style={styles.statLabel}>{t("instructor.dashboard.studentsActive")}</Text>
+              </View>
+            </Card>
+          </View>
 
-          <Card
-            style={styles.statCard}
-            padding="base"
-            onPress={() => router.push("/(instructor)/schedule")}
-          >
-            <View style={[styles.statIcon, { backgroundColor: colors.success + "20" }]}>
-              <Clock size={iconSizes.md} color={colors.success} />
-            </View>
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.lessonsThisWeek}</Text>
-            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-              {t("instructor.dashboard.lessonsThisWeek")}
-            </Text>
-          </Card>
+          <View style={styles.statItem}>
+            <Card padding="base" onPress={() => router.push("/(instructor)/schedule")}>
+              <View style={styles.statContent}>
+                <View style={[styles.statIcon, styles.successIconBg]}>
+                  <Clock size={20} color={styles.success.color} />
+                </View>
+                <Text style={styles.statNumber}>{stats.lessonsThisWeek}</Text>
+                <Text style={styles.statLabel}>{t("instructor.dashboard.lessonsThisWeek")}</Text>
+              </View>
+            </Card>
+          </View>
         </View>
 
         {/* Today's Schedule */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              {t("instructor.dashboard.todaySchedule")}
-            </Text>
+            <Text style={styles.sectionTitle}>{t("instructor.dashboard.todaySchedule")}</Text>
             <Card
               padding="none"
               variant="ghost"
               onPress={() => router.push("/(instructor)/schedule")}
-              style={styles.viewAllButton}
             >
-              <Text style={[styles.viewAllText, { color: colors.secondary }]}>
-                {t("common.all")}
-              </Text>
-              <ChevronRight size={iconSizes.sm} color={colors.secondary} />
+              <View style={styles.viewAllButton}>
+                <Text style={styles.viewAllText}>{t("common.all")}</Text>
+                <ChevronRight size={16} color={styles.primary.color} />
+              </View>
             </Card>
           </View>
 
@@ -158,19 +138,15 @@ export default function InstructorDashboard() {
               {todaySchedule.map((lesson) => (
                 <Card
                   key={lesson.id}
-                  style={styles.lessonCard}
+                  padding="base"
                   onPress={() => router.push(`/(instructor)/lessons/${lesson.id}`)}
                 >
-                  <View style={styles.lessonRow}>
-                    <View style={[styles.timeIndicator, { backgroundColor: colors.secondary }]} />
-                    <View style={styles.lessonContent}>
-                      <Text style={[styles.lessonTime, { color: colors.text }]}>{lesson.time}</Text>
-                      <Text style={[styles.lessonStudent, { color: colors.textSecondary }]}>
-                        {lesson.student}
-                      </Text>
-                      <Text style={[styles.lessonType, { color: colors.textTertiary }]}>
-                        {lesson.type}
-                      </Text>
+                  <View style={styles.lessonItem}>
+                    <View style={styles.lessonIndicator} />
+                    <View style={styles.lessonDetails}>
+                      <Text style={styles.lessonTime}>{lesson.time}</Text>
+                      <Text style={styles.lessonStudent}>{lesson.student}</Text>
+                      <Text style={styles.lessonType}>{lesson.type}</Text>
                     </View>
                     <Badge label={t("status.confirmed")} variant="success" size="sm" />
                   </View>
@@ -178,33 +154,35 @@ export default function InstructorDashboard() {
               ))}
             </View>
           ) : (
-            <Card style={styles.emptyCard}>
-              <Calendar size={iconSizes["2xl"]} color={colors.textSecondary} />
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                {t("instructor.dashboard.noToday")}
-              </Text>
+            <Card padding="xl">
+              <View style={styles.emptyState}>
+                <Calendar size={40} color={styles.textSecondary.color} />
+                <Text style={styles.emptyStateText}>{t("instructor.dashboard.noToday")}</Text>
+              </View>
             </Card>
           )}
         </View>
 
         {/* Quick Actions */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {t("instructor.dashboard.quickActions")}
-          </Text>
-          <View style={styles.quickActions}>
-            <Button
-              title={t("instructor.availability.title")}
-              variant="outline"
-              onPress={() => router.push("/(instructor)/availability")}
-              style={styles.actionButton}
-            />
-            <Button
-              title={t("instructor.requests.title")}
-              variant="outline"
-              onPress={() => router.push("/(instructor)/requests")}
-              style={styles.actionButton}
-            />
+          <Text style={styles.sectionTitle}>{t("instructor.dashboard.quickActions")}</Text>
+          <View style={styles.actionsRow}>
+            <View style={styles.actionItem}>
+              <Button
+                title={t("instructor.availability.title")}
+                variant="outline"
+                onPress={() => router.push("/(instructor)/availability")}
+                fullWidth
+              />
+            </View>
+            <View style={styles.actionItem}>
+              <Button
+                title={t("instructor.requests.title")}
+                variant="outline"
+                onPress={() => router.push("/(instructor)/requests")}
+                fullWidth
+              />
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -212,35 +190,40 @@ export default function InstructorDashboard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useScreenStyles = createThemedStyles((colors) => ({
   container: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   scrollContent: {
-    padding: spacing.base,
-    paddingBottom: spacing["3xl"],
+    padding: 16,
+    paddingBottom: 48,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: spacing.xl,
+    marginBottom: 32,
   },
-  greeting: {},
-  greetingText: {
-    ...textStyles.bodySmall,
+  greeting: {
+    fontSize: 14,
+    color: colors.textSecondary,
   },
   title: {
-    ...textStyles.h3,
-    marginTop: spacing.xs,
+    fontSize: 24,
+    fontWeight: "700",
+    marginTop: 4,
+    color: colors.text,
   },
   statsContainer: {
     flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.xl,
+    gap: 8,
+    marginBottom: 32,
   },
-  statCard: {
+  statItem: {
     flex: 1,
+  },
+  statContent: {
     alignItems: "center",
   },
   statIcon: {
@@ -249,83 +232,111 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: spacing.sm,
+    marginBottom: 8,
   },
-  statValue: {
-    ...textStyles.h4,
+  warningIconBg: {
+    backgroundColor: colors.warning + "20",
+  },
+  primaryIconBg: {
+    backgroundColor: colors.primary + "20",
+  },
+  successIconBg: {
+    backgroundColor: colors.success + "20",
+  },
+  warning: {
+    color: colors.warning,
+  },
+  primary: {
+    color: colors.primary,
+  },
+  success: {
+    color: colors.success,
+  },
+  statNumber: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: colors.text,
   },
   statLabel: {
-    ...textStyles.captionSmall,
+    fontSize: 12,
     textAlign: "center",
-    marginTop: spacing["2xs"],
+    marginTop: 2,
+    color: colors.textSecondary,
   },
   section: {
-    marginBottom: spacing.xl,
+    marginBottom: 32,
   },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: spacing.md,
+    marginBottom: 16,
   },
   sectionTitle: {
-    ...textStyles.h5,
+    fontSize: 18,
+    fontWeight: "600",
+    color: colors.text,
   },
   viewAllButton: {
     flexDirection: "row",
     alignItems: "center",
-    padding: spacing.xs,
+    padding: 4,
   },
   viewAllText: {
-    ...textStyles.bodySmall,
+    fontSize: 14,
     fontWeight: "500",
+    color: colors.primary,
   },
   lessonsList: {
-    gap: spacing.sm,
+    gap: 8,
   },
-  lessonCard: {
-    padding: spacing.md,
-  },
-  lessonRow: {
+  lessonItem: {
     flexDirection: "row",
     alignItems: "center",
   },
-  timeIndicator: {
+  lessonIndicator: {
     width: 4,
-    height: "100%",
     minHeight: 50,
     borderRadius: 2,
-    marginRight: spacing.md,
+    marginRight: 16,
+    backgroundColor: colors.primary,
   },
-  lessonContent: {
+  lessonDetails: {
     flex: 1,
   },
   lessonTime: {
-    ...textStyles.label,
-    marginBottom: spacing["2xs"],
+    fontSize: 16,
+    fontWeight: "500",
+    marginBottom: 2,
+    color: colors.text,
   },
   lessonStudent: {
-    ...textStyles.body,
+    fontSize: 16,
     fontWeight: "500",
+    color: colors.textSecondary,
   },
   lessonType: {
-    ...textStyles.caption,
-    marginTop: spacing["2xs"],
+    fontSize: 14,
+    marginTop: 2,
+    color: colors.textSecondary,
   },
-  emptyCard: {
-    padding: spacing["2xl"],
+  emptyState: {
     alignItems: "center",
-    gap: spacing.md,
+    gap: 16,
   },
-  emptyText: {
-    ...textStyles.body,
+  textSecondary: {
+    color: colors.textSecondary,
+  },
+  emptyStateText: {
+    fontSize: 16,
     textAlign: "center",
+    color: colors.textSecondary,
   },
-  quickActions: {
+  actionsRow: {
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: 8,
   },
-  actionButton: {
+  actionItem: {
     flex: 1,
   },
-});
+}));

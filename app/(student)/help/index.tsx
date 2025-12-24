@@ -3,44 +3,28 @@
  * TODO: Implement help & support
  */
 
-import { View, Text, StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useTheme } from "@/hooks/useTheme";
+import { View } from "react-native";
+import { HelpCircle } from "lucide-react-native";
+
+import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { spacing, textStyles } from "@/theme";
+import { EmptyState } from "@/components/ui";
+import { iconSizes } from "@/theme";
 
 export default function HelpScreen() {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
   const { t } = useTranslation();
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      edges={["top"]}
-    >
-      <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>{t("student.profile.help")}</Text>
-        <Text style={[styles.placeholder, { color: colors.textSecondary }]}>Coming soon...</Text>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={{ flex: 1, padding: 16, justifyContent: "center", alignItems: "center" }}>
+        <EmptyState
+          icon={<HelpCircle size={iconSizes["3xl"]} color={colors.textSecondary} />}
+          title={t("student.profile.helpComingSoon")}
+          description={t("student.profile.helpComingSoonDesc")}
+          asCard={false}
+        />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    padding: spacing.base,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  title: {
-    ...textStyles.h3,
-    marginBottom: spacing.md,
-  },
-  placeholder: {
-    ...textStyles.body,
-  },
-});

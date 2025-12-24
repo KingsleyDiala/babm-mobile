@@ -3,10 +3,10 @@
  * Displays a star rating with optional numeric value
  */
 
-import { View, Text, StyleSheet, ViewStyle } from "react-native";
+import { View, Text, ViewStyle } from "react-native";
 import { Star } from "lucide-react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { spacing, textStyles } from "@/theme";
+import { useIconColors } from "@/hooks/useIconColors";
+import { useStyles } from "@/styles";
 
 type StarSize = "sm" | "md" | "lg";
 
@@ -31,6 +31,12 @@ const starSizes: Record<StarSize, number> = {
   lg: 20,
 };
 
+const textSizes: Record<StarSize, number> = {
+  sm: 10,
+  md: 14,
+  lg: 16,
+};
+
 export function StarRating({
   rating,
   size = "md",
@@ -39,8 +45,10 @@ export function StarRating({
   style,
   testID,
 }: StarRatingProps) {
-  const { colors } = useTheme();
+  const iconColors = useIconColors();
+  const { colors, spacing } = useStyles();
   const starSize = starSizes[size];
+  const textSize = textSizes[size];
 
   // Clamp rating between 0 and maxStars
   const clampedRating = Math.min(Math.max(rating, 0), maxStars);
@@ -55,8 +63,8 @@ export function StarRating({
         <Star
           key={i}
           size={starSize}
-          color={colors.warning}
-          fill={isFilled || isHalf ? colors.warning : "transparent"}
+          color={iconColors.warning}
+          fill={isFilled || isHalf ? iconColors.warning : "transparent"}
           strokeWidth={1.5}
         />
       );
@@ -65,16 +73,16 @@ export function StarRating({
   };
 
   return (
-    <View style={[styles.container, style]} testID={testID}>
-      <View style={styles.starsContainer}>{renderStars()}</View>
+    <View style={[{ flexDirection: "row", alignItems: "center" }, style]} testID={testID}>
+      <View style={{ flexDirection: "row", gap: 2 }}>{renderStars()}</View>
       {showValue && (
         <Text
-          style={[
-            styles.value,
-            size === "sm" && styles.valueSm,
-            size === "lg" && styles.valueLg,
-            { color: colors.text },
-          ]}
+          style={{
+            marginLeft: spacing[1],
+            fontWeight: "600",
+            color: colors.text,
+            fontSize: textSize,
+          }}
         >
           {clampedRating.toFixed(1)}
         </Text>
@@ -82,25 +90,3 @@ export function StarRating({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  starsContainer: {
-    flexDirection: "row",
-    gap: 2,
-  },
-  value: {
-    ...textStyles.bodySmall,
-    marginLeft: spacing.xs,
-    fontWeight: "600",
-  },
-  valueSm: {
-    ...textStyles.captionSmall,
-  },
-  valueLg: {
-    ...textStyles.body,
-  },
-});

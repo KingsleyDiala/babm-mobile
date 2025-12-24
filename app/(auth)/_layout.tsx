@@ -4,10 +4,10 @@
  */
 
 import { Stack } from "expo-router";
-import { useTheme } from "@/hooks/useTheme";
+import { useStyles } from "@/styles";
 
 export default function AuthLayout() {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
 
   return (
     <Stack

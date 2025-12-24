@@ -11,12 +11,12 @@ import {
   TouchableOpacity,
   TextInputProps,
   ViewStyle,
+  TextStyle,
+  StyleProp,
   Animated,
 } from "react-native";
 import { Eye, EyeOff } from "lucide-react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { iconSizes } from "@/theme";
-import { cn } from "@/utils/cn";
+import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION } from "@/utils/animations";
 
 interface InputProps extends Omit<TextInputProps, "style"> {
@@ -31,6 +31,84 @@ interface InputProps extends Omit<TextInputProps, "style"> {
   required?: boolean;
 }
 
+const useInputStyles = createThemedStyles((colors) => ({
+  wrapper: {
+    marginBottom: 16,
+  },
+  labelRow: {
+    flexDirection: "row",
+    marginBottom: 8,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.text,
+  },
+  labelError: {
+    color: colors.error,
+  },
+  required: {
+    color: colors.error,
+  },
+  inputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 56,
+    borderRadius: 24,
+    paddingHorizontal: 16,
+  },
+  inputContainerDisabled: {
+    backgroundColor: colors.disabled,
+  },
+  inputContainerEnabled: {
+    backgroundColor: colors.surface,
+  },
+  inputContainerError: {
+    borderWidth: 1,
+    borderColor: colors.error,
+  },
+  inputContainerNormal: {
+    borderWidth: 0,
+    borderColor: "transparent",
+  },
+  inputLeftIcon: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  input: {
+    flex: 1,
+    height: "100%",
+    fontSize: 16,
+    color: colors.text,
+  },
+  inputWithLeftIcon: {
+    marginLeft: 8,
+  },
+  inputWithRightIcon: {
+    marginRight: 8,
+  },
+  iconButton: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 4,
+  },
+  rightIconWrapper: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 4,
+  },
+  errorText: {
+    fontSize: 12,
+    marginTop: 4,
+    color: colors.error,
+  },
+  hintText: {
+    fontSize: 12,
+    marginTop: 4,
+    color: colors.textSecondary,
+  },
+}));
+
 export function Input({
   label,
   error,
@@ -44,7 +122,8 @@ export function Input({
   secureTextEntry,
   ...props
 }: InputProps) {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, iconSizes } = useStyles();
+  const styles = useInputStyles();
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const shadowAnim = useRef(new Animated.Value(0)).current;
@@ -77,48 +156,47 @@ export function Input({
     outputRange: [2, 6],
   });
 
+  const animatedShadowStyle = !isDark
+    ? {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity,
+        shadowRadius,
+        elevation,
+      }
+    : {};
+
   return (
-    <View className="mb-4" style={containerStyle}>
+    <View style={[styles.wrapper, containerStyle]}>
       {label && (
-        <View className="flex-row mb-2">
-          <Text
-            className="text-sm font-medium"
-            style={{ color: error ? colors.error : colors.text }}
-          >
+        <View style={styles.labelRow}>
+          <Text style={[styles.label, error && styles.labelError]}>
             {label}
-            {required && <Text style={{ color: colors.error }}> *</Text>}
+            {required && <Text style={styles.required}> *</Text>}
           </Text>
         </View>
       )}
 
       <Animated.View
-        className={cn("flex-row items-center h-14 rounded-3xl px-4")}
         style={[
-          {
-            backgroundColor: disabled ? colors.disabled : colors.surface,
-            borderWidth: error ? 1 : 0,
-            borderColor: error ? colors.error : "transparent",
-          },
-          !isDark && {
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity,
-            shadowRadius,
-            elevation,
-          },
+          styles.inputContainer,
+          disabled ? styles.inputContainerDisabled : styles.inputContainerEnabled,
+          error ? styles.inputContainerError : styles.inputContainerNormal,
+          animatedShadowStyle,
           inputStyle,
         ]}
       >
-        {leftIcon && <View className="justify-center items-center">{leftIcon}</View>}
+        {leftIcon && <View style={styles.inputLeftIcon}>{leftIcon}</View>}
 
         <TextInput
           {...props}
-          className={cn(
-            "flex-1 h-full text-base",
-            leftIcon && "ml-2",
-            (rightIcon || isPassword) && "mr-2"
-          )}
-          style={{ color: colors.text }}
+          style={
+            [
+              styles.input,
+              leftIcon && styles.inputWithLeftIcon,
+              (rightIcon || isPassword) && styles.inputWithRightIcon,
+            ].filter(Boolean) as StyleProp<TextStyle>
+          }
           placeholderTextColor={colors.placeholder}
           editable={!disabled}
           secureTextEntry={isPassword && !showPassword}
@@ -135,7 +213,7 @@ export function Input({
         {isPassword && (
           <TouchableOpacity
             onPress={() => setIsPasswordVisible(!isPasswordVisible)}
-            className="justify-center items-center p-1"
+            style={styles.iconButton}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             {showPassword ? (
@@ -146,22 +224,12 @@ export function Input({
           </TouchableOpacity>
         )}
 
-        {rightIcon && !isPassword && (
-          <View className="justify-center items-center p-1">{rightIcon}</View>
-        )}
+        {rightIcon && !isPassword && <View style={styles.rightIconWrapper}>{rightIcon}</View>}
       </Animated.View>
 
-      {error && (
-        <Text className="text-xs mt-1" style={{ color: colors.error }}>
-          {error}
-        </Text>
-      )}
+      {error && <Text style={styles.errorText}>{error}</Text>}
 
-      {hint && !error && (
-        <Text className="text-xs mt-1" style={{ color: colors.textSecondary }}>
-          {hint}
-        </Text>
-      )}
+      {hint && !error && <Text style={styles.hintText}>{hint}</Text>}
     </View>
   );
 }

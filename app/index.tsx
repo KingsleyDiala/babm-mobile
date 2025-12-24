@@ -4,13 +4,13 @@
  */
 
 import { useEffect, useRef } from "react";
-import { View, Text, Pressable, ActivityIndicator, Animated } from "react-native";
+import { View, Text, Pressable, ActivityIndicator, Animated, StyleSheet } from "react-native";
 import { router, useRootNavigationState } from "expo-router";
 import { useAtom, useAtomValue } from "jotai";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { User, CheckCircle, ChevronRight } from "lucide-react-native";
 
-import { useTheme } from "@/hooks/useTheme";
+import { useStyles, primary, iconSizes } from "@/styles";
 import { useTranslation } from "@/i18n";
 import {
   isAuthenticatedAtom,
@@ -18,13 +18,11 @@ import {
   authUserAtom,
   userTypePreferenceAtom,
 } from "@/store";
-import { iconSizes } from "@/theme";
-import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, SCALE, STAGGER_DELAY } from "@/utils/animations";
 import { BrandLogo } from "@/components/ui";
 
 export default function IndexScreen() {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
   const { t } = useTranslation();
 
   // Check if navigation is ready
@@ -103,6 +101,7 @@ export default function IndexScreen() {
 
   useEffect(() => {
     // Wait for navigation to be ready and auth to finish loading
+    // CRITICAL: Don't redirect while isLoading is true - auth may still be restoring
     if (!navigationReady || isLoading) return;
 
     // If authenticated, redirect to appropriate section
@@ -115,8 +114,11 @@ export default function IndexScreen() {
       return;
     }
 
-    // If not authenticated but has preference, go to login
-    if (userTypePreference && !isAuthenticated) {
+    // Only redirect to login if:
+    // 1. Not authenticated (confirmed, not just loading)
+    // 2. Has a user type preference (has used app before)
+    // 3. Auth is done loading (isLoading is false)
+    if (!isAuthenticated && userTypePreference) {
       router.replace("/(auth)/login");
     }
   }, [navigationReady, isAuthenticated, isLoading, user, userTypePreference]);
@@ -145,10 +147,7 @@ export default function IndexScreen() {
   // Show loading while auth is loading or navigation is not ready
   if (isLoading || !navigationReady) {
     return (
-      <View
-        className="flex-1 justify-center items-center"
-        style={{ backgroundColor: colors.background }}
-      >
+      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
@@ -156,37 +155,39 @@ export default function IndexScreen() {
 
   // Show user type selection
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <SafeAreaView className="flex-1 px-5">
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <SafeAreaView style={styles.safeArea}>
         {/* Logo with Brand Text */}
         <Animated.View
-          className="items-center mt-32 mb-6"
-          style={{
-            opacity: logoFadeAnim,
-            transform: [{ translateY: logoSlideAnim }],
-          }}
+          style={[
+            styles.logoContainer,
+            {
+              opacity: logoFadeAnim,
+              transform: [{ translateY: logoSlideAnim }],
+            },
+          ]}
         >
           <BrandLogo size="lg" showText showTagline={false} />
         </Animated.View>
 
         {/* Title */}
         <Animated.View
-          className="items-center mb-8"
-          style={{
-            opacity: titleFadeAnim,
-            transform: [{ translateY: titleSlideAnim }],
-          }}
+          style={[
+            styles.titleContainer,
+            {
+              opacity: titleFadeAnim,
+              transform: [{ translateY: titleSlideAnim }],
+            },
+          ]}
         >
-          <Text className="text-center mb-1 text-4xl font-bold" style={{ color: colors.text }}>
-            {t("userType.title")}
-          </Text>
-          <Text className="text-center text-base" style={{ color: colors.textSecondary }}>
+          <Text style={[styles.title, { color: colors.text }]}>{t("userType.title")}</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             {t("userType.subtitle")}
           </Text>
         </Animated.View>
 
         {/* User Type Cards */}
-        <View className="gap-4 mt-10">
+        <View style={styles.cardsContainer}>
           {/* Student Card */}
           <Pressable
             onPress={() => handleUserTypeSelect("student")}
@@ -194,24 +195,23 @@ export default function IndexScreen() {
             onPressOut={() => handlePressOut(studentScaleAnim)}
           >
             <Animated.View
-              className="flex-row items-center p-5 rounded-lg shadow-sm"
-              style={{
-                backgroundColor: colors.card,
-                opacity: studentCardFadeAnim,
-                transform: [{ translateY: studentCardSlideAnim }, { scale: studentScaleAnim }],
-              }}
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.card,
+                  opacity: studentCardFadeAnim,
+                  transform: [{ translateY: studentCardSlideAnim }, { scale: studentScaleAnim }],
+                },
+              ]}
             >
-              <View
-                className="w-12 h-12 rounded-xl items-center justify-center"
-                style={{ backgroundColor: brandColors.primary.cyan + "20" }}
-              >
-                <User size={iconSizes.lg} color={brandColors.primary.cyan} />
+              <View style={[styles.iconContainer, { backgroundColor: primary.cyan + "20" }]}>
+                <User size={iconSizes.lg} color={primary.cyan} />
               </View>
-              <View className="flex-1 ml-3">
-                <Text className="mb-0.5 text-lg font-semibold" style={{ color: colors.text }}>
+              <View style={styles.cardContent}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>
                   {t("userType.student")}
                 </Text>
-                <Text className="text-sm" style={{ color: colors.textSecondary }}>
+                <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>
                   {t("userType.studentDesc")}
                 </Text>
               </View>
@@ -226,27 +226,26 @@ export default function IndexScreen() {
             onPressOut={() => handlePressOut(instructorScaleAnim)}
           >
             <Animated.View
-              className="flex-row items-center p-5 rounded-lg shadow-sm"
-              style={{
-                backgroundColor: colors.card,
-                opacity: instructorCardFadeAnim,
-                transform: [
-                  { translateY: instructorCardSlideAnim },
-                  { scale: instructorScaleAnim },
-                ],
-              }}
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.card,
+                  opacity: instructorCardFadeAnim,
+                  transform: [
+                    { translateY: instructorCardSlideAnim },
+                    { scale: instructorScaleAnim },
+                  ],
+                },
+              ]}
             >
-              <View
-                className="w-12 h-12 rounded-xl items-center justify-center"
-                style={{ backgroundColor: brandColors.primary.navy + "15" }}
-              >
-                <CheckCircle size={iconSizes.lg} color={brandColors.primary.navy} />
+              <View style={[styles.iconContainer, { backgroundColor: primary.navy + "15" }]}>
+                <CheckCircle size={iconSizes.lg} color={primary.navy} />
               </View>
-              <View className="flex-1 ml-3">
-                <Text className="mb-0.5 text-lg font-semibold" style={{ color: colors.text }}>
+              <View style={styles.cardContent}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>
                   {t("userType.instructor")}
                 </Text>
-                <Text className="text-sm" style={{ color: colors.textSecondary }}>
+                <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>
                   {t("userType.instructorDesc")}
                 </Text>
               </View>
@@ -256,11 +255,8 @@ export default function IndexScreen() {
         </View>
 
         {/* Footer Note */}
-        <Animated.View
-          className="absolute bottom-8 left-5 right-5 items-center"
-          style={{ opacity: footerFadeAnim }}
-        >
-          <Text className="text-center text-xs" style={{ color: colors.textTertiary }}>
+        <Animated.View style={[styles.footer, { opacity: footerFadeAnim }]}>
+          <Text style={[styles.footerText, { color: colors.textTertiary }]}>
             {t("userType.changeNote")}
           </Text>
         </Animated.View>
@@ -268,3 +264,82 @@ export default function IndexScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  safeArea: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  logoContainer: {
+    alignItems: "center",
+    marginTop: 128,
+    marginBottom: 24,
+  },
+  titleContainer: {
+    alignItems: "center",
+    marginBottom: 32,
+  },
+  title: {
+    textAlign: "center",
+    marginBottom: 4,
+    fontSize: 36,
+    fontWeight: "bold",
+  },
+  subtitle: {
+    textAlign: "center",
+    fontSize: 16,
+  },
+  cardsContainer: {
+    gap: 16,
+    marginTop: 40,
+  },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 20,
+    borderRadius: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  cardTitle: {
+    marginBottom: 2,
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  cardDescription: {
+    fontSize: 14,
+  },
+  footer: {
+    position: "absolute",
+    bottom: 32,
+    left: 20,
+    right: 20,
+    alignItems: "center",
+  },
+  footerText: {
+    textAlign: "center",
+    fontSize: 12,
+  },
+});

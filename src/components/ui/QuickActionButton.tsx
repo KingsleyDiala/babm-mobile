@@ -3,10 +3,10 @@
  * Action button for dashboard quick actions with icon and label
  */
 
-import { TouchableOpacity, Text, StyleSheet, ViewStyle, Animated } from "react-native";
+import { TouchableOpacity, Text, ViewStyle, Animated } from "react-native";
 import { useRef } from "react";
-import { useTheme } from "@/hooks/useTheme";
-import { spacing, textStyles, borderRadius } from "@/theme";
+import { useIconColors } from "@/hooks/useIconColors";
+import { useStyles } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 
 type QuickActionVariant = "primary" | "outline";
@@ -37,7 +37,8 @@ export function QuickActionButton({
   disabled = false,
   testID,
 }: QuickActionButtonProps) {
-  const { colors } = useTheme();
+  const iconColors = useIconColors();
+  const { colors, spacing, borderRadius, palette } = useStyles();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -69,10 +70,18 @@ export function QuickActionButton({
     >
       <Animated.View
         style={[
-          styles.container,
           {
-            backgroundColor: isPrimary ? colors.primary : colors.card,
-            borderColor: isPrimary ? colors.primary : colors.border,
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingVertical: spacing[5],
+            paddingHorizontal: spacing[3],
+            borderRadius: borderRadius.lg,
+            borderWidth: 1,
+            minHeight: 100,
+            gap: spacing[2],
+            backgroundColor: isPrimary ? palette.primary.DEFAULT : colors.card,
+            borderColor: isPrimary ? palette.primary.DEFAULT : colors.border,
             opacity: disabled ? 0.5 : 1,
             transform: [{ scale: scaleAnim }],
           },
@@ -81,7 +90,12 @@ export function QuickActionButton({
       >
         {icon}
         <Text
-          style={[styles.label, { color: isPrimary ? colors.common.white : colors.text }]}
+          style={{
+            fontSize: 12,
+            fontWeight: "500",
+            textAlign: "center",
+            color: isPrimary ? iconColors.white : iconColors.text,
+          }}
           numberOfLines={2}
         >
           {label}
@@ -90,22 +104,3 @@ export function QuickActionButton({
     </TouchableOpacity>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
-    borderRadius: borderRadius.lg,
-    borderWidth: 1,
-    minHeight: 100,
-    gap: spacing.sm,
-  },
-  label: {
-    ...textStyles.captionSmall,
-    fontWeight: "500",
-    textAlign: "center",
-  },
-});

@@ -14,7 +14,13 @@ export default function ProfileLayout() {
   return (
     <Stack
       screenOptions={{
-        headerShown: false,
+        headerShown: true,
+        headerBackTitle: "",
+        headerTintColor: colors.text,
+        headerStyle: {
+          backgroundColor: colors.background,
+        },
+        headerShadowVisible: false,
         contentStyle: {
           backgroundColor: colors.background,
         },
@@ -27,6 +33,7 @@ export default function ProfileLayout() {
         name="index"
         options={{
           title: t("student.profile.title"),
+          headerShown: false,
           gestureEnabled: false,
         }}
       />
@@ -34,6 +41,7 @@ export default function ProfileLayout() {
         name="personal-info"
         options={{
           title: t("student.profile.personalInfo"),
+          headerShown: true,
           gestureEnabled: true,
         }}
       />
@@ -41,6 +49,7 @@ export default function ProfileLayout() {
         name="documents"
         options={{
           title: t("student.profile.documents"),
+          headerShown: true,
           gestureEnabled: true,
         }}
       />
@@ -48,6 +57,7 @@ export default function ProfileLayout() {
         name="notifications"
         options={{
           title: t("student.profile.notifications"),
+          headerShown: true,
           gestureEnabled: true,
         }}
       />
@@ -55,6 +65,7 @@ export default function ProfileLayout() {
         name="change-password"
         options={{
           title: t("student.profile.changePassword"),
+          headerShown: true,
           gestureEnabled: true,
         }}
       />

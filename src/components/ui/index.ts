@@ -12,7 +12,7 @@ export { Modal } from "./Modal";
 export { ProgressBar } from "./ProgressBar";
 
 // Language components
-export { LanguageSelector, LanguageToggle } from "./LanguageSelector";
+export { LanguageSelector, LanguageToggle, type LanguageSelectorRef } from "./LanguageSelector";
 
 // Layout components
 export { PlaceholderScreen } from "./PlaceholderScreen";
@@ -28,3 +28,12 @@ export { GradientBackground } from "./GradientBackground";
 // Interactive components
 export { QuickActionButton } from "./QuickActionButton";
 export { StarRating } from "./StarRating";
+export { ToggleSwitch } from "./ToggleSwitch";
+
+// Profile components
+export { DocumentCard } from "./DocumentCard";
+export { PasswordRequirement } from "./PasswordRequirement";
+export { NotificationSettingItem } from "./NotificationSettingItem";
+
+// Loading components
+export { Skeleton, SkeletonText, SkeletonAvatar, SkeletonBox, SkeletonLayouts } from "./Skeleton";

@@ -4,10 +4,9 @@
  */
 
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { useTheme } from "@/hooks/useTheme";
+import { View, Text } from "react-native";
+import { createThemedStyles } from "@/styles";
 import { Avatar } from "./Avatar";
-import { spacing, textStyles } from "@/theme";
 
 interface DashboardHeaderProps {
   /** Greeting text (e.g., "Good morning, John") */
@@ -22,6 +21,26 @@ interface DashboardHeaderProps {
   rightContent?: React.ReactNode;
 }
 
+const useDashboardHeaderStyles = createThemedStyles((colors) => ({
+  container: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  textContainer: {},
+  greeting: {
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "600",
+    color: colors.text,
+    marginTop: 4,
+  },
+}));
+
 export function DashboardHeader({
   greeting,
   title,
@@ -29,32 +48,15 @@ export function DashboardHeader({
   userName,
   rightContent,
 }: DashboardHeaderProps) {
-  const { colors } = useTheme();
+  const styles = useDashboardHeaderStyles();
 
   return (
     <View style={styles.container}>
       <View style={styles.textContainer}>
-        <Text style={[styles.greeting, { color: colors.textSecondary }]}>{greeting}</Text>
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text style={styles.greeting}>{greeting}</Text>
+        <Text style={styles.title}>{title}</Text>
       </View>
       {rightContent || <Avatar source={profileImage} name={userName || ""} size="lg" />}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: spacing.xl,
-  },
-  textContainer: {},
-  greeting: {
-    ...textStyles.bodySmall,
-  },
-  title: {
-    ...textStyles.h3,
-    marginTop: spacing.xs,
-  },
-});

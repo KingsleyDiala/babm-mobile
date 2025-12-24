@@ -3,12 +3,11 @@
  * Displays instructor information with rating, badges, and contact buttons
  */
 
-import { View, Text, StyleSheet, TouchableOpacity, Image, ViewStyle } from "react-native";
+import { View, Text, TouchableOpacity, Image, ViewStyle, StyleSheet } from "react-native";
 import { Phone, MessageCircle, Award } from "lucide-react-native";
-import { useTheme } from "@/hooks/useTheme";
 import { useTranslation } from "@/i18n";
 import { Badge, StarRating } from "@/components/ui";
-import { spacing, textStyles, borderRadius, iconSizes } from "@/theme";
+import { useStyles } from "@/styles";
 
 interface InstructorData {
   /** Instructor's full name */
@@ -43,7 +42,7 @@ export function InstructorCard({
   style,
   testID,
 }: InstructorCardProps) {
-  const { colors } = useTheme();
+  const { colors, spacing, borderRadius, fontSize, fontWeight, iconSizes, palette } = useStyles();
   const { t } = useTranslation();
 
   const initials = instructor.name
@@ -53,34 +52,113 @@ export function InstructorCard({
     .toUpperCase()
     .slice(0, 2);
 
+  const styles = StyleSheet.create({
+    container: {
+      borderRadius: borderRadius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing[4],
+      backgroundColor: colors.card,
+    },
+    infoRow: {
+      flexDirection: "row",
+      marginBottom: spacing[4],
+    },
+    avatar: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+      backgroundColor: colors.primary,
+    },
+    avatarImage: {
+      width: 56,
+      height: 56,
+    },
+    initialsText: {
+      fontSize: fontSize.lg,
+      fontWeight: fontWeight.semibold,
+      color: palette.common.white,
+    },
+    detailsContainer: {
+      flex: 1,
+      marginLeft: spacing[3],
+      justifyContent: "center",
+    },
+    name: {
+      fontSize: fontSize.xl,
+      fontWeight: fontWeight.semibold,
+      marginBottom: spacing[1],
+      color: colors.text,
+    },
+    ratingContainer: {
+      marginBottom: spacing[2],
+    },
+    badgesRow: {
+      flexDirection: "row",
+      gap: spacing[2],
+      flexWrap: "wrap",
+    },
+    actionsRow: {
+      flexDirection: "row",
+      gap: spacing[2],
+    },
+    callButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: spacing[2],
+      paddingHorizontal: spacing[3],
+      borderRadius: borderRadius.base,
+      gap: spacing[1],
+      backgroundColor: colors.primary,
+    },
+    callButtonText: {
+      fontSize: fontSize.xs,
+      fontWeight: fontWeight.semibold,
+      color: palette.common.white,
+    },
+    messageButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: spacing[2],
+      paddingHorizontal: spacing[3],
+      borderRadius: borderRadius.base,
+      gap: spacing[1],
+      backgroundColor: "transparent",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    messageButtonText: {
+      fontSize: fontSize.xs,
+      fontWeight: fontWeight.semibold,
+      color: colors.text,
+    },
+  });
+
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-        },
-        style,
-      ]}
-      testID={testID}
-    >
+    <View style={[styles.container, style]} testID={testID}>
       {/* Instructor Info Row */}
       <View style={styles.infoRow}>
         {/* Avatar */}
-        <View style={[styles.avatarContainer, { backgroundColor: colors.primary }]}>
+        <View style={styles.avatar}>
           {instructor.image ? (
-            <Image source={{ uri: instructor.image }} style={styles.avatar} />
+            <Image source={{ uri: instructor.image }} style={styles.avatarImage} />
           ) : (
-            <Text style={[styles.initials, { color: colors.common.white }]}>{initials}</Text>
+            <Text style={styles.initialsText}>{initials}</Text>
           )}
         </View>
 
         {/* Name, Rating, Badges */}
         <View style={styles.detailsContainer}>
-          <Text style={[styles.name, { color: colors.text }]}>{instructor.name}</Text>
+          <Text style={styles.name}>{instructor.name}</Text>
 
-          <View style={styles.ratingRow}>
+          <View style={styles.ratingContainer}>
             <StarRating rating={instructor.rating} size="sm" showValue />
           </View>
 
@@ -107,103 +185,19 @@ export function InstructorCard({
       {/* Action Buttons */}
       <View style={styles.actionsRow}>
         {onCall && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: colors.primary }]}
-            onPress={onCall}
-            activeOpacity={0.7}
-          >
-            <Phone size={iconSizes.sm} color={colors.common.white} />
-            <Text style={[styles.actionText, { color: colors.common.white }]}>
-              {t("student.dashboard.call")}
-            </Text>
+          <TouchableOpacity style={styles.callButton} onPress={onCall} activeOpacity={0.7}>
+            <Phone size={iconSizes.sm} color={palette.common.white} />
+            <Text style={styles.callButtonText}>{t("student.dashboard.call")}</Text>
           </TouchableOpacity>
         )}
 
         {onMessage && (
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              styles.actionButtonOutline,
-              { borderColor: colors.border },
-            ]}
-            onPress={onMessage}
-            activeOpacity={0.7}
-          >
+          <TouchableOpacity style={styles.messageButton} onPress={onMessage} activeOpacity={0.7}>
             <MessageCircle size={iconSizes.sm} color={colors.text} />
-            <Text style={[styles.actionText, { color: colors.text }]}>
-              {t("student.dashboard.message")}
-            </Text>
+            <Text style={styles.messageButtonText}>{t("student.dashboard.message")}</Text>
           </TouchableOpacity>
         )}
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    borderRadius: borderRadius.lg,
-    borderWidth: 1,
-    padding: spacing.base,
-  },
-  infoRow: {
-    flexDirection: "row",
-    marginBottom: spacing.base,
-  },
-  avatarContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-  },
-  initials: {
-    ...textStyles.h4,
-    fontWeight: "600",
-  },
-  detailsContainer: {
-    flex: 1,
-    marginLeft: spacing.md,
-    justifyContent: "center",
-  },
-  name: {
-    ...textStyles.h5,
-    fontWeight: "600",
-    marginBottom: spacing.xs,
-  },
-  ratingRow: {
-    marginBottom: spacing.sm,
-  },
-  badgesRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    flexWrap: "wrap",
-  },
-  actionsRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  actionButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: borderRadius.md,
-    gap: spacing.xs,
-  },
-  actionButtonOutline: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-  },
-  actionText: {
-    ...textStyles.labelSmall,
-    fontWeight: "600",
-  },
-});

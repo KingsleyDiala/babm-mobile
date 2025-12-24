@@ -2,10 +2,9 @@
  * More Screen - Quick access to additional instructor features
  */
 
-import { View, Text, StyleSheet, ScrollView, Switch } from "react-native";
-import { useState } from "react";
+import { View, Text, ScrollView, Switch } from "react-native";
+import { useState, useRef } from "react";
 import { router } from "expo-router";
-import { useAtomValue, useSetAtom } from "jotai";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Calendar,
@@ -17,26 +16,44 @@ import {
   Moon,
   LogOut,
   ChevronRight,
+  AlertTriangle,
 } from "lucide-react-native";
 
-import { useTheme } from "@/hooks/useTheme";
 import { useTranslation } from "@/i18n";
-import { authUserAtom, clearAuthAtom } from "@/store";
-import { Card, Avatar, Modal, LanguageSelector, Button } from "@/components/ui";
-import { spacing, textStyles, iconSizes, borderRadius } from "@/theme";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  Card,
+  Avatar,
+  Modal,
+  LanguageSelector,
+  Button,
+  type LanguageSelectorRef,
+} from "@/components/ui";
+import { createThemedStyles, useThemeMode } from "@/styles";
 
 export default function MoreScreen() {
-  const { colors, isDark, toggleTheme } = useTheme();
+  const styles = useScreenStyles();
+  const { isDark, toggleTheme } = useThemeMode();
   const { t, locale, localeFlags } = useTranslation();
-  const user = useAtomValue(authUserAtom);
-  const clearAuth = useSetAtom(clearAuthAtom);
+  const { user, logout, fullName } = useAuth();
 
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const languageSelectorRef = useRef<LanguageSelectorRef>(null);
 
-  const handleLogout = () => {
-    clearAuth();
-    router.replace("/");
+  const handleLogout = async () => {
+    setShowLogoutConfirm(false);
+    await logout();
+  };
+
+  const handleLanguageDone = () => {
+    languageSelectorRef.current?.applySelection();
+    setShowLanguageModal(false);
+  };
+
+  const handleLanguageCancel = () => {
+    languageSelectorRef.current?.resetSelection();
+    setShowLanguageModal(false);
   };
 
   const menuItems = [
@@ -44,118 +61,122 @@ export default function MoreScreen() {
       icon: Calendar,
       label: t("instructor.availability.title"),
       onPress: () => router.push("/(instructor)/availability"),
-      color: colors.success,
+      colorKey: "success" as const,
     },
     {
       icon: Bell,
       label: t("instructor.requests.title"),
       onPress: () => router.push("/(instructor)/requests"),
-      color: colors.warning,
+      colorKey: "warning" as const,
     },
     {
       icon: Clock,
       label: t("instructor.lessons.title"),
       onPress: () => router.push("/(instructor)/lessons"),
-      color: colors.info,
+      colorKey: "info" as const,
     },
     {
       icon: User,
       label: t("navigation.profile"),
       onPress: () => router.push("/(instructor)/profile"),
-      color: colors.primary,
+      colorKey: "primary" as const,
     },
     {
       icon: Settings,
       label: t("instructor.settings.title"),
       onPress: () => router.push("/(instructor)/settings"),
-      color: colors.textSecondary,
+      colorKey: "textSecondary" as const,
     },
   ];
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      edges={["top"]}
-    >
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.text }]}>{t("navigation.more")}</Text>
+          <Text style={styles.title}>{t("navigation.more")}</Text>
         </View>
 
         {/* User Card */}
-        <Card style={styles.userCard} padding="lg">
-          <Avatar
-            source={user?.profileImage}
-            name={`${user?.firstName} ${user?.lastName}`}
-            size="xl"
-          />
-          <View style={styles.userInfo}>
-            <Text style={[styles.userName, { color: colors.text }]}>
-              {user?.firstName} {user?.lastName}
-            </Text>
-            <Text style={[styles.userRole, { color: colors.secondary }]}>
-              {t("userType.instructor")}
-            </Text>
+        <Card padding="lg">
+          <View style={styles.userCard}>
+            <Avatar source={user?.profileImage} name={fullName} size="xl" />
+            <View style={styles.userInfo}>
+              <Text style={styles.userName}>{fullName}</Text>
+              <Text style={styles.userRole}>{t("userType.instructor")}</Text>
+            </View>
           </View>
         </Card>
+
+        <View style={styles.spacer} />
 
         {/* Menu Items */}
         <View style={styles.menuSection}>
           {menuItems.map((item) => (
-            <Card key={item.label} style={styles.menuItem} padding="base" onPress={item.onPress}>
-              <View style={styles.menuItemContent}>
-                <View style={[styles.menuIconContainer, { backgroundColor: item.color + "15" }]}>
-                  <item.icon size={iconSizes.md} color={item.color} />
+            <View key={item.label} style={styles.menuItemWrapper}>
+              <Card padding="base" onPress={item.onPress}>
+                <View style={styles.menuItem}>
+                  <View style={styles.menuItemLeft}>
+                    <View
+                      style={[
+                        styles.menuIcon,
+                        { backgroundColor: styles[`${item.colorKey}Bg`]?.backgroundColor },
+                      ]}
+                    >
+                      <item.icon size={20} color={styles[item.colorKey]?.color} />
+                    </View>
+                    <Text style={styles.menuLabel}>{item.label}</Text>
+                  </View>
+                  <ChevronRight size={20} color={styles.textSecondary.color} />
                 </View>
-                <Text style={[styles.menuLabel, { color: colors.text }]}>{item.label}</Text>
-              </View>
-              <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
-            </Card>
+              </Card>
+            </View>
           ))}
         </View>
 
         {/* Settings Section */}
         <View style={styles.settingsSection}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-            {t("instructor.settings.title")}
-          </Text>
+          <Text style={styles.settingsTitle}>{t("instructor.settings.title")}</Text>
 
           {/* Language Selector */}
-          <Card style={styles.menuItem} padding="base" onPress={() => setShowLanguageModal(true)}>
-            <View style={styles.menuItemContent}>
-              <View style={[styles.menuIconContainer, { backgroundColor: colors.info + "15" }]}>
-                <Globe size={iconSizes.md} color={colors.info} />
+          <View style={styles.settingItem}>
+            <Card padding="base" onPress={() => setShowLanguageModal(true)}>
+              <View style={styles.menuItem}>
+                <View style={styles.menuItemLeft}>
+                  <View style={[styles.menuIcon, styles.infoBg]}>
+                    <Globe size={20} color={styles.info.color} />
+                  </View>
+                  <Text style={styles.menuLabel}>{t("student.profile.language")}</Text>
+                </View>
+                <View style={styles.languageValue}>
+                  <Text style={styles.textSecondaryText}>
+                    {localeFlags[locale]} {locale.toUpperCase()}
+                  </Text>
+                  <ChevronRight size={20} color={styles.textSecondary.color} />
+                </View>
               </View>
-              <Text style={[styles.menuLabel, { color: colors.text }]}>
-                {t("student.profile.language")}
-              </Text>
-            </View>
-            <View style={styles.settingValue}>
-              <Text style={[styles.settingValueText, { color: colors.textSecondary }]}>
-                {localeFlags[locale]} {locale.toUpperCase()}
-              </Text>
-              <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
-            </View>
-          </Card>
+            </Card>
+          </View>
 
           {/* Dark Mode Toggle */}
-          <Card style={styles.menuItem} padding="base">
-            <View style={styles.menuItemContent}>
-              <View style={[styles.menuIconContainer, { backgroundColor: colors.warning + "15" }]}>
-                <Moon size={iconSizes.md} color={colors.warning} />
+          <View style={styles.settingItem}>
+            <Card padding="base">
+              <View style={styles.menuItem}>
+                <View style={styles.menuItemLeft}>
+                  <View style={[styles.menuIcon, styles.warningBg]}>
+                    <Moon size={20} color={styles.warning.color} />
+                  </View>
+                  <Text style={styles.menuLabel}>{t("student.profile.darkMode")}</Text>
+                </View>
+                <Switch
+                  value={isDark}
+                  onValueChange={toggleTheme}
+                  trackColor={{ false: styles.border.borderColor, true: styles.primary.color }}
+                  thumbColor="#FFFFFF"
+                />
               </View>
-              <Text style={[styles.menuLabel, { color: colors.text }]}>
-                {t("student.profile.darkMode")}
-              </Text>
-            </View>
-            <Switch
-              value={isDark}
-              onValueChange={toggleTheme}
-              trackColor={{ false: colors.border, true: colors.secondary }}
-              thumbColor={colors.common.white}
-            />
-          </Card>
+            </Card>
+          </View>
         </View>
 
         {/* Logout Button */}
@@ -163,142 +184,217 @@ export default function MoreScreen() {
           title={t("auth.logout")}
           variant="outline"
           onPress={() => setShowLogoutConfirm(true)}
-          leftIcon={<LogOut size={iconSizes.md} color={colors.error} />}
+          leftIcon={<LogOut size={20} color={styles.error.color} />}
           fullWidth
-          style={styles.logoutButton}
-          textStyle={{ color: colors.error }}
+          textStyle={styles.error}
         />
       </ScrollView>
 
       {/* Language Selection Modal */}
       <Modal
         visible={showLanguageModal}
-        onClose={() => setShowLanguageModal(false)}
+        onClose={handleLanguageCancel}
         title={t("student.profile.language")}
       >
-        <LanguageSelector showSystemOption />
-        <Button
-          title={t("common.done")}
-          onPress={() => setShowLanguageModal(false)}
-          fullWidth
-          style={styles.modalButton}
-        />
+        <LanguageSelector ref={languageSelectorRef} />
+        <View style={styles.modalActions}>
+          <Button title={t("common.done")} onPress={handleLanguageDone} fullWidth />
+        </View>
       </Modal>
 
       {/* Logout Confirmation Modal */}
       <Modal
         visible={showLogoutConfirm}
         onClose={() => setShowLogoutConfirm(false)}
-        title={t("auth.logout")}
+        title=""
         size="sm"
       >
-        <Text style={[styles.confirmText, { color: colors.text }]}>{t("auth.logout")}?</Text>
-        <View style={styles.confirmButtons}>
-          <Button
-            title={t("common.cancel")}
-            variant="outline"
-            onPress={() => setShowLogoutConfirm(false)}
-            style={styles.confirmButton}
-          />
-          <Button
-            title={t("auth.logout")}
-            variant="danger"
-            onPress={handleLogout}
-            style={styles.confirmButton}
-          />
+        <View style={styles.logoutModal}>
+          {/* Warning Icon */}
+          <View style={[styles.logoutIcon, styles.errorBg]}>
+            <AlertTriangle size={32} color={styles.error.color} />
+          </View>
+
+          {/* Title */}
+          <Text style={styles.logoutTitle}>{t("auth.logout")}</Text>
+
+          {/* Message */}
+          <Text style={styles.logoutMessage}>{t("auth.logoutConfirmMessage")}</Text>
+
+          {/* Buttons */}
+          <View style={styles.logoutButtons}>
+            <Button title={t("auth.logout")} variant="danger" onPress={handleLogout} fullWidth />
+            <Button
+              title={t("common.cancel")}
+              variant="outline"
+              onPress={() => setShowLogoutConfirm(false)}
+              fullWidth
+            />
+          </View>
         </View>
       </Modal>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useScreenStyles = createThemedStyles((colors) => ({
   container: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   scrollContent: {
-    padding: spacing.base,
-    paddingBottom: spacing["3xl"],
+    padding: 16,
+    paddingBottom: 48,
   },
   header: {
-    marginBottom: spacing.xl,
+    marginBottom: 32,
   },
   title: {
-    ...textStyles.h3,
+    fontSize: 24,
+    fontWeight: "700",
+    color: colors.text,
   },
   userCard: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: spacing.xl,
   },
   userInfo: {
-    marginLeft: spacing.base,
+    marginLeft: 16,
     flex: 1,
   },
   userName: {
-    ...textStyles.h5,
+    fontSize: 18,
+    fontWeight: "600",
+    color: colors.text,
   },
   userRole: {
-    ...textStyles.bodySmall,
-    marginTop: spacing["2xs"],
+    fontSize: 14,
     fontWeight: "500",
+    marginTop: 2,
+    color: colors.primary,
+  },
+  spacer: {
+    height: 32,
   },
   menuSection: {
-    marginBottom: spacing.xl,
+    marginBottom: 32,
+  },
+  menuItemWrapper: {
+    marginBottom: 8,
   },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: spacing.sm,
   },
-  menuItemContent: {
+  menuItemLeft: {
     flexDirection: "row",
     alignItems: "center",
   },
-  menuIconContainer: {
+  menuIcon: {
     width: 40,
     height: 40,
-    borderRadius: borderRadius.md,
+    borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: spacing.md,
+    marginRight: 16,
   },
   menuLabel: {
-    ...textStyles.body,
+    fontSize: 16,
+    color: colors.text,
   },
   settingsSection: {
-    marginBottom: spacing.xl,
+    marginBottom: 32,
   },
-  sectionTitle: {
-    ...textStyles.labelSmall,
+  settingsTitle: {
+    fontSize: 12,
     textTransform: "uppercase",
-    marginBottom: spacing.md,
+    marginBottom: 16,
+    color: colors.textSecondary,
   },
-  settingValue: {
+  settingItem: {
+    marginBottom: 8,
+  },
+  languageValue: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 4,
   },
-  settingValueText: {
-    ...textStyles.bodySmall,
-    marginRight: spacing.xs,
+  modalActions: {
+    marginTop: 32,
   },
-  logoutButton: {
-    borderColor: "#E74C3C",
+  logoutModal: {
+    alignItems: "center",
+    paddingVertical: 12,
   },
-  modalButton: {
-    marginTop: spacing.xl,
+  logoutIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 24,
   },
-  confirmText: {
-    ...textStyles.body,
+  logoutTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: 8,
     textAlign: "center",
-    marginBottom: spacing.xl,
+    color: colors.text,
   },
-  confirmButtons: {
-    flexDirection: "row",
-    gap: spacing.sm,
+  logoutMessage: {
+    fontSize: 16,
+    textAlign: "center",
+    marginBottom: 32,
+    lineHeight: 24,
+    color: colors.textSecondary,
   },
-  confirmButton: {
-    flex: 1,
+  logoutButtons: {
+    flexDirection: "column",
+    gap: 8,
+    width: "100%",
   },
-});
+  // Color styles
+  primary: {
+    color: colors.primary,
+  },
+  success: {
+    color: colors.success,
+  },
+  warning: {
+    color: colors.warning,
+  },
+  error: {
+    color: colors.error,
+  },
+  info: {
+    color: colors.info,
+  },
+  textSecondary: {
+    color: colors.textSecondary,
+  },
+  textSecondaryText: {
+    color: colors.textSecondary,
+  },
+  border: {
+    borderColor: colors.border,
+  },
+  primaryBg: {
+    backgroundColor: colors.primary + "15",
+  },
+  successBg: {
+    backgroundColor: colors.success + "15",
+  },
+  warningBg: {
+    backgroundColor: colors.warning + "15",
+  },
+  errorBg: {
+    backgroundColor: colors.error + "15",
+  },
+  infoBg: {
+    backgroundColor: colors.info + "15",
+  },
+  textSecondaryBg: {
+    backgroundColor: colors.textSecondary + "15",
+  },
+}));

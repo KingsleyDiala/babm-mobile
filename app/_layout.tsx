@@ -3,8 +3,6 @@
  * Sets up all providers: Theme, Query, Jotai, Navigation
  */
 
-import "../global.css";
-
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -13,12 +11,15 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider } from "jotai";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
-import { Animated, View, StyleSheet, Image } from "react-native";
+import { Animated, View, Image, StyleSheet } from "react-native";
 
 import { queryClient } from "@/services/query-client";
-import { useTheme } from "@/hooks/useTheme";
+import { ThemeProvider, useThemeMode, useStyles } from "@/styles";
 import { useAuth } from "@/hooks/useAuth";
 import { tokenManager } from "@/api";
+import { useAtomValue } from "jotai";
+import { languagePreferenceAtom } from "@/store";
+import { setLocale, getDeviceLocale } from "@/i18n";
 
 // Keep splash screen visible while loading
 SplashScreen.preventAutoHideAsync();
@@ -27,8 +28,24 @@ SplashScreen.preventAutoHideAsync();
  * Theme-aware status bar component
  */
 function ThemedStatusBar() {
-  const { isDark } = useTheme();
+  const { isDark } = useThemeMode();
   return <StatusBar style={isDark ? "light" : "dark"} />;
+}
+
+/**
+ * Language initialization component
+ * Applies persisted language preference on app start
+ */
+function LanguageInitializer({ children }: { children: React.ReactNode }) {
+  const languagePreference = useAtomValue(languagePreferenceAtom);
+
+  useEffect(() => {
+    // Apply the persisted language preference
+    const actualLocale = languagePreference === "system" ? getDeviceLocale() : languagePreference;
+    setLocale(actualLocale);
+  }, [languagePreference]);
+
+  return <>{children}</>;
 }
 
 /**
@@ -51,6 +68,7 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
           if (userData) {
             setUser({
               id: userData.id,
+              entityId: userData.entityId,
               email: userData.email,
               firstName: userData.firstName,
               lastName: userData.lastName,
@@ -91,7 +109,7 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
  * Splash overlay that fades out quickly - no animation on the logo itself
  */
 function AnimatedSplash({ onAnimationComplete }: { onAnimationComplete: () => void }) {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -112,7 +130,7 @@ function AnimatedSplash({ onAnimationComplete }: { onAnimationComplete: () => vo
   return (
     <Animated.View
       style={[
-        splashStyles.container,
+        styles.splashContainer,
         {
           backgroundColor: colors.background,
           opacity: fadeAnim,
@@ -121,31 +139,18 @@ function AnimatedSplash({ onAnimationComplete }: { onAnimationComplete: () => vo
     >
       <Image
         source={require("../assets/images/logo.png")}
-        style={splashStyles.logo}
+        style={styles.splashLogo}
         resizeMode="contain"
       />
     </Animated.View>
   );
 }
 
-const splashStyles = StyleSheet.create({
-  container: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-  },
-  logo: {
-    width: 150,
-    height: 150,
-  },
-});
-
 /**
  * Navigation stack with theme awareness
  */
 function NavigationStack() {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
   const [showSplash, setShowSplash] = useState(true);
 
   const handleSplashComplete = useCallback(() => {
@@ -158,7 +163,7 @@ function NavigationStack() {
   }, []);
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.container}>
       <ThemedStatusBar />
       <Stack
         screenOptions={{
@@ -204,16 +209,40 @@ function NavigationStack() {
  */
 export default function RootLayout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={styles.container}>
       <JotaiProvider>
         <QueryClientProvider client={queryClient}>
           <SafeAreaProvider>
-            <AuthInitializer>
-              <NavigationStack />
-            </AuthInitializer>
+            <ThemeProvider>
+              <LanguageInitializer>
+                <AuthInitializer>
+                  <NavigationStack />
+                </AuthInitializer>
+              </LanguageInitializer>
+            </ThemeProvider>
           </SafeAreaProvider>
         </QueryClientProvider>
       </JotaiProvider>
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  splashContainer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 50,
+  },
+  splashLogo: {
+    width: 150,
+    height: 150,
+  },
+});

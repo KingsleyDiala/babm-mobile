@@ -13,10 +13,9 @@ import {
   TextStyle,
   Animated,
 } from "react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { buttonHeights, textStyles } from "@/theme";
+import { createThemedStyles } from "@/styles";
+import { useStyles } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
-import { cn } from "@/utils/cn";
 
 type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
@@ -36,6 +35,32 @@ interface ButtonProps {
   testID?: string;
 }
 
+const useButtonStyles = createThemedStyles(() => ({
+  baseContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 24,
+  },
+  contentWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconLeft: {
+    marginRight: 8,
+  },
+  iconRight: {
+    marginLeft: 8,
+  },
+  text: {
+    textAlign: "center",
+  },
+  fullWidth: {
+    width: "100%",
+  },
+}));
+
 export function Button({
   title,
   onPress,
@@ -50,7 +75,8 @@ export function Button({
   textStyle,
   testID,
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const { colors, palette, spacing, fontSize, fontWeight } = useStyles();
+  const styles = useButtonStyles();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -77,16 +103,16 @@ export function Button({
             backgroundColor: disabled ? colors.disabled : colors.primary,
           },
           text: {
-            color: colors.common.white,
+            color: palette.common.white,
           },
         };
       case "secondary":
         return {
           container: {
-            backgroundColor: disabled ? colors.disabled : colors.secondary,
+            backgroundColor: disabled ? colors.disabled : colors.primaryNavy,
           },
           text: {
-            color: colors.common.white,
+            color: palette.common.white,
           },
         };
       case "outline":
@@ -115,7 +141,7 @@ export function Button({
             backgroundColor: disabled ? colors.disabled : colors.error,
           },
           text: {
-            color: colors.common.white,
+            color: palette.common.white,
           },
         };
       default:
@@ -131,32 +157,35 @@ export function Button({
       case "sm":
         return {
           container: {
-            height: buttonHeights.sm,
-            paddingHorizontal: 12, // spacing.md
+            height: 32,
+            paddingHorizontal: spacing[3],
           },
           text: {
-            ...textStyles.buttonSmall,
+            fontSize: fontSize.sm,
+            fontWeight: fontWeight.semibold,
           },
         };
       case "lg":
         return {
           container: {
-            height: buttonHeights.lg,
-            paddingHorizontal: 24, // spacing.xl
+            height: 48,
+            paddingHorizontal: spacing[6],
           },
           text: {
-            ...textStyles.button,
+            fontSize: fontSize.base,
+            fontWeight: fontWeight.semibold,
           },
         };
       case "md":
       default:
         return {
           container: {
-            height: buttonHeights.base,
-            paddingHorizontal: 16, // spacing.base
+            height: 40,
+            paddingHorizontal: spacing[4],
           },
           text: {
-            ...textStyles.button,
+            fontSize: fontSize.base,
+            fontWeight: fontWeight.semibold,
           },
         };
     }
@@ -174,10 +203,11 @@ export function Button({
       testID={testID}
     >
       <Animated.View
-        className={cn("flex-row items-center justify-center rounded-3xl", fullWidth && "w-full")}
         style={[
+          styles.baseContainer,
           sizeStyles.container,
           variantStyles.container,
+          fullWidth && styles.fullWidth,
           { transform: [{ scale: scaleAnim }] },
           style,
         ]}
@@ -188,12 +218,12 @@ export function Button({
             size={size === "sm" ? "small" : "small"}
           />
         ) : (
-          <View className="flex-row items-center justify-center">
-            {leftIcon && <View className="mr-2">{leftIcon}</View>}
-            <Text className="text-center" style={[sizeStyles.text, variantStyles.text, textStyle]}>
+          <View style={styles.contentWrapper}>
+            {leftIcon && <View style={styles.iconLeft}>{leftIcon}</View>}
+            <Text style={[styles.text, sizeStyles.text, variantStyles.text, textStyle]}>
               {title}
             </Text>
-            {rightIcon && <View className="ml-2">{rightIcon}</View>}
+            {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
           </View>
         )}
       </Animated.View>

@@ -1,6 +1,9 @@
 /**
  * Instructor Layout
  * Tab navigation for instructor app
+ *
+ * Only 4 visible tabs: Home, Schedule, Students, More
+ * Other screens are accessible via navigation but hidden from tab bar
  */
 
 import { Tabs } from "expo-router";
@@ -18,21 +21,26 @@ export default function InstructorLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.secondary,
+        tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           paddingTop: 8,
-          paddingBottom: 8,
-          height: 60,
+          paddingBottom: 28,
+          height: 80,
         },
         tabBarLabelStyle: {
           ...textStyles.captionSmall,
           fontWeight: "500",
+          marginTop: 4,
+        },
+        tabBarIconStyle: {
+          marginBottom: -4,
         },
       }}
     >
+      {/* Visible Tabs */}
       <Tabs.Screen
         name="index"
         options={{
@@ -61,12 +69,43 @@ export default function InstructorLayout() {
           tabBarIcon: ({ color }) => <MoreHorizontal size={iconSizes.base} color={color} />,
         }}
       />
-      {/* Hidden routes accessible via navigation */}
-      <Tabs.Screen name="lessons" options={{ href: null }} />
-      <Tabs.Screen name="requests" options={{ href: null }} />
-      <Tabs.Screen name="availability" options={{ href: null }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
-      <Tabs.Screen name="settings" options={{ href: null }} />
+
+      {/* Hidden screens - accessible via navigation but not shown in tab bar */}
+      <Tabs.Screen
+        name="lessons"
+        options={{
+          href: null,
+          tabBarStyle: { display: "none" },
+        }}
+      />
+      <Tabs.Screen
+        name="requests"
+        options={{
+          href: null,
+          tabBarStyle: { display: "none" },
+        }}
+      />
+      <Tabs.Screen
+        name="availability"
+        options={{
+          href: null,
+          tabBarStyle: { display: "none" },
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          href: null,
+          tabBarStyle: { display: "none" },
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          href: null,
+          tabBarStyle: { display: "none" },
+        }}
+      />
     </Tabs>
   );
 }
