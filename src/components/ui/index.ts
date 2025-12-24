@@ -20,6 +20,8 @@ export { DashboardHeader } from "./DashboardHeader";
 export { StatCard } from "./StatCard";
 export { SectionHeader } from "./SectionHeader";
 export { EmptyState } from "./EmptyState";
+export { ScreenContainer } from "./ScreenContainer";
+export { IconBackground } from "./IconBackground";
 
 // Brand components
 export { BrandLogo } from "./BrandLogo";
@@ -40,3 +42,10 @@ export { Skeleton, SkeletonText, SkeletonAvatar, SkeletonBox, SkeletonLayouts } 
 
 // Navigation components
 export { ScreenHeader } from "./ScreenHeader";
+
+// Auth components
+export { AuthGuard } from "./AuthGuard";
+
+// Vehicle components
+export { VehicleCard } from "./VehicleCard";
+export { VehicleCarousel } from "./VehicleCarousel";

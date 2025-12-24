@@ -1,0 +1,415 @@
+/**
+ * Student TypeScript types for mobile app
+ * Based on backend Student model and API responses
+ */
+
+import type { File, Class, ClassSummary, Branch, Vehicle } from "./instructor";
+
+// ============================================
+// ENUMS & STATUSES
+// ============================================
+
+/**
+ * Student status
+ */
+export type StudentStatus = "Aktiv" | "Inaktiv" | "Archiviert";
+
+/**
+ * Document status
+ */
+export type DocumentStatus =
+  | "DRAFT"
+  | "GENERATED"
+  | "SIGNED"
+  | "COMPLETED"
+  | "ARCHIVED"
+  | "EXPIRED";
+
+/**
+ * Training progress status
+ */
+export type TrainingProgressStatus = "IN_PROGRESS" | "COMPLETED" | "PAUSED";
+
+// ============================================
+// RELATED ENTITIES
+// ============================================
+
+/**
+ * Payment method for student
+ */
+export interface StudentPaymentMethod {
+  id: string;
+  name: string;
+  type: string;
+  is_default?: boolean;
+}
+
+/**
+ * Benefactor (sponsor/payer)
+ */
+export interface Benefactor {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email?: string;
+  telephone?: string;
+  relationship?: string;
+  branch?: Branch;
+}
+
+/**
+ * TÜV (Technical Inspection Association)
+ */
+export interface Tuv {
+  id: string;
+  name: string;
+  address?: string;
+  city?: string;
+}
+
+/**
+ * Training course
+ */
+export interface TrainingCourse {
+  id: string;
+  name: string;
+  start_date: string;
+  end_date?: string;
+  status: string;
+}
+
+/**
+ * Training invoice
+ */
+export interface TrainingInvoice {
+  id: string;
+  invoice_number: string;
+  amount: number;
+  status: string;
+  created_at: string;
+  paid_at?: string;
+}
+
+/**
+ * Credit transaction
+ */
+export interface CreditTransaction {
+  id: string;
+  amount: number;
+  type: string;
+  description?: string;
+  created_at: string;
+}
+
+/**
+ * Training progress for a class
+ */
+export interface TrainingProgress {
+  id: string;
+  class_id: string;
+  class?: ClassSummary;
+  mandatory_hours: number;
+  completed_hours: number;
+  theory_hours_completed?: number;
+  theory_hours_required?: number;
+  practical_hours_completed?: number;
+  practical_hours_required?: number;
+  special_hours_completed?: number;
+  special_hours_required?: number;
+  status: TrainingProgressStatus;
+  created_at: string;
+  updated_at?: string;
+}
+
+/**
+ * Test planner entry
+ */
+export interface TestPlanner {
+  id: string;
+  type: string;
+  date: string;
+  status: string;
+  result?: string;
+  notes?: string;
+}
+
+/**
+ * Student compliance document
+ */
+export interface StudentComplianceDocument {
+  id: string;
+  template_id: string;
+  document_type: string;
+  status: DocumentStatus;
+  file?: File;
+  signed_at?: string;
+  created_at: string;
+}
+
+/**
+ * Driving instructor (simplified for student context)
+ */
+export interface StudentInstructor {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  telephone: string;
+  image?: File;
+  status: string;
+}
+
+/**
+ * Training appointment
+ */
+export interface StudentAppointment {
+  id: string;
+  type: string;
+  start: string;
+  end: string;
+  instructor_id?: string;
+  instructor?: StudentInstructor;
+  vehicle_id?: string;
+  vehicle?: Vehicle;
+  class_id: string;
+  class?: ClassSummary;
+  status: string;
+  notes?: string;
+  is_paid: boolean;
+  created_at: string;
+}
+
+// ============================================
+// STUDENT
+// ============================================
+
+/**
+ * Full Student type with all relations
+ */
+export interface Student {
+  // Basic information
+  id: string;
+  first_name: string;
+  last_name: string;
+  middle_name?: string;
+  salutation?: string;
+  title?: string;
+  gender: string;
+  birthday: string;
+
+  // Contact information
+  email: string;
+  telephone: string;
+  address: string;
+  city: string;
+  postcode: string;
+  country?: string;
+
+  // Additional personal info
+  citizenship?: string;
+  place_of_birth?: string;
+  visual_aid?: boolean;
+  language?: string;
+  extra_personal_info?: string;
+  extra_training_info?: string;
+
+  // Administrative info
+  status: StudentStatus;
+  issue_type?: string;
+  test_center?: string;
+  return_number?: string;
+  booking_restricted: boolean;
+  restriction_reason?: string;
+
+  // Financial info
+  balance: number;
+  total: number;
+  to_pay: number;
+  last_transaction_at?: string;
+
+  // Dates
+  registered_at?: string;
+  registration_date?: string;
+  application_date?: string;
+  expiration_date?: string;
+  created_at: string;
+  updated_at?: string;
+  deleted_at?: string;
+  archived_at?: string;
+
+  // Foreign keys
+  branch_id?: string;
+  price_list_id?: string;
+  image_id?: string;
+  userId?: string;
+
+  // Relations (populated by backend)
+  branch?: Branch;
+  image?: File;
+  classes?: Class[];
+  driving_instructors?: StudentInstructor[];
+  tuvs?: Tuv[];
+  payment_methods?: StudentPaymentMethod[];
+  benefactors?: Benefactor[];
+  courses?: TrainingCourse[];
+  invoices?: TrainingInvoice[];
+  tests?: TestPlanner[];
+  credit_transactions?: CreditTransaction[];
+  trainings_progress?: TrainingProgress[];
+  appointments?: StudentAppointment[];
+  compliance_documents?: StudentComplianceDocument[];
+}
+
+/**
+ * Simplified student for lists
+ */
+export interface StudentSummary {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  telephone: string;
+  status: StudentStatus;
+  image?: File;
+  classes?: ClassSummary[];
+}
+
+/**
+ * Student profile (for profile view)
+ */
+export interface StudentProfile extends Student {
+  full_name: string;
+  active_classes_count?: number;
+  upcoming_appointments_count?: number;
+  completed_lessons_count?: number;
+}
+
+// ============================================
+// CREATE/UPDATE PAYLOADS
+// ============================================
+
+/**
+ * Update student payload (mobile app - limited fields)
+ */
+export interface UpdateStudentInput {
+  first_name?: string;
+  last_name?: string;
+  middle_name?: string;
+  salutation?: string;
+  gender?: string;
+  birthday?: string;
+  telephone?: string;
+  address?: string;
+  city?: string;
+  postcode?: string;
+  country?: string;
+  citizenship?: string;
+  place_of_birth?: string;
+  visual_aid?: boolean;
+  language?: string;
+  extra_personal_info?: string;
+  extra_training_info?: string;
+}
+
+// ============================================
+// API RESPONSES
+// ============================================
+
+/**
+ * Get student response
+ */
+export interface GetStudentResponse {
+  success: boolean;
+  data: Student;
+  message?: string;
+}
+
+/**
+ * Update student response
+ */
+export interface StudentMutationResponse {
+  success: boolean;
+  data: Student;
+  message?: string;
+}
+
+/**
+ * Get student instructors response
+ */
+export interface GetStudentInstructorsResponse {
+  success: boolean;
+  data: StudentInstructor[];
+  message?: string;
+}
+
+/**
+ * Get student classes response (with progress)
+ */
+export interface GetStudentClassesResponse {
+  success: boolean;
+  data: Array<Class & { progress?: TrainingProgress }>;
+  message?: string;
+}
+
+// ============================================
+// QUERY KEYS
+// ============================================
+
+/**
+ * React Query keys for student data
+ */
+export const studentQueryKeys = {
+  all: ["student"] as const,
+  profile: (id: string) => [...studentQueryKeys.all, "profile", id] as const,
+  classes: (id: string) => [...studentQueryKeys.all, "classes", id] as const,
+  instructors: (id: string) => [...studentQueryKeys.all, "instructors", id] as const,
+  appointments: (id: string) => [...studentQueryKeys.all, "appointments", id] as const,
+  progress: (id: string) => [...studentQueryKeys.all, "progress", id] as const,
+  documents: (id: string) => [...studentQueryKeys.all, "documents", id] as const,
+};
+
+// ============================================
+// UTILITY FUNCTIONS
+// ============================================
+
+/**
+ * Check if student is active
+ */
+export const isStudentActive = (student: Student): boolean => {
+  return student.status === "Aktiv" && !student.deleted_at;
+};
+
+/**
+ * Get student full name
+ */
+export const getStudentFullName = (student: Student): string => {
+  const parts = [
+    student.salutation,
+    student.title,
+    student.first_name,
+    student.middle_name,
+    student.last_name,
+  ].filter(Boolean);
+
+  return parts.join(" ");
+};
+
+/**
+ * Get student initials
+ */
+export const getStudentInitials = (student: Student): string => {
+  return `${student.first_name.charAt(0)}${student.last_name.charAt(0)}`.toUpperCase();
+};
+
+/**
+ * Calculate overall progress percentage
+ */
+export const calculateOverallProgress = (progress: TrainingProgress[]): number => {
+  if (!progress || progress.length === 0) return 0;
+
+  const totalRequired = progress.reduce((acc, p) => acc + p.mandatory_hours, 0);
+  const totalCompleted = progress.reduce((acc, p) => acc + p.completed_hours, 0);
+
+  if (totalRequired === 0) return 0;
+  return Math.round((totalCompleted / totalRequired) * 100);
+};

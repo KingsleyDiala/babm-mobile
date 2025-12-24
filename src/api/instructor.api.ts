@@ -12,7 +12,7 @@ import type { Instructor, UpdateInstructorInput } from "@/types/instructor";
  * @returns Full instructor profile with related data
  */
 export const getInstructorProfile = async (id: string): Promise<Instructor> => {
-  const response = await apiClient.get<Instructor>(`/instructors/${id}`);
+  const response = await apiClient.get<Instructor>(`/fahrschule/instructors/${id}`);
   return response.data;
 };
 
@@ -26,7 +26,7 @@ export const updateInstructorProfile = async (
   id: string,
   data: UpdateInstructorInput
 ): Promise<Instructor> => {
-  const response = await apiClient.patch<Instructor>(`/instructors/${id}`, data);
+  const response = await apiClient.patch<Instructor>(`/fahrschule/instructors/${id}`, data);
   return response.data;
 };
 
@@ -48,7 +48,7 @@ export const instructorApi = {
    * Get instructor availability for a specific date
    */
   getAvailability: (instructorId: string, date: string) =>
-    apiClient.get(`/instructors/availability/times/${instructorId}`, {
+    apiClient.get(`/fahrschule/instructors/availability/times/${instructorId}`, {
       params: { date },
     }),
 
@@ -56,19 +56,19 @@ export const instructorApi = {
    * Get instructor availability days
    */
   getAvailabilityDays: (instructorId: string) =>
-    apiClient.get(`/instructors/availability/days/${instructorId}`),
+    apiClient.get(`/fahrschule/instructors/availability/days/${instructorId}`),
 
   /**
    * Get instructor appointments
    */
   getAppointments: (instructorId: string, params?: Record<string, unknown>) =>
-    apiClient.get(`/instructors/appointments/${instructorId}`, { params }),
+    apiClient.get(`/fahrschule/instructors/appointments/${instructorId}`, { params }),
 
   /**
    * Get available vehicles for instructor
    */
   getAvailableVehicles: (instructorId: string, start: string, end: string) =>
-    apiClient.get(`/instructors/vehicles/availability/${instructorId}`, {
+    apiClient.get(`/fahrschule/instructors/vehicles/availability/${instructorId}`, {
       params: { start, end },
     }),
 };

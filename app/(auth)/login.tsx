@@ -149,11 +149,12 @@ export default function LoginScreen() {
       try {
         const entityEndpoint =
           detectedUserType === "student"
-            ? `/students/${account.entity_id}`
-            : `/instructors/${account.entity_id}`;
+            ? `/fahrschule/students/${account.entity_id}`
+            : `/fahrschule/instructors/${account.entity_id}`;
 
         const entityResponse = await apiClient.get(entityEndpoint);
-        const entityData = entityResponse.data.data;
+        // Backend returns data directly at response.data (not nested in data.data)
+        const entityData = entityResponse.data;
 
         firstName = entityData.first_name || "";
         lastName = entityData.last_name || "";

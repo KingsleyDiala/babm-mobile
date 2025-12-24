@@ -4,16 +4,7 @@
  * Features: Profile header with badges, stats, personal info, vehicle, work plan, settings
  */
 
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  Image,
-  Switch,
-  Animated,
-  RefreshControl,
-} from "react-native";
+import { View, Text, ScrollView, Pressable, Switch, Animated, RefreshControl } from "react-native";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -32,14 +23,15 @@ import {
   LogOut,
   AlertTriangle,
   Pencil,
-  Fuel,
-  Gauge,
-  CheckCircle,
+  Copy,
+  Check,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { useInstructorProfile } from "@/hooks/useInstructorProfile";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { formatAddress } from "@/utils/string";
 import {
   Avatar,
   Modal,
@@ -48,6 +40,7 @@ import {
   SkeletonText,
   SkeletonAvatar,
   SkeletonBox,
+  VehicleCarousel,
 } from "@/components/ui";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
 import { createThemedStyles, useStyles } from "@/styles";
@@ -64,6 +57,14 @@ export default function InstructorProfileScreen() {
   const [lessonReminders, setLessonReminders] = useState(true);
   const [studentMessages, setStudentMessages] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Copy to clipboard hook
+  const {
+    isCopied,
+    scaleAnim: copyScaleAnim,
+    checkAnim: copyCheckAnim,
+    copyToClipboard,
+  } = useCopyToClipboard();
 
   // Animation values for staggered entry
   const headerFadeAnim = useRef(new Animated.Value(0)).current;
@@ -120,8 +121,20 @@ export default function InstructorProfileScreen() {
     setTimeout(() => setRefreshing(false), 1000);
   }, [refetch]);
 
+  // Copy personal info to clipboard
+  const handleCopyPersonalInfo = useCallback(() => {
+    const addressText = formatAddress(profile?.address, profile?.city, profile?.postcode);
+    const infoText = [
+      `${t("instructor.profile.emailAddress")}: ${profile?.email || "-"}`,
+      `${t("instructor.profile.phoneNumber")}: ${profile?.telephone || "-"}`,
+      `${t("instructor.profile.residentialAddress")}: ${addressText}`,
+    ].join("\n");
+
+    copyToClipboard(infoText);
+  }, [profile, t, copyToClipboard]);
+
   // Get instructor ID display
-  const instructorId = profile?.id ? `INST-${profile.id.slice(-4).toUpperCase()}` : "INST-0000";
+  const instructorId = profile?.id ? `${profile.id.toUpperCase()}` : "INST-0000";
 
   // Mock rating (would come from reviews API)
   const rating = 4.9;
@@ -144,14 +157,8 @@ export default function InstructorProfileScreen() {
   const contactInfo = {
     email: profile?.email || "-",
     phone: profile?.telephone || "-",
-    address: profile?.address
-      ? `${profile.address}${profile.city ? `, ${profile.city}` : ""}${profile.postcode ? `, ${profile.postcode}` : ""}`
-      : "-",
+    address: formatAddress(profile?.address, profile?.city, profile?.postcode),
   };
-
-  // Vehicle data (from first assigned vehicle)
-  const vehicle = profile?.vehicles?.[0];
-  const hasVehicle = !!vehicle;
 
   // Work schedule
   const getAvailabilityDisplay = () => {
@@ -298,8 +305,22 @@ export default function InstructorProfileScreen() {
         >
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>{t("instructor.profile.personalInfo")}</Text>
-            <Pressable>
-              <Text style={styles.editText}>{t("common.edit")}</Text>
+            <Pressable onPress={handleCopyPersonalInfo} disabled={isCopied}>
+              <Animated.View style={[styles.copyButton, { transform: [{ scale: copyScaleAnim }] }]}>
+                {isCopied ? (
+                  <Animated.View style={[styles.copyIconContainer, { opacity: copyCheckAnim }]}>
+                    <Check size={16} color={colors.success} />
+                    <Text style={[styles.copyText, { color: colors.success }]}>
+                      {t("common.copied") || "Kopiert"}
+                    </Text>
+                  </Animated.View>
+                ) : (
+                  <View style={styles.copyIconContainer}>
+                    <Copy size={16} color={colors.primary} />
+                    <Text style={styles.copyText}>{t("common.copy") || "Kopieren"}</Text>
+                  </View>
+                )}
+              </Animated.View>
             </Pressable>
           </View>
 
@@ -366,101 +387,10 @@ export default function InstructorProfileScreen() {
         >
           <Text style={styles.sectionTitleStandalone}>
             {t("instructor.profile.assignedVehicle")}
+            {profile?.vehicles && profile.vehicles.length > 1 && ` (${profile.vehicles.length})`}
           </Text>
 
-          {isInitialLoading ? (
-            <View style={styles.vehicleCard}>
-              {/* Skeleton Vehicle Image */}
-              <SkeletonBox height={160} borderRadius={0} />
-
-              {/* Skeleton Vehicle Info */}
-              <View style={styles.vehicleInfo}>
-                <View style={styles.vehicleHeader}>
-                  <View>
-                    <SkeletonText width={140} height={18} style={{ marginBottom: 8 }} />
-                    <SkeletonText width={180} height={14} />
-                  </View>
-                  <View style={styles.licensePlateContainer}>
-                    <SkeletonText width={60} height={11} style={{ marginBottom: 4 }} />
-                    <SkeletonBox width={80} height={28} borderRadius={6} />
-                  </View>
-                </View>
-
-                {/* Skeleton Vehicle Stats */}
-                <View style={styles.vehicleStats}>
-                  <SkeletonText width={80} height={14} />
-                  <SkeletonText width={80} height={14} />
-                  <SkeletonText width={80} height={14} />
-                </View>
-              </View>
-            </View>
-          ) : (
-            <View style={styles.vehicleCard}>
-              {/* Vehicle Image */}
-              <View style={styles.vehicleImageContainer}>
-                <Image
-                  source={{
-                    uri: hasVehicle
-                      ? "https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=400"
-                      : "https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=400",
-                  }}
-                  style={styles.vehicleImage}
-                  resizeMode="cover"
-                />
-                <View style={styles.activeBadge}>
-                  <Text style={styles.activeBadgeText}>{t("instructor.profile.active")}</Text>
-                </View>
-              </View>
-
-              {/* Vehicle Info */}
-              <View style={styles.vehicleInfo}>
-                <View style={styles.vehicleHeader}>
-                  <View>
-                    <Text style={styles.vehicleName}>
-                      {hasVehicle
-                        ? `${vehicle.brand || ""} ${vehicle.model || vehicle.name}`.trim()
-                        : "Toyota Corolla Hybrid"}
-                    </Text>
-                    <Text style={styles.vehicleDetails}>
-                      {hasVehicle
-                        ? `${vehicle.year || "2023"} Modell • ${vehicle.color || "Silber Metallic"}`
-                        : "2023 Modell • Silber Metallic"}
-                    </Text>
-                  </View>
-                  <View style={styles.licensePlateContainer}>
-                    <Text style={styles.licensePlateLabel}>
-                      {t("instructor.profile.licensePlate")}
-                    </Text>
-                    <View style={styles.licensePlate}>
-                      <Text style={styles.licensePlateText}>
-                        {hasVehicle ? vehicle.license_plate : "ABC-1234"}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Vehicle Stats */}
-                <View style={styles.vehicleStats}>
-                  <View style={styles.vehicleStat}>
-                    <Fuel size={16} color={colors.textSecondary} />
-                    <Text style={styles.vehicleStatText}>85% {t("instructor.profile.fuel")}</Text>
-                  </View>
-                  <View style={styles.vehicleStat}>
-                    <Gauge size={16} color={colors.textSecondary} />
-                    <Text style={styles.vehicleStatText}>
-                      {hasVehicle ? vehicle.current_millage || "20.035 km" : "20.035 km"}
-                    </Text>
-                  </View>
-                  <View style={styles.vehicleStat}>
-                    <CheckCircle size={16} color={colors.success} />
-                    <Text style={[styles.vehicleStatText, { color: colors.success }]}>
-                      Service OK
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            </View>
-          )}
+          <VehicleCarousel vehicles={profile?.vehicles || []} isLoading={isInitialLoading} />
         </Animated.View>
 
         {/* Arbeitsplan Section */}
@@ -850,14 +780,32 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "500",
     color: colors.primary,
   },
+  copyButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: colors.primary + "10",
+  },
+  copyIconContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  copyText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.primary,
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 16,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
     elevation: 2,
   },
   fieldLabel: {
@@ -881,91 +829,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   fieldValue: {
     flex: 1,
     fontSize: 15,
-    color: colors.text,
-  },
-  vehicleCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  vehicleImageContainer: {
-    position: "relative",
-    height: 160,
-  },
-  vehicleImage: {
-    width: "100%",
-    height: "100%",
-  },
-  activeBadge: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    backgroundColor: colors.success,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  activeBadgeText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#FFFFFF",
-  },
-  vehicleInfo: {
-    padding: 16,
-  },
-  vehicleHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 16,
-  },
-  vehicleName: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: colors.text,
-    marginBottom: 4,
-  },
-  vehicleDetails: {
-    fontSize: 14,
-    color: colors.textSecondary,
-  },
-  licensePlateContainer: {
-    alignItems: "flex-end",
-  },
-  licensePlateLabel: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    marginBottom: 4,
-  },
-  licensePlate: {
-    backgroundColor: colors.background,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  licensePlateText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  vehicleStats: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  vehicleStat: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  vehicleStatText: {
-    fontSize: 14,
     color: colors.text,
   },
   workPlanRow: {

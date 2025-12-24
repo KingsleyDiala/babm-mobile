@@ -43,5 +43,5 @@ export {
 // Settings atoms
 export { languagePreferenceAtom, setLanguageAtom } from "./settings.atom";
 
-// Theme atom (from hooks/useTheme)
-export { themePreferenceAtom } from "@/hooks/useTheme";
+// Theme atom (from styles/ThemeProvider)
+export { themePreferenceAtom } from "@/styles";

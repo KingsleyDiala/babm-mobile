@@ -103,6 +103,6 @@ export const clearAuthAtom = atom(null, (_, set) => {
     ...initialAuthState,
     isLoading: false,
   });
-  // Clear user type preference to show user type selection screen
-  set(userTypePreferenceAtom, null);
+  // NOTE: We intentionally keep userTypePreferenceAtom so user is redirected
+  // to the correct login screen (student/instructor) after logout
 });

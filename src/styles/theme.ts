@@ -62,7 +62,7 @@ export const lessonTypes = {
 
 // Theme-specific colors
 const lightTheme = {
-  background: "#F8FAFC",
+  background: "#E8EDF2",
   surface: "#FFFFFF",
   surfaceElevated: "#FFFFFF",
   card: "#FFFFFF",

@@ -167,3 +167,26 @@ export function generateId(length: number = 8): string {
   }
   return result;
 }
+
+/**
+ * Format an address from components
+ * @param address - Street address
+ * @param city - City name
+ * @param postcode - Postal code
+ * @param fallback - Fallback value if all components are empty
+ * @returns Formatted address string
+ */
+export function formatAddress(
+  address?: string | null,
+  city?: string | null,
+  postcode?: string | null,
+  fallback: string = "-"
+): string {
+  if (!address) return fallback;
+
+  const parts = [address];
+  if (city) parts.push(city);
+  if (postcode) parts.push(postcode);
+
+  return parts.join(", ");
+}

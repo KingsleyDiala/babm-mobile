@@ -11,6 +11,10 @@ export type { ThemeMode } from "./ThemeProvider";
 export { useStyles, createThemedStyles, createStyles } from "./useStyles";
 export type { StylesContext } from "./useStyles";
 
+// Component presets
+export { useComponentPresets } from "./componentPresets";
+export type { ComponentPresets } from "./componentPresets";
+
 // Theme constants
 export {
   getThemeColors,

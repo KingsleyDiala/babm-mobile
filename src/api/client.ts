@@ -41,6 +41,8 @@ const createApiClient = (): AxiosInstance => {
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      // Identify as mobile client so backend returns tokens in response body
+      "X-Client-Type": "mobile",
     },
   });
 

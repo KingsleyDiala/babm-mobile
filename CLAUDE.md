@@ -277,7 +277,108 @@ EXPO_PUBLIC_API_URL=http://localhost:8000/api/v1
 
 ---
 
-## Theme Colors
+## Style System
+
+### Theme-Aware Styling
+
+Use `useStyles()` hook for theme-aware colors and utilities:
+
+```typescript
+import { useStyles, useComponentPresets } from "@/styles";
+
+function MyComponent() {
+  const { colors, isDark, spacing, borderRadius } = useStyles();
+  const presets = useComponentPresets();
+
+  return (
+    <View style={presets.card.padded}>
+      <Text style={presets.header.sectionTitle}>Title</Text>
+    </View>
+  );
+}
+```
+
+### Component Presets (ALWAYS USE THESE)
+
+Import from `@/styles` and use consistently:
+
+```typescript
+const presets = useComponentPresets();
+
+// Cards
+presets.card.base; // Standard card with border + shadow
+presets.card.padded; // Card with padding included
+presets.card.elevated; // Higher shadow
+presets.card.flat; // No shadow
+
+// Containers
+presets.container.screen; // Full screen container
+presets.container.scrollContent; // ScrollView padding
+presets.container.rowBetween; // Row with space-between
+presets.container.rowCenter; // Row with center alignment
+
+// Headers/Text
+presets.header.screenTitle; // Large bold title
+presets.header.sectionTitle; // Section heading
+presets.header.itemTitle; // Card/item title
+presets.text.body; // Body text
+presets.text.caption; // Small gray text
+presets.text.label; // Form labels
+
+// Sections
+presets.section.base; // Standard margin bottom
+presets.section.padded; // With horizontal padding
+
+// List Items
+presets.listItem.base; // Card-style list item
+presets.listItem.divided; // With bottom border
+
+// Icon Backgrounds
+presets.iconBackground.small; // 40x40
+presets.iconBackground.medium; // 48x48
+presets.iconBackground.large; // 56x56
+
+// Settings/Field Rows
+presets.fieldRow.base; // Profile info row
+presets.settingsRow.base; // Settings toggle row
+
+// Stats
+presets.stat.box; // Stat container
+presets.stat.value; // Large stat number
+presets.stat.label; // Stat description
+
+// Modal
+presets.modal.content; // Modal container
+presets.modal.title; // Modal heading
+presets.modal.actions; // Button container
+
+// Dividers
+presets.divider.horizontal; // Simple line
+presets.divider.spaced; // With vertical margin
+```
+
+### Reusable Layout Components
+
+```typescript
+import { ScreenContainer, IconBackground } from "@/components/ui";
+
+// Screen wrapper with SafeArea + ScrollView + theming
+<ScreenContainer
+  scrollable
+  refreshing={isRefreshing}
+  onRefresh={handleRefresh}
+  padding="base"
+>
+  {/* content */}
+</ScreenContainer>
+
+// Circular icon background
+<IconBackground size="medium" color={colors.primary} opacity={15}>
+  <Calendar size={20} color={colors.primary} />
+</IconBackground>
+```
+
+### Theme Colors
 
 ```typescript
 // Primary
@@ -290,8 +391,9 @@ warning: "#FF9500"; // Pending, attention
 error: "#E74C3C"; // Errors, cancellation
 
 // Neutral (Light Mode)
-background: "#FFFFFF";
-surface: "#F5F5F5";
+background: "#E8EDF2"; // Screen background
+surface: "#FFFFFF"; // Input backgrounds
+card: "#FFFFFF"; // Card backgrounds
 text: "#333333";
 textSecondary: "#757575";
 
@@ -300,6 +402,16 @@ darkBackground: "#121212";
 darkSurface: "#1E1E1E";
 darkCard: "#2D2D2D";
 ```
+
+### CRITICAL: Style Consistency Rules
+
+1. **NEVER hardcode card styles** - Use `presets.card.*`
+2. **NEVER hardcode section margins** - Use `presets.section.*`
+3. **NEVER hardcode header text styles** - Use `presets.header.*`
+4. **NEVER hardcode icon backgrounds** - Use `<IconBackground>` or `presets.iconBackground.*`
+5. **Use ScreenContainer** for all new screens
+6. **Use spacing scale** - `spacing[4]` not `16`
+7. **Use borderRadius scale** - `borderRadius.md` not `12`
 
 ---
 

@@ -21,7 +21,7 @@ import {
   clearAuthAtom,
   type AuthUser,
 } from "@/store";
-import { tokenManager } from "@/api";
+import { tokenManager, logoutFromServer } from "@/api";
 import type { UserType, AccountRole } from "@/types";
 
 /**
@@ -147,17 +147,19 @@ export function useAuth(): UseAuthReturn {
 
   const logout = useCallback(async () => {
     try {
+      // Call API to clear server session first
+      await logoutFromServer();
       // Clear tokens from secure storage
       await tokenManager.clearAll();
       // Clear auth state
       clearAuthAction();
-      // Navigate to root
-      router.replace("/");
+      // Navigate to login screen
+      router.replace("/(auth)/login");
     } catch (err) {
       console.error("Logout error:", err);
-      // Still clear state even if token clear fails
+      // Still clear state even if token/API clear fails
       clearAuthAction();
-      router.replace("/");
+      router.replace("/(auth)/login");
     }
   }, [clearAuthAction]);
 

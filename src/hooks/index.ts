@@ -3,7 +3,9 @@
  */
 
 // Legacy theme hook (deprecated - use useThemeMode from @/providers instead)
-export { useTheme, themePreferenceAtom, type UseThemeReturn } from "./useTheme";
+export { useTheme, type UseThemeReturn } from "./useTheme";
+// Re-export themePreferenceAtom from styles where it's defined
+export { themePreferenceAtom } from "@/styles";
 
 // Auth hook
 export { useAuth, type UseAuthReturn } from "./useAuth";
@@ -21,5 +23,30 @@ export {
   type UseInstructorProfileReturn,
 } from "./useInstructorProfile";
 
+// Student hooks
+export {
+  useStudentProfile,
+  studentProfileQueryKeys,
+  type UseStudentProfileReturn,
+} from "./useStudentProfile";
+export {
+  useStudentClasses,
+  studentClassesQueryKeys,
+  type UseStudentClassesReturn,
+  type StudentClassWithProgress,
+} from "./useStudentClasses";
+export {
+  useStudentInstructors,
+  studentInstructorsQueryKeys,
+  type UseStudentInstructorsReturn,
+} from "./useStudentInstructors";
+
 // Navigation hooks
 export { useNestedStackOptions } from "./useNestedStackOptions";
+
+// Clipboard hook
+export {
+  useCopyToClipboard,
+  type UseCopyToClipboardOptions,
+  type UseCopyToClipboardReturn,
+} from "./useCopyToClipboard";

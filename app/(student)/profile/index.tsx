@@ -3,8 +3,8 @@
  * Personal info, settings, and language selection
  */
 
-import { View, Text, ScrollView, Switch } from "react-native";
-import { useState, useRef } from "react";
+import { View, Text, ScrollView, Switch, RefreshControl } from "react-native";
+import { useState, useRef, useCallback } from "react";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -23,12 +23,16 @@ import {
 import { useStyles, useThemeMode } from "@/styles";
 import { useTranslation } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
+import { useStudentProfile } from "@/hooks/useStudentProfile";
 import {
   Card,
   Avatar,
   Modal,
   LanguageSelector,
   Button,
+  Skeleton,
+  SkeletonText,
+  SkeletonAvatar,
   type LanguageSelectorRef,
 } from "@/components/ui";
 import { iconSizes } from "@/theme";
@@ -37,10 +41,12 @@ export default function StudentProfile() {
   const { isDark, toggleTheme } = useThemeMode();
   const { colors } = useStyles();
   const { t, locale, localeFlags } = useTranslation();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
+  const { profile, isLoading, isRefetching, refetch, fullName } = useStudentProfile();
 
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const languageSelectorRef = useRef<LanguageSelectorRef>(null);
 
   const handleLogout = async () => {
@@ -57,6 +63,12 @@ export default function StudentProfile() {
     languageSelectorRef.current?.resetSelection();
     setShowLanguageModal(false);
   };
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    refetch();
+    setTimeout(() => setRefreshing(false), 1000);
+  }, [refetch]);
 
   const menuItems = [
     {
@@ -86,11 +98,17 @@ export default function StudentProfile() {
     },
   ];
 
+  // Determine if we're in initial loading state (no cached data)
+  const isInitialLoading = isLoading && !profile;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top"]}>
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing || isRefetching} onRefresh={onRefresh} />
+        }
       >
         {/* Header */}
         <View style={{ marginBottom: 24 }}>
@@ -101,54 +119,87 @@ export default function StudentProfile() {
 
         {/* User Card */}
         <Card style={{ flexDirection: "row", alignItems: "center", marginBottom: 24 }} padding="lg">
-          <Avatar
-            source={user?.profileImage}
-            name={`${user?.firstName} ${user?.lastName}`}
-            size="xl"
-          />
-          <View style={{ marginLeft: 16, flex: 1 }}>
-            <Text style={{ fontSize: 20, fontWeight: "600", color: colors.text }}>
-              {user?.firstName} {user?.lastName}
-            </Text>
-            <Text style={{ fontSize: 14, color: colors.textSecondary, marginTop: 2 }}>
-              {user?.email}
-            </Text>
-          </View>
+          {isInitialLoading ? (
+            <>
+              <SkeletonAvatar size={64} />
+              <View style={{ marginLeft: 16, flex: 1 }}>
+                <SkeletonText width={140} height={20} style={{ marginBottom: 8 }} />
+                <SkeletonText width={180} height={14} />
+              </View>
+            </>
+          ) : (
+            <>
+              <Avatar source={profile?.image?.url} name={fullName} size="xl" />
+              <View style={{ marginLeft: 16, flex: 1 }}>
+                <Text style={{ fontSize: 20, fontWeight: "600", color: colors.text }}>
+                  {fullName || "—"}
+                </Text>
+                <Text style={{ fontSize: 14, color: colors.textSecondary, marginTop: 2 }}>
+                  {profile?.email || "—"}
+                </Text>
+                {profile?.telephone && (
+                  <Text style={{ fontSize: 13, color: colors.textTertiary, marginTop: 2 }}>
+                    {profile.telephone}
+                  </Text>
+                )}
+              </View>
+            </>
+          )}
         </Card>
 
         {/* Menu Items */}
         <View style={{ marginBottom: 24 }}>
-          {menuItems.map((item) => (
-            <Card
-              key={item.label}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 8,
-              }}
-              padding="base"
-              onPress={item.onPress}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <View
+          {isInitialLoading
+            ? // Skeleton menu items
+              Array.from({ length: 5 }).map((_, index) => (
+                <Card
+                  key={index}
                   style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 8,
+                    flexDirection: "row",
                     alignItems: "center",
-                    justifyContent: "center",
-                    marginRight: 12,
-                    backgroundColor: colors.primary + "15",
+                    justifyContent: "space-between",
+                    marginBottom: 8,
                   }}
+                  padding="base"
                 >
-                  <item.icon size={iconSizes.md} color={colors.primary} />
-                </View>
-                <Text style={{ fontSize: 16, color: colors.text }}>{item.label}</Text>
-              </View>
-              <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
-            </Card>
-          ))}
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <Skeleton width={40} height={40} borderRadius={8} />
+                    <SkeletonText width={140} height={16} style={{ marginLeft: 12 }} />
+                  </View>
+                  <Skeleton width={20} height={20} borderRadius={4} />
+                </Card>
+              ))
+            : menuItems.map((item) => (
+                <Card
+                  key={item.label}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: 8,
+                  }}
+                  padding="base"
+                  onPress={item.onPress}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <View
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 8,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        marginRight: 12,
+                        backgroundColor: colors.primary + "15",
+                      }}
+                    >
+                      <item.icon size={iconSizes.md} color={colors.primary} />
+                    </View>
+                    <Text style={{ fontSize: 16, color: colors.text }}>{item.label}</Text>
+                  </View>
+                  <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
+                </Card>
+              ))}
         </View>
 
         {/* Settings Section */}
