@@ -3,10 +3,9 @@
  */
 
 import { View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Calendar } from "lucide-react-native";
 import { useTranslation } from "@/i18n";
-import { EmptyState, Button } from "@/components/ui";
+import { EmptyState, Button, ScreenHeader } from "@/components/ui";
 import { createThemedStyles } from "@/styles";
 
 export default function AvailabilityScreen() {
@@ -14,7 +13,8 @@ export default function AvailabilityScreen() {
   const { t } = useTranslation();
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <View style={styles.container}>
+      <ScreenHeader title={t("instructor.availability.title")} />
       <View style={styles.content}>
         <EmptyState
           icon={<Calendar size={48} color={styles.icon.color} />}
@@ -24,7 +24,7 @@ export default function AvailabilityScreen() {
           action={<Button title={t("instructor.availability.generateSlots")} onPress={() => {}} />}
         />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

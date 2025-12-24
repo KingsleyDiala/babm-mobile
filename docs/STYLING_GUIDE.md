@@ -405,6 +405,63 @@ const useStyles = createThemedStyles((colors) => ({
 
 ---
 
+## Navigation Components
+
+### ScreenHeader
+
+A native-style header component with back button for nested screens.
+
+```tsx
+import { ScreenHeader } from "@/components/ui";
+
+function MyScreen() {
+  return (
+    <View style={{ flex: 1 }}>
+      <ScreenHeader title="Settings" />
+      {/* Screen content */}
+    </View>
+  );
+}
+```
+
+**Props:**
+
+| Prop              | Type         | Default         | Description                 |
+| ----------------- | ------------ | --------------- | --------------------------- |
+| `title`           | `string`     | -               | Centered screen title       |
+| `showBackButton`  | `boolean`    | `true`          | Show/hide back button       |
+| `onBackPress`     | `() => void` | `router.back()` | Custom back action          |
+| `rightAction`     | `ReactNode`  | -               | Right side action component |
+| `includeSafeArea` | `boolean`    | `true`          | Include safe area inset     |
+
+### useNestedStackOptions
+
+A hook that provides consistent stack navigator options for nested screens.
+
+```tsx
+import { Stack } from "expo-router";
+import { useNestedStackOptions } from "@/hooks";
+
+export default function MyLayout() {
+  const screenOptions = useNestedStackOptions();
+
+  return (
+    <Stack screenOptions={screenOptions}>
+      <Stack.Screen name="index" />
+    </Stack>
+  );
+}
+```
+
+**Features:**
+
+- Disables default header (screens use ScreenHeader)
+- Enables swipe-back gesture navigation
+- Applies theme-aware background color
+- Slide-from-right animation
+
+---
+
 ## File Structure
 
 ```

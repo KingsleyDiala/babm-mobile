@@ -184,7 +184,7 @@ export default function LoginScreen() {
       if (detectedUserType === "student") {
         router.replace("/(student)");
       } else {
-        router.replace("/(instructor)");
+        router.replace("/(instructor)/(tabs)");
       }
     } catch (error) {
       const errorMessage = getErrorMessage(error);

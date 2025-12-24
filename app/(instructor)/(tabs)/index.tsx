@@ -93,7 +93,7 @@ export default function InstructorDashboard() {
           </View>
 
           <View style={styles.statItem}>
-            <Card padding="base" onPress={() => router.push("/(instructor)/students")}>
+            <Card padding="base" onPress={() => router.push("/(instructor)/(tabs)/students")}>
               <View style={styles.statContent}>
                 <View style={[styles.statIcon, styles.primaryIconBg]}>
                   <Users size={20} color={styles.primary.color} />
@@ -105,7 +105,7 @@ export default function InstructorDashboard() {
           </View>
 
           <View style={styles.statItem}>
-            <Card padding="base" onPress={() => router.push("/(instructor)/schedule")}>
+            <Card padding="base" onPress={() => router.push("/(instructor)/(tabs)/schedule")}>
               <View style={styles.statContent}>
                 <View style={[styles.statIcon, styles.successIconBg]}>
                   <Clock size={20} color={styles.success.color} />
@@ -124,7 +124,7 @@ export default function InstructorDashboard() {
             <Card
               padding="none"
               variant="ghost"
-              onPress={() => router.push("/(instructor)/schedule")}
+              onPress={() => router.push("/(instructor)/(tabs)/schedule")}
             >
               <View style={styles.viewAllButton}>
                 <Text style={styles.viewAllText}>{t("common.all")}</Text>

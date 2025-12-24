@@ -4,36 +4,14 @@
  */
 
 import { Stack } from "expo-router";
-import { useTheme } from "@/hooks/useTheme";
+import { useNestedStackOptions } from "@/hooks";
 
 export default function ProfileLayout() {
-  const { colors } = useTheme();
+  const screenOptions = useNestedStackOptions();
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: true,
-        headerStyle: {
-          backgroundColor: colors.background,
-        },
-        headerTintColor: colors.primary,
-        headerTitleStyle: {
-          color: colors.text,
-        },
-        headerShadowVisible: false,
-        headerBackVisible: true,
-        animation: "slide_from_right",
-        gestureEnabled: true,
-        gestureDirection: "horizontal",
-        presentation: "card",
-      }}
-    >
-      <Stack.Screen
-        name="index"
-        options={{
-          headerShown: false,
-        }}
-      />
+    <Stack screenOptions={screenOptions}>
+      <Stack.Screen name="index" />
     </Stack>
   );
 }

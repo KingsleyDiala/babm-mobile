@@ -75,14 +75,8 @@ export default function StudentLayout() {
           tabBarIcon: ({ color }) => <User size={iconSizes.base} color={color} />,
         }}
       />
-      {/* Hidden screens */}
-      <Tabs.Screen
-        name="help"
-        options={{
-          href: null,
-          tabBarStyle: { display: "none" },
-        }}
-      />
+      {/* Hidden screens - has _layout.tsx with gestureEnabled: true for swipe-back */}
+      <Tabs.Screen name="help" options={{ href: null }} />
     </Tabs>
   );
 }

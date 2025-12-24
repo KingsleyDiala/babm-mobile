@@ -20,3 +20,6 @@ export {
   instructorQueryKeys,
   type UseInstructorProfileReturn,
 } from "./useInstructorProfile";
+
+// Navigation hooks
+export { useNestedStackOptions } from "./useNestedStackOptions";

@@ -3,10 +3,9 @@
  */
 
 import { View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Clock } from "lucide-react-native";
 import { useTranslation } from "@/i18n";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, ScreenHeader } from "@/components/ui";
 import { createThemedStyles } from "@/styles";
 
 export default function InstructorLessonsScreen() {
@@ -14,7 +13,8 @@ export default function InstructorLessonsScreen() {
   const { t } = useTranslation();
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <View style={styles.container}>
+      <ScreenHeader title={t("instructor.lessons.title")} />
       <View style={styles.content}>
         <EmptyState
           icon={<Clock size={48} color={styles.icon.color} />}
@@ -22,7 +22,7 @@ export default function InstructorLessonsScreen() {
           asCard={false}
         />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

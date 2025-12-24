@@ -109,7 +109,7 @@ export default function IndexScreen() {
       if (user.userType === "student") {
         router.replace("/(student)");
       } else {
-        router.replace("/(instructor)");
+        router.replace("/(instructor)/(tabs)");
       }
       return;
     }
