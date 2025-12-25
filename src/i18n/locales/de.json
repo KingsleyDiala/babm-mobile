@@ -1,4 +1,8 @@
 {
+  "authGuard": {
+    "unauthorized": "Zugriff nicht erlaubt",
+    "redirecting": "Du wirst zu deinem Dashboard weitergeleitet..."
+  },
   "common": {
     "loading": "Laden...",
     "error": "Fehler",

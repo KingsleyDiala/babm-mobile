@@ -3,7 +3,7 @@
  * Stack navigator wrapping Tab navigation for instructor app
  *
  * Structure:
- * - AuthGuard (protects all instructor routes)
+ * - AuthGuard with requiredRole="instructor" (protects all instructor routes)
  * - Stack (enables swipe-back gestures)
  *   - (tabs) - Tab navigator with 4 visible tabs
  *   - profile, settings, lessons, etc. - Stack screens with swipe-back
@@ -17,7 +17,7 @@ export default function InstructorLayout() {
   const { colors } = useTheme();
 
   return (
-    <AuthGuard>
+    <AuthGuard requiredRole="instructor">
       <Stack
         screenOptions={{
           headerShown: false,

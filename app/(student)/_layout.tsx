@@ -3,7 +3,7 @@
  * Tab navigation for student app
  *
  * Structure:
- * - AuthGuard (protects all student routes)
+ * - AuthGuard with requiredRole="student" (protects all student routes)
  * - Tabs with 5 visible tabs: Home, Booking, Lessons, Progress, Profile
  * - Help screen is hidden from tab bar but accessible via navigation
  */
@@ -21,7 +21,7 @@ export default function StudentLayout() {
   const { t } = useTranslation();
 
   return (
-    <AuthGuard>
+    <AuthGuard requiredRole="student">
       <Tabs
         screenOptions={{
           headerShown: false,
