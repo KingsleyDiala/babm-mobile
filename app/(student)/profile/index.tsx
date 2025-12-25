@@ -368,7 +368,7 @@ export default function StudentProfile() {
 
           {/* Buttons */}
           <View style={{ flexDirection: "column", gap: 8, width: "100%" }}>
-            <Button title={t("auth.logout")} variant="danger" onPress={handleLogout} fullWidth />
+            <Button title={t("auth.logout")} color="danger" onPress={handleLogout} fullWidth />
             <Button
               title={t("common.cancel")}
               variant="outline"

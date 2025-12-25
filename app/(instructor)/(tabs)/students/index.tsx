@@ -1,28 +1,550 @@
 /**
- * Students Screen - Placeholder
- * TODO: Implement students list
+ * Instructor Students Screen
+ * List of all students with search, filter tabs, and progress overview
+ * Features: Smooth animations, skeleton loading, haptic feedback
  */
 
-import { View } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  RefreshControl,
+  Pressable,
+  TextInput,
+  Animated,
+  LayoutAnimation,
+  Platform,
+  UIManager,
+  Alert,
+  Linking,
+} from "react-native";
+import { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Users } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+import { Search, Calendar, Phone, MessageSquare, Eye, Plus } from "lucide-react-native";
+
 import { useTranslation } from "@/i18n";
-import { EmptyState } from "@/components/ui";
-import { createThemedStyles } from "@/styles";
+import { useInstructorProfile } from "@/hooks/useInstructorProfile";
+import { Avatar, ProgressBar, Skeleton, SkeletonAvatar, SkeletonText } from "@/components/ui";
+import { createThemedStyles, useStyles } from "@/styles";
+import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
+
+// Enable LayoutAnimation for Android
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+// Student filter types
+type StudentFilter = "all" | "active" | "completed" | "inactive";
+
+// Mock student data - replace with actual API data
+const MOCK_STUDENTS = [
+  {
+    id: "1",
+    name: "Sarah Jenkins",
+    image: null,
+    nextLesson: "26. Okt, 14:00",
+    progress: 12,
+    totalHours: 40,
+    status: "active" as const,
+    phone: "+49555123456",
+    email: "sarah.jenkins@bafahrschule.com",
+  },
+  {
+    id: "2",
+    name: "Michael Torres",
+    image: null,
+    nextLesson: "27. Okt, 10:00",
+    progress: 28,
+    totalHours: 40,
+    status: "active" as const,
+    phone: "+49555234567",
+    email: "michael.torres@bafahrschule.com",
+  },
+  {
+    id: "3",
+    name: "Emma Wilson",
+    image: null,
+    nextLesson: "28. Okt, 15:00",
+    progress: 5,
+    totalHours: 40,
+    status: "active" as const,
+    phone: "+49555345678",
+    email: "emma.wilson@bafahrschule.com",
+  },
+  {
+    id: "4",
+    name: "David Chen",
+    image: null,
+    nextLesson: "29. Okt, 11:00",
+    progress: 40,
+    totalHours: 40,
+    status: "completed" as const,
+    phone: "+49555456789",
+    email: "david.chen@bafahrschule.com",
+  },
+  {
+    id: "5",
+    name: "Jessica Martinez",
+    image: null,
+    nextLesson: "30. Okt, 16:00",
+    progress: 18,
+    totalHours: 40,
+    status: "active" as const,
+    phone: "+49555567890",
+    email: "jessica.martinez@bafahrschule.com",
+  },
+];
+
+// Filter tabs configuration
+const FILTER_TABS: { key: StudentFilter; labelKey: string }[] = [
+  { key: "all", labelKey: "instructor.students.allStudents" },
+  { key: "active", labelKey: "instructor.students.active" },
+  { key: "completed", labelKey: "instructor.students.courseCompleted" },
+  { key: "inactive", labelKey: "instructor.students.inactive" },
+];
+
+/**
+ * Student Card Skeleton Component
+ */
+function StudentCardSkeleton() {
+  const styles = useScreenStyles();
+
+  return (
+    <View style={styles.studentCard}>
+      <View style={styles.studentInfoRow}>
+        <SkeletonAvatar size={48} />
+        <View style={styles.studentDetails}>
+          <SkeletonText width={140} height={16} style={{ marginBottom: 8 }} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Skeleton width={14} height={14} borderRadius={4} />
+            <SkeletonText width={120} height={13} />
+          </View>
+        </View>
+      </View>
+      <View style={styles.progressSection}>
+        <View style={styles.progressHeader}>
+          <SkeletonText width={60} height={13} />
+          <SkeletonText width={80} height={13} />
+        </View>
+        <Skeleton width="100%" height={6} borderRadius={3} />
+      </View>
+      <View style={styles.actionButtons}>
+        <Skeleton width={90} height={44} borderRadius={10} />
+        <Skeleton width={110} height={44} borderRadius={10} />
+        <Skeleton width={44} height={44} borderRadius={10} style={{ marginLeft: "auto" }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Animated Student Card Component
+ */
+function AnimatedStudentCard({
+  student,
+  index,
+  onCall,
+  onMessage,
+  onView,
+}: {
+  student: (typeof MOCK_STUDENTS)[0];
+  index: number;
+  onCall: () => void;
+  onMessage: () => void;
+  onView: () => void;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  // Animation values
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const translateYAnim = useRef(new Animated.Value(30)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    // Staggered entrance animation
+    const delay = index * STAGGER_DELAY;
+
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: ANIMATION_DURATION.entrance,
+        delay,
+        easing: ANIMATION_EASING.decelerate,
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateYAnim, {
+        toValue: 0,
+        duration: ANIMATION_DURATION.entrance,
+        delay,
+        easing: ANIMATION_EASING.decelerate,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, translateYAnim, index]);
+
+  const handlePressIn = () => {
+    Animated.timing(scaleAnim, {
+      toValue: 0.98,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.timing(scaleAnim, {
+      toValue: 1,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <Animated.View
+      style={[
+        styles.studentCard,
+        {
+          opacity: fadeAnim,
+          transform: [{ translateY: translateYAnim }, { scale: scaleAnim }],
+        },
+      ]}
+    >
+      <Pressable onPressIn={handlePressIn} onPressOut={handlePressOut}>
+        {/* Student Info Row */}
+        <View style={styles.studentInfoRow}>
+          <Avatar source={student.image} name={student.name} size="lg" />
+          <View style={styles.studentDetails}>
+            <Text style={styles.studentName}>{student.name}</Text>
+            <View style={styles.nextLessonRow}>
+              <Calendar size={14} color={colors.textSecondary} />
+              <Text style={styles.nextLessonText}>
+                {t("instructor.students.nextLabel")}: {student.nextLesson}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Progress Section */}
+        <View style={styles.progressSection}>
+          <View style={styles.progressHeader}>
+            <Text style={styles.progressLabel}>{t("instructor.students.progress")}</Text>
+            <Text style={styles.progressValue}>
+              {student.progress}/{student.totalHours} {t("instructor.students.hours")}
+            </Text>
+          </View>
+          <ProgressBar
+            progress={(student.progress / student.totalHours) * 100}
+            variant={student.progress >= student.totalHours ? "success" : "primary"}
+            size="sm"
+          />
+        </View>
+
+        {/* Action Buttons */}
+        <View style={styles.actionButtons}>
+          <Pressable style={styles.actionButton} onPress={onCall}>
+            <Phone size={16} color={colors.primary} />
+            <Text style={styles.actionButtonText}>{t("instructor.students.call")}</Text>
+          </Pressable>
+
+          <Pressable style={[styles.actionButton, styles.actionButtonFilled]} onPress={onMessage}>
+            <MessageSquare size={16} color="#FFFFFF" />
+            <Text style={styles.actionButtonTextFilled}>{t("instructor.students.message")}</Text>
+          </Pressable>
+
+          <Pressable style={styles.viewButton} onPress={onView}>
+            <Eye size={18} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export default function StudentsScreen() {
   const styles = useScreenStyles();
+  const { colors } = useStyles();
   const { t } = useTranslation();
+  const { profile, fullName } = useInstructorProfile();
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState<StudentFilter>("all");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+
+  // Animation values for search bar
+  const searchShadowAnim = useRef(new Animated.Value(0)).current;
+  const headerFadeAnim = useRef(new Animated.Value(0)).current;
+  const filterFadeAnim = useRef(new Animated.Value(0)).current;
+
+  // Simulate loading
+  useEffect(() => {
+    // Header entrance animation
+    Animated.timing(headerFadeAnim, {
+      toValue: 1,
+      duration: ANIMATION_DURATION.entrance,
+      easing: ANIMATION_EASING.decelerate,
+      useNativeDriver: true,
+    }).start();
+
+    // Filter tabs entrance animation (delayed)
+    Animated.timing(filterFadeAnim, {
+      toValue: 1,
+      duration: ANIMATION_DURATION.entrance,
+      delay: 100,
+      easing: ANIMATION_EASING.decelerate,
+      useNativeDriver: true,
+    }).start();
+
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [headerFadeAnim, filterFadeAnim]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setIsLoading(true);
+    // TODO: Refetch data
+    setTimeout(() => {
+      setRefreshing(false);
+      setIsLoading(false);
+    }, 1500);
+  }, []);
+
+  // Handle search focus with shadow animation
+  const handleSearchFocus = useCallback(() => {
+    setIsSearchFocused(true);
+    Animated.timing(searchShadowAnim, {
+      toValue: 1,
+      duration: ANIMATION_DURATION.fast,
+      easing: ANIMATION_EASING.standard,
+      useNativeDriver: false,
+    }).start();
+  }, [searchShadowAnim]);
+
+  const handleSearchBlur = useCallback(() => {
+    setIsSearchFocused(false);
+    Animated.timing(searchShadowAnim, {
+      toValue: 0,
+      duration: ANIMATION_DURATION.fast,
+      easing: ANIMATION_EASING.standard,
+      useNativeDriver: false,
+    }).start();
+  }, [searchShadowAnim]);
+
+  // Handle filter change with layout animation
+  const handleFilterChange = useCallback((filter: StudentFilter) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setActiveFilter(filter);
+  }, []);
+
+  // Filter students based on search and filter
+  const filteredStudents = useMemo(() => {
+    let students = MOCK_STUDENTS;
+
+    // Apply status filter
+    if (activeFilter !== "all") {
+      students = students.filter((s) => s.status === activeFilter);
+    }
+
+    // Apply search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      students = students.filter((s) => s.name.toLowerCase().includes(query));
+    }
+
+    return students;
+  }, [activeFilter, searchQuery]);
+
+  // Handle call with confirmation
+  const handleCall = useCallback(
+    (student: (typeof MOCK_STUDENTS)[0]) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Alert.alert(
+        t("instructor.students.call"),
+        t("instructor.students.callConfirm", { name: student.name, phone: student.phone }),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("instructor.students.call"),
+            onPress: async () => {
+              const phoneUrl = `tel:${student.phone}`;
+              const canOpen = await Linking.canOpenURL(phoneUrl);
+              if (canOpen) {
+                await Linking.openURL(phoneUrl);
+              } else {
+                Alert.alert(t("errors.generic"), t("instructor.students.phoneAppNotFound"));
+              }
+            },
+          },
+        ]
+      );
+    },
+    [t]
+  );
+
+  // Handle message with SMS
+  const handleMessage = useCallback(
+    (student: (typeof MOCK_STUDENTS)[0]) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Alert.alert(
+        t("instructor.students.message"),
+        t("instructor.students.messageConfirm", { name: student.name }),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("instructor.students.sendMessage"),
+            onPress: async () => {
+              const smsUrl = `sms:${student.phone}`;
+              const canOpen = await Linking.canOpenURL(smsUrl);
+              if (canOpen) {
+                await Linking.openURL(smsUrl);
+              } else {
+                Alert.alert(t("errors.generic"), t("instructor.students.messageAppNotFound"));
+              }
+            },
+          },
+        ]
+      );
+    },
+    [t]
+  );
+
+  // Handle view with haptic feedback
+  const handleView = useCallback((studentId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push(`/(instructor)/(tabs)/students/${studentId}`);
+  }, []);
+
+  // Interpolate search shadow
+  const searchShadowOpacity = searchShadowAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.08, 0.2],
+  });
+
+  const searchShadowRadius = searchShadowAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [4, 16],
+  });
+
+  const searchBorderColor = searchShadowAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [colors.border, colors.primary],
+  });
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.content}>
-        <EmptyState
-          icon={<Users size={48} color={styles.icon.color} />}
-          title={t("instructor.students.noStudents")}
-          asCard={false}
+      {/* Header */}
+      <Animated.View style={[styles.header, { opacity: headerFadeAnim }]}>
+        <View>
+          <Text style={styles.appTitle}>BA Fahrschule</Text>
+          <Text style={styles.subtitle}>{t("instructor.students.manageStudents")}</Text>
+        </View>
+        <Pressable onPress={() => router.push("/(instructor)/profile")}>
+          <View style={styles.avatarContainer}>
+            <Avatar source={profile?.image?.url} name={fullName} size="lg" />
+            <View style={styles.onlineIndicator} />
+          </View>
+        </Pressable>
+      </Animated.View>
+
+      {/* Search Bar with animated shadow */}
+      <Animated.View
+        style={[
+          styles.searchContainer,
+          {
+            shadowOpacity: searchShadowOpacity,
+            shadowRadius: searchShadowRadius,
+            borderColor: searchBorderColor,
+            borderWidth: 1,
+          },
+        ]}
+      >
+        <Search size={20} color={isSearchFocused ? colors.primary : colors.textSecondary} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder={t("instructor.students.searchPlaceholder")}
+          placeholderTextColor={colors.textSecondary}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onFocus={handleSearchFocus}
+          onBlur={handleSearchBlur}
         />
-      </View>
+      </Animated.View>
+
+      {/* Filter Tabs */}
+      <Animated.View style={{ opacity: filterFadeAnim }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterTabs}
+        >
+          {FILTER_TABS.map((tab) => (
+            <Pressable
+              key={tab.key}
+              style={[styles.filterTab, activeFilter === tab.key && styles.filterTabActive]}
+              onPress={() => handleFilterChange(tab.key)}
+            >
+              <Text
+                style={[
+                  styles.filterTabText,
+                  activeFilter === tab.key && styles.filterTabTextActive,
+                ]}
+              >
+                {t(tab.labelKey)}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Animated.View>
+
+      {/* Students List */}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        {isLoading ? (
+          // Skeleton loading state
+          <>
+            <StudentCardSkeleton />
+            <StudentCardSkeleton />
+            <StudentCardSkeleton />
+          </>
+        ) : filteredStudents.length === 0 ? (
+          <Animated.View style={[styles.emptyState, { opacity: headerFadeAnim }]}>
+            <Text style={styles.emptyStateText}>{t("instructor.students.noStudents")}</Text>
+          </Animated.View>
+        ) : (
+          filteredStudents.map((student, index) => (
+            <AnimatedStudentCard
+              key={student.id}
+              student={student}
+              index={index}
+              onCall={() => handleCall(student)}
+              onMessage={() => handleMessage(student)}
+              onView={() => handleView(student.id)}
+            />
+          ))
+        )}
+      </ScrollView>
+
+      {/* Floating Action Button */}
+      <Pressable
+        style={styles.fab}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          // TODO: Add new student
+        }}
+      >
+        <Plus size={24} color="#FFFFFF" />
+      </Pressable>
     </SafeAreaView>
   );
 }
@@ -32,13 +554,220 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flex: 1,
     backgroundColor: colors.background,
   },
-  content: {
-    flex: 1,
-    padding: 16,
-    justifyContent: "center",
+  // Header
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
-  icon: {
+  appTitle: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  subtitle: {
+    fontSize: 14,
     color: colors.textSecondary,
+    marginTop: 2,
+  },
+  avatarContainer: {
+    position: "relative",
+  },
+  onlineIndicator: {
+    position: "absolute",
+    bottom: 2,
+    right: 2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "#2ECC71",
+    borderWidth: 2,
+    borderColor: colors.background,
+  },
+
+  // Search
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    gap: 12,
+    // Base shadow
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: colors.text,
+  },
+
+  // Filter Tabs
+  filterTabs: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  filterTab: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  filterTabActive: {
+    backgroundColor: colors.primaryNavy,
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  filterTabText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  filterTabTextActive: {
+    color: "#FFFFFF",
+  },
+
+  // Scroll Content
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 100,
+    gap: 16,
+  },
+
+  // Empty State
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 48,
+  },
+  emptyStateText: {
+    fontSize: 16,
+    color: colors.textSecondary,
+  },
+
+  // Student Card
+  studentCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  studentInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  studentDetails: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  studentName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 4,
+  },
+  nextLessonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  nextLessonText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+
+  // Progress Section
+  progressSection: {
+    marginBottom: 16,
+  },
+  progressHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  progressLabel: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  progressValue: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.text,
+  },
+
+  // Action Buttons
+  actionButtons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  actionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: colors.primary + "15",
+    gap: 6,
+  },
+  actionButtonFilled: {
+    backgroundColor: colors.success,
+  },
+  actionButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.primary,
+  },
+  actionButtonTextFilled: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  viewButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: colors.primaryNavy,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: "auto",
+  },
+
+  // FAB
+  fab: {
+    position: "absolute",
+    bottom: 24,
+    right: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 8,
   },
 }));

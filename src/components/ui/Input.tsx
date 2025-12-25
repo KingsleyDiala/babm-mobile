@@ -14,6 +14,7 @@ import {
   TextStyle,
   StyleProp,
   Animated,
+  Platform,
 } from "react-native";
 import { Eye, EyeOff } from "lucide-react-native";
 import { createThemedStyles, useStyles } from "@/styles";
@@ -56,6 +57,7 @@ const useInputStyles = createThemedStyles((colors) => ({
     height: 56,
     borderRadius: 24,
     paddingHorizontal: 16,
+    overflow: "hidden",
   },
   inputContainerDisabled: {
     backgroundColor: colors.disabled,
@@ -75,11 +77,18 @@ const useInputStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     alignItems: "center",
   },
+  inputWrapper: {
+    flex: 1,
+    height: "100%",
+    overflow: "hidden",
+    backgroundColor: "transparent",
+  },
   input: {
     flex: 1,
     height: "100%",
     fontSize: 16,
     color: colors.text,
+    backgroundColor: "transparent",
   },
   inputWithLeftIcon: {
     marginLeft: 8,
@@ -188,27 +197,31 @@ export function Input({
       >
         {leftIcon && <View style={styles.inputLeftIcon}>{leftIcon}</View>}
 
-        <TextInput
-          {...props}
-          style={
-            [
-              styles.input,
-              leftIcon && styles.inputWithLeftIcon,
-              (rightIcon || isPassword) && styles.inputWithRightIcon,
-            ].filter(Boolean) as StyleProp<TextStyle>
-          }
-          placeholderTextColor={colors.placeholder}
-          editable={!disabled}
-          secureTextEntry={isPassword && !showPassword}
-          onFocus={(e) => {
-            setIsFocused(true);
-            props.onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setIsFocused(false);
-            props.onBlur?.(e);
-          }}
-        />
+        <View style={styles.inputWrapper}>
+          <TextInput
+            {...props}
+            style={
+              [
+                styles.input,
+                leftIcon && styles.inputWithLeftIcon,
+                (rightIcon || isPassword) && styles.inputWithRightIcon,
+              ].filter(Boolean) as StyleProp<TextStyle>
+            }
+            placeholderTextColor={colors.placeholder}
+            editable={!disabled}
+            secureTextEntry={isPassword && !showPassword}
+            // Prevent yellow autofill background on Android
+            {...(Platform.OS === "android" && { importantForAutofill: "no" })}
+            onFocus={(e) => {
+              setIsFocused(true);
+              props.onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setIsFocused(false);
+              props.onBlur?.(e);
+            }}
+          />
+        </View>
 
         {isPassword && (
           <TouchableOpacity

@@ -50,3 +50,18 @@ export {
   type UseCopyToClipboardOptions,
   type UseCopyToClipboardReturn,
 } from "./useCopyToClipboard";
+
+// Availability hook
+export {
+  useAvailability,
+  type AvailabilityByDay,
+  type UseAvailabilityReturn,
+} from "./useAvailability";
+
+// Debounce press hook (prevents double-tap issues)
+export {
+  useDebouncePress,
+  debouncePress,
+  type UseDebounceOptions,
+  type UseDebounceReturn,
+} from "./useDebouncePress";

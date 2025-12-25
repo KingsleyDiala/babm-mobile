@@ -585,15 +585,18 @@ export default function InstructorProfileScreen() {
             <>
               <Button
                 title={t("instructor.profile.editProfileDetails")}
-                variant="primary"
                 leftIcon={<Pencil size={18} color="#FFFFFF" />}
                 onPress={() => router.push("/(instructor)/settings" as never)}
                 fullWidth
               />
-              <Pressable style={styles.logoutButton} onPress={() => setShowLogoutConfirm(true)}>
-                <LogOut size={18} color={colors.error} />
-                <Text style={styles.logoutButtonText}>{t("auth.logout")}</Text>
-              </Pressable>
+              <Button
+                title={t("auth.logout")}
+                variant="outline"
+                color="danger"
+                leftIcon={<LogOut size={18} color={colors.error} />}
+                onPress={() => setShowLogoutConfirm(true)}
+                fullWidth
+              />
             </>
           )}
         </Animated.View>
@@ -616,7 +619,7 @@ export default function InstructorProfileScreen() {
           <Text style={styles.logoutTitle}>{t("auth.logout")}</Text>
           <Text style={styles.logoutMessage}>{t("auth.logoutConfirmMessage")}</Text>
           <View style={styles.logoutActions}>
-            <Button title={t("auth.logout")} variant="danger" onPress={handleLogout} fullWidth />
+            <Button title={t("auth.logout")} color="danger" onPress={handleLogout} fullWidth />
             <Button
               title={t("common.cancel")}
               variant="outline"
@@ -902,22 +905,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
     paddingHorizontal: 16,
     gap: 12,
     marginBottom: 16,
-  },
-  logoutButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-    padding: 16,
-    borderRadius: 24,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: colors.error,
-  },
-  logoutButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: colors.error,
   },
   versionText: {
     fontSize: 12,

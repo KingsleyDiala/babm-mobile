@@ -11,6 +11,7 @@ Reusable React hooks for the BABM mobile app.
 - [useStaggeredAnimation](#usestaggeredanimation)
 - [useInstructorProfile](#useinstructorprofile)
 - [useStudentProfile](#usestudentprofile)
+- [useAvailability](#useavailability)
 
 ---
 
@@ -303,3 +304,67 @@ function StudentProfile() {
 - Lesson history and progress
 - Documents status
 - Emergency contact
+
+---
+
+### useAvailability
+
+Manages instructor weekly availability data with update functionality.
+
+```tsx
+import { useAvailability } from "@/hooks";
+
+function AvailabilityScreen() {
+  const { availabilityByDay, isLoading, updateDayAvailability, isUpdating } = useAvailability();
+
+  const handleUpdate = async (id: string) => {
+    await updateDayAvailability(id, {
+      from_time: "09:00",
+      till_time: "17:00",
+      is_available: true,
+    });
+  };
+
+  return (
+    <View>
+      {availabilityByDay.map(({ day, availability }) => (
+        <DayRow
+          key={day}
+          day={day}
+          availability={availability}
+          onPress={() => handleUpdate(availability?.id)}
+        />
+      ))}
+    </View>
+  );
+}
+```
+
+**Returns:**
+
+| Property                | Type                    | Description                          |
+| ----------------------- | ----------------------- | ------------------------------------ |
+| `availabilityByDay`     | `AvailabilityByDay[]`   | All 7 days with availability or null |
+| `isLoading`             | `boolean`               | Initial loading state                |
+| `isRefetching`          | `boolean`               | Background refetch state             |
+| `error`                 | `string \| null`        | Error message if fetch failed        |
+| `refetch`               | `() => void`            | Manually refetch data                |
+| `updateDayAvailability` | `(id, data) => Promise` | Update a day's availability          |
+| `isUpdating`            | `boolean`               | Whether update is in progress        |
+| `updateError`           | `string \| null`        | Error message if update failed       |
+
+**AvailabilityByDay Structure:**
+
+```typescript
+interface AvailabilityByDay {
+  day: Day; // MONDAY, TUESDAY, etc.
+  availability: Availability | null; // null if no slot exists
+}
+```
+
+**Features:**
+
+- Organizes availability by day (Monday to Sunday)
+- Filters out soft-deleted slots
+- Invalidates profile cache on successful update
+- Extracts error messages for display

@@ -42,6 +42,7 @@ export { Skeleton, SkeletonText, SkeletonAvatar, SkeletonBox, SkeletonLayouts } 
 
 // Navigation components
 export { ScreenHeader } from "./ScreenHeader";
+export { BackButton } from "./BackButton";
 
 // Auth components
 export { AuthGuard } from "./AuthGuard";
@@ -49,3 +50,12 @@ export { AuthGuard } from "./AuthGuard";
 // Vehicle components
 export { VehicleCard } from "./VehicleCard";
 export { VehicleCarousel } from "./VehicleCarousel";
+
+// Sheet components
+export { BottomSheet } from "./BottomSheet";
+
+// Feedback components
+export { SuccessScreen } from "./SuccessScreen";
+
+// Action components
+export { SwipeToAction } from "./SwipeToAction";

@@ -159,7 +159,10 @@ function NavigationStack() {
 
   useEffect(() => {
     // Hide native splash screen immediately
-    SplashScreen.hideAsync();
+    // Wrapped in try-catch to handle hot reload scenarios
+    SplashScreen.hideAsync().catch(() => {
+      // Ignore error - happens during hot reload when splash screen isn't registered
+    });
   }, []);
 
   return (

@@ -1,0 +1,30 @@
+/**
+ * Password Change Success Screen
+ * Shown after successful password change, prompts user to re-login
+ */
+
+import { useCallback } from "react";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
+
+import { useTranslation } from "@/i18n";
+import { SuccessScreen } from "@/components/ui";
+
+export default function PasswordSuccessScreen() {
+  const { t } = useTranslation();
+
+  const handleGoToLogin = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    // Navigate to login and clear the navigation stack
+    router.replace("/(auth)/login");
+  }, []);
+
+  return (
+    <SuccessScreen
+      title={t("security.password.successTitle")}
+      message={t("security.password.successMessage")}
+      buttonText={t("security.password.goToLogin")}
+      onButtonPress={handleGoToLogin}
+    />
+  );
+}

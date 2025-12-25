@@ -461,7 +461,91 @@ const { profile, isLoading, refetch } = useStudentProfile();
 
 ---
 
+## Button Component
+
+The Button component is the primary UI button used throughout the app. It supports multiple variants, colors, and sizes.
+
+### Variants
+
+- **solid** (default): Filled background with white text
+- **outline**: Transparent with colored border and text
+- **ghost**: Transparent with colored text, no border
+- **soft**: Light colored background with colored text
+
+### Colors
+
+- **primary** (default): Navy blue
+- **secondary**: Cyan
+- **danger**: Red
+- **success**: Green
+- **warning**: Orange
+
+### Sizes
+
+- **sm**: Compact (padding 10/16, fontSize 14)
+- **md** (default): Standard (padding 16/24, fontSize 16)
+- **lg**: Large (padding 18/28, fontSize 18)
+
+### Usage Examples
+
+```typescript
+import { Button } from "@/components/ui";
+
+// Default solid primary button
+<Button title="Submit" onPress={handleSubmit} />
+
+// Danger button (solid red)
+<Button title="Delete" color="danger" onPress={handleDelete} />
+
+// Outline button with icon
+<Button
+  title="Logout"
+  variant="outline"
+  color="danger"
+  leftIcon={<LogOut size={18} color={colors.error} />}
+  onPress={handleLogout}
+  fullWidth
+/>
+
+// Ghost button
+<Button title="Cancel" variant="ghost" onPress={handleCancel} />
+
+// Small button
+<Button title="Upload" size="sm" onPress={handleUpload} />
+
+// Loading state
+<Button title="Saving..." loading onPress={handleSave} />
+```
+
+---
+
 ## New UI Components
+
+### SwipeToAction
+
+Swipeable confirmation button for important actions with haptic feedback:
+
+```typescript
+import { SwipeToAction } from "@/components/ui";
+
+<SwipeToAction
+  label={t("lessonDetail.completion.swipeToComplete")}
+  successLabel={t("lessonDetail.completion.completed")}
+  onComplete={handleComplete}
+  variant="primary"  // or "danger"
+  isLoading={isLoading}
+  disabled={!isReady}
+  disabledLabel={t("common.pleaseSignFirst")}
+/>
+```
+
+**Features:**
+
+- Haptic feedback on swipe
+- Hint animation to indicate swipeability
+- Loading state support
+- Disabled state with custom label
+- Race condition prevention with refs
 
 ### VehicleCarousel
 
@@ -527,6 +611,51 @@ pnpm typecheck && pnpm lint
 
 ---
 
+## Input Validation & Sanitization
+
+Always sanitize user input before processing or sending to API:
+
+```typescript
+import {
+  sanitizeMileage,
+  sanitizeTextInput,
+  sanitizeSvgPath,
+  isValidSvgPath,
+  isValidMileage,
+} from "@/utils/validation";
+
+// Numeric input (mileage, etc.)
+<TextInput
+  value={mileage}
+  onChangeText={(text) => setMileage(sanitizeMileage(text))}
+  keyboardType="number-pad"
+  maxLength={7}
+/>
+
+// Text input (remarks, notes)
+<TextInput
+  value={remarks}
+  onChangeText={(text) => setRemarks(sanitizeTextInput(text))}
+  maxLength={500}
+/>
+
+// SVG path validation (signatures)
+const sanitizedPath = sanitizeSvgPath(signaturePath);
+if (!isValidSvgPath(sanitizedPath)) {
+  // Handle invalid path
+}
+```
+
+**Available Validators:**
+
+- `sanitizeMileage(input)` - Removes non-numeric characters
+- `sanitizeTextInput(input)` - Removes control characters
+- `sanitizeSvgPath(path)` - Removes invalid SVG path characters
+- `isValidSvgPath(path)` - Validates SVG path format
+- `isValidMileage(mileage)` - Checks mileage is in valid range
+
+---
+
 ## Important Notes
 
 1. **Primary Language**: German (de) - all user-facing text in German
@@ -536,3 +665,4 @@ pnpm typecheck && pnpm lint
 5. **Push Notifications**: expo-notifications (FCM/APNs)
 6. **Offline Mode**: Online only (MVP)
 7. **Use Stable Versions**: Always prefer stable, production-ready package versions
+8. **Always Sanitize Input**: Use validation utilities for all user input

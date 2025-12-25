@@ -84,7 +84,9 @@ export interface Availability {
  * Availability creation/update payload
  */
 export interface AvailabilityInput {
-  day: Day;
+  /** ID for updates (optional for creation) */
+  id?: string;
+  day?: Day;
   from_time: string;
   till_time: string;
   is_available?: boolean;

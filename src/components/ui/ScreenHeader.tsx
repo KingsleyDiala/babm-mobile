@@ -1,14 +1,15 @@
 /**
  * ScreenHeader Component
- * Consistent header with native-style back button for nested screens
+ * Consistent header with circular back button (matching login screen style)
  */
 
 import { View, Text, Pressable } from "react-native";
 import { router } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
 
-import { createThemedStyles, useStyles } from "@/styles";
+import { createThemedStyles, useStyles, iconSizes } from "@/styles";
 
 interface ScreenHeaderProps {
   /** Screen title (centered) */
@@ -21,6 +22,8 @@ interface ScreenHeaderProps {
   rightAction?: React.ReactNode;
   /** Whether to include safe area top inset (default: true) */
   includeSafeArea?: boolean;
+  /** Background style: 'transparent' or 'filled' (default: 'transparent') */
+  variant?: "transparent" | "filled";
 }
 
 export function ScreenHeader({
@@ -29,12 +32,14 @@ export function ScreenHeader({
   onBackPress,
   rightAction,
   includeSafeArea = true,
+  variant = "transparent",
 }: ScreenHeaderProps) {
   const styles = useHeaderStyles();
   const { colors } = useStyles();
   const insets = useSafeAreaInsets();
 
   const handleBack = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (onBackPress) {
       onBackPress();
     } else {
@@ -43,16 +48,24 @@ export function ScreenHeader({
   };
 
   return (
-    <View style={[styles.container, includeSafeArea && { paddingTop: insets.top + 8 }]}>
+    <View
+      style={[
+        styles.container,
+        includeSafeArea && { paddingTop: insets.top + 8 },
+        variant === "filled" && styles.filledContainer,
+      ]}
+    >
       {/* Left: Back Button */}
       <View style={styles.leftContainer}>
         {showBackButton && (
           <Pressable
             style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
             onPress={handleBack}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <ChevronLeft size={28} color={colors.text} strokeWidth={2} />
+            <View style={styles.backButtonCircle}>
+              <ChevronLeft size={iconSizes.md} color={colors.text} />
+            </View>
           </Pressable>
         )}
       </View>
@@ -77,12 +90,15 @@ const useHeaderStyles = createThemedStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     height: 56,
-    paddingHorizontal: 4,
+    paddingHorizontal: 16,
+    backgroundColor: "transparent",
+  },
+  filledContainer: {
     backgroundColor: colors.background,
   },
   leftContainer: {
-    width: 56,
-    alignItems: "center",
+    width: 48,
+    alignItems: "flex-start",
     justifyContent: "center",
   },
   centerContainer: {
@@ -90,18 +106,30 @@ const useHeaderStyles = createThemedStyles((colors) => ({
     alignItems: "center",
   },
   rightContainer: {
-    width: 56,
-    alignItems: "center",
+    width: 48,
+    alignItems: "flex-end",
     justifyContent: "center",
   },
   backButton: {
-    width: 44,
-    height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
+  backButtonCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 9999,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    // Subtle shadow for depth
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
   backButtonPressed: {
-    opacity: 0.5,
+    opacity: 0.7,
   },
   title: {
     fontSize: 17,

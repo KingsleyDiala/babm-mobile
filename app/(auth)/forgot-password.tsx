@@ -2,14 +2,12 @@
  * Forgot Password Screen - Placeholder
  */
 
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { router } from "expo-router";
+import { View, Text, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ChevronLeft } from "lucide-react-native";
 
 import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { iconSizes } from "@/theme";
+import { BackButton } from "@/components/ui";
 
 export default function ForgotPasswordScreen() {
   const { colors } = useStyles();
@@ -20,10 +18,9 @@ export default function ForgotPasswordScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
       edges={["top"]}
     >
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <ChevronLeft size={iconSizes.base} color={colors.primary} />
-        <Text style={[styles.backText, { color: colors.text }]}>{t("common.back")}</Text>
-      </TouchableOpacity>
+      <View style={styles.header}>
+        <BackButton />
+      </View>
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.text }]}>{t("auth.forgotPassword")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Coming soon...</Text>
@@ -37,14 +34,8 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 16,
   },
-  backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 8,
-  },
-  backText: {
-    fontSize: 16,
-    marginLeft: 4,
+  header: {
+    marginBottom: 16,
   },
   content: {
     flex: 1,

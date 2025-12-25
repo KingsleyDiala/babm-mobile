@@ -22,13 +22,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ChevronLeft, GraduationCap, ClipboardCheck } from "lucide-react-native";
+import { GraduationCap, ClipboardCheck } from "lucide-react-native";
 
 import { useStyles, createThemedStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { Button, Input, GradientBackground } from "@/components/ui";
+import { Button, Input, GradientBackground, BackButton } from "@/components/ui";
 import { userTypePreferenceAtom, setAuthUserAtom } from "@/store";
-import { textStyles, iconSizes } from "@/theme";
+import { textStyles } from "@/theme";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
 import { apiClient, getErrorMessage, tokenManager } from "@/api";
@@ -236,11 +236,9 @@ export default function LoginScreen() {
               showsVerticalScrollIndicator={false}
             >
               {/* Back Button */}
-              <TouchableOpacity style={styles.backButton} onPress={handleBackToUserType}>
-                <View style={[styles.backButtonCircle, { backgroundColor: colors.surface }]}>
-                  <ChevronLeft size={iconSizes.md} color={colors.text} />
-                </View>
-              </TouchableOpacity>
+              <View style={styles.backButtonContainer}>
+                <BackButton onPress={handleBackToUserType} />
+              </View>
 
               {/* User Type Icon */}
               <Animated.View
@@ -412,17 +410,9 @@ const useLoginStyles = createThemedStyles(() => ({
     paddingHorizontal: 20,
     paddingBottom: 32,
   },
-  backButton: {
-    alignSelf: "flex-start",
+  backButtonContainer: {
     marginTop: 8,
     marginBottom: 12,
-  },
-  backButtonCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 9999,
-    alignItems: "center",
-    justifyContent: "center",
   },
   iconContainer: {
     alignItems: "center",

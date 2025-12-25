@@ -154,13 +154,7 @@ export function DocumentCard({
             </View>
           )}
           {status === "not_uploaded" && onUpload && (
-            <Button
-              title={t("student.profile.upload")}
-              onPress={onUpload}
-              variant="primary"
-              size="sm"
-              fullWidth
-            />
+            <Button title={t("student.profile.upload")} onPress={onUpload} size="sm" fullWidth />
           )}
         </View>
       </View>

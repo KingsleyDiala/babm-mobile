@@ -1,0 +1,19 @@
+/**
+ * Security Settings Layout
+ * Stack navigator for security-related screens
+ */
+
+import { Stack } from "expo-router";
+import { useNestedStackOptions } from "@/hooks";
+
+export default function SecurityLayout() {
+  const screenOptions = useNestedStackOptions();
+
+  return (
+    <Stack screenOptions={screenOptions}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="change-password" />
+      <Stack.Screen name="password-success" />
+    </Stack>
+  );
+}

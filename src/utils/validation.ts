@@ -52,7 +52,7 @@ export function validatePassword(password: string, minLength: number = 8): Passw
     hasUppercase: /[A-Z]/.test(password),
     hasLowercase: /[a-z]/.test(password),
     hasNumber: /\d/.test(password),
-    hasSpecialChar: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+    hasSpecialChar: /[!@#$%^&*()\-_+=,.?":{}|<>[\]\\;'`~]/.test(password),
   };
 }
 
@@ -165,4 +165,56 @@ export function sanitizeInput(input: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/**
+ * Sanitize and validate mileage input
+ * Ensures only numeric values are accepted
+ */
+export function sanitizeMileage(input: string): string {
+  // Remove any non-numeric characters
+  return input.replace(/[^0-9]/g, "");
+}
+
+/**
+ * Validate mileage value is within reasonable range
+ */
+export function isValidMileage(mileage: string): boolean {
+  const value = parseInt(mileage, 10);
+  // Mileage should be positive and less than 1 million km
+  return !isNaN(value) && value >= 0 && value < 1000000;
+}
+
+/**
+ * Sanitize text input for remarks/notes
+ * Removes potentially dangerous characters while allowing normal text
+ */
+export function sanitizeTextInput(input: string): string {
+  // Remove null bytes and control characters except newlines (\x0A) and tabs (\x09)
+  // eslint-disable-next-line no-control-regex
+  return input.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").trim();
+}
+
+/**
+ * Validate SVG path data
+ * Ensures path contains only valid SVG path commands
+ */
+export function isValidSvgPath(path: string): boolean {
+  if (!path || typeof path !== "string") return false;
+
+  // SVG path commands: M, L, H, V, C, S, Q, T, A, Z (uppercase = absolute, lowercase = relative)
+  // Followed by numbers (including decimals and negatives) and whitespace
+  const validPathRegex = /^[MLHVCSQTAZmlhvcsqtaz0-9.,\s-]+$/;
+  return validPathRegex.test(path);
+}
+
+/**
+ * Sanitize SVG path data
+ * Removes any characters that aren't valid SVG path commands
+ */
+export function sanitizeSvgPath(path: string): string {
+  if (!path || typeof path !== "string") return "";
+
+  // Only keep valid SVG path characters
+  return path.replace(/[^MLHVCSQTAZmlhvcsqtaz0-9.,\s-]/g, "");
 }

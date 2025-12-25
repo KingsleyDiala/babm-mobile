@@ -1,29 +1,44 @@
 /**
  * Button Component
- * Primary UI button with multiple variants, states, and animations
+ * Primary UI button with multiple variants, colors, sizes, and animations
+ *
+ * Variants:
+ * - solid (default): Filled background with white text
+ * - outline: Transparent with colored border and text
+ * - ghost: Transparent with colored text, no border
+ * - soft: Light colored background with colored text
+ *
+ * Colors:
+ * - primary (default): Navy blue
+ * - secondary: Cyan
+ * - danger: Red
+ * - success: Green
+ * - warning: Orange
+ *
+ * Sizes:
+ * - sm: Compact (padding 12, fontSize 14)
+ * - md (default): Standard (padding 16, fontSize 16) - matches logout button
+ * - lg: Large (padding 20, fontSize 18)
  */
 
 import React, { useRef } from "react";
-import {
-  Pressable,
-  Text,
-  ActivityIndicator,
-  View,
-  ViewStyle,
-  TextStyle,
-  Animated,
-} from "react-native";
+import { Pressable, Text, ActivityIndicator, ViewStyle, TextStyle, Animated } from "react-native";
 import { createThemedStyles } from "@/styles";
 import { useStyles } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type ButtonVariant = "solid" | "outline" | "ghost" | "soft";
+type ButtonColor = "primary" | "secondary" | "danger" | "success" | "warning";
 type ButtonSize = "sm" | "md" | "lg";
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
+  /** Button style variant. Defaults to "solid" */
   variant?: ButtonVariant;
+  /** Button color scheme. Defaults to "primary" */
+  color?: ButtonColor;
+  /** Button size. Defaults to "md" */
   size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
@@ -41,17 +56,7 @@ const useButtonStyles = createThemedStyles(() => ({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 24,
-  },
-  contentWrapper: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconLeft: {
-    marginRight: 8,
-  },
-  iconRight: {
-    marginLeft: 8,
+    gap: 8,
   },
   text: {
     textAlign: "center",
@@ -64,7 +69,8 @@ const useButtonStyles = createThemedStyles(() => ({
 export function Button({
   title,
   onPress,
-  variant = "primary",
+  variant = "solid",
+  color = "primary",
   size = "md",
   disabled = false,
   loading = false,
@@ -75,7 +81,7 @@ export function Button({
   textStyle,
   testID,
 }: ButtonProps) {
-  const { colors, palette, spacing, fontSize, fontWeight } = useStyles();
+  const { colors, palette } = useStyles();
   const styles = useButtonStyles();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
@@ -95,21 +101,32 @@ export function Button({
     }).start();
   };
 
+  // Get the color value based on color prop
+  const getColorValue = (): string => {
+    switch (color) {
+      case "primary":
+        return colors.primary;
+      case "secondary":
+        return colors.primaryNavy;
+      case "danger":
+        return colors.error;
+      case "success":
+        return colors.success;
+      case "warning":
+        return colors.warning;
+      default:
+        return colors.primary;
+    }
+  };
+
+  const colorValue = getColorValue();
+
   const getVariantStyles = (): { container: ViewStyle; text: TextStyle } => {
     switch (variant) {
-      case "primary":
+      case "solid":
         return {
           container: {
-            backgroundColor: disabled ? colors.disabled : colors.primary,
-          },
-          text: {
-            color: palette.common.white,
-          },
-        };
-      case "secondary":
-        return {
-          container: {
-            backgroundColor: disabled ? colors.disabled : colors.primaryNavy,
+            backgroundColor: disabled ? colors.disabled : colorValue,
           },
           text: {
             color: palette.common.white,
@@ -118,12 +135,12 @@ export function Button({
       case "outline":
         return {
           container: {
-            backgroundColor: "transparent",
+            backgroundColor: colors.surface,
             borderWidth: 1,
-            borderColor: disabled ? colors.disabled : colors.primary,
+            borderColor: disabled ? colors.disabled : colorValue,
           },
           text: {
-            color: disabled ? colors.textTertiary : colors.primary,
+            color: disabled ? colors.textTertiary : colorValue,
           },
         };
       case "ghost":
@@ -132,16 +149,16 @@ export function Button({
             backgroundColor: "transparent",
           },
           text: {
-            color: disabled ? colors.textTertiary : colors.primary,
+            color: disabled ? colors.textTertiary : colorValue,
           },
         };
-      case "danger":
+      case "soft":
         return {
           container: {
-            backgroundColor: disabled ? colors.disabled : colors.error,
+            backgroundColor: disabled ? colors.disabled + "20" : colorValue + "15",
           },
           text: {
-            color: palette.common.white,
+            color: disabled ? colors.textTertiary : colorValue,
           },
         };
       default:
@@ -157,35 +174,36 @@ export function Button({
       case "sm":
         return {
           container: {
-            height: 32,
-            paddingHorizontal: spacing[3],
+            paddingVertical: 10,
+            paddingHorizontal: 16,
           },
           text: {
-            fontSize: fontSize.sm,
-            fontWeight: fontWeight.semibold,
+            fontSize: 14,
+            fontWeight: "600",
           },
         };
       case "lg":
         return {
           container: {
-            height: 48,
-            paddingHorizontal: spacing[6],
+            paddingVertical: 18,
+            paddingHorizontal: 28,
           },
           text: {
-            fontSize: fontSize.base,
-            fontWeight: fontWeight.semibold,
+            fontSize: 18,
+            fontWeight: "600",
           },
         };
       case "md":
       default:
+        // Default matches the logout button style: padding 16, fontSize 16
         return {
           container: {
-            height: 40,
-            paddingHorizontal: spacing[4],
+            paddingVertical: 16,
+            paddingHorizontal: 24,
           },
           text: {
-            fontSize: fontSize.base,
-            fontWeight: fontWeight.semibold,
+            fontSize: 16,
+            fontWeight: "600",
           },
         };
     }
@@ -193,6 +211,10 @@ export function Button({
 
   const variantStyles = getVariantStyles();
   const sizeStyles = getSizeStyles();
+
+  // Get the appropriate loading indicator color
+  const loadingColor =
+    variant === "solid" ? palette.common.white : (variantStyles.text.color as string);
 
   return (
     <Pressable
@@ -213,20 +235,19 @@ export function Button({
         ]}
       >
         {loading ? (
-          <ActivityIndicator
-            color={variantStyles.text.color}
-            size={size === "sm" ? "small" : "small"}
-          />
+          <ActivityIndicator color={loadingColor} size="small" />
         ) : (
-          <View style={styles.contentWrapper}>
-            {leftIcon && <View style={styles.iconLeft}>{leftIcon}</View>}
+          <>
+            {leftIcon}
             <Text style={[styles.text, sizeStyles.text, variantStyles.text, textStyle]}>
               {title}
             </Text>
-            {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
-          </View>
+            {rightIcon}
+          </>
         )}
       </Animated.View>
     </Pressable>
   );
 }
+
+export default Button;

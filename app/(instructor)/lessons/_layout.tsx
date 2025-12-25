@@ -12,6 +12,7 @@ export default function LessonsLayout() {
   return (
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="new" />
       <Stack.Screen name="[id]" />
     </Stack>
   );
