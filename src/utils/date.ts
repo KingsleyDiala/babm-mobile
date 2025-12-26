@@ -9,13 +9,14 @@
  * @param options - Intl.DateTimeFormat options
  */
 export function formatDate(
-  date: Date | string,
+  date: Date | string | null | undefined,
   options: Intl.DateTimeFormatOptions = {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   }
 ): string {
+  if (!date) return "-";
   const d = typeof date === "string" ? new Date(date) : date;
   return d.toLocaleDateString("de-DE", options);
 }
@@ -23,7 +24,8 @@ export function formatDate(
 /**
  * Format a date to a short format (e.g., "Mo, 25. Dez")
  */
-export function formatDateShort(date: Date | string): string {
+export function formatDateShort(date: Date | string | null | undefined): string {
+  if (!date) return "-";
   const d = typeof date === "string" ? new Date(date) : date;
   return d.toLocaleDateString("de-DE", {
     weekday: "short",
@@ -35,7 +37,8 @@ export function formatDateShort(date: Date | string): string {
 /**
  * Format time from date (e.g., "10:00")
  */
-export function formatTime(date: Date | string): string {
+export function formatTime(date: Date | string | null | undefined): string {
+  if (!date) return "-";
   const d = typeof date === "string" ? new Date(date) : date;
   return d.toLocaleTimeString("de-DE", {
     hour: "2-digit",
@@ -46,7 +49,10 @@ export function formatTime(date: Date | string): string {
 /**
  * Format a time range (e.g., "10:00 - 11:30")
  */
-export function formatTimeRange(start: Date | string, end: Date | string): string {
+export function formatTimeRange(
+  start: Date | string | null | undefined,
+  end: Date | string | null | undefined
+): string {
   return `${formatTime(start)} - ${formatTime(end)}`;
 }
 

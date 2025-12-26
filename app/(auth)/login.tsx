@@ -32,6 +32,7 @@ import { textStyles } from "@/theme";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
 import { apiClient, getErrorMessage, isApiError, tokenManager } from "@/api";
+import { logger } from "@/utils/logger";
 
 // Validation schema type
 type LoginFormData = {
@@ -167,7 +168,7 @@ export default function LoginScreen() {
         profileImage = entityData.image?.url || entityData.profile_image || entityData.image_url;
       } catch (entityError) {
         // Fallback to email name if entity fetch fails
-        console.warn("Failed to fetch entity profile:", entityError);
+        logger.warn("Failed to fetch entity profile", { context: { entityError } });
         firstName = account.email.split("@")[0];
       }
 
@@ -210,7 +211,11 @@ export default function LoginScreen() {
       }
 
       Alert.alert(alertTitle, errorMessage);
-      console.error("Login error:", error);
+      logger.security("Login failed", {
+        email: data.email,
+        userType,
+        errorCode: isApiError(error) ? error.response?.data?.error : "UNKNOWN",
+      });
     } finally {
       setIsLoading(false);
     }

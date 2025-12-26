@@ -13,6 +13,7 @@ export default function SettingsLayout() {
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="index" />
       <Stack.Screen name="security" />
+      <Stack.Screen name="booking" />
     </Stack>
   );
 }

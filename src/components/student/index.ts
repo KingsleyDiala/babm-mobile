@@ -9,3 +9,4 @@ export { StudentLessonCard } from "./StudentLessonCard";
 export { SkillProgressCard } from "./SkillProgressCard";
 export { MilestoneCard } from "./MilestoneCard";
 export { ImprovementCard } from "./ImprovementCard";
+export { StudentRequestCard } from "./StudentRequestCard";

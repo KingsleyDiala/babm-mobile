@@ -192,6 +192,8 @@ export interface Student {
   image?: File;
   status?: string;
   classes?: ClassSummary[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 /**

@@ -4,9 +4,16 @@
  */
 
 import { apiClient } from "./client";
-import type { Student, UpdateStudentInput, StudentInstructor } from "@/types/student";
+import type {
+  Student,
+  UpdateStudentInput,
+  StudentInstructor,
+  TrainingProgress,
+  StudentLesson,
+  GetStudentLessonsResponse,
+  StudentLessonsQueryParams,
+} from "@/types/student";
 import type { Class } from "@/types/instructor";
-import type { TrainingProgress } from "@/types/student";
 
 /**
  * Get student profile by ID
@@ -64,6 +71,63 @@ export const getStudentClasses = async (
 };
 
 /**
+ * Get student's lessons (training appointments)
+ * @param studentId - Student ID
+ * @param params - Query parameters (status, lesson_type, page, limit)
+ * @returns List of lessons with metadata
+ */
+export const getStudentLessons = async (
+  studentId: string,
+  params?: StudentLessonsQueryParams
+): Promise<GetStudentLessonsResponse> => {
+  const response = await apiClient.get<GetStudentLessonsResponse>(
+    `/fahrschule/students/${studentId}/lessons`,
+    { params }
+  );
+  return response.data;
+};
+
+/**
+ * Get a single student lesson by ID
+ * @param studentId - Student ID
+ * @param lessonId - Lesson ID
+ * @returns Lesson details
+ */
+export const getStudentLesson = async (
+  studentId: string,
+  lessonId: string
+): Promise<StudentLesson> => {
+  const response = await apiClient.get<{ success: boolean; data: StudentLesson }>(
+    `/fahrschule/students/${studentId}/lessons/${lessonId}`
+  );
+  return response.data.data;
+};
+
+/**
+ * Request cancellation for a lesson
+ * @param studentId - Student ID
+ * @param lessonId - Lesson ID
+ * @param reason - Cancellation reason
+ * @returns Cancellation result
+ */
+export const requestLessonCancellation = async (
+  studentId: string,
+  lessonId: string,
+  reason: string
+): Promise<{
+  success: boolean;
+  auto_cancelled: boolean;
+  cancellation_request_id?: string;
+  message: string;
+}> => {
+  const response = await apiClient.post(
+    `/fahrschule/students/${studentId}/lessons/${lessonId}/cancel`,
+    { reason }
+  );
+  return response.data;
+};
+
+/**
  * Student API endpoints object
  */
 export const studentApi = {
@@ -88,7 +152,22 @@ export const studentApi = {
   getClasses: getStudentClasses,
 
   /**
-   * Get student's upcoming appointments
+   * Get student's lessons (practical driving appointments)
+   */
+  getLessons: getStudentLessons,
+
+  /**
+   * Get a single lesson by ID
+   */
+  getLesson: getStudentLesson,
+
+  /**
+   * Request lesson cancellation
+   */
+  cancelLesson: requestLessonCancellation,
+
+  /**
+   * Get student's upcoming appointments (deprecated, use getLessons)
    */
   getAppointments: (studentId: string, params?: Record<string, unknown>) =>
     apiClient.get(`/fahrschule/students/${studentId}/appointments`, { params }),

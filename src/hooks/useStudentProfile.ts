@@ -3,12 +3,10 @@
  * Manages student profile data fetching and updates
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
-
-import { getStudentProfile, updateStudentProfile, getErrorMessage } from "@/api";
+import { getStudentProfile, updateStudentProfile } from "@/api";
 import type { Student, UpdateStudentInput } from "@/types/student";
 import { useAuth } from "./useAuth";
+import { useProfileQuery } from "./useProfileQuery";
 
 // Query keys for React Query cache management
 export const studentProfileQueryKeys = {
@@ -81,21 +79,23 @@ export interface UseStudentProfileReturn {
  */
 export function useStudentProfile(): UseStudentProfileReturn {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
 
   // Get student ID from authenticated user
   // Use entityId (the actual student ID) instead of id (account ID)
   const studentId = user?.entityId;
 
-  // Fetch student profile
+  // Use shared profile query hook
   const {
-    data: profile,
+    profile,
     isLoading,
     isRefetching,
-    error: queryError,
+    error,
     isError,
-    refetch: refetchQuery,
-  } = useQuery({
+    refetch,
+    updateProfile,
+    isUpdating,
+    updateError,
+  } = useProfileQuery<Student, UpdateStudentInput>({
     queryKey: studentProfileQueryKeys.profile(studentId || ""),
     queryFn: async () => {
       if (!studentId) {
@@ -103,45 +103,14 @@ export function useStudentProfile(): UseStudentProfileReturn {
       }
       return await getStudentProfile(studentId);
     },
-    enabled: !!studentId, // Only run query if we have a student ID
-    retry: 2,
-    staleTime: 5 * 60 * 1000, // Consider data fresh for 5 minutes
-  });
-
-  // Update profile mutation
-  const {
-    mutateAsync: updateProfileMutation,
-    isPending: isUpdating,
-    error: mutationError,
-  } = useMutation({
     mutationFn: async (data: UpdateStudentInput) => {
       if (!studentId) {
         throw new Error("No student ID available");
       }
       return await updateStudentProfile(studentId, data);
     },
-    onSuccess: (updatedProfile) => {
-      // Update the cache with new profile data
-      queryClient.setQueryData(studentProfileQueryKeys.profile(studentId || ""), updatedProfile);
-      // Optionally invalidate to refetch from server
-      queryClient.invalidateQueries({
-        queryKey: studentProfileQueryKeys.profile(studentId || ""),
-      });
-    },
+    enabled: !!studentId, // Only run query if we have a student ID
   });
-
-  // Memoized refetch function
-  const refetch = useCallback(() => {
-    refetchQuery();
-  }, [refetchQuery]);
-
-  // Memoized update function
-  const updateProfile = useCallback(
-    async (data: UpdateStudentInput) => {
-      await updateProfileMutation(data);
-    },
-    [updateProfileMutation]
-  );
 
   // Derived values
   const fullName = profile ? `${profile.first_name} ${profile.last_name}`.trim() : "";
@@ -149,10 +118,6 @@ export function useStudentProfile(): UseStudentProfileReturn {
   const instructorCount = profile?.driving_instructors?.length || 0;
   const upcomingAppointmentsCount =
     profile?.appointments?.filter((apt) => new Date(apt.start) > new Date()).length || 0;
-
-  // Extract error messages
-  const error = queryError ? getErrorMessage(queryError) : null;
-  const updateError = mutationError ? getErrorMessage(mutationError) : null;
 
   return {
     profile,

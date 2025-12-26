@@ -1,0 +1,345 @@
+/**
+ * Push Notification Service
+ * Handles push notification registration, permissions, and listeners
+ */
+
+import * as Notifications from "expo-notifications";
+import * as Device from "expo-device";
+import * as Application from "expo-application";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+import { router } from "expo-router";
+import { apiClient } from "@/api/client";
+import { logger } from "@/utils/logger";
+
+// Configure how notifications appear when the app is in foreground
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+/**
+ * Platform type for push tokens
+ */
+type PushTokenPlatform = "ios" | "android";
+
+/**
+ * Response from registering push token with backend
+ */
+interface RegisterPushTokenResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    push_token_updated_at: string;
+  };
+}
+
+/**
+ * Notification data from the backend
+ */
+export interface PushNotificationData {
+  type?: string;
+  entityType?: string;
+  entityId?: string;
+  screen?: string;
+  appointmentId?: string;
+  [key: string]: string | number | boolean | undefined;
+}
+
+/**
+ * Get a unique device identifier for multi-device support
+ * Uses Android ID on Android and installationId on iOS
+ */
+async function getDeviceId(): Promise<string | null> {
+  try {
+    if (Platform.OS === "android") {
+      return Application.getAndroidId();
+    } else if (Platform.OS === "ios") {
+      // iOS doesn't allow permanent device IDs, so use installation ID
+      return await Application.getIosIdForVendorAsync();
+    }
+    return null;
+  } catch (error) {
+    logger.error("Failed to get device ID", error);
+    return null;
+  }
+}
+
+/**
+ * Request push notification permissions
+ * @returns true if permissions were granted
+ */
+export async function requestNotificationPermissions(): Promise<boolean> {
+  // Check if device supports push notifications
+  if (!Device.isDevice) {
+    logger.warn("Push notifications only work on physical devices");
+    return false;
+  }
+
+  // Check existing permissions
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+
+  if (existingStatus === "granted") {
+    return true;
+  }
+
+  // Request permissions
+  const { status } = await Notifications.requestPermissionsAsync();
+  logger.notification("Permission requested", { status });
+
+  return status === "granted";
+}
+
+/**
+ * Get the Expo push token for this device
+ * @returns The push token or null if unavailable
+ */
+export async function getExpoPushToken(): Promise<string | null> {
+  try {
+    // Ensure we have permissions
+    const hasPermission = await requestNotificationPermissions();
+    if (!hasPermission) {
+      logger.warn("Notification permissions not granted");
+      return null;
+    }
+
+    // Get the project ID from app config
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+
+    if (!projectId) {
+      logger.error("Missing EAS project ID in app config");
+      return null;
+    }
+
+    // Get push token
+    const tokenData = await Notifications.getExpoPushTokenAsync({
+      projectId,
+    });
+
+    logger.notification("Push token obtained", { token: tokenData.data.substring(0, 20) + "..." });
+    return tokenData.data;
+  } catch (error) {
+    logger.error("Failed to get push token", error);
+    return null;
+  }
+}
+
+/**
+ * Register the push token with the backend (multi-device support)
+ * @param token The Expo push token
+ * @returns true if registration was successful
+ */
+export async function registerPushTokenWithBackend(token: string): Promise<boolean> {
+  try {
+    const platform: PushTokenPlatform = Platform.OS === "ios" ? "ios" : "android";
+    const deviceId = await getDeviceId();
+
+    const response = await apiClient.patch<RegisterPushTokenResponse>("/accounts/push-token", {
+      push_token: token,
+      platform,
+      device_id: deviceId,
+    });
+
+    if (response.data.success) {
+      logger.notification("Token registered with backend", { platform, deviceId });
+      return true;
+    }
+
+    logger.error("Failed to register push token", undefined, {
+      context: { message: response.data.message },
+    });
+    return false;
+  } catch (error) {
+    logger.error("Error registering push token with backend", error);
+    return false;
+  }
+}
+
+/**
+ * Remove the push token from the backend (on logout)
+ * Only removes the token for this specific device
+ * @returns true if removal was successful
+ */
+export async function removePushTokenFromBackend(): Promise<boolean> {
+  try {
+    const deviceId = await getDeviceId();
+
+    const response = await apiClient.patch<RegisterPushTokenResponse>("/accounts/push-token", {
+      push_token: null,
+      device_id: deviceId,
+    });
+
+    if (response.data.success) {
+      logger.notification("Token removed from backend", { deviceId });
+      return true;
+    }
+
+    return false;
+  } catch (error) {
+    logger.error("Error removing push token from backend", error);
+    return false;
+  }
+}
+
+/**
+ * Initialize push notifications
+ * Sets up notification handlers and registers token
+ * @returns The push token or null if setup failed
+ */
+export async function initializePushNotifications(): Promise<string | null> {
+  try {
+    // Get the push token
+    const token = await getExpoPushToken();
+
+    if (!token) {
+      return null;
+    }
+
+    // Set up Android notification channel
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "default",
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: "#FF6B35",
+      });
+      logger.notification("Android notification channel configured");
+    }
+
+    logger.notification("Push notifications initialized successfully");
+    return token;
+  } catch (error) {
+    logger.error("Failed to initialize push notifications", error);
+    return null;
+  }
+}
+
+/**
+ * Handle deep linking from notification data
+ * @param data The notification data containing the screen to navigate to
+ */
+export function handleNotificationNavigation(data: PushNotificationData): void {
+  if (!data.screen) {
+    return;
+  }
+
+  // Navigate to the specified screen
+  try {
+    // Type assertion needed as router.push accepts string paths
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    router.push(data.screen as any);
+    logger.notification("Navigated from notification", { screen: data.screen });
+  } catch (error) {
+    logger.error("Failed to navigate from notification", error, {
+      context: { screen: data.screen },
+    });
+  }
+}
+
+/**
+ * Add a listener for incoming notifications while the app is in foreground
+ * @param callback Function to call when a notification is received
+ * @returns Subscription that should be removed when no longer needed
+ */
+export function addNotificationReceivedListener(
+  callback: (notification: Notifications.Notification) => void
+): Notifications.Subscription {
+  return Notifications.addNotificationReceivedListener(callback);
+}
+
+/**
+ * Add a listener for when a user taps on a notification
+ * @param callback Function to call when a notification is interacted with
+ * @returns Subscription that should be removed when no longer needed
+ */
+export function addNotificationResponseListener(
+  callback: (response: Notifications.NotificationResponse) => void
+): Notifications.Subscription {
+  return Notifications.addNotificationResponseReceivedListener(callback);
+}
+
+/**
+ * Get the notification that was used to open the app (if any)
+ * This is useful for handling deep links when the app was not running
+ */
+export async function getLastNotificationResponse(): Promise<Notifications.NotificationResponse | null> {
+  return Notifications.getLastNotificationResponseAsync();
+}
+
+/**
+ * Set the badge count on the app icon
+ * @param count The number to display on the badge (0 to clear)
+ */
+export async function setBadgeCount(count: number): Promise<void> {
+  await Notifications.setBadgeCountAsync(count);
+}
+
+/**
+ * Clear the badge count on the app icon
+ */
+export async function clearBadgeCount(): Promise<void> {
+  await setBadgeCount(0);
+}
+
+/**
+ * Get the current badge count
+ */
+export async function getBadgeCount(): Promise<number> {
+  return Notifications.getBadgeCountAsync();
+}
+
+/**
+ * Schedule a local notification (useful for testing)
+ * @param title The notification title
+ * @param body The notification body
+ * @param data Optional data to include
+ * @param seconds Seconds to wait before showing (default 1)
+ */
+export async function scheduleLocalNotification(
+  title: string,
+  body: string,
+  data?: PushNotificationData,
+  seconds: number = 1
+): Promise<string> {
+  return Notifications.scheduleNotificationAsync({
+    content: {
+      title,
+      body,
+      data,
+      sound: true,
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds,
+    },
+  });
+}
+
+/**
+ * Cancel all scheduled local notifications
+ */
+export async function cancelAllScheduledNotifications(): Promise<void> {
+  await Notifications.cancelAllScheduledNotificationsAsync();
+}
+
+export const pushNotificationService = {
+  requestPermissions: requestNotificationPermissions,
+  getToken: getExpoPushToken,
+  registerToken: registerPushTokenWithBackend,
+  removeToken: removePushTokenFromBackend,
+  initialize: initializePushNotifications,
+  handleNavigation: handleNotificationNavigation,
+  addReceivedListener: addNotificationReceivedListener,
+  addResponseListener: addNotificationResponseListener,
+  getLastResponse: getLastNotificationResponse,
+  setBadge: setBadgeCount,
+  clearBadge: clearBadgeCount,
+  getBadge: getBadgeCount,
+  scheduleLocal: scheduleLocalNotification,
+  cancelAllScheduled: cancelAllScheduledNotifications,
+};

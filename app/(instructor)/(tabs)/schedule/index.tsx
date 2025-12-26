@@ -24,10 +24,11 @@ import * as Haptics from "expo-haptics";
 import { ChevronLeft, ChevronRight, Clock, MapPin, Plus, ChevronDown } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { useInstructorProfile } from "@/hooks/useInstructorProfile";
+import { useInstructorProfile, useInstructorLessons } from "@/hooks";
 import { Avatar } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
+import type { InstructorAppointment } from "@/api/instructor.api";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -38,24 +39,6 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 // Filter types
 type LessonFilter = "all" | "upcoming" | "completed" | "cancelled";
-
-// Lesson status types
-type LessonStatus = "confirmed" | "pending" | "completed" | "cancelled";
-
-// Mock lesson data
-interface Lesson {
-  id: string;
-  studentName: string;
-  studentImage: string | null;
-  startTime: string;
-  endTime: string;
-  duration: string;
-  location: string;
-  type: string;
-  typeLabel: string;
-  status: LessonStatus;
-  date: Date;
-}
 
 // German month names
 const MONTH_NAMES = [
@@ -92,121 +75,58 @@ const MONTH_NAMES_SHORT = [
 // German day names (short)
 const DAY_NAMES = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
-// Status colors
-const STATUS_COLORS: Record<LessonStatus, { bg: string; text: string }> = {
-  confirmed: { bg: "#16A08520", text: "#16A085" },
-  pending: { bg: "#F39C1220", text: "#F39C12" },
-  completed: { bg: "#2ECC7120", text: "#2ECC71" },
-  cancelled: { bg: "#E74C3C20", text: "#E74C3C" },
+// Status colors (keys match API status values)
+const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
+  CONFIRMED: { bg: "#16A08520", text: "#16A085" },
+  PLANNED: { bg: "#16A08520", text: "#16A085" },
+  PENDING: { bg: "#F39C1220", text: "#F39C12" },
+  COMPLETED: { bg: "#2ECC7120", text: "#2ECC71" },
+  CANCELLED: { bg: "#E74C3C20", text: "#E74C3C" },
+  NO_SHOW: { bg: "#95A5A620", text: "#95A5A6" },
 };
 
 // Status labels in German
-const STATUS_LABELS: Record<LessonStatus, string> = {
-  confirmed: "Bestätigt",
-  pending: "Ausstehend",
-  completed: "Abgeschlossen",
-  cancelled: "Storniert",
+const STATUS_LABELS: Record<string, string> = {
+  CONFIRMED: "Bestätigt",
+  PLANNED: "Geplant",
+  PENDING: "Ausstehend",
+  COMPLETED: "Abgeschlossen",
+  CANCELLED: "Storniert",
+  NO_SHOW: "Nicht erschienen",
 };
 
-// Lesson type colors
+// Lesson type colors (keys match API type values)
 const LESSON_TYPE_COLORS: Record<string, { bg: string; text: string }> = {
-  highway: { bg: "#003D82", text: "#FFFFFF" },
-  parking: { bg: "#003D82", text: "#FFFFFF" },
-  first: { bg: "#16A085", text: "#FFFFFF" },
-  normal: { bg: "#003D82", text: "#FFFFFF" },
-  night: { bg: "#2C3E50", text: "#FFFFFF" },
-  city: { bg: "#003D82", text: "#FFFFFF" },
-  exam: { bg: "#C0392B", text: "#FFFFFF" },
-  basic: { bg: "#8E44AD", text: "#FFFFFF" },
+  HIGHWAY: { bg: "#003D82", text: "#FFFFFF" },
+  PARKING: { bg: "#003D82", text: "#FFFFFF" },
+  FIRST: { bg: "#16A085", text: "#FFFFFF" },
+  NORMAL: { bg: "#003D82", text: "#FFFFFF" },
+  NIGHT: { bg: "#2C3E50", text: "#FFFFFF" },
+  CITY: { bg: "#003D82", text: "#FFFFFF" },
+  EXAM: { bg: "#C0392B", text: "#FFFFFF" },
+  BASIC: { bg: "#8E44AD", text: "#FFFFFF" },
+  OVERLAND: { bg: "#8E44AD", text: "#FFFFFF" },
+  SPECIAL: { bg: "#E67E22", text: "#FFFFFF" },
 };
 
-// Generate mock lessons
-const generateMockLessons = (): Lesson[] => {
-  const today = new Date();
-  const lessons: Lesson[] = [
-    {
-      id: "1",
-      studentName: "Sarah Jenkins",
-      studentImage: null,
-      startTime: "1:00 PM",
-      endTime: "2:30 PM",
-      duration: "90 min",
-      location: "Einkaufszentrum Innenstadt",
-      type: "highway",
-      typeLabel: "Autobahnfahrt",
-      status: "confirmed",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
-    },
-    {
-      id: "2",
-      studentName: "Michael Torres",
-      studentImage: null,
-      startTime: "3:00 PM",
-      endTime: "4:00 PM",
-      duration: "60 min",
-      location: "Stadtzentrum",
-      type: "parking",
-      typeLabel: "Parallelparken",
-      status: "pending",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
-    },
-    {
-      id: "3",
-      studentName: "Emma Wilson",
-      studentImage: null,
-      startTime: "4:30 PM",
-      endTime: "5:30 PM",
-      duration: "60 min",
-      location: "Wohngebiet",
-      type: "first",
-      typeLabel: "Erste Fahrstunde",
-      status: "confirmed",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
-    },
-    {
-      id: "4",
-      studentName: "James Brown",
-      studentImage: null,
-      startTime: "10:00 AM",
-      endTime: "11:30 AM",
-      duration: "90 min",
-      location: "Nordbahnhof",
-      type: "city",
-      typeLabel: "Stadtfahrt",
-      status: "confirmed",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1),
-    },
-    {
-      id: "5",
-      studentName: "Lisa Martinez",
-      studentImage: null,
-      startTime: "2:00 PM",
-      endTime: "3:00 PM",
-      duration: "60 min",
-      location: "Ostpark",
-      type: "exam",
-      typeLabel: "Prüfungsvorbereitung",
-      status: "confirmed",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1),
-    },
-    {
-      id: "6",
-      studentName: "David Lee",
-      studentImage: null,
-      startTime: "11:00 AM",
-      endTime: "12:00 PM",
-      duration: "60 min",
-      location: "Süd-Einkaufszentrum",
-      type: "basic",
-      typeLabel: "Grundfahrübungen",
-      status: "completed",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 2),
-    },
-  ];
-  return lessons;
+// Lesson type labels in German
+const LESSON_TYPE_LABELS: Record<string, string> = {
+  NORMAL: "Normale Fahrstunde",
+  HIGHWAY: "Autobahnfahrt",
+  OVERLAND: "Überlandfahrt",
+  NIGHT: "Nachtfahrt",
+  SPECIAL: "Sonderfahrt",
+  EXAM: "Prüfungsvorbereitung",
+  FIRST: "Erste Fahrstunde",
+  PARKING: "Einparken",
+  CITY: "Stadtfahrt",
+  BASIC: "Grundfahrübungen",
 };
 
-const MOCK_LESSONS = generateMockLessons();
+// Helper to map API status to display status
+const mapApiStatus = (status: string): string => {
+  return status.toUpperCase();
+};
 
 // Month/Year Picker Modal with proper animations and drag to close
 function MonthYearPicker({
@@ -573,10 +493,11 @@ function CalendarView({
   );
 }
 
-// Lesson Card Component
-function LessonCard({ lesson, index }: { lesson: Lesson; index: number }) {
+// Lesson Card Component - Uses real API data
+function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: number }) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
+  const { t } = useTranslation();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const translateYAnim = useRef(new Animated.Value(20)).current;
@@ -600,8 +521,39 @@ function LessonCard({ lesson, index }: { lesson: Lesson; index: number }) {
     ]).start();
   }, [fadeAnim, translateYAnim, index]);
 
-  const statusColor = STATUS_COLORS[lesson.status];
-  const typeColor = LESSON_TYPE_COLORS[lesson.type] || { bg: colors.primary, text: "#FFFFFF" };
+  // Get student name
+  const studentName = lesson.student
+    ? `${lesson.student.first_name} ${lesson.student.last_name}`
+    : t("instructor.schedule.unknownStudent");
+
+  // Get student image
+  const studentImage = lesson.student?.image?.url || null;
+
+  // Format times
+  const startTime = new Date(lesson.start).toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const endTime = new Date(lesson.end).toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  // Calculate duration
+  const durationMinutes = Math.round(
+    (new Date(lesson.end).getTime() - new Date(lesson.start).getTime()) / (1000 * 60)
+  );
+  const duration = `${durationMinutes} min`;
+
+  // Get status and type
+  const status = mapApiStatus(lesson.status);
+  const type = lesson.type.toUpperCase();
+  const statusColor = STATUS_COLORS[status] || { bg: "#95A5A620", text: "#95A5A6" };
+  const typeColor = LESSON_TYPE_COLORS[type] || { bg: colors.primary, text: "#FFFFFF" };
+  const typeLabel = LESSON_TYPE_LABELS[type] || lesson.type;
+
+  // Location
+  const location = lesson.pickup_location || "-";
 
   return (
     <Animated.View
@@ -620,14 +572,14 @@ function LessonCard({ lesson, index }: { lesson: Lesson; index: number }) {
           router.push(`/(instructor)/lessons/${lesson.id}`);
         }}
       >
-        <Avatar source={lesson.studentImage} name={lesson.studentName} size="lg" />
+        <Avatar source={studentImage} name={studentName} size="lg" />
 
         <View style={styles.lessonInfo}>
           <View style={styles.lessonHeader}>
-            <Text style={styles.lessonStudentName}>{lesson.studentName}</Text>
+            <Text style={styles.lessonStudentName}>{studentName}</Text>
             <View style={[styles.lessonStatusBadge, { backgroundColor: statusColor.bg }]}>
               <Text style={[styles.lessonStatusText, { color: statusColor.text }]}>
-                {STATUS_LABELS[lesson.status]}
+                {STATUS_LABELS[status] || lesson.status}
               </Text>
             </View>
           </View>
@@ -635,19 +587,17 @@ function LessonCard({ lesson, index }: { lesson: Lesson; index: number }) {
           <View style={styles.lessonTimeRow}>
             <Clock size={14} color={colors.textSecondary} />
             <Text style={styles.lessonTimeText}>
-              {lesson.startTime} - {lesson.endTime} • {lesson.duration}
+              {startTime} - {endTime} • {duration}
             </Text>
           </View>
 
           <View style={styles.lessonLocationRow}>
             <MapPin size={14} color={colors.textSecondary} />
-            <Text style={styles.lessonLocationText}>{lesson.location}</Text>
+            <Text style={styles.lessonLocationText}>{location}</Text>
           </View>
 
           <View style={[styles.lessonTypeBadge, { backgroundColor: typeColor.bg }]}>
-            <Text style={[styles.lessonTypeText, { color: typeColor.text }]}>
-              {lesson.typeLabel}
-            </Text>
+            <Text style={[styles.lessonTypeText, { color: typeColor.text }]}>{typeLabel}</Text>
           </View>
         </View>
       </Pressable>
@@ -664,6 +614,23 @@ export default function ScheduleScreen() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [activeFilter, setActiveFilter] = useState<LessonFilter>("all");
   const [showMonthPicker, setShowMonthPicker] = useState(false);
+
+  // Fetch lessons for a wide date range (3 months before and after current month)
+  const startDate = useMemo(() => {
+    const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+    return date.toISOString();
+  }, [currentDate]);
+
+  const endDate = useMemo(() => {
+    const date = new Date(currentDate.getFullYear(), currentDate.getMonth() + 2, 0);
+    return date.toISOString();
+  }, [currentDate]);
+
+  // Use real API data
+  const { lessons, lessonDates } = useInstructorLessons({
+    start: startDate,
+    end: endDate,
+  });
 
   // Animation values
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -694,44 +661,37 @@ export default function ScheduleScreen() {
     ]).start();
   }, [headerAnim, calendarAnim, filterAnim]);
 
-  // Get lessons on dates for calendar dots
-  const lessonsOnDates = useMemo(() => {
-    const dates = new Set<string>();
-    MOCK_LESSONS.forEach((lesson) => {
-      const date = lesson.date;
-      dates.add(`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`);
-    });
-    return dates;
-  }, []);
-
-  // Filter lessons
+  // Filter lessons based on status
   const filteredLessons = useMemo(() => {
-    return MOCK_LESSONS.filter((lesson) => {
+    return lessons.filter((lesson) => {
+      const status = lesson.status.toUpperCase();
       if (activeFilter === "all") return true;
       if (activeFilter === "upcoming")
-        return lesson.status === "confirmed" || lesson.status === "pending";
-      if (activeFilter === "completed") return lesson.status === "completed";
-      if (activeFilter === "cancelled") return lesson.status === "cancelled";
+        return status === "CONFIRMED" || status === "PENDING" || status === "PLANNED";
+      if (activeFilter === "completed") return status === "COMPLETED";
+      if (activeFilter === "cancelled") return status === "CANCELLED";
       return true;
     });
-  }, [activeFilter]);
+  }, [lessons, activeFilter]);
 
   // Group lessons by date
   const groupedLessons = useMemo(() => {
-    const groups: Record<string, Lesson[]> = {};
+    const groups: Record<string, InstructorAppointment[]> = {};
     const today = new Date();
 
     filteredLessons.forEach((lesson) => {
-      const lessonDate = lesson.date;
+      const lessonDate = new Date(lesson.start);
       const isToday =
         lessonDate.getDate() === today.getDate() &&
         lessonDate.getMonth() === today.getMonth() &&
         lessonDate.getFullYear() === today.getFullYear();
 
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
       const isTomorrow =
-        lessonDate.getDate() === today.getDate() + 1 &&
-        lessonDate.getMonth() === today.getMonth() &&
-        lessonDate.getFullYear() === today.getFullYear();
+        lessonDate.getDate() === tomorrow.getDate() &&
+        lessonDate.getMonth() === tomorrow.getMonth() &&
+        lessonDate.getFullYear() === tomorrow.getFullYear();
 
       const monthShort = (MONTH_NAMES[lessonDate.getMonth()] ?? "").substring(0, 3);
       let dateLabel: string;
@@ -756,6 +716,14 @@ export default function ScheduleScreen() {
       const groupLessons = groups[dateLabel] ?? [];
       groupLessons.push(lesson);
       groups[dateLabel] = groupLessons;
+    });
+
+    // Sort lessons within each group by time
+    Object.keys(groups).forEach((key) => {
+      const group = groups[key];
+      if (group) {
+        group.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+      }
     });
 
     return groups;
@@ -816,7 +784,7 @@ export default function ScheduleScreen() {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               setShowMonthPicker(true);
             }}
-            lessonsOnDates={lessonsOnDates}
+            lessonsOnDates={lessonDates}
           />
         </Animated.View>
 
@@ -868,7 +836,7 @@ export default function ScheduleScreen() {
         style={styles.fab}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          // TODO: Navigate to new lesson
+          router.push("/(instructor)/lessons/new");
         }}
       >
         <Plus size={24} color="#FFFFFF" />

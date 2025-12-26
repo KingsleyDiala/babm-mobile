@@ -4,6 +4,7 @@
  */
 
 import { apiClient } from "./client";
+import { logger } from "@/utils/logger";
 
 interface ChangePasswordParams {
   currentPassword: string;
@@ -40,7 +41,7 @@ export async function logoutFromServer(): Promise<void> {
     await apiClient.post("/accounts/logout");
   } catch (error) {
     // Log but don't throw - logout should complete locally even if server fails
-    console.warn("Server logout failed:", error);
+    logger.warn("Server logout failed", { context: { error } });
   }
 }
 

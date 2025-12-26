@@ -20,7 +20,10 @@ import {
   Globe,
   Palette,
   Check,
+  Star,
+  Send,
 } from "lucide-react-native";
+import * as StoreReview from "expo-store-review";
 
 import { useTranslation, setLocale, type Locale } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
@@ -371,6 +374,15 @@ export default function StudentMoreScreen() {
     [setThemeModeContext]
   );
 
+  // Handle rate app
+  const handleRateApp = useCallback(async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const isAvailable = await StoreReview.isAvailableAsync();
+    if (isAvailable) {
+      await StoreReview.requestReview();
+    }
+  }, []);
+
   // Get theme display text
   const getThemeDisplayText = () => {
     switch (themeMode) {
@@ -398,6 +410,13 @@ export default function StudentMoreScreen() {
       subtitle: "Name, E-Mail, Telefon, Adresse",
       onPress: () => router.push("/(student)/profile/personal-info"),
       iconColor: colors.primary,
+    },
+    {
+      icon: Send,
+      label: t("student.requests.title"),
+      subtitle: t("student.requests.viewRequests"),
+      onPress: () => router.push("/(student)/requests"),
+      iconColor: colors.info,
     },
     {
       icon: FileText,
@@ -549,6 +568,18 @@ export default function StudentMoreScreen() {
         ))}
       </View>
 
+      {/* Rate App Card */}
+      <Pressable style={styles.rateAppCard} onPress={handleRateApp}>
+        <IconBackground size="medium" color={colors.warning} opacity={15}>
+          <Star size={22} color={colors.warning} />
+        </IconBackground>
+        <View style={styles.menuContent}>
+          <Text style={styles.menuLabel}>{t("aboutUs.rateApp")}</Text>
+          <Text style={styles.menuSubtitle}>{t("more.rateApp.subtitle")}</Text>
+        </View>
+        <ChevronRight size={20} color={colors.textSecondary} />
+      </Pressable>
+
       {/* Logout Card */}
       <Pressable
         style={styles.logoutCard}
@@ -690,6 +721,20 @@ const useScreenStyles = createThemedStyles((colors) => ({
   menuSubtitle: {
     fontSize: 13,
     color: colors.textSecondary,
+  },
+  // Rate App Card
+  rateAppCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
   },
   // Logout Card
   logoutCard: {

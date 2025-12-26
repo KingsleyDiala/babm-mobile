@@ -10,9 +10,13 @@ import type {
   GetBookingRequestsResponse,
   GetAvailableSlotsResponse,
   GetStudentLessonsResponse,
+  GetStudentLessonsApiResponse,
   StudentLesson,
   CreateCancellationRequestInput,
   CancellationRequestResult,
+  InstructorBookingRequest,
+  GetInstructorBookingRequestsResponse,
+  ApproveBookingRequestInput,
 } from "@/types/booking";
 
 /**
@@ -97,11 +101,17 @@ export const getStudentLessons = async (
     limit?: number;
   }
 ): Promise<GetStudentLessonsResponse> => {
-  const response = await apiClient.get<GetStudentLessonsResponse>(
+  const response = await apiClient.get<GetStudentLessonsApiResponse>(
     `/fahrschule/students/${studentId}/lessons`,
     { params }
   );
-  return response.data;
+  // Normalize the response from backend structure to expected format
+  return {
+    data: response.data.data,
+    total: response.data.meta.total,
+    upcoming_count: response.data.meta.upcoming_count,
+    past_count: response.data.meta.past_count,
+  };
 };
 
 /**
@@ -114,16 +124,16 @@ export const getStudentLesson = async (
   studentId: string,
   lessonId: string
 ): Promise<StudentLesson> => {
-  const response = await apiClient.get<StudentLesson>(
+  const response = await apiClient.get<{ success: boolean; data: StudentLesson }>(
     `/fahrschule/students/${studentId}/lessons/${lessonId}`
   );
-  return response.data;
+  return response.data.data;
 };
 
 /**
  * Request cancellation for a lesson
  * @param studentId - Student ID
- * @param data - Cancellation request data
+ * @param data - Cancellation request data (includes appointment_id)
  * @returns Cancellation result
  */
 export const requestLessonCancellation = async (
@@ -131,9 +141,81 @@ export const requestLessonCancellation = async (
   data: CreateCancellationRequestInput
 ): Promise<CancellationRequestResult> => {
   const response = await apiClient.post<CancellationRequestResult>(
-    `/fahrschule/students/${studentId}/lessons/cancellation-request`,
-    data
+    `/fahrschule/students/${studentId}/lessons/${data.appointment_id}/cancel`,
+    { reason: data.reason }
   );
+  return response.data;
+};
+
+// ============================================
+// INSTRUCTOR BOOKING REQUESTS
+// ============================================
+
+/**
+ * Get instructor's booking requests
+ * @param instructorId - Instructor ID
+ * @param params - Optional filters (status, page, limit)
+ * @returns Booking requests for the instructor
+ */
+export const getInstructorBookingRequests = async (
+  instructorId: string,
+  params?: {
+    status?: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+    page?: number;
+    limit?: number;
+  }
+): Promise<GetInstructorBookingRequestsResponse> => {
+  const response = await apiClient.get<GetInstructorBookingRequestsResponse>(
+    `/fahrschule/booking-requests`,
+    { params: { instructor_id: instructorId, ...params } }
+  );
+  return response.data;
+};
+
+/**
+ * Get pending requests count for instructor
+ * @returns Count of pending requests
+ */
+export const getPendingRequestsCount = async (): Promise<{ count: number }> => {
+  const response = await apiClient.get<{ success: boolean; data: { count: number } }>(
+    `/fahrschule/booking-requests/pending-count`
+  );
+  return response.data.data;
+};
+
+/**
+ * Approve a booking request (Instructor)
+ * @param requestId - Booking request ID
+ * @param data - Approval modifications
+ * @returns Updated booking request
+ */
+export const approveBookingRequest = async (
+  requestId: string,
+  data: ApproveBookingRequestInput
+): Promise<{ success: boolean; message: string; data: InstructorBookingRequest }> => {
+  const response = await apiClient.patch<{
+    success: boolean;
+    message: string;
+    data: InstructorBookingRequest;
+  }>(`/fahrschule/booking-requests/${requestId}/approve`, data);
+  return response.data;
+};
+
+/**
+ * Reject a booking request (Instructor)
+ * @param requestId - Booking request ID
+ * @param reason - Rejection reason
+ * @returns Updated booking request
+ */
+export const rejectBookingRequest = async (
+  requestId: string,
+  reason: string
+): Promise<{ success: boolean; message: string; data: InstructorBookingRequest }> => {
+  const response = await apiClient.patch<{
+    success: boolean;
+    message: string;
+    data: InstructorBookingRequest;
+  }>(`/fahrschule/booking-requests/${requestId}/reject`, { reason });
   return response.data;
 };
 
@@ -175,4 +257,25 @@ export const bookingApi = {
    * Request lesson cancellation
    */
   requestLessonCancellation,
+
+  // Instructor endpoints
+  /**
+   * Get instructor's booking requests
+   */
+  getInstructorBookingRequests,
+
+  /**
+   * Get pending requests count
+   */
+  getPendingRequestsCount,
+
+  /**
+   * Approve a booking request
+   */
+  approveBookingRequest,
+
+  /**
+   * Reject a booking request
+   */
+  rejectBookingRequest,
 };

@@ -5,6 +5,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import * as Haptics from "expo-haptics";
 
 import { updateInstructorProfile } from "@/api";
 import { useInstructorProfile, instructorQueryKeys } from "./useInstructorProfile";
@@ -142,6 +143,8 @@ export function useAvailability(): UseAvailabilityReturn {
       });
     },
     onSuccess: () => {
+      // Haptic feedback on success
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // Invalidate instructor profile to refetch fresh data
       queryClient.invalidateQueries({
         queryKey: instructorQueryKeys.profile(instructorId || ""),

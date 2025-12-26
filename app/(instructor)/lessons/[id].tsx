@@ -45,9 +45,20 @@ import {
   X,
 } from "lucide-react-native";
 import Svg, { Path, G } from "react-native-svg";
+import { useQuery } from "@tanstack/react-query";
+import { format, parseISO, differenceInMinutes } from "date-fns";
+import { de } from "date-fns/locale";
 
 import { useTranslation } from "@/i18n";
-import { Avatar, ScreenHeader, BottomSheet, SwipeToAction } from "@/components/ui";
+import {
+  Avatar,
+  ScreenHeader,
+  BottomSheet,
+  SwipeToAction,
+  Skeleton,
+  SkeletonText,
+  SkeletonBox,
+} from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import {
@@ -56,6 +67,9 @@ import {
   sanitizeSvgPath,
   isValidSvgPath,
 } from "@/utils/validation";
+import { instructorApi } from "@/api/instructor.api";
+import { useAuth } from "@/hooks/useAuth";
+import { instructorQueryKeys } from "@/hooks/useInstructorProfile";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -65,81 +79,6 @@ const INPUT_ACCESSORY_VIEW_ID = "lesson-completion-input";
 // Signature canvas dimensions (matching admin panel: 600x170)
 const SIGNATURE_WIDTH = SCREEN_WIDTH - 48;
 const SIGNATURE_HEIGHT = 170;
-
-// Mock lesson data
-const MOCK_LESSONS: Record<
-  string,
-  {
-    id: string;
-    studentName: string;
-    studentImage: string | null;
-    studentPhone: string;
-    type: string;
-    typeLabel: string;
-    date: string;
-    time: string;
-    duration: string;
-    pickupLocation: string;
-    vehicle: string;
-    licensePlate: string;
-    notes: string;
-    routeDistance: string;
-    status: string;
-  }
-> = {
-  "1": {
-    id: "1",
-    studentName: "Sarah Jenkins",
-    studentImage: null,
-    studentPhone: "+49 30 1234 5678",
-    type: "highway",
-    typeLabel: "Autobahnfahren",
-    date: "Donnerstag, 26. Oktober 2024",
-    time: "14:00 - 16:00 Uhr",
-    duration: "2 Stunden",
-    pickupLocation: "Oak Street 456, Innenstadt",
-    vehicle: "Honda Civic 2023",
-    licensePlate: "ABC-1234",
-    notes:
-      "Schüler bevorzugt Autobahnübung auf I-280. Fokus auf Spurwechsel und gleichmäßige Geschwindigkeit.",
-    routeDistance: "45 km",
-    status: "confirmed",
-  },
-  "2": {
-    id: "2",
-    studentName: "Michael Torres",
-    studentImage: null,
-    studentPhone: "+49 30 2345 6789",
-    type: "parking",
-    typeLabel: "Parallelparken",
-    date: "Freitag, 27. Oktober 2024",
-    time: "10:00 - 11:30 Uhr",
-    duration: "1,5 Stunden",
-    pickupLocation: "Stadtzentrum, Hauptstraße",
-    vehicle: "VW Golf 2022",
-    licensePlate: "DEF-5678",
-    notes: "Fokus auf Parallelparken und Einparken in enge Parklücken.",
-    routeDistance: "15 km",
-    status: "pending",
-  },
-  "3": {
-    id: "3",
-    studentName: "Emma Wilson",
-    studentImage: null,
-    studentPhone: "+49 30 3456 7890",
-    type: "first",
-    typeLabel: "Erste Fahrstunde",
-    date: "Samstag, 28. Oktober 2024",
-    time: "15:00 - 16:00 Uhr",
-    duration: "1 Stunde",
-    pickupLocation: "Wohngebiet, Berliner Straße",
-    vehicle: "Toyota Yaris 2023",
-    licensePlate: "GHI-9012",
-    notes: "Erste Fahrstunde. Einführung in Fahrzeugbedienung und Grundlagen.",
-    routeDistance: "10 km",
-    status: "confirmed",
-  },
-};
 
 // Lesson type colors
 const LESSON_TYPE_COLORS: Record<string, { bg: string; text: string }> = {
@@ -1027,11 +966,103 @@ function RescheduleLessonSheet({
   );
 }
 
+// Loading skeleton component
+function LessonDetailSkeleton() {
+  const styles = useScreenStyles();
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <ScreenHeader title="" />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Student Header Skeleton */}
+        <View style={styles.studentHeader}>
+          <Skeleton circle height={64} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <SkeletonText width={140} height={18} style={{ marginBottom: 8 }} />
+            <SkeletonBox width={100} height={24} borderRadius={8} />
+          </View>
+        </View>
+
+        {/* Info Card Skeleton */}
+        <View style={styles.infoCard}>
+          <SkeletonText width={120} height={16} style={{ marginBottom: 16 }} />
+          {[1, 2, 3, 4].map((i) => (
+            <View key={i} style={[styles.infoRow, { marginBottom: 16 }]}>
+              <SkeletonBox width={36} height={36} borderRadius={10} />
+              <View style={{ marginLeft: 14, flex: 1 }}>
+                <SkeletonText width={80} height={12} style={{ marginBottom: 4 }} />
+                <SkeletonText width="80%" height={14} />
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {/* Route Card Skeleton */}
+        <View style={styles.routeCard}>
+          <SkeletonText width={100} height={16} style={{ marginBottom: 16 }} />
+          <SkeletonBox width="100%" height={160} borderRadius={12} />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+// Helper to get lesson type label
+function getLessonTypeLabel(type: string): string {
+  const typeLabels: Record<string, string> = {
+    NORMAL: "Normale Fahrstunde",
+    HIGHWAY: "Autobahnfahrt",
+    OVERLAND: "Überlandfahrt",
+    NIGHT: "Nachtfahrt",
+    SPECIAL: "Sonderfahrt",
+    EXAM: "Prüfungsvorbereitung",
+    FIRST: "Erste Fahrstunde",
+    PARKING: "Einparken",
+    CITY: "Stadtfahrt",
+    BASIC: "Grundfahrübungen",
+  };
+  return typeLabels[type.toUpperCase()] || type;
+}
+
+// Helper to format duration
+function formatDuration(minutes: number): string {
+  if (minutes < 60) {
+    return `${minutes} Min`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  if (remainingMinutes === 0) {
+    return `${hours} ${hours === 1 ? "Stunde" : "Stunden"}`;
+  }
+  return `${hours}${remainingMinutes > 0 ? `,${remainingMinutes}` : ""} Stunden`;
+}
+
 export default function LessonDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const { user } = useAuth();
+
+  const instructorId = user?.entityId || "";
+
+  // Fetch lesson data
+  const {
+    data: lessons,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: [...instructorQueryKeys.appointments(instructorId), "lesson", id],
+    queryFn: () => instructorApi.getAppointments(instructorId),
+    enabled: !!instructorId && !!id,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  // Find the specific lesson by ID
+  const lesson = useMemo(() => {
+    if (!lessons || !id) return null;
+    return lessons.find((l) => l.id === id) || null;
+  }, [lessons, id]);
 
   // Bottom sheet states
   const [showMoreOptions, setShowMoreOptions] = useState(false);
@@ -1045,12 +1076,42 @@ export default function LessonDetailScreen() {
   const infoCardAnim = useRef(new Animated.Value(0)).current;
   const routeCardAnim = useRef(new Animated.Value(0)).current;
 
-  // Get lesson data
-  const lesson = id ? MOCK_LESSONS[id] : null;
+  // Derived lesson display data
+  const lessonDisplay = useMemo(() => {
+    if (!lesson) return null;
+
+    const startDate = parseISO(lesson.start);
+    const endDate = parseISO(lesson.end);
+    const durationMinutes = differenceInMinutes(endDate, startDate);
+    const now = new Date();
+    const isFuture = startDate > now;
+
+    const studentName = lesson.student
+      ? `${lesson.student.first_name} ${lesson.student.last_name}`
+      : t("lessonDetail.unknownStudent");
+
+    return {
+      id: lesson.id,
+      studentName,
+      studentImage: lesson.student?.image?.url || null,
+      studentPhone: lesson.student?.telephone || "",
+      type: lesson.type.toLowerCase(),
+      typeLabel: getLessonTypeLabel(lesson.type),
+      date: format(startDate, "EEEE, dd. MMMM yyyy", { locale: de }),
+      time: `${format(startDate, "HH:mm")} - ${format(endDate, "HH:mm")} Uhr`,
+      duration: formatDuration(durationMinutes),
+      pickupLocation: lesson.pickup_location || t("lessonDetail.noLocation"),
+      vehicle: lesson.vehicle?.name || t("lessonDetail.noVehicle"),
+      licensePlate: lesson.vehicle?.license_plate || "-",
+      notes: lesson.notes || lesson.instructor_notes || t("lessonDetail.noNotes"),
+      status: lesson.status,
+      isFuture,
+    };
+  }, [lesson, t]);
 
   // Entry animations
   useEffect(() => {
-    if (lesson) {
+    if (lessonDisplay) {
       Animated.stagger(STAGGER_DELAY, [
         Animated.parallel([
           Animated.timing(headerAnim, {
@@ -1080,7 +1141,7 @@ export default function LessonDetailScreen() {
         }),
       ]).start();
     }
-  }, [lesson, headerAnim, headerTranslate, infoCardAnim, routeCardAnim]);
+  }, [lessonDisplay, headerAnim, headerTranslate, infoCardAnim, routeCardAnim]);
 
   // Handle more button press
   const handleMorePress = useCallback(() => {
@@ -1127,9 +1188,15 @@ export default function LessonDetailScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, []);
 
-  if (!lesson) {
+  // Loading state
+  if (isLoading) {
+    return <LessonDetailSkeleton />;
+  }
+
+  // Error or not found state
+  if (error || !lessonDisplay) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={["top"]}>
         <ScreenHeader title={t("lessonDetail.title")} />
         <View style={styles.notFoundContainer}>
           <Text style={styles.notFoundText}>{t("lessonDetail.notFound")}</Text>
@@ -1138,7 +1205,10 @@ export default function LessonDetailScreen() {
     );
   }
 
-  const typeColor = LESSON_TYPE_COLORS[lesson.type] || { bg: colors.primary, text: "#FFFFFF" };
+  const typeColor = LESSON_TYPE_COLORS[lessonDisplay.type] || {
+    bg: colors.primary,
+    text: "#FFFFFF",
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -1163,12 +1233,16 @@ export default function LessonDetailScreen() {
             },
           ]}
         >
-          <Avatar source={lesson.studentImage} name={lesson.studentName} size="xl" />
-          <Text style={styles.studentName}>{lesson.studentName}</Text>
-          <View style={[styles.lessonTypeBadge, { backgroundColor: typeColor.bg }]}>
-            <Text style={[styles.lessonTypeText, { color: typeColor.text }]}>
-              {lesson.typeLabel}
+          <Avatar source={lessonDisplay.studentImage} name={lessonDisplay.studentName} size="lg" />
+          <View style={styles.studentHeaderInfo}>
+            <Text style={styles.studentName} numberOfLines={2}>
+              {lessonDisplay.studentName}
             </Text>
+            <View style={[styles.lessonTypeBadge, { backgroundColor: typeColor.bg }]}>
+              <Text style={[styles.lessonTypeText, { color: typeColor.text }]}>
+                {lessonDisplay.typeLabel}
+              </Text>
+            </View>
           </View>
         </Animated.View>
 
@@ -1183,8 +1257,8 @@ export default function LessonDetailScreen() {
             </View>
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>{t("lessonDetail.dateTime")}</Text>
-              <Text style={styles.infoValue}>{lesson.date}</Text>
-              <Text style={styles.infoValueSecondary}>{lesson.time}</Text>
+              <Text style={styles.infoValue}>{lessonDisplay.date}</Text>
+              <Text style={styles.infoValueSecondary}>{lessonDisplay.time}</Text>
             </View>
           </View>
 
@@ -1195,7 +1269,7 @@ export default function LessonDetailScreen() {
             </View>
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>{t("lessonDetail.duration")}</Text>
-              <Text style={styles.infoValue}>{lesson.duration}</Text>
+              <Text style={styles.infoValue}>{lessonDisplay.duration}</Text>
             </View>
           </View>
 
@@ -1206,7 +1280,7 @@ export default function LessonDetailScreen() {
             </View>
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>{t("lessonDetail.pickupLocation")}</Text>
-              <Text style={styles.infoValue}>{lesson.pickupLocation}</Text>
+              <Text style={styles.infoValue}>{lessonDisplay.pickupLocation}</Text>
             </View>
           </View>
 
@@ -1218,9 +1292,9 @@ export default function LessonDetailScreen() {
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>{t("lessonDetail.vehicle")}</Text>
               <Text style={styles.infoValue}>
-                {lesson.vehicle}
+                {lessonDisplay.vehicle}
                 {"\n"}
-                {t("lessonDetail.licensePlate")}: {lesson.licensePlate}
+                {t("lessonDetail.licensePlate")}: {lessonDisplay.licensePlate}
               </Text>
             </View>
           </View>
@@ -1232,7 +1306,7 @@ export default function LessonDetailScreen() {
             </View>
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>{t("lessonDetail.specialNotes")}</Text>
-              <Text style={styles.infoValueMultiline}>{lesson.notes}</Text>
+              <Text style={styles.infoValueMultiline}>{lessonDisplay.notes}</Text>
             </View>
           </View>
         </Animated.View>
@@ -1248,11 +1322,6 @@ export default function LessonDetailScreen() {
 
           {/* Route Info */}
           <View style={styles.routeInfo}>
-            <View style={styles.routeDistanceBadge}>
-              <Text style={styles.routeDistanceText}>
-                {t("lessonDetail.distance")}: {lesson.routeDistance}
-              </Text>
-            </View>
             <Pressable style={styles.viewMapButton} onPress={handleViewMap}>
               <Map size={16} color={colors.primary} />
               <Text style={styles.viewMapText}>{t("lessonDetail.viewMap")}</Text>
@@ -1262,12 +1331,23 @@ export default function LessonDetailScreen() {
       </ScrollView>
 
       {/* Bottom Action - Button that opens completion flow */}
-      <View style={styles.bottomAction}>
-        <Pressable style={styles.completeButton} onPress={handleMarkCompletePress}>
-          <CheckCircle size={20} color="#FFFFFF" />
-          <Text style={styles.completeButtonText}>{t("lessonDetail.markAsComplete")}</Text>
-        </Pressable>
-      </View>
+      {lessonDisplay.status !== "COMPLETED" && lessonDisplay.status !== "CANCELLED" && (
+        <View style={styles.bottomAction}>
+          {lessonDisplay.isFuture ? (
+            <View style={[styles.completeButton, styles.completeButtonDisabled]}>
+              <Clock size={20} color={colors.textSecondary} />
+              <Text style={styles.completeButtonTextDisabled}>
+                {t("lessonDetail.futureLesson")}
+              </Text>
+            </View>
+          ) : (
+            <Pressable style={styles.completeButton} onPress={handleMarkCompletePress}>
+              <CheckCircle size={20} color="#FFFFFF" />
+              <Text style={styles.completeButtonText}>{t("lessonDetail.markAsComplete")}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
 
       {/* More Options Sheet */}
       <MoreOptionsSheet
@@ -1283,7 +1363,7 @@ export default function LessonDetailScreen() {
         visible={showCancelSheet}
         onClose={() => setShowCancelSheet(false)}
         onConfirm={handleCancelConfirm}
-        studentName={lesson.studentName}
+        studentName={lessonDisplay.studentName}
       />
 
       {/* Reschedule Lesson Sheet */}
@@ -1291,8 +1371,8 @@ export default function LessonDetailScreen() {
         visible={showRescheduleSheet}
         onClose={() => setShowRescheduleSheet(false)}
         onConfirm={handleRescheduleConfirm}
-        currentDate={lesson.date}
-        currentTime={lesson.time}
+        currentDate={lessonDisplay.date}
+        currentTime={lessonDisplay.time}
       />
 
       {/* Lesson Completion Sheet */}
@@ -1300,7 +1380,7 @@ export default function LessonDetailScreen() {
         visible={showCompletionSheet}
         onClose={() => setShowCompletionSheet(false)}
         onComplete={handleComplete}
-        studentName={lesson.studentName}
+        studentName={lessonDisplay.studentName}
       />
     </SafeAreaView>
   );
@@ -1347,13 +1427,17 @@ const useScreenStyles = createThemedStyles((colors) => ({
     paddingVertical: 16,
     gap: 12,
   },
+  studentHeaderInfo: {
+    flex: 1,
+    gap: 8,
+  },
   studentName: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "600",
     color: colors.text,
-    flex: 1,
   },
   lessonTypeBadge: {
+    alignSelf: "flex-start",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -1494,6 +1578,16 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 16,
     fontWeight: "600",
     color: "#FFFFFF",
+  },
+  completeButtonDisabled: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  completeButtonTextDisabled: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.textSecondary,
   },
 
   // More Options Sheet

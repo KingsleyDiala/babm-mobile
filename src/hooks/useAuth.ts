@@ -22,6 +22,8 @@ import {
   type AuthUser,
 } from "@/store";
 import { tokenManager, logoutFromServer } from "@/api";
+import { removePushTokenFromBackend } from "@/services/push-notification";
+import { logger } from "@/utils/logger";
 import type { UserType, AccountRole } from "@/types";
 
 /**
@@ -147,16 +149,22 @@ export function useAuth(): UseAuthReturn {
 
   const logout = useCallback(async () => {
     try {
-      // Call API to clear server session first
+      logger.auth("Logout initiated");
+      // Remove push token from backend first (before clearing auth)
+      await removePushTokenFromBackend().catch((err) => {
+        logger.warn("Failed to remove push token during logout", { context: { error: err } });
+      });
+      // Call API to clear server session
       await logoutFromServer();
       // Clear tokens from secure storage
       await tokenManager.clearAll();
       // Clear auth state
       clearAuthAction();
+      logger.auth("Logout completed successfully");
       // Navigate to login screen
       router.replace("/(auth)/login");
     } catch (err) {
-      console.error("Logout error:", err);
+      logger.error("Logout error", err);
       // Still clear state even if token/API clear fails
       clearAuthAction();
       router.replace("/(auth)/login");

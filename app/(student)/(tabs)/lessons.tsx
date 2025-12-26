@@ -4,7 +4,7 @@
  * Matches the mockup with tabs: "Anstehend" (Upcoming) and "Vergangene" (Past)
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -18,18 +18,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { BookOpen, Calendar, Clock } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
+import { format, parseISO } from "date-fns";
+import { de, enUS } from "date-fns/locale";
 
-import { useTranslation } from "@/i18n";
+import { useTranslation, getCurrentLocale } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
 import { EmptyState, Skeleton, SkeletonText, SkeletonBox, Avatar } from "@/components/ui";
 import { StudentLessonCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
+import { useStudentLessons } from "@/hooks/useStudentLessons";
+import type { StudentLesson } from "@/types/booking";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 type TabType = "upcoming" | "past";
 
-interface LessonData {
+interface LessonCardData {
   id: string;
   dateLabel: string;
   fullDate: string;
@@ -51,10 +55,22 @@ export default function StudentLessonsScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
+  const locale = getCurrentLocale();
+  const dateLocale = locale === "de" ? de : enUS;
 
   const [activeTab, setActiveTab] = useState<TabType>("upcoming");
-  const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Fetch lessons data
+  const {
+    upcomingLessons: apiUpcomingLessons,
+    pastLessons: apiPastLessons,
+    isLoading,
+    refetch,
+    formatLessonDate,
+    formatLessonTime,
+    getLessonTypeLabel,
+  } = useStudentLessons();
 
   // Animation values
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -76,9 +92,6 @@ export default function StudentLessonsScreen() {
     };
 
     Animated.parallel(animations.map((anim, index) => createFadeIn(anim, index * 80))).start();
-
-    // Simulate loading
-    setTimeout(() => setIsLoading(false), 600);
   }, [headerAnim, tabsAnim, contentAnim]);
 
   // Animate tab indicator when active tab changes
@@ -91,12 +104,15 @@ export default function StudentLessonsScreen() {
     }).start();
   }, [activeTab, tabIndicatorAnim]);
 
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // TODO: Refetch lessons data
-    setTimeout(() => setRefreshing(false), 1500);
-  }, []);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetch]);
 
   const handleTabPress = (tab: TabType) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -105,123 +121,118 @@ export default function StudentLessonsScreen() {
 
   const handleLessonPress = (lessonId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(`/lessons/${lessonId}` as never);
+    router.push(`/(student)/lessons/${lessonId}` as never);
   };
 
-  // Mock data - replace with actual API data
-  const upcomingLessons: LessonData[] = [
-    {
-      id: "1",
-      dateLabel: t("common.tomorrow"),
-      fullDate: "25. Okt. 2023",
-      timeRange: "14:00 - 15:30 Uhr",
-      type: "Autobahnpraxis",
-      duration: "1,5 Std.",
-      instructor: {
-        name: "James Mitchell",
-        role: t("student.lessons.instructor"),
-      },
-      location: "Hauptstraße 123, Innenstadt",
-      status: "confirmed",
-      indicatorColor: colors.success,
+  // Map API lesson status to card status
+  const mapStatus = useCallback(
+    (
+      status: string,
+      isPast: boolean
+    ): "planned" | "important" | "confirmed" | "pending" | "completed" | "cancelled" => {
+      if (isPast) return "completed";
+      switch (status.toUpperCase()) {
+        case "CONFIRMED":
+          return "confirmed";
+        case "CANCELLED":
+          return "cancelled";
+        case "PLANNED":
+          return "planned";
+        case "IN_PROGRESS":
+          return "important";
+        default:
+          return "pending";
+      }
     },
-    {
-      id: "2",
-      dateLabel: "Freitag",
-      fullDate: "27. Okt. 2023",
-      timeRange: "10:00 - 11:00 Uhr",
-      type: "Stadtfahrpraxis",
-      duration: "1 Std.",
-      instructor: {
-        name: "James Mitchell",
-        role: t("student.lessons.instructor"),
-      },
-      location: "Bahnhofstraße 45, Zentrum",
-      status: "planned",
-      indicatorColor: colors.primary,
-    },
-    {
-      id: "3",
-      dateLabel: "Sonntag",
-      fullDate: "29. Okt. 2023",
-      timeRange: "15:00 - 16:00 Uhr",
-      type: "Parallelparken",
-      duration: "1 Std.",
-      instructor: {
-        name: "James Mitchell",
-        role: t("student.lessons.instructor"),
-      },
-      location: "Parkplatz Mitte, Einkaufszentrum",
-      status: "planned",
-      indicatorColor: colors.primary,
-    },
-    {
-      id: "4",
-      dateLabel: "Mittwoch",
-      fullDate: "1. Nov. 2023",
-      timeRange: "16:00 - 18:00 Uhr",
-      type: "Prüfungsvorbereitung",
-      duration: "2 Std.",
-      instructor: {
-        name: "James Mitchell",
-        role: t("student.lessons.instructor"),
-      },
-      location: "Hauptstraße 123, Innenstadt",
-      status: "important",
-      indicatorColor: colors.warning,
-    },
-  ];
+    []
+  );
 
-  const pastLessons: LessonData[] = [
-    {
-      id: "p1",
-      dateLabel: "Montag",
-      fullDate: "16. Okt. 2023",
-      timeRange: "10:00 - 11:30 Uhr",
-      type: "Grundfahrstunde",
-      duration: "1,5 Std.",
-      instructor: {
-        name: "James Mitchell",
-        role: t("student.lessons.instructor"),
-      },
-      location: "Hauptstraße 123, Innenstadt",
-      status: "completed",
-      indicatorColor: colors.textSecondary,
+  // Get indicator color based on status
+  const getIndicatorColor = useCallback(
+    (status: string, isPast: boolean): string => {
+      if (isPast) return colors.textSecondary;
+      switch (status.toUpperCase()) {
+        case "CONFIRMED":
+          return colors.success;
+        case "CANCELLED":
+          return colors.error;
+        case "PLANNED":
+          return colors.primary;
+        case "IN_PROGRESS":
+          return colors.warning;
+        default:
+          return colors.primary;
+      }
     },
-    {
-      id: "p2",
-      dateLabel: "Donnerstag",
-      fullDate: "12. Okt. 2023",
-      timeRange: "14:00 - 15:30 Uhr",
-      type: "Stadtfahrpraxis",
-      duration: "1,5 Std.",
-      instructor: {
-        name: "James Mitchell",
-        role: t("student.lessons.instructor"),
-      },
-      location: "Bahnhofstraße 45, Zentrum",
-      status: "completed",
-      indicatorColor: colors.textSecondary,
+    [colors]
+  );
+
+  // Format duration in German style
+  const formatDuration = useCallback(
+    (minutes: number): string => {
+      const hours = Math.floor(minutes / 60);
+      const mins = minutes % 60;
+      if (hours === 0) return `${mins} Min.`;
+      if (mins === 0) return `${hours} Std.`;
+      return locale === "de"
+        ? `${hours},${Math.round((mins / 60) * 10)} Std.`
+        : `${hours}h ${mins}m`;
     },
-    {
-      id: "p3",
-      dateLabel: "Dienstag",
-      fullDate: "10. Okt. 2023",
-      timeRange: "09:00 - 10:00 Uhr",
-      type: "Einparken",
-      duration: "1 Std.",
-      instructor: {
-        name: "James Mitchell",
-        role: t("student.lessons.instructor"),
-      },
-      location: "Parkplatz Nord",
-      status: "completed",
-      indicatorColor: colors.textSecondary,
+    [locale]
+  );
+
+  // Transform API lessons to card format
+  const transformLesson = useCallback(
+    (lesson: StudentLesson): LessonCardData => {
+      const instructorName = lesson.instructor
+        ? `${lesson.instructor.first_name} ${lesson.instructor.last_name}`
+        : t("student.lessons.noInstructor");
+
+      return {
+        id: lesson.id,
+        dateLabel: formatLessonDate(lesson),
+        fullDate: format(parseISO(lesson.start), "dd. MMM yyyy", { locale: dateLocale }),
+        timeRange: `${formatLessonTime(lesson)} Uhr`,
+        type: getLessonTypeLabel(lesson.type),
+        duration: formatDuration(lesson.duration_minutes),
+        instructor: {
+          name: instructorName,
+          role: t("student.lessons.instructor"),
+        },
+        location: lesson.pickup_location || t("student.lessons.noLocation"),
+        status: mapStatus(lesson.status, lesson.is_past),
+        indicatorColor: getIndicatorColor(lesson.status, lesson.is_past),
+      };
     },
-  ];
+    [
+      formatLessonDate,
+      formatLessonTime,
+      getLessonTypeLabel,
+      dateLocale,
+      t,
+      formatDuration,
+      getIndicatorColor,
+      mapStatus,
+    ]
+  );
+
+  // Transform lessons for display
+  const upcomingLessons = useMemo(
+    () => apiUpcomingLessons.map(transformLesson),
+    [apiUpcomingLessons, transformLesson]
+  );
+
+  const pastLessons = useMemo(
+    () => apiPastLessons.map(transformLesson),
+    [apiPastLessons, transformLesson]
+  );
 
   const currentLessons = activeTab === "upcoming" ? upcomingLessons : pastLessons;
-  const tabWidth = (SCREEN_WIDTH - 32) / 2;
+
+  // Calculate tab widths accounting for container padding (16px each side) and wrapper padding (4px each side)
+  const tabContainerWidth = SCREEN_WIDTH - 32; // Container width minus horizontal padding
+  const tabWrapperPadding = 4; // Padding inside the wrapper
+  const tabWidth = (tabContainerWidth - tabWrapperPadding * 2) / 2; // Width for each tab inside wrapper
 
   // Tab indicator translation
   const indicatorTranslateX = tabIndicatorAnim.interpolate({

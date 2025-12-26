@@ -25,10 +25,11 @@ import * as Haptics from "expo-haptics";
 import { Search, Calendar, Phone, MessageSquare, Eye, Plus } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { useInstructorProfile } from "@/hooks/useInstructorProfile";
+import { useInstructorProfile, useInstructorStudents } from "@/hooks";
 import { Avatar, ProgressBar, Skeleton, SkeletonAvatar, SkeletonText } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
+import type { InstructorStudent } from "@/api/instructor.api";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -38,64 +39,18 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 // Student filter types
 type StudentFilter = "all" | "active" | "completed" | "inactive";
 
-// Mock student data - replace with actual API data
-const MOCK_STUDENTS = [
-  {
-    id: "1",
-    name: "Sarah Jenkins",
-    image: null,
-    nextLesson: "26. Okt, 14:00",
-    progress: 12,
-    totalHours: 40,
-    status: "active" as const,
-    phone: "+49555123456",
-    email: "sarah.jenkins@bafahrschule.com",
-  },
-  {
-    id: "2",
-    name: "Michael Torres",
-    image: null,
-    nextLesson: "27. Okt, 10:00",
-    progress: 28,
-    totalHours: 40,
-    status: "active" as const,
-    phone: "+49555234567",
-    email: "michael.torres@bafahrschule.com",
-  },
-  {
-    id: "3",
-    name: "Emma Wilson",
-    image: null,
-    nextLesson: "28. Okt, 15:00",
-    progress: 5,
-    totalHours: 40,
-    status: "active" as const,
-    phone: "+49555345678",
-    email: "emma.wilson@bafahrschule.com",
-  },
-  {
-    id: "4",
-    name: "David Chen",
-    image: null,
-    nextLesson: "29. Okt, 11:00",
-    progress: 40,
-    totalHours: 40,
-    status: "completed" as const,
-    phone: "+49555456789",
-    email: "david.chen@bafahrschule.com",
-  },
-  {
-    id: "5",
-    name: "Jessica Martinez",
-    image: null,
-    nextLesson: "30. Okt, 16:00",
-    progress: 18,
-    totalHours: 40,
-    status: "active" as const,
-    phone: "+49555567890",
-    email: "jessica.martinez@bafahrschule.com",
-  },
-];
+// Helper interface for display student data
+interface DisplayStudent {
+  id: string;
+  name: string;
+  image: string | null;
+  nextLesson: string;
+  progress: number;
+  totalHours: number;
+  status: "active" | "completed" | "inactive";
+  phone: string;
+  email: string;
+}
 
 // Filter tabs configuration
 const FILTER_TABS: { key: StudentFilter; labelKey: string }[] = [
@@ -149,7 +104,7 @@ function AnimatedStudentCard({
   onMessage,
   onView,
 }: {
-  student: (typeof MOCK_STUDENTS)[0];
+  student: DisplayStudent;
   index: number;
   onCall: () => void;
   onMessage: () => void;
@@ -269,18 +224,61 @@ export default function StudentsScreen() {
   const { t } = useTranslation();
   const { profile, fullName } = useInstructorProfile();
 
+  // Use real API data
+  const { students: rawStudents, isLoading: isStudentsLoading, refetch } = useInstructorStudents();
+
   const [refreshing, setRefreshing] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<StudentFilter>("all");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+
+  // Transform API students to display format
+  const students: DisplayStudent[] = useMemo(() => {
+    return rawStudents.map((student: InstructorStudent) => {
+      // Get next lesson date formatted
+      let nextLesson = t("instructor.students.noNextLesson");
+      if (student.next_appointment) {
+        const date = new Date(student.next_appointment.start);
+        nextLesson = date.toLocaleDateString("de-DE", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      // Calculate progress
+      const completedHours = student.completed_hours ?? 0;
+      const totalHours = student.total_hours ?? 40;
+
+      // Determine status
+      let status: "active" | "completed" | "inactive" = "active";
+      if (completedHours >= totalHours) {
+        status = "completed";
+      } else if (!student.next_appointment && completedHours === 0) {
+        status = "inactive";
+      }
+
+      return {
+        id: student.id,
+        name: `${student.first_name} ${student.last_name}`,
+        image: student.image?.url || null,
+        nextLesson,
+        progress: completedHours,
+        totalHours,
+        status,
+        phone: student.telephone || "",
+        email: student.email,
+      };
+    });
+  }, [rawStudents, t]);
 
   // Animation values for search bar
   const searchShadowAnim = useRef(new Animated.Value(0)).current;
   const headerFadeAnim = useRef(new Animated.Value(0)).current;
   const filterFadeAnim = useRef(new Animated.Value(0)).current;
 
-  // Simulate loading
+  // Entry animations
   useEffect(() => {
     // Header entrance animation
     Animated.timing(headerFadeAnim, {
@@ -298,23 +296,13 @@ export default function StudentsScreen() {
       easing: ANIMATION_EASING.decelerate,
       useNativeDriver: true,
     }).start();
-
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 1000);
-
-    return () => clearTimeout(timer);
   }, [headerFadeAnim, filterFadeAnim]);
 
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setIsLoading(true);
-    // TODO: Refetch data
-    setTimeout(() => {
-      setRefreshing(false);
-      setIsLoading(false);
-    }, 1500);
-  }, []);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
 
   // Handle search focus with shadow animation
   const handleSearchFocus = useCallback(() => {
@@ -346,25 +334,25 @@ export default function StudentsScreen() {
 
   // Filter students based on search and filter
   const filteredStudents = useMemo(() => {
-    let students = MOCK_STUDENTS;
+    let result = students;
 
     // Apply status filter
     if (activeFilter !== "all") {
-      students = students.filter((s) => s.status === activeFilter);
+      result = result.filter((s) => s.status === activeFilter);
     }
 
     // Apply search filter
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
-      students = students.filter((s) => s.name.toLowerCase().includes(query));
+      result = result.filter((s) => s.name.toLowerCase().includes(query));
     }
 
-    return students;
-  }, [activeFilter, searchQuery]);
+    return result;
+  }, [students, activeFilter, searchQuery]);
 
   // Handle call with confirmation
   const handleCall = useCallback(
-    (student: (typeof MOCK_STUDENTS)[0]) => {
+    (student: DisplayStudent) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       Alert.alert(
         t("instructor.students.call"),
@@ -391,7 +379,7 @@ export default function StudentsScreen() {
 
   // Handle message with SMS
   const handleMessage = useCallback(
-    (student: (typeof MOCK_STUDENTS)[0]) => {
+    (student: DisplayStudent) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       Alert.alert(
         t("instructor.students.message"),
@@ -508,10 +496,12 @@ export default function StudentsScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="transparent" />
+        }
       >
-        {isLoading ? (
-          // Skeleton loading state
+        {isStudentsLoading || refreshing ? (
+          // Skeleton loading state (initial load and pull-to-refresh)
           <>
             <StudentCardSkeleton />
             <StudentCardSkeleton />

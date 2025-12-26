@@ -10,6 +10,9 @@ export { themePreferenceAtom } from "@/styles";
 // Auth hook
 export { useAuth, type UseAuthReturn } from "./useAuth";
 
+// Shared profile query hook (generic)
+export { useProfileQuery } from "./useProfileQuery";
+
 // Animation hooks
 export { useStaggeredAnimation } from "./useStaggeredAnimation";
 
@@ -70,3 +73,16 @@ export {
 export { useAvailableSlots } from "./useAvailableSlots";
 export { useBookingRequest } from "./useBookingRequest";
 export { useStudentLessons, useStudentLessonDetail } from "./useStudentLessons";
+export { useStudentRequests, studentRequestsKeys } from "./useStudentRequests";
+
+// Instructor hooks
+export { useInstructorLessons } from "./useInstructorLessons";
+export { useInstructorStudents, instructorStudentsQueryKey } from "./useInstructorStudents";
+export { useInstructorRequests } from "./useInstructorRequests";
+
+// Push notification hooks
+export {
+  usePushNotifications,
+  type UsePushNotificationsOptions,
+  type UsePushNotificationsReturn,
+} from "./usePushNotifications";

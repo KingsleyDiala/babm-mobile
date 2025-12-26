@@ -1,100 +1,298 @@
 /**
  * Instructor Home Screen
  * Dashboard with day summary, weekly calendar, quick actions, and upcoming lessons
+ * Uses real API data with professional skeleton loading states
  */
 
 import { View, Text, ScrollView, RefreshControl, Pressable } from "react-native";
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Calendar, Users, Clock, Plus, MoreHorizontal } from "lucide-react-native";
+import { Calendar, Users, Clock, Plus, MoreHorizontal, Bell, Settings } from "lucide-react-native";
+import { Animated } from "react-native";
 
 import { useTranslation } from "@/i18n";
-import { useInstructorProfile, useDebouncePress } from "@/hooks";
-import { Avatar } from "@/components/ui";
+import { useInstructorProfile, useDebouncePress, useInstructorLessons } from "@/hooks";
+import { Avatar, Skeleton, SkeletonBox, SkeletonText } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
-
-// Mock lesson data - replace with actual API data
-const MOCK_LESSONS = [
-  {
-    id: "1",
-    studentName: "Sarah Jenkins",
-    studentImage: null,
-    startTime: "13:00",
-    endTime: "14:30",
-    type: "highway",
-    typeLabel: "Autobahnfahrt",
-    isNow: true,
-  },
-  {
-    id: "2",
-    studentName: "Michael Torres",
-    studentImage: null,
-    startTime: "15:00",
-    endTime: "16:00",
-    type: "parking",
-    typeLabel: "Einparken",
-    isNow: false,
-  },
-  {
-    id: "3",
-    studentName: "Emma Wilson",
-    studentImage: null,
-    startTime: "16:30",
-    endTime: "17:30",
-    type: "first",
-    typeLabel: "Erste Fahrstunde",
-    isNow: false,
-  },
-];
+import type { InstructorAppointment } from "@/api/instructor.api";
 
 // Lesson type colors
 const LESSON_TYPE_COLORS: Record<string, { bg: string; text: string }> = {
-  highway: { bg: "#16A085", text: "#FFFFFF" },
-  parking: { bg: "#3498DB", text: "#FFFFFF" },
-  first: { bg: "#E74C3C", text: "#FFFFFF" },
-  normal: { bg: "#003D82", text: "#FFFFFF" },
-  night: { bg: "#2C3E50", text: "#FFFFFF" },
-  overland: { bg: "#8E44AD", text: "#FFFFFF" },
-  exam: { bg: "#C0392B", text: "#FFFFFF" },
+  HIGHWAY: { bg: "#16A085", text: "#FFFFFF" },
+  PARKING: { bg: "#3498DB", text: "#FFFFFF" },
+  FIRST: { bg: "#E74C3C", text: "#FFFFFF" },
+  NORMAL: { bg: "#003D82", text: "#FFFFFF" },
+  NIGHT: { bg: "#2C3E50", text: "#FFFFFF" },
+  OVERLAND: { bg: "#8E44AD", text: "#FFFFFF" },
+  EXAM: { bg: "#C0392B", text: "#FFFFFF" },
+  CITY: { bg: "#003D82", text: "#FFFFFF" },
+  BASIC: { bg: "#9B59B6", text: "#FFFFFF" },
+  SPECIAL: { bg: "#E67E22", text: "#FFFFFF" },
 };
+
+/**
+ * Skeleton loading component for the home screen
+ */
+function HomeScreenSkeleton() {
+  const styles = useScreenStyles();
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Header Skeleton */}
+        <View style={styles.header}>
+          <View>
+            <SkeletonText width={140} height={22} style={{ marginBottom: 8 }} />
+            <SkeletonText width={100} height={14} />
+          </View>
+          <Skeleton circle height={48} />
+        </View>
+
+        {/* Day Summary Card Skeleton */}
+        <View style={[styles.daySummaryCard, { opacity: 0.9 }]}>
+          <View style={styles.daySummaryHeader}>
+            <SkeletonBox width={140} height={24} borderRadius={8} />
+            <SkeletonBox width={60} height={24} borderRadius={12} />
+          </View>
+          <View style={styles.lessonsCountRow}>
+            <SkeletonBox width={60} height={48} borderRadius={8} />
+            <SkeletonText width={120} height={16} />
+          </View>
+          <View style={styles.statsRow}>
+            <SkeletonText width={80} height={13} />
+            <SkeletonText width={80} height={13} />
+          </View>
+        </View>
+
+        {/* Week Calendar Skeleton */}
+        <View style={styles.weekSection}>
+          <View style={styles.weekHeader}>
+            <SkeletonText width={120} height={18} />
+            <Skeleton width={22} height={22} borderRadius={4} />
+          </View>
+          <View style={styles.weekDays}>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <SkeletonBox key={i} width={56} height={70} borderRadius={16} />
+            ))}
+          </View>
+        </View>
+
+        {/* Quick Actions Skeleton */}
+        <View style={styles.quickActions}>
+          {[1, 2, 3].map((i) => (
+            <View key={i} style={styles.quickActionCard}>
+              <SkeletonBox width={60} height={60} borderRadius={16} />
+              <SkeletonText width={60} height={13} style={{ marginTop: 10 }} />
+            </View>
+          ))}
+        </View>
+
+        {/* Upcoming Lessons Skeleton */}
+        <View style={styles.upcomingSection}>
+          <View style={styles.upcomingHeader}>
+            <SkeletonText width={160} height={18} />
+            <SkeletonText width={60} height={14} />
+          </View>
+          <View style={styles.lessonsList}>
+            {[1, 2, 3].map((i) => (
+              <View key={i} style={styles.lessonCard}>
+                <Skeleton circle height={48} />
+                <View style={styles.lessonInfo}>
+                  <SkeletonText width={140} height={16} style={{ marginBottom: 8 }} />
+                  <SkeletonText width={100} height={13} style={{ marginBottom: 8 }} />
+                  <SkeletonBox width={90} height={24} borderRadius={6} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/**
+ * Lesson Card Component with animation
+ */
+function LessonCard({
+  lesson,
+  index,
+  isNow,
+  onPress,
+  getLessonTypeLabel,
+}: {
+  lesson: InstructorAppointment;
+  index: number;
+  isNow: boolean;
+  onPress: () => void;
+  getLessonTypeLabel: (type: string) => string;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(20)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 400,
+        delay: index * 80,
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 400,
+        delay: index * 80,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, translateY, index]);
+
+  const studentName = lesson.student
+    ? `${lesson.student.first_name} ${lesson.student.last_name}`
+    : t("instructor.home.unknownStudent");
+
+  const startTime = new Date(lesson.start).toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const endTime = new Date(lesson.end).toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  const typeLabel = getLessonTypeLabel(lesson.type);
+  const typeColor = LESSON_TYPE_COLORS[lesson.type.toUpperCase()] || {
+    bg: colors.primary,
+    text: "#FFFFFF",
+  };
+
+  return (
+    <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY }] }}>
+      <Pressable style={[styles.lessonCard, isNow && styles.lessonCardActive]} onPress={onPress}>
+        <Avatar source={lesson.student?.image?.url} name={studentName} size="lg" />
+
+        <View style={styles.lessonInfo}>
+          <Text style={styles.lessonStudentName}>{studentName}</Text>
+          <View style={styles.lessonTimeRow}>
+            <Clock size={14} color={colors.textSecondary} />
+            <Text style={styles.lessonTime}>
+              {startTime} - {endTime}
+            </Text>
+          </View>
+          <View style={[styles.lessonTypeBadge, { backgroundColor: typeColor.bg }]}>
+            <Text style={[styles.lessonTypeText, { color: typeColor.text }]}>{typeLabel}</Text>
+          </View>
+        </View>
+
+        {isNow ? (
+          <Text style={styles.nowIndicator}>{t("instructor.home.now")}</Text>
+        ) : (
+          <Pressable style={styles.moreButton}>
+            <MoreHorizontal size={20} color={colors.textSecondary} />
+          </Pressable>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export default function InstructorHomeScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const { profile, fullName } = useInstructorProfile();
+  const { profile, fullName, isLoading: isProfileLoading } = useInstructorProfile();
   const { debounce } = useDebouncePress();
 
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedDayIndex, setSelectedDayIndex] = useState(1); // Tuesday selected
-
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    // TODO: Refetch data
-    setTimeout(() => setRefreshing(false), 1500);
+  // Memoize date range for lessons (next 30 days to ensure we get upcoming lessons)
+  const dateRange = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date();
+    end.setDate(end.getDate() + 30);
+    end.setHours(23, 59, 59, 999);
+    return {
+      start: start.toISOString(),
+      end: end.toISOString(),
+    };
   }, []);
 
-  // Generate week days
+  const {
+    todayLessons,
+    upcomingLessons,
+    completedTodayCount,
+    remainingTodayCount,
+    refetch,
+    getLessonTypeLabel,
+    isLessonNow,
+    lessonDates,
+    isFetching: isLessonsFetching,
+  } = useInstructorLessons({
+    start: dateRange.start,
+    end: dateRange.end,
+  });
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [showRefreshSkeleton, setShowRefreshSkeleton] = useState(false);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setShowRefreshSkeleton(true);
+    await refetch();
+    setRefreshing(false);
+    // Keep skeleton visible slightly longer for smooth UX
+    setTimeout(() => setShowRefreshSkeleton(false), 300);
+  }, [refetch]);
+
+  // Generate week days (7 days starting from Monday)
   const weekDays = useMemo(() => {
     const today = new Date();
     const dayOfWeek = today.getDay();
     const monday = new Date(today);
     monday.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
 
-    return Array.from({ length: 5 }, (_, i) => {
+    const dayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+
+    return Array.from({ length: 7 }, (_, i) => {
       const date = new Date(monday);
       date.setDate(monday.getDate() + i);
-      const dayNames = ["Mo", "Di", "Mi", "Do", "Fr"];
-      const hasLessons = [true, true, true, true, false][i]; // Mock data
+      const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+      const hasLessons = lessonDates.has(dateKey);
+      const isToday = date.toDateString() === today.toDateString();
+
       return {
         dayShort: dayNames[i],
         dayNumber: date.getDate(),
         hasLessons,
-        isToday: i === 1, // Mock: Tuesday is today
+        isToday,
+        date,
       };
     });
-  }, []);
+  }, [lessonDates]);
+
+  // Find today's index for scrolling
+  const todayIndex = useMemo(() => weekDays.findIndex((d) => d.isToday), [weekDays]);
+
+  // Scroll to today function
+  const scrollToToday = useCallback(() => {
+    const index = weekDays.findIndex((d) => d.isToday);
+    if (index !== -1) {
+      setSelectedDayIndex(index);
+    }
+  }, [weekDays]);
+
+  // Set initial selected day to today
+  useEffect(() => {
+    const todayIndex = weekDays.findIndex((d) => d.isToday);
+    if (todayIndex !== -1) {
+      setSelectedDayIndex(todayIndex);
+    }
+  }, [weekDays]);
 
   // Get formatted date
   const formattedDate = useMemo(() => {
@@ -107,12 +305,26 @@ export default function InstructorHomeScreen() {
     return today.toLocaleDateString("de-DE", options);
   }, []);
 
-  // Mock stats
+  // Stats
   const stats = {
-    totalLessons: 5,
-    completed: 2,
-    remaining: 3,
+    totalLessons: todayLessons.length,
+    completed: completedTodayCount,
+    remaining: remainingTodayCount,
   };
+
+  // Combine today and upcoming for display (limit to 5)
+  const displayLessons = useMemo(() => {
+    const allLessons = [...todayLessons, ...upcomingLessons];
+    return allLessons.slice(0, 5);
+  }, [todayLessons, upcomingLessons]);
+
+  // Determine if we should show loading state
+  const isLoadingContent = isProfileLoading || (showRefreshSkeleton && isLessonsFetching);
+
+  // Show skeleton only while profile is loading initially
+  if (isProfileLoading) {
+    return <HomeScreenSkeleton />;
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -147,37 +359,63 @@ export default function InstructorHomeScreen() {
             </View>
           </View>
 
-          <View style={styles.lessonsCountRow}>
-            <Text style={styles.lessonsCount}>{stats.totalLessons}</Text>
-            <Text style={styles.lessonsLabel}>{t("instructor.home.lessonsPlanned")}</Text>
-          </View>
+          {isLoadingContent ? (
+            <>
+              <View style={styles.lessonsCountRow}>
+                <SkeletonBox width={60} height={48} borderRadius={8} />
+                <SkeletonText width={120} height={16} />
+              </View>
+              <View style={styles.statsRow}>
+                <SkeletonText width={80} height={13} />
+                <SkeletonText width={80} height={13} />
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.lessonsCountRow}>
+                <Text style={styles.lessonsCount}>{stats.totalLessons}</Text>
+                <Text style={styles.lessonsLabel}>{t("instructor.home.lessonsPlanned")}</Text>
+              </View>
 
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <View style={[styles.statDot, { backgroundColor: "#2ECC71" }]} />
-              <Text style={styles.statText}>
-                {stats.completed} {t("instructor.home.completed")}
-              </Text>
-            </View>
-            <View style={styles.statItem}>
-              <View style={[styles.statDot, { backgroundColor: "#F1C40F" }]} />
-              <Text style={styles.statText}>
-                {stats.remaining} {t("instructor.home.remaining")}
-              </Text>
-            </View>
-          </View>
+              <View style={styles.statsRow}>
+                <View style={styles.statItem}>
+                  <View style={[styles.statDot, { backgroundColor: "#2ECC71" }]} />
+                  <Text style={styles.statText}>
+                    {stats.completed} {t("instructor.home.completed")}
+                  </Text>
+                </View>
+                <View style={styles.statItem}>
+                  <View style={[styles.statDot, { backgroundColor: "#F1C40F" }]} />
+                  <Text style={styles.statText}>
+                    {stats.remaining} {t("instructor.home.remaining")}
+                  </Text>
+                </View>
+              </View>
+            </>
+          )}
         </View>
 
         {/* Week Calendar */}
         <View style={styles.weekSection}>
           <View style={styles.weekHeader}>
             <Text style={styles.weekTitle}>{t("instructor.home.thisWeek")}</Text>
-            <Pressable onPress={debounce(() => router.push("/(instructor)/(tabs)/schedule"))}>
-              <Calendar size={22} color={colors.primary} />
-            </Pressable>
+            <View style={styles.weekHeaderActions}>
+              {selectedDayIndex !== todayIndex && (
+                <Pressable style={styles.todayButton} onPress={scrollToToday}>
+                  <Text style={styles.todayButtonText}>{t("instructor.home.today")}</Text>
+                </Pressable>
+              )}
+              <Pressable onPress={debounce(() => router.push("/(instructor)/(tabs)/schedule"))}>
+                <Calendar size={22} color={colors.primary} />
+              </Pressable>
+            </View>
           </View>
 
-          <View style={styles.weekDays}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.weekDaysScroll}
+          >
             {weekDays.map((day, index) => (
               <Pressable
                 key={index}
@@ -204,10 +442,10 @@ export default function InstructorHomeScreen() {
                 )}
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         </View>
 
-        {/* Quick Actions */}
+        {/* Quick Actions - Row 1 */}
         <View style={styles.quickActions}>
           <Pressable
             style={styles.quickActionCard}
@@ -240,6 +478,29 @@ export default function InstructorHomeScreen() {
           </Pressable>
         </View>
 
+        {/* Quick Actions - Row 2 */}
+        <View style={styles.quickActionsSecondary}>
+          <Pressable
+            style={styles.quickActionCardSmall}
+            onPress={debounce(() => router.push("/(instructor)/requests"))}
+          >
+            <View style={[styles.quickActionIconSmall, { backgroundColor: colors.error }]}>
+              <Bell size={22} color="#FFFFFF" />
+            </View>
+            <Text style={styles.quickActionLabelSmall}>{t("instructor.home.requests")}</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.quickActionCardSmall}
+            onPress={debounce(() => router.push("/(instructor)/settings/booking"))}
+          >
+            <View style={[styles.quickActionIconSmall, { backgroundColor: colors.success }]}>
+              <Settings size={22} color="#FFFFFF" />
+            </View>
+            <Text style={styles.quickActionLabelSmall}>{t("instructor.home.bookingSettings")}</Text>
+          </Pressable>
+        </View>
+
         {/* Upcoming Lessons */}
         <View style={styles.upcomingSection}>
           <View style={styles.upcomingHeader}>
@@ -250,43 +511,34 @@ export default function InstructorHomeScreen() {
           </View>
 
           <View style={styles.lessonsList}>
-            {MOCK_LESSONS.map((lesson) => (
-              <Pressable
-                key={lesson.id}
-                style={[styles.lessonCard, lesson.isNow && styles.lessonCardActive]}
-                onPress={debounce(() => router.push(`/(instructor)/lessons/${lesson.id}`))}
-              >
-                <Avatar source={lesson.studentImage} name={lesson.studentName} size="lg" />
-
-                <View style={styles.lessonInfo}>
-                  <Text style={styles.lessonStudentName}>{lesson.studentName}</Text>
-                  <View style={styles.lessonTimeRow}>
-                    <Clock size={14} color={colors.textSecondary} />
-                    <Text style={styles.lessonTime}>
-                      {lesson.startTime} - {lesson.endTime}
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.lessonTypeBadge,
-                      {
-                        backgroundColor: LESSON_TYPE_COLORS[lesson.type]?.bg || colors.primary,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.lessonTypeText}>{lesson.typeLabel}</Text>
+            {isLoadingContent ? (
+              // Skeleton loading for lessons during refresh
+              [1, 2, 3].map((i) => (
+                <View key={i} style={styles.lessonCard}>
+                  <Skeleton circle height={48} />
+                  <View style={styles.lessonInfo}>
+                    <SkeletonText width={140} height={16} style={{ marginBottom: 8 }} />
+                    <SkeletonText width={100} height={13} style={{ marginBottom: 8 }} />
+                    <SkeletonBox width={90} height={24} borderRadius={6} />
                   </View>
                 </View>
-
-                {lesson.isNow ? (
-                  <Text style={styles.nowIndicator}>{t("instructor.home.now")}</Text>
-                ) : (
-                  <Pressable style={styles.moreButton}>
-                    <MoreHorizontal size={20} color={colors.textSecondary} />
-                  </Pressable>
-                )}
-              </Pressable>
-            ))}
+              ))
+            ) : displayLessons.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyStateText}>{t("instructor.home.noUpcomingLessons")}</Text>
+              </View>
+            ) : (
+              displayLessons.map((lesson, index) => (
+                <LessonCard
+                  key={lesson.id}
+                  lesson={lesson}
+                  index={index}
+                  isNow={isLessonNow(lesson)}
+                  onPress={() => router.push(`/(instructor)/lessons/${lesson.id}`)}
+                  getLessonTypeLabel={getLessonTypeLabel}
+                />
+              ))
+            )}
           </View>
         </View>
       </ScrollView>
@@ -421,9 +673,29 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "600",
     color: colors.text,
   },
+  weekHeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  todayButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: colors.primary + "15",
+  },
+  todayButtonText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.primary,
+  },
   weekDays: {
     flexDirection: "row",
     justifyContent: "space-between",
+  },
+  weekDaysScroll: {
+    gap: 10,
+    paddingRight: 16,
   },
   dayItem: {
     alignItems: "center",
@@ -493,6 +765,42 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "500",
     color: colors.text,
     textAlign: "center",
+  },
+
+  // Quick Actions Secondary Row
+  quickActionsSecondary: {
+    flexDirection: "row",
+    justifyContent: "center",
+    marginBottom: 24,
+    gap: 16,
+  },
+  quickActionCardSmall: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  quickActionIconSmall: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickActionLabelSmall: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.text,
+    flex: 1,
   },
 
   // Upcoming Lessons
@@ -572,5 +880,13 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   moreButton: {
     padding: 4,
+  },
+  emptyState: {
+    alignItems: "center",
+    paddingVertical: 32,
+  },
+  emptyStateText: {
+    fontSize: 15,
+    color: colors.textSecondary,
   },
 }));

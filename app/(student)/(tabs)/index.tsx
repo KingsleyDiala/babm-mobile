@@ -23,6 +23,7 @@ import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
+import { useStudentLessons } from "@/hooks/useStudentLessons";
 import { createThemedStyles, useStyles } from "@/styles";
 import {
   Avatar,
@@ -32,6 +33,7 @@ import {
   Skeleton,
   SkeletonText,
   SkeletonBox,
+  EmptyState,
 } from "@/components/ui";
 import { LessonListItem } from "@/components/student";
 
@@ -42,7 +44,17 @@ export default function StudentDashboard() {
   const { user, fullName } = useAuth();
 
   const [refreshing, setRefreshing] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch lessons data from API
+  const {
+    nextLesson: apiNextLesson,
+    upcomingLessons: apiUpcomingLessons,
+    isLoading,
+    refetch,
+    formatLessonDate,
+    formatLessonTime,
+    getLessonTypeLabel,
+  } = useStudentLessons();
 
   // Animation values for staggered entrance
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -54,6 +66,8 @@ export default function StudentDashboard() {
 
   // Run entrance animations
   useEffect(() => {
+    if (isLoading) return;
+
     const animations = [
       headerAnim,
       statsAnim,
@@ -73,16 +87,17 @@ export default function StudentDashboard() {
     };
 
     Animated.parallel(animations.map((anim, index) => createFadeIn(anim, index * 80))).start();
+  }, [isLoading, headerAnim, statsAnim, actionsAnim, nextLessonAnim, instructorAnim, upcomingAnim]);
 
-    // Simulate loading
-    setTimeout(() => setIsLoading(false), 800);
-  }, [headerAnim, statsAnim, actionsAnim, nextLessonAnim, instructorAnim, upcomingAnim]);
-
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setTimeout(() => setRefreshing(false), 1500);
-  }, []);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetch]);
 
   // Navigation handlers
   const handleBookLesson = () => {
@@ -122,56 +137,51 @@ export default function StudentDashboard() {
     return now.toLocaleDateString("de-DE", options);
   };
 
-  // Mock data - replace with actual API data
+  // Stats - calculated from API data
   const stats = {
-    hoursCompleted: 12,
-    lessonsRemaining: 8,
-    progress: 60,
+    hoursCompleted: Math.floor(
+      apiUpcomingLessons.filter((l) => l.is_past).reduce((acc, l) => acc + l.duration_minutes, 0) /
+        60
+    ),
+    lessonsRemaining: apiUpcomingLessons.filter((l) => !l.is_past).length,
+    progress: apiUpcomingLessons.length > 0 ? 60 : 0, // TODO: Get actual progress from training details
   };
 
-  const nextLesson = {
-    date: "25. Okt. 2023",
-    isTomorrow: true,
-    time: "2:00 PM - 3:30 PM",
-    type: "Autobahnpraxis",
-    duration: "1,5 Stunden",
-    location: "Hauptstraße 123, Innenstadt",
-  };
+  // Transform next lesson for display
+  const nextLesson = apiNextLesson
+    ? {
+        id: apiNextLesson.id,
+        date: formatLessonDate(apiNextLesson),
+        isTomorrow: formatLessonDate(apiNextLesson).toLowerCase().includes("morgen"),
+        time: formatLessonTime(apiNextLesson),
+        type: getLessonTypeLabel(apiNextLesson.type),
+        duration: `${apiNextLesson.duration_minutes} Min.`,
+        location: apiNextLesson.pickup_location || t("student.lessons.noLocation"),
+      }
+    : null;
 
-  const instructor = {
-    name: "James Mitchell",
-    image: undefined,
-    rating: 5.0,
-    yearsExperience: 8,
-    isCertified: true,
-  };
+  // Instructor from next lesson
+  const instructor = apiNextLesson?.instructor
+    ? {
+        name: `${apiNextLesson.instructor.first_name} ${apiNextLesson.instructor.last_name}`,
+        image: undefined,
+        rating: 5.0, // TODO: Get actual rating
+        yearsExperience: 8, // TODO: Get from instructor profile
+        isCertified: true, // TODO: Get from instructor profile
+        phone: apiNextLesson.instructor.telephone,
+        email: apiNextLesson.instructor.email,
+      }
+    : null;
 
-  const upcomingLessons = [
-    {
-      id: "1",
-      title: "Stadtfahrpraxis",
-      date: "27. Okt. 2023",
-      time: "10:00 Uhr",
-      duration: "1 Stunde",
-      status: "planned" as const,
-    },
-    {
-      id: "2",
-      title: "Parallelparken",
-      date: "29. Okt. 2023",
-      time: "15:00 Uhr",
-      duration: "1 Stunde",
-      status: "planned" as const,
-    },
-    {
-      id: "3",
-      title: "Prüfungsvorbereitung",
-      date: "1. Nov. 2023",
-      time: "16:00 Uhr",
-      duration: "2 Stunden",
-      status: "important" as const,
-    },
-  ];
+  // Transform upcoming lessons for display (skip the first one which is nextLesson)
+  const upcomingLessons = apiUpcomingLessons.slice(1, 4).map((lesson) => ({
+    id: lesson.id,
+    title: getLessonTypeLabel(lesson.type),
+    date: formatLessonDate(lesson),
+    time: formatLessonTime(lesson).split(" - ")[0] + " Uhr",
+    duration: `${lesson.duration_minutes} Min.`,
+    status: lesson.status === "PLANNED" ? ("planned" as const) : ("important" as const),
+  }));
 
   // Skeleton loading state
   if (isLoading) {
@@ -332,113 +342,129 @@ export default function StudentDashboard() {
         {/* Next Lesson Section */}
         <Animated.View style={[styles.section, { opacity: nextLessonAnim }]}>
           <SectionHeader title={t("student.dashboard.nextLesson")} />
-          <Pressable
-            style={({ pressed }) => [styles.nextLessonCard, pressed && { opacity: 0.9 }]}
-            onPress={() => handleLessonPress("next")}
-          >
-            <View style={styles.nextLessonIndicator} />
-            <View style={styles.nextLessonContent}>
-              {/* Header row */}
-              <View style={styles.nextLessonHeader}>
-                <Text style={styles.nextLessonLabel}>{t("common.tomorrow")}</Text>
-                <Text style={styles.nextLessonDate}>{nextLesson.date}</Text>
-              </View>
+          {nextLesson ? (
+            <Pressable
+              style={({ pressed }) => [styles.nextLessonCard, pressed && { opacity: 0.9 }]}
+              onPress={() => handleLessonPress(nextLesson.id)}
+            >
+              <View style={styles.nextLessonIndicator} />
+              <View style={styles.nextLessonContent}>
+                {/* Header row */}
+                <View style={styles.nextLessonHeader}>
+                  <Text style={styles.nextLessonLabel}>
+                    {nextLesson.isTomorrow ? t("common.tomorrow") : nextLesson.date}
+                  </Text>
+                  <Text style={styles.nextLessonDate}>{nextLesson.date}</Text>
+                </View>
 
-              {/* Time row */}
-              <View style={styles.nextLessonTimeRow}>
-                <Clock size={20} color={colors.text} />
-                <Text style={styles.nextLessonTime}>{nextLesson.time}</Text>
-              </View>
+                {/* Time row */}
+                <View style={styles.nextLessonTimeRow}>
+                  <Clock size={20} color={colors.text} />
+                  <Text style={styles.nextLessonTime}>{nextLesson.time}</Text>
+                </View>
 
-              {/* Badges row */}
-              <View style={styles.nextLessonBadges}>
-                <Badge label={nextLesson.type} variant="info" size="sm" />
-                <Badge label={nextLesson.duration} variant="default" size="sm" />
-              </View>
+                {/* Badges row */}
+                <View style={styles.nextLessonBadges}>
+                  <Badge label={nextLesson.type} variant="info" size="sm" />
+                  <Badge label={nextLesson.duration} variant="default" size="sm" />
+                </View>
 
-              {/* Location */}
-              <View style={styles.nextLessonLocation}>
-                <Text style={styles.nextLessonLocationLabel}>
-                  {t("student.dashboard.pickupLocation")}
-                </Text>
-                <View style={styles.nextLessonLocationRow}>
-                  <MapPin size={16} color={colors.warning} />
-                  <Text style={styles.nextLessonLocationText}>{nextLesson.location}</Text>
+                {/* Location */}
+                <View style={styles.nextLessonLocation}>
+                  <Text style={styles.nextLessonLocationLabel}>
+                    {t("student.dashboard.pickupLocation")}
+                  </Text>
+                  <View style={styles.nextLessonLocationRow}>
+                    <MapPin size={16} color={colors.warning} />
+                    <Text style={styles.nextLessonLocationText}>{nextLesson.location}</Text>
+                  </View>
                 </View>
               </View>
-            </View>
-          </Pressable>
+            </Pressable>
+          ) : (
+            <EmptyState
+              icon={<Calendar size={48} color={colors.textSecondary} />}
+              title={t("student.lessons.noUpcoming")}
+              description={t("student.lessons.noUpcomingDesc")}
+              asCard
+            />
+          )}
         </Animated.View>
 
         {/* Your Instructor Section */}
-        <Animated.View style={[styles.section, { opacity: instructorAnim }]}>
-          <SectionHeader title={t("student.dashboard.yourInstructor")} />
-          <View style={styles.instructorCard}>
-            <View style={styles.instructorInfo}>
-              <Avatar name={instructor.name} size="lg" />
-              <View style={styles.instructorDetails}>
-                <Text style={styles.instructorName}>{instructor.name}</Text>
-                <View style={styles.instructorRating}>
-                  <StarRating rating={instructor.rating} size="sm" showValue />
-                </View>
-                <View style={styles.instructorBadges}>
-                  <Badge
-                    label={t("student.dashboard.yearsExperience", {
-                      years: instructor.yearsExperience,
-                    })}
-                    variant="default"
-                    size="sm"
-                    icon={<Calendar size={10} color={colors.textSecondary} />}
-                  />
-                  {instructor.isCertified && (
+        {instructor && (
+          <Animated.View style={[styles.section, { opacity: instructorAnim }]}>
+            <SectionHeader title={t("student.dashboard.yourInstructor")} />
+            <View style={styles.instructorCard}>
+              <View style={styles.instructorInfo}>
+                <Avatar name={instructor.name} size="lg" />
+                <View style={styles.instructorDetails}>
+                  <Text style={styles.instructorName}>{instructor.name}</Text>
+                  <View style={styles.instructorRating}>
+                    <StarRating rating={instructor.rating} size="sm" showValue />
+                  </View>
+                  <View style={styles.instructorBadges}>
                     <Badge
-                      label={t("student.dashboard.certified")}
-                      variant="success"
+                      label={t("student.dashboard.yearsExperience", {
+                        years: instructor.yearsExperience,
+                      })}
+                      variant="default"
                       size="sm"
-                      icon={<Award size={10} color={colors.success} />}
+                      icon={<Calendar size={10} color={colors.textSecondary} />}
                     />
-                  )}
+                    {instructor.isCertified && (
+                      <Badge
+                        label={t("student.dashboard.certified")}
+                        variant="success"
+                        size="sm"
+                        icon={<Award size={10} color={colors.success} />}
+                      />
+                    )}
+                  </View>
                 </View>
               </View>
-            </View>
 
-            {/* Action buttons */}
-            <View style={styles.instructorActions}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.instructorButton,
-                  styles.instructorButtonCall,
-                  pressed && { opacity: 0.8 },
-                ]}
-                onPress={handleCallInstructor}
-              >
-                <Phone size={16} color="#FFFFFF" />
-                <Text style={styles.instructorButtonTextCall}>{t("student.dashboard.call")}</Text>
-              </Pressable>
+              {/* Action buttons */}
+              <View style={styles.instructorActions}>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.instructorButton,
+                    styles.instructorButtonCall,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  onPress={handleCallInstructor}
+                >
+                  <Phone size={16} color="#FFFFFF" />
+                  <Text style={styles.instructorButtonTextCall}>{t("student.dashboard.call")}</Text>
+                </Pressable>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.instructorButton,
-                  styles.instructorButtonMessage,
-                  pressed && { opacity: 0.8 },
-                ]}
-                onPress={handleMessageInstructor}
-              >
-                <MessageSquare size={16} color={colors.text} />
-                <Text style={styles.instructorButtonTextMessage}>
-                  {t("student.dashboard.message")}
-                </Text>
-              </Pressable>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.instructorButton,
+                    styles.instructorButtonMessage,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  onPress={handleMessageInstructor}
+                >
+                  <MessageSquare size={16} color={colors.text} />
+                  <Text style={styles.instructorButtonTextMessage}>
+                    {t("student.dashboard.message")}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-        </Animated.View>
+          </Animated.View>
+        )}
 
         {/* Upcoming Lessons Section */}
         <Animated.View style={[styles.section, { opacity: upcomingAnim }]}>
           <SectionHeader
             title={t("student.dashboard.upcomingLessons")}
             actionText={t("common.all")}
-            onAction={() => router.push("/lessons" as never)}
+            onAction={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push("/(student)/(tabs)/lessons" as never);
+            }}
           />
           <View style={styles.lessonsContainer}>
             {upcomingLessons.map((lesson) => (

@@ -30,11 +30,21 @@ import {
   MessageCircle,
 } from "lucide-react-native";
 import Svg, { Circle } from "react-native-svg";
+import { format, parseISO, differenceInMinutes } from "date-fns";
+import { de, enUS } from "date-fns/locale";
 
-import { useTranslation } from "@/i18n";
-import { ScreenHeader, Button, Avatar } from "@/components/ui";
+import { useTranslation, getCurrentLocale } from "@/i18n";
+import {
+  ScreenHeader,
+  Button,
+  Avatar,
+  Skeleton,
+  SkeletonText,
+  SkeletonAvatar,
+} from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
+import { useInstructorStudents, useInstructorLessons } from "@/hooks";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -46,146 +56,6 @@ type ProfileTab = "lessons" | "documents" | "notes";
 
 // Lesson status types
 type LessonStatus = "completed" | "upcoming";
-
-// Mock student data - replace with actual API data
-const MOCK_STUDENTS: Record<
-  string,
-  {
-    id: string;
-    name: string;
-    image: string | null;
-    phone: string;
-    email: string;
-    enrolledDate: string;
-    progress: number;
-    totalHours: number;
-    nextLessonDate: string;
-    nextLessonTime: string;
-    lessons: Array<{
-      id: string;
-      title: string;
-      date: string;
-      time: string;
-      duration: string;
-      status: LessonStatus;
-      notes?: string;
-    }>;
-  }
-> = {
-  "1": {
-    id: "1",
-    name: "Sarah Jenkins",
-    image: null,
-    phone: "(555) 123-4567",
-    email: "sarah.jenkins@bafahrschule.com",
-    enrolledDate: "15. September 2024",
-    progress: 12,
-    totalHours: 40,
-    nextLessonDate: "26. Okt 2024",
-    nextLessonTime: "14:00 Uhr",
-    lessons: [
-      {
-        id: "l1",
-        title: "Einparken",
-        date: "19. Okt 2024",
-        time: "14:00 Uhr",
-        duration: "1,5 Stunden",
-        status: "completed",
-        notes:
-          "Gute Fortschritte bei der Einparktechnik. Schüler zeigte gutes räumliches Bewusstsein und Spiegelnutzung.",
-      },
-      {
-        id: "l2",
-        title: "Autobahnfahrt",
-        date: "15. Okt 2024",
-        time: "15:00 Uhr",
-        duration: "2 Stunden",
-        status: "completed",
-        notes:
-          "Einfädeln und Spurwechsel auf der Autobahn. Muss an konstanter Geschwindigkeit arbeiten.",
-      },
-      {
-        id: "l3",
-        title: "Nachtfahrt",
-        date: "26. Okt 2024",
-        time: "14:00 Uhr",
-        duration: "1,5 Stunden",
-        status: "upcoming",
-      },
-      {
-        id: "l4",
-        title: "Stadtfahrt Grundlagen",
-        date: "10. Okt 2024",
-        time: "10:00 Uhr",
-        duration: "2 Stunden",
-        status: "completed",
-        notes:
-          "Befolgt Verkehrsregeln. Schüler zeigt Selbstvertrauen beim Navigieren von Kreuzungen.",
-      },
-      {
-        id: "l5",
-        title: "Einführung & Sicherheit",
-        date: "20. Sep 2024",
-        time: "13:00 Uhr",
-        duration: "1 Stunde",
-        status: "completed",
-        notes: "Fahrzeugbedienung und grundlegende Sicherheitsverfahren besprochen.",
-      },
-    ],
-  },
-  "2": {
-    id: "2",
-    name: "Michael Torres",
-    image: null,
-    phone: "(555) 234-5678",
-    email: "michael.torres@bafahrschule.com",
-    enrolledDate: "1. August 2024",
-    progress: 28,
-    totalHours: 40,
-    nextLessonDate: "27. Okt 2024",
-    nextLessonTime: "10:00 Uhr",
-    lessons: [],
-  },
-  "3": {
-    id: "3",
-    name: "Emma Wilson",
-    image: null,
-    phone: "(555) 345-6789",
-    email: "emma.wilson@bafahrschule.com",
-    enrolledDate: "10. Oktober 2024",
-    progress: 5,
-    totalHours: 40,
-    nextLessonDate: "28. Okt 2024",
-    nextLessonTime: "15:00 Uhr",
-    lessons: [],
-  },
-  "4": {
-    id: "4",
-    name: "David Chen",
-    image: null,
-    phone: "(555) 456-7890",
-    email: "david.chen@bafahrschule.com",
-    enrolledDate: "1. Juni 2024",
-    progress: 40,
-    totalHours: 40,
-    nextLessonDate: "29. Okt 2024",
-    nextLessonTime: "11:00 Uhr",
-    lessons: [],
-  },
-  "5": {
-    id: "5",
-    name: "Jessica Martinez",
-    image: null,
-    phone: "(555) 567-8901",
-    email: "jessica.martinez@bafahrschule.com",
-    enrolledDate: "15. Juli 2024",
-    progress: 18,
-    totalHours: 40,
-    nextLessonDate: "30. Okt 2024",
-    nextLessonTime: "16:00 Uhr",
-    lessons: [],
-  },
-};
 
 // Circular Progress Component
 function CircularProgress({
@@ -234,13 +104,150 @@ function CircularProgress({
   );
 }
 
+// Skeleton Loading Component
+function StudentProfileSkeleton() {
+  const styles = useScreenStyles();
+
+  return (
+    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      {/* Profile Header Skeleton */}
+      <View style={styles.profileHeader}>
+        <SkeletonAvatar size={96} />
+        <SkeletonText width={180} height={22} style={{ marginTop: 12 }} />
+        <View style={styles.contactButtons}>
+          <View style={{ alignItems: "center", gap: 6 }}>
+            <Skeleton width={52} height={52} borderRadius={26} />
+            <SkeletonText width={40} height={12} />
+          </View>
+          <View style={{ alignItems: "center", gap: 6 }}>
+            <Skeleton width={52} height={52} borderRadius={26} />
+            <SkeletonText width={60} height={12} />
+          </View>
+        </View>
+      </View>
+
+      {/* Contact Card Skeleton */}
+      <View style={styles.contactCard}>
+        {[1, 2, 3].map((i) => (
+          <View key={i}>
+            <View style={styles.contactRow}>
+              <Skeleton width={40} height={40} borderRadius={12} />
+              <View style={styles.contactInfo}>
+                <SkeletonText width={60} height={12} style={{ marginBottom: 4 }} />
+                <SkeletonText width={150} height={15} />
+              </View>
+            </View>
+            {i < 3 && <View style={styles.contactDivider} />}
+          </View>
+        ))}
+      </View>
+
+      {/* Progress Card Skeleton */}
+      <View style={styles.progressCard}>
+        <SkeletonText width={120} height={16} style={{ marginBottom: 16 }} />
+        <View style={styles.progressContent}>
+          <Skeleton width={100} height={100} borderRadius={50} />
+          <View style={styles.progressDetails}>
+            <SkeletonText width={100} height={32} />
+            <SkeletonText width={80} height={13} style={{ marginTop: 4 }} />
+            <Skeleton width={150} height={32} borderRadius={8} style={{ marginTop: 12 }} />
+          </View>
+        </View>
+      </View>
+
+      {/* Tabs Skeleton */}
+      <View style={styles.tabsWrapper}>
+        <View style={{ flexDirection: "row", paddingHorizontal: 16, gap: 10 }}>
+          <Skeleton width={100} height={44} borderRadius={24} />
+          <Skeleton width={100} height={44} borderRadius={24} />
+          <Skeleton width={80} height={44} borderRadius={24} />
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
 export default function StudentProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const locale = getCurrentLocale();
+  const dateLocale = locale === "de" ? de : enUS;
 
   const [activeTab, setActiveTab] = useState<ProfileTab>("lessons");
+
+  // Fetch students from API
+  const { students, isLoading: isStudentsLoading } = useInstructorStudents();
+
+  // Fetch lessons for this student
+  const { lessons, isLoading: isLessonsLoading } = useInstructorLessons({
+    studentId: id,
+    enabled: !!id,
+  });
+
+  // Find the specific student by ID
+  const student = useMemo(() => {
+    if (!id || !students.length) return null;
+    return students.find((s) => s.id === id) || null;
+  }, [id, students]);
+
+  // Transform lessons to display format
+  const studentLessons = useMemo(() => {
+    if (!lessons.length) return [];
+    const now = new Date();
+    return lessons
+      .filter((lesson) => lesson.student_id === id)
+      .map((lesson) => {
+        const startDate = parseISO(lesson.start);
+        const endDate = parseISO(lesson.end);
+        const durationMinutes = differenceInMinutes(endDate, startDate);
+        const hours = Math.floor(durationMinutes / 60);
+        const mins = durationMinutes % 60;
+        const durationStr =
+          hours > 0
+            ? mins > 0
+              ? `${hours},${Math.round(mins / 6)} ${t("instructor.students.hoursShort")}`
+              : `${hours} ${t("instructor.students.hoursShort")}`
+            : `${mins} Min`;
+
+        const isCompleted = lesson.status === "COMPLETED" || startDate < now;
+
+        return {
+          id: lesson.id,
+          title: getLessonTypeLabel(lesson.type),
+          date: format(startDate, "d. MMM yyyy", { locale: dateLocale }),
+          time: format(startDate, "HH:mm") + " Uhr",
+          duration: durationStr,
+          status: isCompleted ? ("completed" as LessonStatus) : ("upcoming" as LessonStatus),
+          notes: lesson.instructor_notes || undefined,
+        };
+      })
+      .sort((a, b) => {
+        // Sort by status (upcoming first) then by date
+        if (a.status !== b.status) {
+          return a.status === "upcoming" ? -1 : 1;
+        }
+        return 0;
+      });
+  }, [lessons, id, t, dateLocale]);
+
+  // Helper function to get lesson type label
+  function getLessonTypeLabel(type: string): string {
+    const typeLabels: Record<string, string> = {
+      NORMAL: "Normale Fahrstunde",
+      HIGHWAY: "Autobahnfahrt",
+      OVERLAND: "Überlandfahrt",
+      NIGHT: "Nachtfahrt",
+      SPECIAL: "Sonderfahrt",
+      EXAM: "Prüfungsvorbereitung",
+      FIRST: "Erste Fahrstunde",
+      PARKING: "Einparken",
+      CITY: "Stadtfahrt",
+      BASIC: "Grundfahrübungen",
+    };
+    return typeLabels[type?.toUpperCase()] || type || "Fahrstunde";
+  }
 
   // Animation values
   const profileHeaderAnim = useRef(new Animated.Value(0)).current;
@@ -252,20 +259,48 @@ export default function StudentProfileScreen() {
   const tabsAnim = useRef(new Animated.Value(0)).current;
   const contentAnim = useRef(new Animated.Value(0)).current;
 
-  // Get student data
-  const student = id ? MOCK_STUDENTS[id] : null;
+  // Computed student data
+  const studentName = student ? `${student.first_name} ${student.last_name}` : "";
+  const studentPhone = student?.telephone || "";
+  const studentEmail = student?.email || "";
+  const studentImage = student?.image?.url || null;
+  const completedHours = student?.completed_hours ?? 0;
+  const totalHours = student?.total_hours ?? 40;
+
+  // Format enrolled date
+  const enrolledDate = useMemo(() => {
+    if (!student?.created_at) return "";
+    try {
+      return format(parseISO(student.created_at), "d. MMMM yyyy", { locale: dateLocale });
+    } catch {
+      return "";
+    }
+  }, [student?.created_at, dateLocale]);
+
+  // Format next lesson info
+  const nextLessonInfo = useMemo(() => {
+    if (!student?.next_appointment) return { date: "", time: "" };
+    try {
+      const date = parseISO(student.next_appointment.start);
+      return {
+        date: format(date, "d. MMM yyyy", { locale: dateLocale }),
+        time: format(date, "HH:mm") + " Uhr",
+      };
+    } catch {
+      return { date: "", time: "" };
+    }
+  }, [student?.next_appointment, dateLocale]);
 
   // Calculate progress percentage
   const progressPercentage = useMemo(() => {
     if (!student) return 0;
-    return Math.round((student.progress / student.totalHours) * 100);
-  }, [student]);
+    return Math.min(Math.round((completedHours / totalHours) * 100), 100);
+  }, [student, completedHours, totalHours]);
 
   // Get remaining hours
   const remainingHours = useMemo(() => {
-    if (!student) return 0;
-    return student.totalHours - student.progress;
-  }, [student]);
+    return Math.max(totalHours - completedHours, 0);
+  }, [totalHours, completedHours]);
 
   // Entry animations
   useEffect(() => {
@@ -349,17 +384,17 @@ export default function StudentProfileScreen() {
 
   // Handle call student
   const handleCallStudent = useCallback(async () => {
-    if (!student) return;
+    if (!student || !studentPhone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert(
-      t("instructor.students.callConfirm", { name: student.name, phone: student.phone }),
+      t("instructor.students.callConfirm", { name: studentName, phone: studentPhone }),
       "",
       [
         { text: t("common.cancel"), style: "cancel" },
         {
           text: t("common.call"),
           onPress: async () => {
-            const phoneUrl = `tel:${student.phone.replace(/[^0-9+]/g, "")}`;
+            const phoneUrl = `tel:${studentPhone.replace(/[^0-9+]/g, "")}`;
             const canOpen = await Linking.canOpenURL(phoneUrl);
             if (canOpen) {
               await Linking.openURL(phoneUrl);
@@ -370,18 +405,18 @@ export default function StudentProfileScreen() {
         },
       ]
     );
-  }, [student, t]);
+  }, [student, studentName, studentPhone, t]);
 
   // Handle message student
   const handleMessageStudent = useCallback(async () => {
-    if (!student) return;
+    if (!student || !studentPhone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("instructor.students.messageConfirm", { name: student.name }), "", [
+    Alert.alert(t("instructor.students.messageConfirm", { name: studentName }), "", [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("instructor.students.sendMessage"),
         onPress: async () => {
-          const smsUrl = `sms:${student.phone.replace(/[^0-9+]/g, "")}`;
+          const smsUrl = `sms:${studentPhone.replace(/[^0-9+]/g, "")}`;
           const canOpen = await Linking.canOpenURL(smsUrl);
           if (canOpen) {
             await Linking.openURL(smsUrl);
@@ -391,9 +426,20 @@ export default function StudentProfileScreen() {
         },
       },
     ]);
-  }, [student, t]);
+  }, [student, studentName, studentPhone, t]);
 
-  if (!student) {
+  // Show skeleton while loading
+  if (isStudentsLoading) {
+    return (
+      <SafeAreaView style={styles.container} edges={["top"]}>
+        <ScreenHeader title="" includeSafeArea={false} />
+        <StudentProfileSkeleton />
+      </SafeAreaView>
+    );
+  }
+
+  // Show not found if student doesn't exist after loading
+  if (!student && !isStudentsLoading) {
     return (
       <SafeAreaView style={styles.container}>
         <ScreenHeader title={t("instructor.students.studentProfile")} />
@@ -402,6 +448,11 @@ export default function StudentProfileScreen() {
         </View>
       </SafeAreaView>
     );
+  }
+
+  // Don't render if no student (should be covered by above but TypeScript safety)
+  if (!student) {
+    return null;
   }
 
   const tabs: { key: ProfileTab; labelKey: string }[] = [
@@ -433,8 +484,8 @@ export default function StudentProfileScreen() {
             },
           ]}
         >
-          <Avatar source={student.image} name={student.name} size="3xl" />
-          <Text style={styles.studentName}>{student.name}</Text>
+          <Avatar source={studentImage} name={studentName} size="3xl" />
+          <Text style={styles.studentName}>{studentName}</Text>
 
           {/* Contact Buttons */}
           <View style={styles.contactButtons}>
@@ -482,7 +533,7 @@ export default function StudentProfileScreen() {
             </View>
             <View style={styles.contactInfo}>
               <Text style={styles.contactLabel}>{t("instructor.profile.phone")}</Text>
-              <Text style={styles.contactText}>{student.phone}</Text>
+              <Text style={styles.contactText}>{studentPhone || "-"}</Text>
             </View>
           </View>
           <View style={styles.contactDivider} />
@@ -492,7 +543,7 @@ export default function StudentProfileScreen() {
             </View>
             <View style={styles.contactInfo}>
               <Text style={styles.contactLabel}>{t("instructor.profile.email")}</Text>
-              <Text style={styles.contactText}>{student.email}</Text>
+              <Text style={styles.contactText}>{studentEmail || "-"}</Text>
             </View>
           </View>
           <View style={styles.contactDivider} />
@@ -502,7 +553,7 @@ export default function StudentProfileScreen() {
             </View>
             <View style={styles.contactInfo}>
               <Text style={styles.contactLabel}>{t("instructor.students.enrolled")}</Text>
-              <Text style={styles.contactText}>{student.enrolledDate}</Text>
+              <Text style={styles.contactText}>{enrolledDate || "-"}</Text>
             </View>
           </View>
         </Animated.View>
@@ -537,19 +588,26 @@ export default function StudentProfileScreen() {
             {/* Progress Details */}
             <View style={styles.progressDetails}>
               <Text style={styles.progressHours}>
-                <Text style={styles.progressHoursLarge}>{student.progress}</Text>{" "}
-                {t("instructor.students.ofHours", { total: student.totalHours })}
+                <Text style={styles.progressHoursLarge}>{completedHours}</Text>{" "}
+                {t("instructor.students.ofHours", { total: totalHours })}
               </Text>
               <Text style={styles.progressRemaining}>
                 {remainingHours} {t("instructor.students.hoursRemaining")}
               </Text>
-              <View style={styles.nextLessonInfo}>
-                <Calendar size={14} color={colors.textSecondary} />
-                <Text style={styles.nextLessonText}>
-                  {t("instructor.students.nextLesson")}: {student.nextLessonDate},{" "}
-                  {student.nextLessonTime}
-                </Text>
-              </View>
+              {nextLessonInfo.date ? (
+                <View style={styles.nextLessonInfo}>
+                  <Calendar size={14} color={colors.textSecondary} />
+                  <Text style={styles.nextLessonText}>
+                    {t("instructor.students.nextLesson")}: {nextLessonInfo.date},{" "}
+                    {nextLessonInfo.time}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.nextLessonInfo}>
+                  <Calendar size={14} color={colors.textSecondary} />
+                  <Text style={styles.nextLessonText}>{t("instructor.students.noNextLesson")}</Text>
+                </View>
+              )}
             </View>
           </View>
         </Animated.View>
@@ -579,14 +637,19 @@ export default function StudentProfileScreen() {
         <Animated.View style={{ opacity: contentAnim }}>
           {activeTab === "lessons" && (
             <View style={styles.lessonsContainer}>
-              {student.lessons.length === 0 ? (
+              {isLessonsLoading ? (
+                // Show loading skeleton for lessons
+                <View style={styles.emptyLessons}>
+                  <Skeleton width={200} height={16} borderRadius={8} />
+                </View>
+              ) : studentLessons.length === 0 ? (
                 <View style={styles.emptyLessons}>
                   <Text style={styles.emptyLessonsText}>
                     {t("instructor.students.noLessonsYet")}
                   </Text>
                 </View>
               ) : (
-                student.lessons.map((lesson) => (
+                studentLessons.map((lesson) => (
                   <View key={lesson.id} style={styles.lessonItem}>
                     {/* Timeline indicator */}
                     <View style={styles.timelineContainer}>

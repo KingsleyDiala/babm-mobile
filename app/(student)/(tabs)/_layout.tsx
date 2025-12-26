@@ -10,6 +10,7 @@ import { Platform } from "react-native";
 import { Tabs } from "expo-router";
 import { Home, CalendarDays, TrendingUp, MoreHorizontal } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
 
 import { useTheme } from "@/hooks/useTheme";
 import { useTranslation } from "@/i18n";
@@ -23,8 +24,16 @@ export default function StudentTabsLayout() {
   const bottomPadding = Platform.OS === "ios" ? Math.max(insets.bottom, 16) : 12;
   const tabBarHeight = 60 + bottomPadding;
 
+  // Haptic feedback on tab press
+  const handleTabPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
   return (
     <Tabs
+      screenListeners={{
+        tabPress: handleTabPress,
+      }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,

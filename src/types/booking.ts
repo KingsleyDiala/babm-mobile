@@ -5,6 +5,9 @@
 
 import type { LessonType, BookingRequestStatus, SlotStatus } from "./common";
 
+// Re-export for convenience
+export type { LessonType, BookingRequestStatus, SlotStatus };
+
 // ============================================
 // AVAILABLE SLOTS
 // ============================================
@@ -98,6 +101,74 @@ export interface GetBookingRequestsResponse {
   pending_count: number;
 }
 
+/**
+ * Instructor booking request (with student info)
+ */
+export interface InstructorBookingRequest {
+  id: string;
+  student_id: string;
+  instructor_id: string;
+  lesson_type: LessonType;
+  requested_start: string;
+  requested_end: string;
+  pickup_location?: string;
+  notes?: string;
+  status: BookingRequestStatus;
+  price?: number;
+  expires_at: string;
+  created_at: string;
+  updated_at?: string;
+  rejection_reason?: string;
+  instructor_notes?: string;
+  approved_lesson_type?: LessonType;
+  vehicle_id?: string;
+  student: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    telephone?: string;
+    image?: { url: string };
+  };
+  class?: {
+    id: string;
+    name: string;
+  };
+}
+
+/**
+ * Get instructor booking requests response
+ */
+export interface GetInstructorBookingRequestsResponse {
+  success: boolean;
+  data: InstructorBookingRequest[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    pages: number;
+  };
+}
+
+/**
+ * Approve booking request input
+ */
+export interface ApproveBookingRequestInput {
+  approved_start?: string;
+  approved_end?: string;
+  approved_lesson_type?: LessonType;
+  vehicle_id?: string;
+  pickup_location?: string;
+  instructor_notes?: string;
+}
+
+/**
+ * Reject booking request input
+ */
+export interface RejectBookingRequestInput {
+  reason: string;
+}
+
 // ============================================
 // STUDENT LESSONS
 // ============================================
@@ -130,7 +201,7 @@ export interface StudentLesson {
   } | null;
   pickup_location: string | null;
   notes: string | null;
-  price: number;
+  price: number | null;
   can_cancel_free: boolean;
   is_past: boolean;
   booking_request?: {
@@ -145,7 +216,22 @@ export interface StudentLesson {
 }
 
 /**
- * Get student lessons response
+ * Get student lessons API response (raw from backend)
+ */
+export interface GetStudentLessonsApiResponse {
+  success: boolean;
+  data: StudentLesson[];
+  meta: {
+    total: number;
+    upcoming_count: number;
+    past_count: number;
+    page: number;
+    limit: number;
+  };
+}
+
+/**
+ * Get student lessons response (normalized)
  */
 export interface GetStudentLessonsResponse {
   data: StudentLesson[];

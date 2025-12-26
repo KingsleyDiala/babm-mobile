@@ -160,7 +160,45 @@ export interface StudentInstructor {
 }
 
 /**
- * Training appointment
+ * Training appointment status
+ */
+export type TrainingAppointmentStatus =
+  | "PLANNED"
+  | "CONFIRMED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+/**
+ * Cancellation request status
+ */
+export type CancellationRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+/**
+ * Lesson type (practical driving lessons)
+ */
+export type LessonType = "NORMAL" | "NIGHT" | "HIGHWAY" | "OVERLAND" | "SPECIAL" | "EXAM";
+
+/**
+ * Cancellation request
+ */
+export interface CancellationRequest {
+  id: string;
+  status: CancellationRequestStatus;
+  requested_at: string;
+}
+
+/**
+ * Booking request
+ */
+export interface BookingRequest {
+  id: string;
+  status: string;
+}
+
+/**
+ * Training appointment (lesson)
  */
 export interface StudentAppointment {
   id: string;
@@ -177,6 +215,67 @@ export interface StudentAppointment {
   notes?: string;
   is_paid: boolean;
   created_at: string;
+}
+
+/**
+ * Student lesson (from /students/:id/lessons endpoint)
+ * More detailed than StudentAppointment
+ */
+export interface StudentLesson {
+  id: string;
+  type: LessonType | string;
+  status: TrainingAppointmentStatus;
+  start: string;
+  end: string;
+  duration_minutes: number;
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    telephone: string | null;
+  } | null;
+  class: {
+    id: string;
+    name: string;
+  } | null;
+  vehicle: {
+    id: string;
+    name: string;
+    license_plate: string | null;
+  } | null;
+  pickup_location: string | null;
+  notes: string | null;
+  price: number;
+  can_cancel_free: boolean;
+  is_past: boolean;
+  booking_request: BookingRequest | null;
+  cancellation_request: CancellationRequest | null;
+}
+
+/**
+ * Student lessons API response
+ */
+export interface GetStudentLessonsResponse {
+  success: boolean;
+  data: StudentLesson[];
+  meta: {
+    total: number;
+    upcoming_count: number;
+    past_count: number;
+    page: number;
+    limit: number;
+  };
+}
+
+/**
+ * Student lessons query params
+ */
+export interface StudentLessonsQueryParams {
+  status?: "upcoming" | "past" | "all";
+  lesson_type?: string;
+  page?: number;
+  limit?: number;
 }
 
 // ============================================
@@ -364,6 +463,8 @@ export const studentQueryKeys = {
   classes: (id: string) => [...studentQueryKeys.all, "classes", id] as const,
   instructors: (id: string) => [...studentQueryKeys.all, "instructors", id] as const,
   appointments: (id: string) => [...studentQueryKeys.all, "appointments", id] as const,
+  lessons: (id: string, status?: "upcoming" | "past" | "all") =>
+    [...studentQueryKeys.all, "lessons", id, status || "all"] as const,
   progress: (id: string) => [...studentQueryKeys.all, "progress", id] as const,
   documents: (id: string) => [...studentQueryKeys.all, "documents", id] as const,
 };

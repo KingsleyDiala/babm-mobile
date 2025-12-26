@@ -3,13 +3,12 @@
  * Manages instructor profile data fetching and updates
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import * as Haptics from "expo-haptics";
 
 import { getInstructorProfile, updateInstructorProfile } from "@/api";
 import type { Instructor, UpdateInstructorInput } from "@/types/instructor";
 import { useAuth } from "./useAuth";
-import { getErrorMessage } from "@/api";
+import { useProfileQuery } from "./useProfileQuery";
 
 // Query keys for React Query cache management
 export const instructorQueryKeys = {
@@ -81,21 +80,23 @@ export interface UseInstructorProfileReturn {
  */
 export function useInstructorProfile(): UseInstructorProfileReturn {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
 
   // Get instructor ID from authenticated user
   // Use entityId (the actual instructor ID) instead of id (account ID)
   const instructorId = user?.entityId;
 
-  // Fetch instructor profile
+  // Use shared profile query hook with haptic feedback on success
   const {
-    data: profile,
+    profile,
     isLoading,
     isRefetching,
-    error: queryError,
+    error,
     isError,
-    refetch: refetchQuery,
-  } = useQuery({
+    refetch,
+    updateProfile,
+    isUpdating,
+    updateError,
+  } = useProfileQuery<Instructor, UpdateInstructorInput>({
     queryKey: instructorQueryKeys.profile(instructorId || ""),
     queryFn: async () => {
       if (!instructorId) {
@@ -103,54 +104,23 @@ export function useInstructorProfile(): UseInstructorProfileReturn {
       }
       return await getInstructorProfile(instructorId);
     },
-    enabled: !!instructorId, // Only run query if we have an instructor ID
-    retry: 2,
-    staleTime: 5 * 60 * 1000, // Consider data fresh for 5 minutes
-  });
-
-  // Update profile mutation
-  const {
-    mutateAsync: updateProfileMutation,
-    isPending: isUpdating,
-    error: mutationError,
-  } = useMutation({
     mutationFn: async (data: UpdateInstructorInput) => {
       if (!instructorId) {
         throw new Error("No instructor ID available");
       }
       return await updateInstructorProfile(instructorId, data);
     },
-    onSuccess: (updatedProfile) => {
-      // Update the cache with new profile data
-      queryClient.setQueryData(instructorQueryKeys.profile(instructorId || ""), updatedProfile);
-      // Optionally invalidate to refetch from server
-      queryClient.invalidateQueries({
-        queryKey: instructorQueryKeys.profile(instructorId || ""),
-      });
+    enabled: !!instructorId, // Only run query if we have an instructor ID
+    onMutationSuccess: () => {
+      // Haptic feedback on success
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
-
-  // Memoized refetch function
-  const refetch = useCallback(() => {
-    refetchQuery();
-  }, [refetchQuery]);
-
-  // Memoized update function
-  const updateProfile = useCallback(
-    async (data: UpdateInstructorInput) => {
-      await updateProfileMutation(data);
-    },
-    [updateProfileMutation]
-  );
 
   // Derived values
   const fullName = profile ? `${profile.first_name} ${profile.last_name}`.trim() : "";
   const studentCount = profile?.students?.length || 0;
   const vehicleCount = profile?.vehicles?.length || 0;
-
-  // Extract error messages
-  const error = queryError ? getErrorMessage(queryError) : null;
-  const updateError = mutationError ? getErrorMessage(mutationError) : null;
 
   return {
     profile,
