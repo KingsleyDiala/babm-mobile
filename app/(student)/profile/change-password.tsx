@@ -17,6 +17,8 @@ import { useTranslation } from "@/i18n";
 import { Button, Input, ScreenContainer, ScreenHeader } from "@/components/ui";
 import { validatePassword } from "@/utils/validation";
 import { ANIMATION_DURATION, ANIMATION_EASING } from "@/utils/animations";
+import { changePassword, getErrorMessage, isRateLimitError } from "@/api";
+import { tokenManager } from "@/api";
 
 interface ChangePasswordFormData {
   currentPassword: string;
@@ -144,19 +146,45 @@ export default function ChangePasswordScreen() {
   const newPassword = watch("newPassword");
   const validation = validatePassword(newPassword || "");
 
-  const onSubmit = async (_data: ChangePasswordFormData) => {
+  const onSubmit = async (data: ChangePasswordFormData) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
     try {
-      // TODO: Call API to change password
-      // const response = await apiClient.post("/accounts/change-password", _data);
-      await new Promise((resolve) => setTimeout(resolve, 1000)); // Simulate API
+      // Call API to change password
+      await changePassword({
+        currentPassword: data.currentPassword,
+        newPassword: data.newPassword,
+        confirmPassword: data.confirmPassword,
+      });
+
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(t("common.success"), t("student.profile.passwordUpdated"));
-      router.back();
-    } catch {
+
+      // Password change invalidates sessions - user needs to re-login
+      Alert.alert(
+        t("common.success"),
+        t("student.profile.passwordUpdated"),
+        [
+          {
+            text: t("common.ok"),
+            onPress: async () => {
+              // Clear local tokens and redirect to login
+              await tokenManager.clearAll();
+              router.replace("/(auth)/login");
+            },
+          },
+        ],
+        { cancelable: false }
+      );
+    } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), "Failed to update password");
+
+      // Get appropriate error message (handles rate limiting automatically)
+      const errorMessage = getErrorMessage(error);
+
+      // Show appropriate alert title based on error type
+      const alertTitle = isRateLimitError(error) ? t("common.tooManyRequests") : t("common.error");
+
+      Alert.alert(alertTitle, errorMessage);
     } finally {
       setIsLoading(false);
     }
