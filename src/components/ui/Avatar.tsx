@@ -1,9 +1,11 @@
 /**
  * Avatar Component
  * User avatar with image or initials fallback
+ * Supports loading state with skeleton animation
  */
 
-import { View, Text, Image, ViewStyle } from "react-native";
+import { useRef, useEffect } from "react";
+import { View, Text, Image, ViewStyle, Animated } from "react-native";
 import { User } from "lucide-react-native";
 import { useStyles } from "@/styles";
 
@@ -15,10 +17,36 @@ interface AvatarProps {
   size?: AvatarSize;
   style?: ViewStyle;
   testID?: string;
+  /** Show skeleton loading state */
+  isLoading?: boolean;
 }
 
-export function Avatar({ source, name, size = "base", style, testID }: AvatarProps) {
+export function Avatar({ source, name, size = "base", style, testID, isLoading }: AvatarProps) {
   const { colors, avatarSizes, palette } = useStyles();
+
+  // Skeleton shimmer animation
+  const shimmerAnim = useRef(new Animated.Value(0.4)).current;
+
+  useEffect(() => {
+    if (!isLoading) return;
+
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(shimmerAnim, {
+          toValue: 0.4,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [isLoading, shimmerAnim]);
 
   const avatarSize = avatarSizes[size];
   const fontSize = avatarSize * 0.4;
@@ -49,6 +77,21 @@ export function Avatar({ source, name, size = "base", style, testID }: AvatarPro
     justifyContent: "center" as const,
     overflow: "hidden" as const,
   };
+
+  // Loading skeleton state
+  if (isLoading) {
+    return (
+      <Animated.View
+        style={[
+          baseContainerStyle,
+          { backgroundColor: colors.border, opacity: shimmerAnim },
+          containerStyle,
+          style,
+        ]}
+        testID={testID}
+      />
+    );
+  }
 
   // If we have a valid image source
   if (source) {

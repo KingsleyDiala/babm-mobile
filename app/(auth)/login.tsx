@@ -31,7 +31,7 @@ import { userTypePreferenceAtom, setAuthUserAtom } from "@/store";
 import { textStyles } from "@/theme";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
-import { apiClient, getErrorMessage, tokenManager } from "@/api";
+import { apiClient, getErrorMessage, isApiError, tokenManager } from "@/api";
 
 // Validation schema type
 type LoginFormData = {
@@ -114,10 +114,14 @@ export default function LoginScreen() {
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
     try {
-      // Call login API
+      // Call login API with login_as parameter for role validation
+      // Backend validates role BEFORE creating session to prevent orphaned sessions
       const response = await apiClient.post("/accounts/login", {
         email: data.email,
         password: data.password,
+        // Send expected role so backend can validate before creating session
+        login_as:
+          userType === "student" ? "STUDENT" : userType === "instructor" ? "INSTRUCTOR" : undefined,
       });
 
       const { account } = response.data.data;
@@ -129,6 +133,9 @@ export default function LoginScreen() {
         return;
       }
 
+      // Determine user type from account entity_type
+      const detectedUserType = account.entity_type === "STUDENT" ? "student" : "instructor";
+
       // For mobile apps, tokens should be returned in response body
       // The backend currently sets them as cookies which won't work for mobile
       // TODO: Backend needs to detect mobile client and return tokens in body
@@ -138,10 +145,8 @@ export default function LoginScreen() {
         await tokenManager.setTokens(tokens.accessToken, tokens.refreshToken);
       }
 
-      // Determine user type based on entity_type
-      const detectedUserType = account.entity_type === "STUDENT" ? "student" : "instructor";
-
       // Fetch entity profile to get proper name and profile image
+      // Note: detectedUserType is already defined above during validation
       let firstName = "";
       let lastName = "";
       let profileImage: string | undefined;
@@ -183,13 +188,28 @@ export default function LoginScreen() {
 
       // Navigate to appropriate section
       if (detectedUserType === "student") {
-        router.replace("/(student)");
+        router.replace("/(student)/(tabs)");
       } else {
         router.replace("/(instructor)/(tabs)");
       }
     } catch (error) {
+      // Get localized error message from backend
       const errorMessage = getErrorMessage(error);
-      Alert.alert(t("common.error"), errorMessage);
+
+      // Determine appropriate title based on error code from backend
+      let alertTitle = t("common.error");
+      if (isApiError(error)) {
+        const errorCode = error.response?.data?.error;
+        if (errorCode === "ROLE_MISMATCH") {
+          alertTitle = t("auth.wrongAccountTypeTitle");
+        } else if (errorCode === "INVALID_CREDENTIALS" || errorCode === "ACCOUNT_NOT_FOUND") {
+          alertTitle = t("auth.loginFailed");
+        } else if (errorCode === "ACCOUNT_DEACTIVATED") {
+          alertTitle = t("auth.accountDeactivated");
+        }
+      }
+
+      Alert.alert(alertTitle, errorMessage);
       console.error("Login error:", error);
     } finally {
       setIsLoading(false);
@@ -204,7 +224,9 @@ export default function LoginScreen() {
     // Clear the preference so the user type selection shows again
     setUserTypePreference(null);
     Keyboard.dismiss();
-    router.back();
+    // Navigate directly to user type selection instead of router.back()
+    // This avoids "onUnhandledAction" errors when there's no navigation history
+    router.replace("/");
   };
 
   const dismissKeyboard = () => {

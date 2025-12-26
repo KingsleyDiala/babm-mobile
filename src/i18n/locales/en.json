@@ -85,7 +85,13 @@
     "invalidCode": "Invalid code",
     "adminNotAllowed": "This app is only available for students and instructors. Please use the web app for admin access.",
     "adminNotAllowedTitle": "Access Not Allowed",
-    "logoutConfirmMessage": "Are you sure you want to logout? You will need to sign in again to access your account."
+    "logoutConfirmMessage": "Are you sure you want to logout? You will need to sign in again to access your account.",
+    "wrongAccountTypeTitle": "Wrong Account Type",
+    "wrongAccountTypeMessage": "You selected {{expected}} login, but this account is registered as {{actual}}. Please go back and select the correct account type.",
+    "student": "Student",
+    "instructor": "Instructor",
+    "loginFailed": "Login Failed",
+    "accountDeactivated": "Account Deactivated"
   },
   "userType": {
     "title": "Welcome!",
@@ -171,25 +177,64 @@
       "noSlots": "No available slots",
       "requestSent": "Booking request sent",
       "waitingApproval": "Waiting for instructor confirmation",
-      "bookAgain": "Book Again"
+      "bookAgain": "Book Again",
+      "successMessage": "Your booking request has been submitted successfully. Your instructor will review and confirm it.",
+      "viewLessons": "View My Lessons",
+      "bookAnother": "Book Another Lesson",
+      "confirmBooking": "Confirm Booking",
+      "selectLessonType": "What type of lesson would you like to book?",
+      "selectLessonTypeDesc": "Select the type of driving lesson you want to book.",
+      "selectInstructorDesc": "Choose your instructor for this lesson.",
+      "selectDateTimeDesc": "Select a date and time for your lesson.",
+      "selectDateFirst": "Please select a date first",
+      "noInstructors": "No Instructor Assigned",
+      "noInstructorsDesc": "You have not been assigned an instructor yet. Please contact your driving school.",
+      "cancelled": "Booking cancelled",
+      "lessonCancelled": "Lesson cancelled",
+      "cancellationRequested": "Cancellation request sent",
+      "cancelTitle": "Cancel Booking?",
+      "cancelMessage": "Are you sure you want to cancel booking? Your selections will be lost.",
+      "selectedTime": "Selected Time",
+      "incompleteData": "Please fill in all required fields",
+      "noClassAssigned": "You have not been assigned a class yet. Please contact your driving school.",
+      "requestSuccess": "Booking Request Sent",
+      "requestCreated": "Your request has been created and is waiting for confirmation",
+      "requestFailed": "Booking request failed"
     },
     "lessons": {
       "title": "My Lessons",
+      "subtitle": "Manage your driving lessons",
+      "detailsTitle": "Lesson Details",
       "upcoming": "Upcoming",
       "past": "Past",
       "noLessons": "No lessons",
+      "noUpcoming": "No upcoming lessons",
+      "noPast": "No past lessons",
       "cancelRequest": "Request Cancellation",
       "rescheduleRequest": "Request Reschedule",
       "cancelReason": "Reason for cancellation",
       "rescheduleReason": "Reason for reschedule",
       "requestSent": "Request sent",
-      "awaitingResponse": "Awaiting response"
+      "awaitingResponse": "Awaiting response",
+      "instructor": "Instructor",
+      "instructorFemale": "Instructor"
     },
     "progress": {
       "title": "My Progress",
+      "subtitle": "Track your learning journey",
       "overview": "Overview",
-      "skills": "Skills",
-      "milestones": "Milestones",
+      "overallProgress": "Overall Progress",
+      "youreDoingGreat": "You're doing great!",
+      "drivingHours": "Driving Hours",
+      "lessonsCompleted": "Lessons Completed",
+      "skillsMastered": "Skills Mastered",
+      "examReadiness": "Exam Readiness",
+      "skills": "Driving Skills",
+      "milestones": "Completed Milestones",
+      "improvementAreas": "Areas for Improvement",
+      "focusAreas": "Focus Areas",
+      "focusAreasSubtitle": "Skills that need more practice",
+      "planPractice": "Plan Practice Session",
       "totalDriving": "Total Driving Hours",
       "specialDrives": "Special Drives",
       "nightDrives": "Night Drives",
@@ -199,7 +244,37 @@
       "practicalExam": "Practical Exam",
       "passed": "Passed",
       "notYet": "Not Yet",
-      "scheduled": "Scheduled"
+      "scheduled": "Scheduled",
+      "mastered": "Mastered",
+      "inProgress": "In Progress",
+      "needsPractice": "Needs Practice",
+      "skillNames": {
+        "parallelParking": "Parallel Parking",
+        "highwayDriving": "Highway Driving",
+        "laneChange": "Lane Change",
+        "reversingDriving": "Reversing",
+        "cityNavigation": "City Navigation",
+        "threePointTurn": "Three-Point Turn",
+        "basicDriving": "Basic Driving",
+        "cityDriving": "City Driving",
+        "parking": "Parking",
+        "reverseParking": "Reverse Parking"
+      },
+      "milestoneNames": {
+        "firstLesson": "First Lesson",
+        "cityMastery": "City Mastery"
+      },
+      "milestoneMessages": {
+        "firstSoloDrive": "First Solo Drive",
+        "tenHourMilestone": "10-Hour Milestone",
+        "perfectParking": "Perfect Parking Score",
+        "unlocked": "Achievement Unlocked",
+        "keepGoing": "Keep Going!",
+        "excellentWork": "Excellent Work",
+        "firstLesson": "Congratulations on your first driving lesson!",
+        "cityMastery": "You have mastered city traffic!"
+      },
+      "practiceNow": "Practice Now"
     },
     "profile": {
       "title": "My Profile",
@@ -276,7 +351,9 @@
       "notifications": "Notifications",
       "help": "Help & Support",
       "language": "Language",
-      "darkMode": "Dark Mode"
+      "darkMode": "Dark Mode",
+      "emailNow": "Email Now",
+      "callNow": "Call Now"
     }
   },
   "instructor": {

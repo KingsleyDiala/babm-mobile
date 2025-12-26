@@ -94,9 +94,10 @@ export function Card({
   };
 
   const getShadowStyle = (): ViewStyle => {
+    if (variant === "ghost") return shadows.none;
     if (variant === "elevated") return shadows.md;
-    if (variant === "default") return shadows.base;
-    return shadows.none;
+    // Default and outlined both get shadow for better visibility
+    return shadows.base;
   };
 
   const cardStyle: ViewStyle = {

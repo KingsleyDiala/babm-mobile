@@ -18,13 +18,21 @@ export interface SelectedInstructor {
   rating?: number;
 }
 
-// Selected slot data
+// Individual time slot data
+export interface TimeSlot {
+  time: string; // HH:mm start time
+  endTime: string; // HH:mm end time
+  durationMins: number;
+}
+
+// Selected slot data (combined from multiple consecutive slots)
 export interface SelectedSlot {
   id: string;
   date: string; // ISO date string
-  startTime: string; // HH:mm
-  endTime: string; // HH:mm
-  durationMins: number;
+  startTime: string; // HH:mm - earliest start time
+  endTime: string; // HH:mm - latest end time
+  durationMins: number; // Total combined duration
+  selectedTimes: string[]; // Array of individual slot start times selected
 }
 
 // Booking wizard state
@@ -52,59 +60,56 @@ const initialBookingState: BookingState = {
 // Core booking state atom
 export const bookingStateAtom = atom<BookingState>(initialBookingState);
 
-// Derived atoms
+// Derived atoms for accessing individual state properties
 export const bookingStepAtom = atom((get) => get(bookingStateAtom).step);
 export const selectedLessonTypeAtom = atom((get) => get(bookingStateAtom).lessonType);
 export const selectedInstructorAtom = atom((get) => get(bookingStateAtom).instructor);
 export const selectedSlotAtom = atom((get) => get(bookingStateAtom).slot);
 
-// Check if booking is complete
+// Check if all required booking fields are filled
 export const isBookingCompleteAtom = atom((get) => {
-  const state = get(bookingStateAtom);
-  return state.lessonType !== null && state.instructor !== null && state.slot !== null;
+  const { lessonType, instructor, slot } = get(bookingStateAtom);
+  return lessonType !== null && instructor !== null && slot !== null;
 });
 
-// Action atoms
+// Action atoms for updating booking state
 export const setBookingStepAtom = atom(null, (get, set, step: BookingStep) => {
-  const currentState = get(bookingStateAtom);
-  set(bookingStateAtom, { ...currentState, step });
+  set(bookingStateAtom, { ...get(bookingStateAtom), step });
 });
 
 export const setLessonTypeAtom = atom(null, (get, set, lessonType: LessonType) => {
-  const currentState = get(bookingStateAtom);
   set(bookingStateAtom, {
-    ...currentState,
+    ...get(bookingStateAtom),
     lessonType,
     step: "instructor",
   });
 });
 
 export const setInstructorAtom = atom(null, (get, set, instructor: SelectedInstructor) => {
-  const currentState = get(bookingStateAtom);
   set(bookingStateAtom, {
-    ...currentState,
+    ...get(bookingStateAtom),
     instructor,
     step: "datetime",
   });
 });
 
-export const setSlotAtom = atom(null, (get, set, slot: SelectedSlot) => {
+// Set slot without auto-advancing (for multi-slot selection)
+export const setSlotAtom = atom(null, (get, set, slot: SelectedSlot | null) => {
+  set(bookingStateAtom, { ...get(bookingStateAtom), slot });
+});
+
+// Confirm slot selection and advance to confirm step
+export const confirmSlotSelectionAtom = atom(null, (get, set) => {
   const currentState = get(bookingStateAtom);
-  set(bookingStateAtom, {
-    ...currentState,
-    slot,
-    step: "confirm",
-  });
+  if (currentState.slot) {
+    set(bookingStateAtom, { ...currentState, step: "confirm" });
+  }
 });
 
 export const setBookingDetailsAtom = atom(
   null,
   (get, set, details: { pickupLocation?: string; notes?: string; price?: number }) => {
-    const currentState = get(bookingStateAtom);
-    set(bookingStateAtom, {
-      ...currentState,
-      ...details,
-    });
+    set(bookingStateAtom, { ...get(bookingStateAtom), ...details });
   }
 );
 

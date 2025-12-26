@@ -3,13 +3,15 @@
  * Manage notification preferences with grouped toggle sections
  */
 
-import { View, Text, ScrollView, Switch, Animated } from "react-native";
-import { useState } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, Text, Switch, Animated } from "react-native";
+import { useState, useRef, useEffect } from "react";
+import * as Haptics from "expo-haptics";
+import { Bell, Calendar, MessageCircle, TrendingUp, Gift } from "lucide-react-native";
 
-import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { useStaggeredAnimation } from "@/hooks/useStaggeredAnimation";
+import { ScreenContainer, ScreenHeader, IconBackground } from "@/components/ui";
+import { createThemedStyles, useStyles } from "@/styles";
+import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 
 interface NotificationSettings {
   upcomingLessons: boolean;
@@ -24,85 +26,68 @@ interface NotificationSettings {
   newsletter: boolean;
 }
 
-interface NotificationSettingItemProps {
+interface NotificationItemProps {
   title: string;
   description: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
-  animatedValue?: Animated.Value;
+  isLast?: boolean;
 }
 
-function NotificationSettingItem({
+function NotificationItem({
   title,
   description,
   value,
   onValueChange,
-  animatedValue,
-}: NotificationSettingItemProps) {
+  isLast,
+}: NotificationItemProps) {
+  const styles = useScreenStyles();
   const { colors } = useStyles();
 
-  const animatedStyle = animatedValue
-    ? {
-        opacity: animatedValue,
-        transform: [
-          {
-            translateY: animatedValue.interpolate({
-              inputRange: [0, 1],
-              outputRange: [20, 0],
-            }),
-          },
-        ],
-      }
-    : {};
-
   return (
-    <Animated.View
-      style={[
-        {
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingHorizontal: 16,
-          paddingVertical: 12,
-          minHeight: 76,
-          backgroundColor: colors.card,
-        },
-        animatedStyle,
-      ]}
-    >
-      <View style={{ flex: 1, marginRight: 12 }}>
-        <Text style={{ fontSize: 16, fontWeight: "600", color: colors.text, marginBottom: 2 }}>
-          {title}
-        </Text>
-        <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 18 }}>
-          {description}
-        </Text>
+    <>
+      <View style={styles.settingItem}>
+        <View style={styles.settingContent}>
+          <Text style={styles.settingTitle}>{title}</Text>
+          <Text style={styles.settingDescription}>{description}</Text>
+        </View>
+        <Switch
+          value={value}
+          onValueChange={onValueChange}
+          trackColor={{ false: colors.border, true: colors.primary }}
+          thumbColor="#FFFFFF"
+        />
       </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: colors.border, true: colors.primary }}
-        thumbColor="#FFFFFF"
-      />
-    </Animated.View>
+      {!isLast && <View style={styles.itemDivider} />}
+    </>
   );
 }
 
 interface NotificationSectionProps {
   title: string;
+  icon: React.ReactNode;
+  iconColor: string;
   children: React.ReactNode;
-  animatedValue?: Animated.Value;
+  animValue?: Animated.Value;
+  isFirst?: boolean;
 }
 
-function NotificationSection({ title, children, animatedValue }: NotificationSectionProps) {
-  const { colors } = useStyles();
+function NotificationSection({
+  title,
+  icon,
+  iconColor,
+  children,
+  animValue,
+  isFirst,
+}: NotificationSectionProps) {
+  const styles = useScreenStyles();
 
-  const animatedStyle = animatedValue
+  const animStyle = animValue
     ? {
-        opacity: animatedValue,
+        opacity: animValue,
         transform: [
           {
-            translateY: animatedValue.interpolate({
+            translateY: animValue.interpolate({
               inputRange: [0, 1],
               outputRange: [20, 0],
             }),
@@ -112,28 +97,14 @@ function NotificationSection({ title, children, animatedValue }: NotificationSec
     : {};
 
   return (
-    <Animated.View style={[{ marginBottom: 20 }, animatedStyle]}>
-      <View
-        style={{
-          paddingHorizontal: 16,
-          paddingVertical: 8,
-          borderTopLeftRadius: 8,
-          borderTopRightRadius: 8,
-          backgroundColor: colors.surface,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 12,
-            textTransform: "uppercase",
-            fontWeight: "600",
-            color: colors.textSecondary,
-          }}
-        >
-          {title}
-        </Text>
+    <Animated.View style={[styles.section, isFirst && styles.firstSection, animStyle]}>
+      <View style={styles.sectionHeader}>
+        <IconBackground size="small" color={iconColor} opacity={15}>
+          {icon}
+        </IconBackground>
+        <Text style={styles.sectionTitle}>{title}</Text>
       </View>
-      <View style={{ gap: 1 }}>{children}</View>
+      <View style={styles.settingsCard}>{children}</View>
     </Animated.View>
   );
 }
@@ -156,10 +127,28 @@ export default function NotificationsScreen() {
     newsletter: false,
   });
 
-  // Staggered entrance animations for sections
-  const { animations } = useStaggeredAnimation({ count: 5 });
+  // Animation values for staggered entry (5 sections)
+  const sectionAnimations = useRef<Animated.Value[]>(
+    Array.from({ length: 5 }, () => new Animated.Value(0))
+  ).current;
+
+  // Run staggered animations on mount
+  useEffect(() => {
+    const animations = sectionAnimations.map((anim, index) =>
+      Animated.timing(anim, {
+        toValue: 1,
+        duration: ANIMATION_DURATION.entrance,
+        delay: STAGGER_DELAY * index,
+        easing: ANIMATION_EASING.decelerate,
+        useNativeDriver: true,
+      })
+    );
+
+    Animated.parallel(animations).start();
+  }, [sectionAnimations]);
 
   const handleToggle = (key: keyof NotificationSettings) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSettings((prev) => ({
       ...prev,
       [key]: !prev[key],
@@ -167,100 +156,177 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top"]}>
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-        showsVerticalScrollIndicator={false}
+    <ScreenContainer scrollable edges={[]}>
+      <ScreenHeader title={t("student.profile.notificationSettings")} />
+
+      {/* Lesson Reminders Section */}
+      <NotificationSection
+        title={t("student.profile.lessonReminders")}
+        icon={<Calendar size={18} color={colors.primary} />}
+        iconColor={colors.primary}
+        animValue={sectionAnimations[0]}
+        isFirst
       >
-        {/* Lesson Reminders Section */}
-        <NotificationSection
-          title={t("student.profile.lessonReminders")}
-          animatedValue={animations[0]}
-        >
-          <NotificationSettingItem
-            title={t("student.profile.upcomingLessons")}
-            description={t("student.profile.upcomingLessonsDesc")}
-            value={settings.upcomingLessons}
-            onValueChange={() => handleToggle("upcomingLessons")}
-          />
-          <NotificationSettingItem
-            title={t("student.profile.lessonConfirmations")}
-            description={t("student.profile.lessonConfirmationsDesc")}
-            value={settings.lessonConfirmations}
-            onValueChange={() => handleToggle("lessonConfirmations")}
-          />
-        </NotificationSection>
+        <NotificationItem
+          title={t("student.profile.upcomingLessons")}
+          description={t("student.profile.upcomingLessonsDesc")}
+          value={settings.upcomingLessons}
+          onValueChange={() => handleToggle("upcomingLessons")}
+        />
+        <NotificationItem
+          title={t("student.profile.lessonConfirmations")}
+          description={t("student.profile.lessonConfirmationsDesc")}
+          value={settings.lessonConfirmations}
+          onValueChange={() => handleToggle("lessonConfirmations")}
+          isLast
+        />
+      </NotificationSection>
 
-        {/* Schedule Updates Section */}
-        <NotificationSection
-          title={t("student.profile.scheduleUpdates")}
-          animatedValue={animations[1]}
-        >
-          <NotificationSettingItem
-            title={t("student.profile.scheduleChanges")}
-            description={t("student.profile.scheduleChangesDesc")}
-            value={settings.scheduleChanges}
-            onValueChange={() => handleToggle("scheduleChanges")}
-          />
-          <NotificationSettingItem
-            title={t("student.profile.availabilityUpdates")}
-            description={t("student.profile.availabilityUpdatesDesc")}
-            value={settings.availabilityUpdates}
-            onValueChange={() => handleToggle("availabilityUpdates")}
-          />
-        </NotificationSection>
+      {/* Schedule Updates Section */}
+      <NotificationSection
+        title={t("student.profile.scheduleUpdates")}
+        icon={<Bell size={18} color={colors.warning} />}
+        iconColor={colors.warning}
+        animValue={sectionAnimations[1]}
+      >
+        <NotificationItem
+          title={t("student.profile.scheduleChanges")}
+          description={t("student.profile.scheduleChangesDesc")}
+          value={settings.scheduleChanges}
+          onValueChange={() => handleToggle("scheduleChanges")}
+        />
+        <NotificationItem
+          title={t("student.profile.availabilityUpdates")}
+          description={t("student.profile.availabilityUpdatesDesc")}
+          value={settings.availabilityUpdates}
+          onValueChange={() => handleToggle("availabilityUpdates")}
+          isLast
+        />
+      </NotificationSection>
 
-        {/* Messages Section */}
-        <NotificationSection title={t("student.profile.messages")} animatedValue={animations[2]}>
-          <NotificationSettingItem
-            title={t("student.profile.instructorMessages")}
-            description={t("student.profile.instructorMessagesDesc")}
-            value={settings.instructorMessages}
-            onValueChange={() => handleToggle("instructorMessages")}
-          />
-          <NotificationSettingItem
-            title={t("student.profile.platformUpdates")}
-            description={t("student.profile.platformUpdatesDesc")}
-            value={settings.platformUpdates}
-            onValueChange={() => handleToggle("platformUpdates")}
-          />
-        </NotificationSection>
+      {/* Messages Section */}
+      <NotificationSection
+        title={t("student.profile.messages")}
+        icon={<MessageCircle size={18} color={colors.success} />}
+        iconColor={colors.success}
+        animValue={sectionAnimations[2]}
+      >
+        <NotificationItem
+          title={t("student.profile.instructorMessages")}
+          description={t("student.profile.instructorMessagesDesc")}
+          value={settings.instructorMessages}
+          onValueChange={() => handleToggle("instructorMessages")}
+        />
+        <NotificationItem
+          title={t("student.profile.platformUpdates")}
+          description={t("student.profile.platformUpdatesDesc")}
+          value={settings.platformUpdates}
+          onValueChange={() => handleToggle("platformUpdates")}
+          isLast
+        />
+      </NotificationSection>
 
-        {/* Progress Updates Section */}
-        <NotificationSection
-          title={t("student.profile.progressUpdates")}
-          animatedValue={animations[3]}
-        >
-          <NotificationSettingItem
-            title={t("student.profile.achievedMilestones")}
-            description={t("student.profile.achievedMilestonesDesc")}
-            value={settings.achievedMilestones}
-            onValueChange={() => handleToggle("achievedMilestones")}
-          />
-          <NotificationSettingItem
-            title={t("student.profile.weeklyReports")}
-            description={t("student.profile.weeklyReportsDesc")}
-            value={settings.weeklyReports}
-            onValueChange={() => handleToggle("weeklyReports")}
-          />
-        </NotificationSection>
+      {/* Progress Updates Section */}
+      <NotificationSection
+        title={t("student.profile.progressUpdates")}
+        icon={<TrendingUp size={18} color={colors.info} />}
+        iconColor={colors.info}
+        animValue={sectionAnimations[3]}
+      >
+        <NotificationItem
+          title={t("student.profile.achievedMilestones")}
+          description={t("student.profile.achievedMilestonesDesc")}
+          value={settings.achievedMilestones}
+          onValueChange={() => handleToggle("achievedMilestones")}
+        />
+        <NotificationItem
+          title={t("student.profile.weeklyReports")}
+          description={t("student.profile.weeklyReportsDesc")}
+          value={settings.weeklyReports}
+          onValueChange={() => handleToggle("weeklyReports")}
+          isLast
+        />
+      </NotificationSection>
 
-        {/* Promotions Section */}
-        <NotificationSection title={t("student.profile.promotions")} animatedValue={animations[4]}>
-          <NotificationSettingItem
-            title={t("student.profile.specialOffers")}
-            description={t("student.profile.specialOffersDesc")}
-            value={settings.specialOffers}
-            onValueChange={() => handleToggle("specialOffers")}
-          />
-          <NotificationSettingItem
-            title={t("student.profile.newsletter")}
-            description={t("student.profile.newsletterDesc")}
-            value={settings.newsletter}
-            onValueChange={() => handleToggle("newsletter")}
-          />
-        </NotificationSection>
-      </ScrollView>
-    </SafeAreaView>
+      {/* Promotions Section */}
+      <NotificationSection
+        title={t("student.profile.promotions")}
+        icon={<Gift size={18} color={colors.error} />}
+        iconColor={colors.error}
+        animValue={sectionAnimations[4]}
+      >
+        <NotificationItem
+          title={t("student.profile.specialOffers")}
+          description={t("student.profile.specialOffersDesc")}
+          value={settings.specialOffers}
+          onValueChange={() => handleToggle("specialOffers")}
+        />
+        <NotificationItem
+          title={t("student.profile.newsletter")}
+          description={t("student.profile.newsletterDesc")}
+          value={settings.newsletter}
+          onValueChange={() => handleToggle("newsletter")}
+          isLast
+        />
+      </NotificationSection>
+    </ScreenContainer>
   );
 }
+
+const useScreenStyles = createThemedStyles((colors) => ({
+  section: {
+    marginBottom: 20,
+  },
+  firstSection: {
+    marginTop: 8,
+  },
+  sectionHeader: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 10,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "600" as const,
+    color: colors.text,
+  },
+  settingsCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    overflow: "hidden" as const,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  settingItem: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    minHeight: 72,
+  },
+  settingContent: {
+    flex: 1,
+    marginRight: 16,
+  },
+  settingTitle: {
+    fontSize: 15,
+    fontWeight: "600" as const,
+    color: colors.text,
+    marginBottom: 4,
+  },
+  settingDescription: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+  itemDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginLeft: 16,
+  },
+}));

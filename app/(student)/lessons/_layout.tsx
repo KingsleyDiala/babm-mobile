@@ -1,15 +1,13 @@
 /**
- * Lessons Layout
- * Stack navigation for lessons list and detail screens with back gesture support
+ * Lessons Stack Layout
+ * Stack navigation for lesson detail screens with swipe-back gesture
  */
 
 import { Stack } from "expo-router";
 import { useTheme } from "@/hooks/useTheme";
-import { useTranslation } from "@/i18n";
 
 export default function LessonsLayout() {
   const { colors } = useTheme();
-  const { t } = useTranslation();
 
   return (
     <Stack
@@ -23,19 +21,7 @@ export default function LessonsLayout() {
         gestureDirection: "horizontal",
       }}
     >
-      <Stack.Screen
-        name="index"
-        options={{
-          title: t("student.lessons.title"),
-        }}
-      />
-      <Stack.Screen
-        name="[id]"
-        options={{
-          title: t("student.lessons.title"),
-          gestureEnabled: true,
-        }}
-      />
+      <Stack.Screen name="[id]" />
     </Stack>
   );
 }

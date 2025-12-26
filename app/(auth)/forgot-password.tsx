@@ -4,6 +4,7 @@
 
 import { View, Text, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
 
 import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
@@ -13,13 +14,19 @@ export default function ForgotPasswordScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
 
+  const handleBack = () => {
+    // Navigate back to login screen
+    // Use replace to avoid navigation stack issues
+    router.back();
+  };
+
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
       edges={["top"]}
     >
       <View style={styles.header}>
-        <BackButton />
+        <BackButton onPress={handleBack} />
       </View>
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.text }]}>{t("auth.forgotPassword")}</Text>

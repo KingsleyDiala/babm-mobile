@@ -47,11 +47,13 @@ export function ScreenHeader({
     }
   };
 
+  const safeAreaPadding = includeSafeArea ? insets.top : 0;
+
   return (
     <View
       style={[
         styles.container,
-        includeSafeArea && { paddingTop: insets.top + 8 },
+        { paddingTop: safeAreaPadding, minHeight: 56 + safeAreaPadding },
         variant === "filled" && styles.filledContainer,
       ]}
     >
@@ -89,8 +91,8 @@ const useHeaderStyles = createThemedStyles((colors) => ({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    height: 56,
     paddingHorizontal: 16,
+    paddingBottom: 8,
     backgroundColor: "transparent",
   },
   filledContainer: {

@@ -42,7 +42,8 @@ export function InstructorCard({
   style,
   testID,
 }: InstructorCardProps) {
-  const { colors, spacing, borderRadius, fontSize, fontWeight, iconSizes, palette } = useStyles();
+  const { colors, spacing, borderRadius, fontSize, fontWeight, iconSizes, palette, shadows } =
+    useStyles();
   const { t } = useTranslation();
 
   const initials = instructor.name
@@ -59,6 +60,8 @@ export function InstructorCard({
       borderColor: colors.border,
       padding: spacing[4],
       backgroundColor: colors.card,
+      // Shadow
+      ...shadows.base,
     },
     infoRow: {
       flexDirection: "row",

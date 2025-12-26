@@ -1,87 +1,54 @@
 /**
  * Student Layout
- * Tab navigation for student app
+ * Stack navigator wrapping Tab navigation for student app
  *
  * Structure:
  * - AuthGuard with requiredRole="student" (protects all student routes)
- * - Tabs with 5 visible tabs: Home, Booking, Lessons, Progress, Profile
- * - Help screen is hidden from tab bar but accessible via navigation
+ * - Stack (enables swipe-back gestures)
+ *   - (tabs) - Tab navigator with 5 visible tabs
+ *   - help - Stack screen with swipe-back
  */
 
-import { Tabs } from "expo-router";
-import { Home, Calendar, BookOpen, TrendingUp, User } from "lucide-react-native";
-
+import { Stack } from "expo-router";
 import { useTheme } from "@/hooks/useTheme";
-import { useTranslation } from "@/i18n";
-import { iconSizes, textStyles } from "@/theme";
 import { AuthGuard } from "@/components/ui";
 
 export default function StudentLayout() {
   const { colors } = useTheme();
-  const { t } = useTranslation();
 
   return (
     <AuthGuard requiredRole="student">
-      <Tabs
+      <Stack
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.textSecondary,
-          tabBarStyle: {
-            backgroundColor: colors.card,
-            borderTopColor: colors.border,
-            paddingTop: 8,
-            paddingBottom: 28,
-            height: 80,
+          contentStyle: {
+            backgroundColor: colors.background,
           },
-          tabBarLabelStyle: {
-            ...textStyles.captionSmall,
-            fontWeight: "500",
-            marginTop: 4,
-          },
-          tabBarIconStyle: {
-            marginBottom: -4,
-          },
+          animation: "slide_from_right",
+          gestureEnabled: true,
+          gestureDirection: "horizontal",
         }}
       >
-        <Tabs.Screen
-          name="index"
+        {/* Main tabs - no gesture (root of student section) */}
+        <Stack.Screen
+          name="(tabs)"
           options={{
-            title: t("navigation.home"),
-            tabBarIcon: ({ color }) => <Home size={iconSizes.base} color={color} />,
+            gestureEnabled: false,
           }}
         />
-        <Tabs.Screen
-          name="booking"
+
+        {/* Stack screens with swipe-back enabled */}
+        <Stack.Screen name="help" />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="lessons" />
+        <Stack.Screen
+          name="booking/index"
           options={{
-            title: t("navigation.booking"),
-            tabBarIcon: ({ color }) => <Calendar size={iconSizes.base} color={color} />,
+            animation: "slide_from_bottom",
+            gestureDirection: "vertical",
           }}
         />
-        <Tabs.Screen
-          name="lessons"
-          options={{
-            title: t("navigation.lessons"),
-            tabBarIcon: ({ color }) => <BookOpen size={iconSizes.base} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="progress"
-          options={{
-            title: t("navigation.progress"),
-            tabBarIcon: ({ color }) => <TrendingUp size={iconSizes.base} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="profile"
-          options={{
-            title: t("navigation.profile"),
-            tabBarIcon: ({ color }) => <User size={iconSizes.base} color={color} />,
-          }}
-        />
-        {/* Hidden screens - has _layout.tsx with gestureEnabled: true for swipe-back */}
-        <Tabs.Screen name="help" options={{ href: null }} />
-      </Tabs>
+      </Stack>
     </AuthGuard>
   );
 }

@@ -66,9 +66,9 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
       // Small delay to prevent navigation race conditions
       const timeout = setTimeout(() => {
         if (user?.userType === "student") {
-          router.replace("/(student)");
+          router.replace("/(student)/(tabs)" as never);
         } else if (user?.userType === "instructor") {
-          router.replace("/(instructor)/(tabs)");
+          router.replace("/(instructor)/(tabs)" as never);
         } else {
           // Fallback to login if userType is unknown
           router.replace("/(auth)/login");

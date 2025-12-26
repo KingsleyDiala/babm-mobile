@@ -33,7 +33,7 @@ export default function HelpLayout() {
         name="index"
         options={{
           title: t("student.profile.help"),
-          headerShown: true,
+          headerShown: false,
         }}
       />
     </Stack>

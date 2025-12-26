@@ -38,7 +38,7 @@ interface NextLessonCardProps {
 }
 
 export function NextLessonCard({ lesson, onPress, style, testID }: NextLessonCardProps) {
-  const { colors, spacing, borderRadius, fontSize, fontWeight, iconSizes } = useStyles();
+  const { colors, spacing, borderRadius, fontSize, fontWeight, iconSizes, shadows } = useStyles();
   const { t } = useTranslation();
 
   const dayLabel = lesson.isToday
@@ -55,6 +55,8 @@ export function NextLessonCard({ lesson, onPress, style, testID }: NextLessonCar
       borderColor: colors.border,
       overflow: "hidden",
       backgroundColor: colors.card,
+      // Shadow
+      ...shadows.base,
     },
     indicator: {
       width: 4,

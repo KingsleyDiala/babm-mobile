@@ -107,9 +107,9 @@ export default function IndexScreen() {
     // If authenticated, redirect to appropriate section
     if (isAuthenticated && user) {
       if (user.userType === "student") {
-        router.replace("/(student)");
+        router.replace("/(student)/(tabs)" as never);
       } else {
-        router.replace("/(instructor)/(tabs)");
+        router.replace("/(instructor)/(tabs)" as never);
       }
       return;
     }

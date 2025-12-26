@@ -1,336 +1,527 @@
 /**
  * Personal Info Screen
- * Form for managing personal information and emergency contact
+ * Display and edit personal information in card-based layout matching mockup
  */
 
-import { useState, useRef, useEffect } from "react";
-import { View, KeyboardAvoidingView, Platform, ScrollView, Alert, Animated } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useForm, Controller } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { useState, useRef, useEffect, useCallback } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  Animated,
+  Alert,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
+import * as Haptics from "expo-haptics";
+import {
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Calendar,
+  Pencil,
+  Check,
+  X,
+  AlertCircle,
+} from "lucide-react-native";
 
-import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { useAuth } from "@/hooks/useAuth";
-import { Button, Input, SectionHeader } from "@/components/ui";
-import { isValidGermanPhone, isValidGermanDate } from "@/utils/validation";
+import { useStudentProfile } from "@/hooks/useStudentProfile";
+import { ScreenContainer, ScreenHeader, IconBackground, Button, Avatar } from "@/components/ui";
+import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
+import { formatAddress } from "@/utils/string";
 
-// Form data interface
-interface PersonalInfoFormData {
-  fullName: string;
-  email: string;
-  phone: string;
-  birthDate: string;
-  address: string;
-  emergencyName: string;
-  emergencyPhone: string;
-  emergencyRelationship: string;
+/**
+ * Field Row Skeleton
+ */
+function FieldRowSkeleton() {
+  const styles = useScreenStyles();
+  const shimmerAnim = useRef(new Animated.Value(0.4)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(shimmerAnim, {
+          toValue: 0.4,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [shimmerAnim]);
+
+  return (
+    <Animated.View style={[styles.fieldRow, { opacity: shimmerAnim }]}>
+      <View style={styles.skeletonIcon} />
+      <View style={styles.fieldContent}>
+        <View style={styles.skeletonLabel} />
+        <View style={styles.skeletonValue} />
+      </View>
+    </Animated.View>
+  );
 }
 
 export default function PersonalInfoScreen() {
+  const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const { user, fullName } = useAuth();
-  const [isLoading, setIsLoading] = useState(false);
+  const { profile, fullName, isLoading, refetch } = useStudentProfile();
 
-  // Animation values for each element (11 elements total)
-  // 0: Header, 1-5: Personal info fields, 6: Section header, 7-9: Emergency fields, 10: Button
-  const fadeAnims = useRef<Animated.Value[]>(
-    Array.from({ length: 11 }, () => new Animated.Value(0))
+  const [editingField, setEditingField] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Animation values for staggered entry
+  const avatarAnim = useRef(new Animated.Value(0)).current;
+  const cardAnimations = useRef<Animated.Value[]>(
+    Array.from({ length: 5 }, () => new Animated.Value(0))
   ).current;
-  const slideAnims = useRef<Animated.Value[]>(
-    Array.from({ length: 11 }, () => new Animated.Value(20))
-  ).current;
 
-  // Create localized validation schema
-  const personalInfoSchema = z.object({
-    fullName: z
-      .string()
-      .min(2, "Name muss mindestens 2 Zeichen lang sein")
-      .min(1, t("common.required")),
-    email: z.string().email(t("auth.invalidEmail")).min(1, t("common.required")),
-    phone: z
-      .string()
-      .min(1, t("common.required"))
-      .refine(isValidGermanPhone, "Ungültige deutsche Telefonnummer"),
-    birthDate: z
-      .string()
-      .min(1, t("common.required"))
-      .refine(isValidGermanDate, "Ungültiges Datum (TT.MM.JJJJ)"),
-    address: z.string().min(1, t("common.required")),
-    emergencyName: z.string().min(1, t("common.required")),
-    emergencyPhone: z
-      .string()
-      .min(1, t("common.required"))
-      .refine(isValidGermanPhone, "Ungültige deutsche Telefonnummer"),
-    emergencyRelationship: z.string().min(1, t("common.required")),
-  });
-
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<PersonalInfoFormData>({
-    resolver: zodResolver(personalInfoSchema),
-    defaultValues: {
-      fullName: fullName || "",
-      email: user?.email || "",
-      phone: user?.phone || "",
-      birthDate: "",
-      address: "",
-      emergencyName: "",
-      emergencyPhone: "",
-      emergencyRelationship: "",
-    },
-  });
-
-  // Trigger staggered animations on mount
+  // Run entrance animations
   useEffect(() => {
-    const animations = fadeAnims.map((fadeAnim, index) => {
-      const slideAnim = slideAnims[index];
-      if (!slideAnim)
-        return Animated.timing(new Animated.Value(0), {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        });
+    if (!isLoading) {
+      // Avatar animation
+      Animated.timing(avatarAnim, {
+        toValue: 1,
+        duration: ANIMATION_DURATION.entrance,
+        easing: ANIMATION_EASING.decelerate,
+        useNativeDriver: true,
+      }).start();
 
-      return Animated.parallel([
-        Animated.timing(fadeAnim, {
+      // Staggered card animations
+      const animations = cardAnimations.map((anim, index) =>
+        Animated.timing(anim, {
           toValue: 1,
           duration: ANIMATION_DURATION.entrance,
-          delay: STAGGER_DELAY * index,
+          delay: STAGGER_DELAY * (index + 1),
           easing: ANIMATION_EASING.decelerate,
           useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: ANIMATION_DURATION.entrance,
-          delay: STAGGER_DELAY * index,
-          easing: ANIMATION_EASING.decelerate,
-          useNativeDriver: true,
-        }),
-      ]);
-    });
+        })
+      );
 
-    Animated.stagger(0, animations).start();
-  }, [fadeAnims, slideAnims]);
-
-  // Helper to get animation style for an element
-  const getAnimStyle = (index: number) => {
-    const fadeAnim = fadeAnims[index];
-    const slideAnim = slideAnims[index];
-    if (!fadeAnim || !slideAnim) {
-      return {};
+      Animated.parallel(animations).start();
     }
+  }, [isLoading, avatarAnim, cardAnimations]);
+
+  const getAnimStyle = (index: number) => {
+    const anim = cardAnimations[index];
+    if (!anim) return {};
     return {
-      opacity: fadeAnim,
-      transform: [{ translateY: slideAnim }],
+      opacity: anim,
+      transform: [
+        {
+          translateY: anim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [20, 0],
+          }),
+        },
+      ],
     };
   };
 
-  const onSubmit = async (_data: PersonalInfoFormData) => {
-    setIsLoading(true);
-    try {
-      // TODO: Implement API call to update personal info
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+  // Handle field edit
+  const handleEdit = useCallback((field: string, currentValue: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingField(field);
+    setEditValue(currentValue);
+  }, []);
 
-      Alert.alert(t("common.success"), "Persönliche Informationen erfolgreich aktualisiert");
-    } catch (error) {
-      Alert.alert(t("common.error"), "Fehler beim Speichern der Änderungen");
-      console.error("Error saving personal info:", error);
+  const handleSave = useCallback(async () => {
+    if (!editingField) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setIsSaving(true);
+    try {
+      // TODO: Implement API call to update field
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(t("common.success"), "Änderungen gespeichert");
+      setEditingField(null);
+      refetch();
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t("common.error"), "Fehler beim Speichern");
     } finally {
-      setIsLoading(false);
+      setIsSaving(false);
     }
-  };
+  }, [editingField, refetch, t]);
+
+  const handleCancel = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingField(null);
+    setEditValue("");
+  }, []);
+
+  // Format the address
+  const address = formatAddress(profile?.address, profile?.city, profile?.postcode);
+
+  // Format birth date
+  const birthDate = profile?.birthday
+    ? new Date(profile.birthday).toLocaleDateString("de-DE", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      })
+    : "-";
+
+  // Personal info fields configuration
+  const personalInfoFields = [
+    {
+      key: "fullName",
+      label: t("student.profile.fullName"),
+      value: fullName || "-",
+      icon: User,
+      iconColor: colors.primary,
+      editable: true,
+    },
+    {
+      key: "email",
+      label: t("student.profile.emailAddress"),
+      value: profile?.email || "-",
+      icon: Mail,
+      iconColor: colors.warning,
+      editable: false, // Email usually not editable
+    },
+    {
+      key: "phone",
+      label: t("student.profile.phoneNumber"),
+      value: profile?.telephone || "-",
+      icon: Phone,
+      iconColor: colors.success,
+      editable: true,
+    },
+    {
+      key: "address",
+      label: t("student.profile.address"),
+      value: address,
+      icon: MapPin,
+      iconColor: colors.info,
+      editable: true,
+    },
+    {
+      key: "birthDate",
+      label: t("student.profile.birthDate"),
+      value: birthDate,
+      icon: Calendar,
+      iconColor: colors.error,
+      editable: false,
+    },
+  ];
+
+  const isInitialLoading = isLoading && !profile;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{ flex: 1 }}
+    <ScreenContainer scrollable edges={[]}>
+      <ScreenHeader title={t("student.profile.personalInfo")} />
+
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
+        {/* Profile Avatar Section */}
+        <Animated.View
+          style={[
+            styles.avatarSection,
+            {
+              opacity: avatarAnim,
+              transform: [
+                {
+                  scale: avatarAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.9, 1],
+                  }),
+                },
+              ],
+            },
+          ]}
         >
-          <ScrollView
-            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, paddingTop: 20 }}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Personal Information Fields */}
-            <Animated.View style={getAnimStyle(1)}>
-              <Controller
-                control={control}
-                name="fullName"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label={t("student.profile.fullName")}
-                    placeholder="Vollständiger Name eingeben"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.fullName?.message}
-                    required
-                  />
-                )}
-              />
-            </Animated.View>
+          {isInitialLoading ? (
+            <View style={styles.avatarSkeleton} />
+          ) : (
+            <>
+              <Avatar source={profile?.image?.url} name={fullName} size="xl" />
+              <Pressable style={styles.editAvatarButton}>
+                <Pencil size={14} color={colors.card} />
+              </Pressable>
+            </>
+          )}
+          <Text style={styles.avatarName}>{fullName || "-"}</Text>
+          <Text style={styles.avatarSubtitle}>
+            {profile?.id ? `ID: ${profile.id.slice(-8).toUpperCase()}` : "Fahrschüler"}
+          </Text>
+        </Animated.View>
 
-            <Animated.View style={getAnimStyle(2)}>
-              <Controller
-                control={control}
-                name="email"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label={t("student.profile.emailAddress")}
-                    placeholder={t("auth.emailPlaceholder")}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.email?.message}
-                    required
-                  />
-                )}
-              />
-            </Animated.View>
+        {/* Personal Information Card */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Persönliche Daten</Text>
 
-            <Animated.View style={getAnimStyle(3)}>
-              <Controller
-                control={control}
-                name="phone"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label={t("student.profile.phoneNumber")}
-                    placeholder="+49 (123) 456-7890"
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.phone?.message}
-                    required
-                  />
-                )}
-              />
-            </Animated.View>
+          <View style={styles.infoCard}>
+            {isInitialLoading
+              ? Array.from({ length: 5 }).map((_, index) => (
+                  <View key={index}>
+                    <FieldRowSkeleton />
+                    {index < 4 && <View style={styles.divider} />}
+                  </View>
+                ))
+              : personalInfoFields.map((field, index) => (
+                  <Animated.View key={field.key} style={getAnimStyle(index)}>
+                    {editingField === field.key ? (
+                      <View style={styles.editFieldRow}>
+                        <IconBackground size="small" color={field.iconColor} opacity={15}>
+                          <field.icon size={18} color={field.iconColor} />
+                        </IconBackground>
+                        <View style={styles.editFieldContent}>
+                          <Text style={styles.fieldLabel}>{field.label}</Text>
+                          <TextInput
+                            style={styles.editInput}
+                            value={editValue}
+                            onChangeText={setEditValue}
+                            autoFocus
+                            selectTextOnFocus
+                          />
+                        </View>
+                        <View style={styles.editActions}>
+                          <Pressable
+                            style={[styles.editActionButton, styles.saveButton]}
+                            onPress={handleSave}
+                            disabled={isSaving}
+                          >
+                            <Check size={16} color={colors.card} />
+                          </Pressable>
+                          <Pressable
+                            style={[styles.editActionButton, styles.cancelButton]}
+                            onPress={handleCancel}
+                            disabled={isSaving}
+                          >
+                            <X size={16} color={colors.error} />
+                          </Pressable>
+                        </View>
+                      </View>
+                    ) : (
+                      <Pressable
+                        style={styles.fieldRow}
+                        onPress={
+                          field.editable ? () => handleEdit(field.key, field.value) : undefined
+                        }
+                        disabled={!field.editable}
+                      >
+                        <IconBackground size="small" color={field.iconColor} opacity={15}>
+                          <field.icon size={18} color={field.iconColor} />
+                        </IconBackground>
+                        <View style={styles.fieldContent}>
+                          <Text style={styles.fieldLabel}>{field.label}</Text>
+                          <Text style={styles.fieldValue}>{field.value}</Text>
+                        </View>
+                        {field.editable && <Pencil size={16} color={colors.textSecondary} />}
+                      </Pressable>
+                    )}
+                    {index < personalInfoFields.length - 1 && <View style={styles.divider} />}
+                  </Animated.View>
+                ))}
+          </View>
+        </View>
 
-            <Animated.View style={getAnimStyle(4)}>
-              <Controller
-                control={control}
-                name="birthDate"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label={t("student.profile.birthDate")}
-                    placeholder={t("student.profile.birthDatePlaceholder")}
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.birthDate?.message}
-                    required
-                  />
-                )}
-              />
-            </Animated.View>
+        {/* Emergency Contact Card */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Notfallkontakt</Text>
 
-            <Animated.View style={getAnimStyle(5)}>
-              <Controller
-                control={control}
-                name="address"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label={t("student.profile.address")}
-                    placeholder="Straße, Hausnummer, Wohnung"
-                    multiline
-                    numberOfLines={3}
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.address?.message}
-                    inputStyle={{ height: 80, paddingTop: 12 }}
-                    required
-                  />
-                )}
-              />
-            </Animated.View>
+          <View style={styles.infoCard}>
+            {isInitialLoading ? (
+              <>
+                <FieldRowSkeleton />
+                <View style={styles.divider} />
+                <FieldRowSkeleton />
+              </>
+            ) : (
+              <>
+                <View style={styles.fieldRow}>
+                  <IconBackground size="small" color={colors.error} opacity={15}>
+                    <AlertCircle size={18} color={colors.error} />
+                  </IconBackground>
+                  <View style={styles.fieldContent}>
+                    <Text style={styles.fieldLabel}>Kontaktperson</Text>
+                    <Text style={styles.fieldValue}>Nicht angegeben</Text>
+                  </View>
+                  <Pencil size={16} color={colors.textSecondary} />
+                </View>
+                <View style={styles.divider} />
+                <View style={styles.fieldRow}>
+                  <IconBackground size="small" color={colors.error} opacity={15}>
+                    <Phone size={18} color={colors.error} />
+                  </IconBackground>
+                  <View style={styles.fieldContent}>
+                    <Text style={styles.fieldLabel}>Telefonnummer</Text>
+                    <Text style={styles.fieldValue}>Nicht angegeben</Text>
+                  </View>
+                  <Pencil size={16} color={colors.textSecondary} />
+                </View>
+              </>
+            )}
+          </View>
+        </View>
 
-            {/* Emergency Contact Section */}
-            <Animated.View style={[getAnimStyle(6), { marginTop: 8 }]}>
-              <SectionHeader title={t("student.profile.emergencyContact")} />
-            </Animated.View>
-
-            <Animated.View style={getAnimStyle(7)}>
-              <Controller
-                control={control}
-                name="emergencyName"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label={t("student.profile.contactName")}
-                    placeholder="Vollständiger Name eingeben"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.emergencyName?.message}
-                    required
-                  />
-                )}
-              />
-            </Animated.View>
-
-            <Animated.View style={getAnimStyle(8)}>
-              <Controller
-                control={control}
-                name="emergencyPhone"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label={t("student.profile.contactPhone")}
-                    placeholder="+49 (123) 456-7890"
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.emergencyPhone?.message}
-                    required
-                  />
-                )}
-              />
-            </Animated.View>
-
-            <Animated.View style={getAnimStyle(9)}>
-              <Controller
-                control={control}
-                name="emergencyRelationship"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label={t("student.profile.relationship")}
-                    placeholder="z.B. Vater, Mutter, Geschwister"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.emergencyRelationship?.message}
-                    required
-                  />
-                )}
-              />
-            </Animated.View>
-
-            {/* Save Button */}
-            <Animated.View style={[getAnimStyle(10), { marginTop: 16 }]}>
-              <Button
-                title={t("student.profile.saveChanges")}
-                onPress={handleSubmit(onSubmit)}
-                loading={isLoading}
-                fullWidth
-              />
-            </Animated.View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </View>
+        {/* Save All Changes Button */}
+        <View style={styles.footer}>
+          <Button
+            title={t("student.profile.saveChanges")}
+            onPress={() => Alert.alert("Speichern", "Alle Änderungen werden gespeichert")}
+            fullWidth
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </ScreenContainer>
   );
 }
+
+const useScreenStyles = createThemedStyles((colors) => ({
+  avatarSection: {
+    alignItems: "center" as const,
+    marginBottom: 32,
+  },
+  avatarSkeleton: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: colors.border,
+  },
+  editAvatarButton: {
+    position: "absolute" as const,
+    bottom: 44,
+    right: "35%" as const,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.primary,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    borderWidth: 2,
+    borderColor: colors.card,
+  },
+  avatarName: {
+    fontSize: 22,
+    fontWeight: "700" as const,
+    color: colors.text,
+    marginTop: 16,
+  },
+  avatarSubtitle: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginTop: 4,
+  },
+  section: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "600" as const,
+    color: colors.text,
+    marginBottom: 12,
+  },
+  infoCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    overflow: "hidden" as const,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  fieldRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  editFieldRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: colors.surface,
+  },
+  fieldContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  editFieldContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: 2,
+  },
+  fieldValue: {
+    fontSize: 15,
+    fontWeight: "500" as const,
+    color: colors.text,
+  },
+  editInput: {
+    fontSize: 15,
+    fontWeight: "500" as const,
+    color: colors.text,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.primary,
+    paddingVertical: 4,
+  },
+  editActions: {
+    flexDirection: "row" as const,
+    gap: 8,
+  },
+  editActionButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+  saveButton: {
+    backgroundColor: colors.success,
+  },
+  cancelButton: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.error,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginLeft: 56,
+  },
+  footer: {
+    marginTop: 8,
+    marginBottom: 32,
+  },
+  // Skeleton styles
+  skeletonIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: colors.border,
+  },
+  skeletonLabel: {
+    width: 80,
+    height: 12,
+    borderRadius: 4,
+    backgroundColor: colors.border,
+    marginBottom: 6,
+  },
+  skeletonValue: {
+    width: 140,
+    height: 15,
+    borderRadius: 4,
+    backgroundColor: colors.border,
+  },
+}));

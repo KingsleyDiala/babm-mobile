@@ -5,3 +5,7 @@
 export { NextLessonCard } from "./NextLessonCard";
 export { InstructorCard } from "./InstructorCard";
 export { LessonListItem } from "./LessonListItem";
+export { StudentLessonCard } from "./StudentLessonCard";
+export { SkillProgressCard } from "./SkillProgressCard";
+export { MilestoneCard } from "./MilestoneCard";
+export { ImprovementCard } from "./ImprovementCard";

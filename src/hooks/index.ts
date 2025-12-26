@@ -65,3 +65,8 @@ export {
   type UseDebounceOptions,
   type UseDebounceReturn,
 } from "./useDebouncePress";
+
+// Booking hooks
+export { useAvailableSlots } from "./useAvailableSlots";
+export { useBookingRequest } from "./useBookingRequest";
+export { useStudentLessons, useStudentLessonDetail } from "./useStudentLessons";

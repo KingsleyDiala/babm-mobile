@@ -368,3 +368,108 @@ interface AvailabilityByDay {
 - Filters out soft-deleted slots
 - Invalidates profile cache on successful update
 - Extracts error messages for display
+
+---
+
+## Booking Hooks
+
+### useBookingRequest
+
+Manages booking request creation, listing, and cancellation.
+
+```tsx
+import { useBookingRequest } from "@/hooks";
+
+const {
+  requests, // Booking requests list
+  isLoading, // List loading state
+  pendingCount, // Count of pending requests
+  submitBooking, // Submit current booking from wizard
+  isSubmitting, // Submission in progress
+  createBooking, // TanStack mutation for creating
+  cancelBooking, // TanStack mutation for cancellation
+} = useBookingRequest({
+  studentId: "student-123",
+  classId: "class-456",
+  basePricePerSlot: 50,
+  enableList: true,
+});
+
+// Submit booking from wizard state
+await submitBooking();
+```
+
+**Options:**
+
+| Option              | Type            | Default  | Description                        |
+| ------------------- | --------------- | -------- | ---------------------------------- |
+| `studentId`         | `string`        | required | Student ID                         |
+| `classId?`          | `string`        | -        | Class ID (required for submission) |
+| `basePricePerSlot?` | `number`        | `50`     | Price per 45-min slot in EUR       |
+| `status?`           | `BookingStatus` | -        | Status filter for listing          |
+| `enableList?`       | `boolean`       | `false`  | Enable list query                  |
+
+**Price Calculation:**
+
+- Price is calculated as: `numberOfSlots × basePricePerSlot`
+- Server validates final pricing on submission
+
+---
+
+### useAvailableSlots
+
+Fetches available time slots for an instructor.
+
+```tsx
+import { useAvailableSlots } from "@/hooks";
+
+const {
+  days, // Array of available days with slots
+  isLoading, // Loading state
+  isFetching, // Background refetch state
+  settings, // Slot settings (duration, etc.)
+} = useAvailableSlots({
+  instructorId: "instructor-123",
+  enabled: !!instructorId,
+});
+```
+
+**Options:**
+
+| Option         | Type      | Default  | Description          |
+| -------------- | --------- | -------- | -------------------- |
+| `instructorId` | `string`  | required | Instructor ID        |
+| `enabled?`     | `boolean` | `true`   | Enable/disable query |
+
+**Response Structure:**
+
+```typescript
+interface AvailableDay {
+  date: string; // ISO date "2024-01-15"
+  available_count: number; // Count of available slots
+  is_blocked: boolean; // Whether day is blocked
+  slots: AvailableSlot[]; // Time slots for the day
+}
+
+interface AvailableSlot {
+  time: string; // "09:00"
+  available: boolean; // Is slot available
+  reason?: string; // "booked" | "pending_request" | null
+}
+```
+
+---
+
+### useStudentInstructors
+
+Fetches instructors assigned to the current student.
+
+```tsx
+import { useStudentInstructors } from "@/hooks";
+
+const {
+  instructors, // Array of instructors
+  isLoading, // Loading state
+  refetch, // Manual refetch function
+} = useStudentInstructors();
+```

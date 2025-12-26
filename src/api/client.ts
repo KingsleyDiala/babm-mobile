@@ -6,6 +6,7 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig, AxiosResponse } from "axios";
 import Constants from "expo-constants";
 import { tokenManager } from "./token-manager";
+import { getCurrentLocale } from "@/i18n";
 
 // Get API URL from environment or use default
 const API_URL =
@@ -46,13 +47,19 @@ const createApiClient = (): AxiosInstance => {
     },
   });
 
-  // Request interceptor - attach auth token
+  // Request interceptor - attach auth token and language header
   client.interceptors.request.use(
     async (config: InternalAxiosRequestConfig) => {
+      // Add auth token
       const token = await tokenManager.getAccessToken();
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
+
+      // Add language header for localized backend responses
+      const locale = getCurrentLocale();
+      config.headers["Accept-Language"] = locale;
+
       return config;
     },
     (error: AxiosError) => {
@@ -129,6 +136,8 @@ export const apiClient = createApiClient();
 export interface ApiError {
   message: string;
   statusCode: number;
+  /** Error code from backend (e.g., ROLE_MISMATCH, INVALID_CREDENTIALS) */
+  error?: string;
   errors?: Record<string, string[]>;
 }
 

@@ -1,0 +1,455 @@
+/**
+ * Student Progress Screen
+ * Shows overall progress, skills, milestones, and areas for improvement
+ * Matches the mockup with enhanced UI and animations
+ */
+
+import { useState, useRef, useEffect, useCallback } from "react";
+import { View, Text, ScrollView, Animated, RefreshControl } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import {
+  TrendingUp,
+  Clock,
+  Award,
+  Target,
+  Car,
+  CheckCircle,
+  Navigation,
+  ParkingSquare,
+} from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+
+import { useTranslation } from "@/i18n";
+import { createThemedStyles, useStyles } from "@/styles";
+import {
+  SectionHeader,
+  ProgressBar,
+  Skeleton,
+  SkeletonText,
+  SkeletonBox,
+  Avatar,
+} from "@/components/ui";
+import { SkillProgressCard, MilestoneCard, ImprovementCard } from "@/components/student";
+import { useAuth } from "@/hooks/useAuth";
+
+export default function StudentProgressScreen() {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+  const { user, fullName } = useAuth();
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Animation values
+  const headerAnim = useRef(new Animated.Value(0)).current;
+  const overallAnim = useRef(new Animated.Value(0)).current;
+  const statsAnim = useRef(new Animated.Value(0)).current;
+  const skillsAnim = useRef(new Animated.Value(0)).current;
+  const milestonesAnim = useRef(new Animated.Value(0)).current;
+  const focusAnim = useRef(new Animated.Value(0)).current;
+
+  // Run entrance animations
+  useEffect(() => {
+    const animations = [headerAnim, overallAnim, statsAnim, skillsAnim, milestonesAnim, focusAnim];
+
+    const createFadeIn = (anim: Animated.Value, delay: number) => {
+      return Animated.timing(anim, {
+        toValue: 1,
+        duration: 400,
+        delay,
+        useNativeDriver: true,
+      });
+    };
+
+    Animated.parallel(animations.map((anim, index) => createFadeIn(anim, index * 80))).start();
+
+    // Simulate loading
+    setTimeout(() => setIsLoading(false), 600);
+  }, [headerAnim, overallAnim, statsAnim, skillsAnim, milestonesAnim, focusAnim]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    // TODO: Refetch progress data
+    setTimeout(() => setRefreshing(false), 1500);
+  }, []);
+
+  const handlePracticePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/booking" as never);
+  };
+
+  // Mock data - replace with actual API data
+  const overallProgress = 60;
+  const drivingHours = 12;
+  const lessonsCompleted = 8;
+  const skillsMastered = 4;
+  const examReadiness = 65;
+
+  const skills = [
+    {
+      id: "1",
+      icon: <Car size={18} color={colors.success} />,
+      name: t("student.progress.skillNames.basicDriving"),
+      status: t("student.progress.mastered"),
+      progress: 100,
+      skillStatus: "mastered" as const,
+    },
+    {
+      id: "2",
+      icon: <Navigation size={18} color={colors.success} />,
+      name: t("student.progress.skillNames.cityDriving"),
+      status: t("student.progress.mastered"),
+      progress: 95,
+      skillStatus: "mastered" as const,
+    },
+    {
+      id: "3",
+      icon: <TrendingUp size={18} color="#3B82F6" />,
+      name: t("student.progress.skillNames.highwayDriving"),
+      status: t("student.progress.inProgress"),
+      progress: 70,
+      skillStatus: "in_progress" as const,
+    },
+    {
+      id: "4",
+      icon: <ParkingSquare size={18} color="#EF4444" />,
+      name: t("student.progress.skillNames.parking"),
+      status: t("student.progress.needsPractice"),
+      progress: 45,
+      skillStatus: "needs_practice" as const,
+    },
+  ];
+
+  const milestones = [
+    {
+      id: "1",
+      icon: <Car size={20} color="#FFFFFF" />,
+      iconBgColor: colors.success,
+      title: t("student.progress.milestones.firstLesson"),
+      completedDate: "10. Okt. 2023",
+      message: t("student.progress.milestoneMessages.firstLesson"),
+    },
+    {
+      id: "2",
+      icon: <Navigation size={20} color="#FFFFFF" />,
+      iconBgColor: colors.primary,
+      title: t("student.progress.milestones.cityMastery"),
+      completedDate: "20. Okt. 2023",
+      message: t("student.progress.milestoneMessages.cityMastery"),
+    },
+  ];
+
+  const focusAreas = [
+    {
+      icon: <ParkingSquare size={14} color={colors.error} />,
+      name: t("student.progress.skillNames.parallelParking"),
+      progress: 35,
+    },
+    {
+      icon: <Car size={14} color={colors.error} />,
+      name: t("student.progress.skillNames.reverseParking"),
+      progress: 40,
+    },
+  ];
+
+  // Skeleton loading state
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container} edges={["top"]}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Header Skeleton */}
+          <View style={styles.headerSection}>
+            <SkeletonText width={120} height={28} style={{ marginBottom: 4 }} />
+            <SkeletonText width={200} height={14} />
+          </View>
+
+          {/* Overall Progress Skeleton */}
+          <View style={styles.overallCard}>
+            <View
+              style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 16 }}
+            >
+              <SkeletonText width={120} height={18} />
+              <SkeletonText width={40} height={18} />
+            </View>
+            <SkeletonBox width="100%" height={12} borderRadius={6} />
+            <SkeletonText width={160} height={14} style={{ marginTop: 12 }} />
+          </View>
+
+          {/* Stats Skeleton */}
+          <View style={styles.statsGrid}>
+            {[1, 2, 3, 4].map((i) => (
+              <View key={i} style={styles.statCard}>
+                <SkeletonBox width={36} height={36} borderRadius={18} />
+                <SkeletonText width={30} height={24} style={{ marginTop: 8 }} />
+                <SkeletonText width={60} height={12} style={{ marginTop: 4 }} />
+              </View>
+            ))}
+          </View>
+
+          {/* Skills Skeleton */}
+          <View style={styles.section}>
+            <SkeletonText width={100} height={18} style={{ marginBottom: 12 }} />
+            {[1, 2, 3].map((i) => (
+              <View key={i} style={styles.skillCardSkeleton}>
+                <View
+                  style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <Skeleton circle height={36} style={{ marginRight: 12 }} />
+                    <View>
+                      <SkeletonText width={100} height={14} style={{ marginBottom: 4 }} />
+                      <SkeletonText width={60} height={12} />
+                    </View>
+                  </View>
+                  <SkeletonText width={40} height={14} />
+                </View>
+                <SkeletonBox width="100%" height={6} borderRadius={3} />
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        {/* Header */}
+        <Animated.View style={[styles.headerSection, { opacity: headerAnim }]}>
+          <View style={styles.headerContent}>
+            <Text style={styles.title}>{t("student.progress.title")}</Text>
+            <Text style={styles.subtitle}>{t("student.progress.subtitle")}</Text>
+          </View>
+          <View style={styles.avatarContainer}>
+            <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
+          </View>
+        </Animated.View>
+
+        {/* Overall Progress Card */}
+        <Animated.View style={[styles.overallCard, { opacity: overallAnim }]}>
+          <View style={styles.overallHeader}>
+            <Text style={styles.overallTitle}>{t("student.progress.overallProgress")}</Text>
+            <Text style={styles.overallValue}>{overallProgress}%</Text>
+          </View>
+          <ProgressBar progress={overallProgress} size="lg" variant="primary" />
+          <Text style={styles.overallMessage}>{t("student.progress.youreDoingGreat")}</Text>
+        </Animated.View>
+
+        {/* Stats Grid */}
+        <Animated.View style={[styles.statsGrid, { opacity: statsAnim }]}>
+          <View style={styles.statCard}>
+            <View style={[styles.statIconBg, { backgroundColor: `${colors.primary}15` }]}>
+              <Clock size={18} color={colors.primary} />
+            </View>
+            <Text style={styles.statValue}>{drivingHours}</Text>
+            <Text style={styles.statLabel}>{t("student.progress.drivingHours")}</Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <View style={[styles.statIconBg, { backgroundColor: `${colors.success}15` }]}>
+              <CheckCircle size={18} color={colors.success} />
+            </View>
+            <Text style={styles.statValue}>{lessonsCompleted}</Text>
+            <Text style={styles.statLabel}>{t("student.progress.lessonsCompleted")}</Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <View style={[styles.statIconBg, { backgroundColor: `${colors.warning}15` }]}>
+              <Award size={18} color={colors.warning} />
+            </View>
+            <Text style={styles.statValue}>{skillsMastered}</Text>
+            <Text style={styles.statLabel}>{t("student.progress.skillsMastered")}</Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <View style={[styles.statIconBg, { backgroundColor: `${colors.info}15` }]}>
+              <Target size={18} color={colors.info} />
+            </View>
+            <Text style={styles.statValue}>{examReadiness}%</Text>
+            <Text style={styles.statLabel}>{t("student.progress.examReadiness")}</Text>
+          </View>
+        </Animated.View>
+
+        {/* Skills Section */}
+        <Animated.View style={[styles.section, { opacity: skillsAnim }]}>
+          <SectionHeader title={t("student.progress.skills")} />
+          {skills.map((skill) => (
+            <SkillProgressCard
+              key={skill.id}
+              icon={skill.icon}
+              name={skill.name}
+              status={skill.status}
+              progress={skill.progress}
+              skillStatus={skill.skillStatus}
+            />
+          ))}
+        </Animated.View>
+
+        {/* Milestones Section */}
+        <Animated.View style={[styles.section, { opacity: milestonesAnim }]}>
+          <SectionHeader title={t("student.progress.milestones")} />
+          {milestones.map((milestone) => (
+            <MilestoneCard
+              key={milestone.id}
+              icon={milestone.icon}
+              iconBgColor={milestone.iconBgColor}
+              title={milestone.title}
+              completedDate={milestone.completedDate}
+              message={milestone.message}
+            />
+          ))}
+        </Animated.View>
+
+        {/* Focus Areas Section */}
+        <Animated.View style={[styles.section, { opacity: focusAnim }]}>
+          <SectionHeader title={t("student.progress.focusAreas")} />
+          <ImprovementCard
+            title={t("student.progress.needsPractice")}
+            subtitle={t("student.progress.focusAreasSubtitle")}
+            areas={focusAreas}
+            actionText={t("student.progress.practiceNow")}
+            onAction={handlePracticePress}
+          />
+        </Animated.View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const useScreenStyles = createThemedStyles((colors) => ({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+  headerSection: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  headerContent: {
+    flex: 1,
+  },
+  avatarContainer: {
+    marginLeft: 16,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "700",
+    color: colors.text,
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  overallCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    // Shadow
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  overallHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  overallTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  overallValue: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  overallMessage: {
+    fontSize: 14,
+    color: colors.success,
+    fontWeight: "500",
+    marginTop: 12,
+  },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginBottom: 24,
+  },
+  statCard: {
+    flex: 1,
+    minWidth: "47%",
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    // Shadow
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  statIconBg: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  statValue: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  statLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 4,
+    textAlign: "center",
+  },
+  section: {
+    marginBottom: 24,
+  },
+  skillCardSkeleton: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+}));
