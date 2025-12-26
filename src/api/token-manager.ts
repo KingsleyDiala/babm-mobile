@@ -4,6 +4,7 @@
  */
 
 import * as SecureStore from "expo-secure-store";
+import { logger } from "@/utils/logger";
 
 const ACCESS_TOKEN_KEY = "ba_access_token";
 const REFRESH_TOKEN_KEY = "ba_refresh_token";
@@ -90,7 +91,9 @@ export const tokenManager = {
     if (!data) return null;
     try {
       return JSON.parse(data) as StoredUserData;
-    } catch {
+    } catch (error) {
+      // Log parsing errors for debugging - data might be corrupted
+      logger.warn("Failed to parse stored user data", { context: { error } });
       return null;
     }
   },
@@ -108,13 +111,11 @@ export const tokenManager = {
 
   /**
    * Check if user has valid session stored
-   * A valid session requires both access token AND user data
-   * OR at minimum user data (for cases where backend uses cookies)
+   * Valid session requires user data to be present
+   * Note: Access token is optional for cookie-based auth fallback
    */
   async hasValidSession(): Promise<boolean> {
-    const [_accessToken, userData] = await Promise.all([this.getAccessToken(), this.getUserData()]);
-    // Valid session if we have user data (token is optional if using cookie auth)
-    // Note: _accessToken kept for potential future use when backend returns tokens
+    const userData = await this.getUserData();
     return userData !== null;
   },
 };

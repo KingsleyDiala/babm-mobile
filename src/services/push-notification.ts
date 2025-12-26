@@ -52,6 +52,49 @@ export interface PushNotificationData {
 }
 
 /**
+ * SECURITY: Allowlist of valid navigation routes from push notifications
+ * This prevents malicious notifications from navigating to arbitrary screens
+ */
+const ALLOWED_NOTIFICATION_ROUTES: readonly string[] = [
+  // Student routes
+  "/(student)/(tabs)",
+  "/(student)/(tabs)/home",
+  "/(student)/(tabs)/calendar",
+  "/(student)/(tabs)/messages",
+  "/(student)/(tabs)/profile",
+  "/(student)/appointments",
+  "/(student)/booking",
+  "/(student)/notifications",
+  // Instructor routes
+  "/(instructor)/(tabs)",
+  "/(instructor)/(tabs)/home",
+  "/(instructor)/(tabs)/calendar",
+  "/(instructor)/(tabs)/students",
+  "/(instructor)/(tabs)/profile",
+  "/(instructor)/appointments",
+  "/(instructor)/requests",
+  "/(instructor)/notifications",
+] as const;
+
+/**
+ * SECURITY: Validate that a route is in the allowlist
+ * Routes with dynamic segments (e.g., /appointments/123) are validated by prefix
+ */
+function isValidNotificationRoute(route: string): boolean {
+  // Check exact match first
+  if (ALLOWED_NOTIFICATION_ROUTES.includes(route)) {
+    return true;
+  }
+
+  // Check if route starts with an allowed prefix (for dynamic routes like /appointments/[id])
+  return ALLOWED_NOTIFICATION_ROUTES.some((allowedRoute) => {
+    // Allow routes that extend an allowed route with an ID segment
+    // e.g., "/(student)/appointments/123" matches "/(student)/appointments"
+    return route.startsWith(allowedRoute + "/");
+  });
+}
+
+/**
  * Get a unique device identifier for multi-device support
  * Uses Android ID on Android and installationId on iOS
  */
@@ -221,6 +264,7 @@ export async function initializePushNotifications(): Promise<string | null> {
 
 /**
  * Handle deep linking from notification data
+ * SECURITY: Validates routes against allowlist before navigation
  * @param data The notification data containing the screen to navigate to
  */
 export function handleNotificationNavigation(data: PushNotificationData): void {
@@ -228,7 +272,16 @@ export function handleNotificationNavigation(data: PushNotificationData): void {
     return;
   }
 
-  // Navigate to the specified screen
+  // SECURITY: Validate route against allowlist
+  if (!isValidNotificationRoute(data.screen)) {
+    logger.security("Blocked invalid notification route", {
+      attemptedRoute: data.screen,
+      notificationType: data.type,
+    });
+    return;
+  }
+
+  // Navigate to the validated screen
   try {
     // Type assertion needed as router.push accepts string paths
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

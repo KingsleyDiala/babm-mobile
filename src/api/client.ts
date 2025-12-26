@@ -6,13 +6,36 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig, AxiosResponse } from "axios";
 import Constants from "expo-constants";
 import { tokenManager } from "./token-manager";
-import { getCurrentLocale } from "@/i18n";
+import { getCurrentLocale, t } from "@/i18n";
 
-// Get API URL from environment or use default
-const API_URL =
-  Constants.expoConfig?.extra?.apiUrl ||
-  process.env.EXPO_PUBLIC_API_URL ||
-  "http://localhost:8000/api/v1";
+/**
+ * SECURITY: Validate and normalize API URL
+ * - Enforces HTTPS in production builds
+ * - Allows HTTP only in development for local testing
+ */
+function getSecureApiUrl(): string {
+  const configuredUrl =
+    Constants.expoConfig?.extra?.apiUrl ||
+    process.env.EXPO_PUBLIC_API_URL ||
+    "http://localhost:8000/api/v1";
+
+  // In development, allow HTTP for local testing
+  if (__DEV__) {
+    return configuredUrl;
+  }
+
+  // In production, enforce HTTPS
+  if (configuredUrl.startsWith("http://") && !configuredUrl.includes("localhost")) {
+    // Upgrade HTTP to HTTPS for non-localhost URLs in production
+    const secureUrl = configuredUrl.replace("http://", "https://");
+    return secureUrl;
+  }
+
+  return configuredUrl;
+}
+
+// Get secure API URL
+const API_URL = getSecureApiUrl();
 
 // Token refresh state
 let isRefreshing = false;
@@ -136,23 +159,81 @@ export const apiClient = createApiClient();
 export interface ApiError {
   message: string;
   statusCode: number;
-  /** Error code from backend (e.g., ROLE_MISMATCH, INVALID_CREDENTIALS) */
+  /** Error code from backend (e.g., ROLE_MISMATCH, INVALID_CREDENTIALS, RATE_LIMITED) */
   error?: string;
   errors?: Record<string, string[]>;
+  /** Retry-After header value in seconds (for rate limiting) */
+  retryAfter?: number;
 }
 
 export function isApiError(error: unknown): error is AxiosError<ApiError> {
   return axios.isAxiosError(error);
 }
 
+/**
+ * Check if the error is a rate limit error (HTTP 429)
+ */
+export function isRateLimitError(error: unknown): boolean {
+  return isApiError(error) && error.response?.status === 429;
+}
+
+/**
+ * Get the retry-after time in seconds from a rate limit error
+ * @returns Number of seconds to wait, or null if not available
+ */
+export function getRateLimitRetryAfter(error: unknown): number | null {
+  if (!isApiError(error) || error.response?.status !== 429) {
+    return null;
+  }
+
+  // Check Retry-After header (standard HTTP header)
+  const retryAfterHeader = error.response.headers?.["retry-after"];
+  if (retryAfterHeader) {
+    const seconds = parseInt(retryAfterHeader, 10);
+    if (!isNaN(seconds)) {
+      return seconds;
+    }
+  }
+
+  // Fallback to response body
+  const retryAfterBody = error.response.data?.retryAfter;
+  if (typeof retryAfterBody === "number") {
+    return retryAfterBody;
+  }
+
+  // Default retry time if not specified
+  return 60;
+}
+
+/**
+ * Format rate limit error message with retry time
+ * Uses i18n for localized messages
+ */
+function formatRateLimitMessage(retryAfter: number | null): string {
+  if (retryAfter && retryAfter > 0) {
+    const minutes = Math.ceil(retryAfter / 60);
+    if (minutes > 1) {
+      return t("errors.rateLimitMinutes", { minutes });
+    }
+    return t("errors.rateLimitSeconds", { seconds: retryAfter });
+  }
+  return t("errors.rateLimitGeneric");
+}
+
 export function getErrorMessage(error: unknown): string {
   if (isApiError(error)) {
-    return error.response?.data?.message || error.message || "An unexpected error occurred";
+    // Special handling for rate limit errors
+    if (error.response?.status === 429) {
+      const retryAfter = getRateLimitRetryAfter(error);
+      return formatRateLimitMessage(retryAfter);
+    }
+
+    return error.response?.data?.message || error.message || t("errors.generic");
   }
   if (error instanceof Error) {
     return error.message;
   }
-  return "An unexpected error occurred";
+  return t("errors.generic");
 }
 
 export default apiClient;

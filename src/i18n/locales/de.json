@@ -45,7 +45,8 @@
     "call": "Anrufen",
     "message": "Nachricht",
     "ok": "OK",
-    "pleaseSignFirst": "Bitte zuerst unterschreiben"
+    "pleaseSignFirst": "Bitte zuerst unterschreiben",
+    "tooManyRequests": "Zu viele Anfragen"
   },
   "auth": {
     "login": "Anmelden",
@@ -757,7 +758,10 @@
     "notFound": "Nicht gefunden",
     "serverError": "Serverfehler. Bitte versuchen Sie es später erneut.",
     "validation": "Bitte überprüfen Sie Ihre Eingaben",
-    "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an."
+    "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
+    "rateLimitMinutes": "Zu viele Anfragen. Bitte warten Sie {{minutes}} Minuten.",
+    "rateLimitSeconds": "Zu viele Anfragen. Bitte warten Sie {{seconds}} Sekunden.",
+    "rateLimitGeneric": "Zu viele Anfragen. Bitte versuchen Sie es später erneut."
   },
   "notifications": {
     "newBookingRequest": "Neue Buchungsanfrage",
@@ -980,6 +984,22 @@
         "dec": "Dez"
       }
     }
+  },
+  "offline": {
+    "youAreOffline": "Keine Internetverbindung",
+    "offlineMode": "Offline-Modus",
+    "queuedForSync": "Zur Synchronisierung vorgemerkt",
+    "willSyncWhenOnline": "Wird synchronisiert, sobald Sie wieder online sind",
+    "syncComplete": "Synchronisierung abgeschlossen",
+    "syncedItems": "{{count}} Änderung(en) synchronisiert",
+    "syncFailed": "Synchronisierung fehlgeschlagen",
+    "failedItems": "{{count}} Änderung(en) konnten nicht synchronisiert werden",
+    "viewingCachedData": "Zeigt gespeicherte Daten an",
+    "lastUpdated": "Zuletzt aktualisiert: {{time}}",
+    "pendingChanges": "{{count}} ausstehende Änderung(en)",
+    "syncNow": "Jetzt sync.",
+    "actionRequiresInternet": "Diese Aktion erfordert Internet",
+    "pleaseConnectAndTryAgain": "Bitte verbinden Sie sich und versuchen Sie es erneut"
   },
   "security": {
     "title": "Sicherheit & Passwort",

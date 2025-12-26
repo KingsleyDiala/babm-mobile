@@ -45,7 +45,8 @@
     "call": "Call",
     "message": "Message",
     "ok": "OK",
-    "pleaseSignFirst": "Please sign first"
+    "pleaseSignFirst": "Please sign first",
+    "tooManyRequests": "Too Many Requests"
   },
   "auth": {
     "login": "Login",
@@ -745,7 +746,10 @@
     "notFound": "Not found",
     "serverError": "Server error. Please try again later.",
     "validation": "Please check your input",
-    "sessionExpired": "Your session has expired. Please log in again."
+    "sessionExpired": "Your session has expired. Please log in again.",
+    "rateLimitMinutes": "Too many requests. Please wait {{minutes}} minutes.",
+    "rateLimitSeconds": "Too many requests. Please wait {{seconds}} seconds.",
+    "rateLimitGeneric": "Too many requests. Please try again later."
   },
   "notifications": {
     "newBookingRequest": "New Booking Request",
@@ -972,6 +976,22 @@
   "booking": {
     "lessonCancelled": "Lesson Cancelled",
     "cancellationRequested": "Cancellation Requested"
+  },
+  "offline": {
+    "youAreOffline": "You are offline",
+    "offlineMode": "Offline Mode",
+    "queuedForSync": "Queued for sync",
+    "willSyncWhenOnline": "Will sync when you're back online",
+    "syncComplete": "Sync complete",
+    "syncedItems": "{{count}} change(s) synced",
+    "syncFailed": "Sync failed",
+    "failedItems": "{{count}} change(s) could not be synced",
+    "viewingCachedData": "Viewing cached data",
+    "lastUpdated": "Last updated: {{time}}",
+    "pendingChanges": "{{count}} pending change(s)",
+    "syncNow": "Sync now",
+    "actionRequiresInternet": "This action requires internet",
+    "pleaseConnectAndTryAgain": "Please connect and try again"
   },
   "security": {
     "title": "Security & Password",
