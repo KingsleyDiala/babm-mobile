@@ -28,11 +28,11 @@ import { router } from "expo-router";
 import { useAtom, useSetAtom } from "jotai";
 import { format } from "date-fns";
 import * as Haptics from "expo-haptics";
-import { CalendarCheck2, X } from "lucide-react-native";
+import { CalendarCheck2, X, AlertTriangle, Euro, GraduationCap, Check } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { useStyles, spacing } from "@/styles";
-import { Button, EmptyState, SuccessScreen } from "@/components/ui";
+import { Button, EmptyState, SuccessScreen, SkeletonLayouts, Skeleton } from "@/components/ui";
 import {
   LessonTypeCard,
   InstructorSelectCard,
@@ -43,7 +43,8 @@ import {
 } from "@/components/booking";
 import {
   bookingStateAtom,
-  setLessonTypeAtom,
+  setProductAtom,
+  clearProductAtom,
   setInstructorAtom,
   setSlotAtom,
   setBookingDetailsAtom,
@@ -51,6 +52,7 @@ import {
   resetBookingAtom,
   confirmSlotSelectionAtom,
   type SelectedSlot,
+  type BookingStep,
 } from "@/store/booking.atom";
 import {
   useAuth,
@@ -58,10 +60,28 @@ import {
   useAvailableSlots,
   useBookingRequest,
   useStudentProfile,
+  usePriceCalculation,
+  useInstructorAvailabilityCounts,
+  useAvailableLessonTypes,
 } from "@/hooks";
-import { LESSON_TYPE_OPTIONS } from "@/types/booking";
+import { type BlockReason, type AvailableLessonTypeFromApi } from "@/types/booking";
 import { ANIMATION_DURATION, ANIMATION_EASING } from "@/utils/animations";
-import type { LessonType } from "@/types";
+
+/**
+ * Get icon name based on price list entry category
+ */
+const getCategoryIcon = (category: string): string => {
+  const iconMap: Record<string, string> = {
+    PRACTICE: "car",
+    SPECIAL_TRIP: "route",
+    THEORY: "book-open",
+    EXAM: "clipboard-check",
+    FEE: "receipt",
+    MATERIAL: "package",
+    OTHER: "circle",
+  };
+  return iconMap[category] || "circle";
+};
 
 export default function BookingScreen() {
   const { colors } = useStyles();
@@ -73,7 +93,8 @@ export default function BookingScreen() {
 
   // Booking state
   const [bookingState] = useAtom(bookingStateAtom);
-  const setLessonType = useSetAtom(setLessonTypeAtom);
+  const setProduct = useSetAtom(setProductAtom);
+  const clearProduct = useSetAtom(clearProductAtom);
   const setInstructor = useSetAtom(setInstructorAtom);
   const setSlot = useSetAtom(setSlotAtom);
   const setBookingDetails = useSetAtom(setBookingDetailsAtom);
@@ -81,7 +102,7 @@ export default function BookingScreen() {
   const resetBooking = useSetAtom(resetBookingAtom);
   const confirmSlotSelection = useSetAtom(confirmSlotSelectionAtom);
 
-  const { step, lessonType, instructor, slot, pickupLocation, notes } = bookingState;
+  const { step, product, lessonType, instructor, slot, pickupLocation, notes } = bookingState;
 
   // Local state for selected times (before confirmation)
   const [selectedTimes, setSelectedTimes] = useState<string[]>([]);
@@ -96,27 +117,71 @@ export default function BookingScreen() {
     refetch: refetchInstructors,
   } = useStudentInstructors();
 
+  // Fetch availability counts for all instructors (for step 2 cards)
+  const instructorIds = instructors.map((i) => i.id);
+  const { getCount: getAvailabilityCount } = useInstructorAvailabilityCounts({
+    instructorIds,
+    daysAhead: 7,
+    enabled: step === "instructor" && instructorIds.length > 0,
+  });
+
   // Fetch available slots for step 3
   const {
     days: availableDays,
     isLoading: slotsLoading,
     isFetching: slotsFetching,
     settings: slotSettings,
+    getBlockReason: getBlockReasonForDateStr,
   } = useAvailableSlots({
     instructorId: instructor?.id || "",
     enabled: step === "datetime" && !!instructor?.id,
   });
 
   // Get student profile for default pickup location and class ID
-  const { profile: studentProfile } = useStudentProfile();
+  const { profile: studentProfile, classCount } = useStudentProfile();
 
-  // Get the first class ID from the student's classes (students are typically assigned to one class)
-  const classId = studentProfile?.classes?.[0]?.id;
+  // Class selection state (for students with multiple classes)
+  const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
+
+  // Check if student has multiple classes
+  const hasMultipleClasses = classCount > 1;
+  const studentClasses = studentProfile?.classes || [];
+
+  // Get effective class ID - use selected if multiple classes, otherwise first class
+  // Convert null to undefined for API compatibility
+  const classId = hasMultipleClasses
+    ? (selectedClassId ?? undefined)
+    : studentProfile?.classes?.[0]?.id;
+
+  // Fetch available lesson types from student's price list
+  const {
+    lessonTypes: availableLessonTypes,
+    isLoading: lessonTypesLoading,
+    toSelectedProduct,
+  } = useAvailableLessonTypes({
+    classId,
+    enabled: step === "lesson-type",
+  });
 
   // Booking request mutation
   const { submitBooking, isSubmitting } = useBookingRequest({
     studentId,
     classId,
+  });
+
+  // Price calculation (enabled during datetime and confirm steps for real-time preview)
+  // Uses product.id (product_id) for direct price lookup
+  const {
+    totalPrice,
+    cancellationPolicy,
+    isFetching: priceFetching,
+    error: priceError,
+  } = usePriceCalculation({
+    productId: product?.id,
+    lessonType, // Fallback for backwards compatibility
+    durationMinutes: slot?.durationMins ?? 0,
+    classId,
+    enabled: (step === "datetime" || step === "confirm") && (!!product || !!lessonType) && !!slot,
   });
 
   // Set default pickup location from student's branch address
@@ -162,12 +227,24 @@ export default function BookingScreen() {
   }, [step, fadeAnim, slideAnim]);
 
   // Handlers
-  const handleLessonTypeSelect = useCallback(
-    (type: LessonType) => {
+  const handleClassSelect = useCallback(
+    (classId: string) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setLessonType(type);
+      setSelectedClassId(classId);
+      // Reset product selection when class changes (lesson types may differ)
+      clearProduct();
     },
-    [setLessonType]
+    [clearProduct]
+  );
+
+  const handleLessonTypeSelect = useCallback(
+    (lessonTypeFromApi: AvailableLessonTypeFromApi) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      // Convert API response to SelectedProduct and set it
+      const selectedProduct = toSelectedProduct(lessonTypeFromApi);
+      setProduct(selectedProduct);
+    },
+    [setProduct, toSelectedProduct]
   );
 
   const handleInstructorSelect = useCallback(
@@ -217,6 +294,7 @@ export default function BookingScreen() {
   );
 
   // Update slot state whenever selectedTimes changes
+  const slotDurationMins = slotSettings?.slotDurationMins ?? 45;
   useEffect(() => {
     if (!selectedDate || selectedTimes.length === 0) {
       setSlot(null);
@@ -224,7 +302,6 @@ export default function BookingScreen() {
     }
 
     const dateStr = format(selectedDate, "yyyy-MM-dd");
-    const durationMins = slotSettings?.slotDurationMins ?? 45;
 
     // Sort times to get start and end
     const sortedTimes = [...selectedTimes].sort();
@@ -238,10 +315,10 @@ export default function BookingScreen() {
     const hours = parseInt(hoursStr, 10);
     const minutes = parseInt(minutesStr, 10);
     const endDate = new Date();
-    endDate.setHours(hours, minutes + durationMins, 0, 0);
+    endDate.setHours(hours, minutes + slotDurationMins, 0, 0);
     const endTime = format(endDate, "HH:mm");
 
-    const totalDuration = selectedTimes.length * durationMins;
+    const totalDuration = selectedTimes.length * slotDurationMins;
 
     const selectedSlot: SelectedSlot = {
       id: `${dateStr}-${startTime}-${endTime}`,
@@ -253,7 +330,8 @@ export default function BookingScreen() {
     };
 
     setSlot(selectedSlot);
-  }, [selectedDate, selectedTimes, slotSettings, setSlot]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDate, selectedTimes, slotDurationMins]);
 
   // Clear selected times when date changes
   useEffect(() => {
@@ -268,12 +346,20 @@ export default function BookingScreen() {
     }
   }, [slot, confirmSlotSelection]);
 
-  const handleBack = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (step === "instructor") setStep("lesson-type");
-    else if (step === "datetime") setStep("instructor");
-    else if (step === "confirm") setStep("datetime");
-  }, [step, setStep]);
+  // Handle navigating to a completed step via progress indicator
+  const handleStepPress = useCallback(
+    (targetStep: BookingStep) => {
+      // Only allow navigation to completed steps (steps before current)
+      const stepOrder: BookingStep[] = ["lesson-type", "instructor", "datetime", "confirm"];
+      const currentIndex = stepOrder.indexOf(step);
+      const targetIndex = stepOrder.indexOf(targetStep);
+
+      if (targetIndex < currentIndex) {
+        setStep(targetStep);
+      }
+    },
+    [step, setStep]
+  );
 
   const handleConfirmBooking = useCallback(async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -310,12 +396,15 @@ export default function BookingScreen() {
     }
   }, [step, resetBooking, t]);
 
-  // Get available count for calendar
+  // Get available count for calendar - count actual available slots
   const getAvailableCount = useCallback(
     (date: Date) => {
       const dateStr = format(date, "yyyy-MM-dd");
       const day = availableDays.find((d) => d.date === dateStr);
-      return day?.available_count || 0;
+      if (!day) return 0;
+      // Count slots that are actually available (not booked/blocked)
+      const availableSlots = day.slots?.filter((s) => s.available) || [];
+      return availableSlots.length > 0 ? availableSlots.length : day.available_count || 0;
     },
     [availableDays]
   );
@@ -330,13 +419,55 @@ export default function BookingScreen() {
     [availableDays]
   );
 
-  // Get slots for selected date
+  // Check if we have availability data for a date
+  const hasDataForDate = useCallback(
+    (date: Date) => {
+      const dateStr = format(date, "yyyy-MM-dd");
+      return availableDays.some((d) => d.date === dateStr);
+    },
+    [availableDays]
+  );
+
+  // Get block reason for a date (wrapper that takes Date instead of string)
+  const getBlockReason = useCallback(
+    (date: Date): { reason?: BlockReason; text?: string } | null => {
+      const dateStr = format(date, "yyyy-MM-dd");
+      return getBlockReasonForDateStr(dateStr);
+    },
+    [getBlockReasonForDateStr]
+  );
+
+  // Get slots for selected date (filtered by minimum notice hours)
   const getSlotsForDate = useCallback(() => {
     if (!selectedDate) return [];
     const dateStr = format(selectedDate, "yyyy-MM-dd");
     const day = availableDays.find((d) => d.date === dateStr);
-    return day?.slots || [];
-  }, [selectedDate, availableDays]);
+    const slots = day?.slots || [];
+
+    // Filter out slots that don't meet minimum notice hours requirement
+    const minNoticeHours = slotSettings?.minNoticeHours ?? 0;
+    if (minNoticeHours <= 0) return slots;
+
+    const now = new Date();
+    const minNoticeTime = new Date(now.getTime() + minNoticeHours * 60 * 60 * 1000);
+
+    return slots.map((slot) => {
+      // Parse slot time and combine with selected date
+      const [hoursStr, minsStr] = slot.time.split(":");
+      const slotDate = new Date(selectedDate);
+      slotDate.setHours(parseInt(hoursStr ?? "0", 10), parseInt(minsStr ?? "0", 10), 0, 0);
+
+      // If slot is before the minimum notice time, mark as unavailable
+      if (slotDate < minNoticeTime) {
+        return {
+          ...slot,
+          available: false,
+          reason: "blocked" as const,
+        };
+      }
+      return slot;
+    });
+  }, [selectedDate, availableDays, slotSettings?.minNoticeHours]);
 
   // Render success screen
   if (step === "success") {
@@ -369,7 +500,7 @@ export default function BookingScreen() {
             <X size={24} color={colors.text} strokeWidth={2} />
           </Pressable>
         </View>
-        <BookingProgress currentStep={step} />
+        <BookingProgress currentStep={step} onStepPress={handleStepPress} />
         <View style={styles.emptyContainer}>
           <EmptyState
             icon={<CalendarCheck2 size={48} color={colors.textSecondary} />}
@@ -402,7 +533,24 @@ export default function BookingScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         {/* Progress indicator */}
-        <BookingProgress currentStep={step} />
+        <BookingProgress currentStep={step} onStepPress={handleStepPress} />
+
+        {/* Booking restriction warning */}
+        {studentProfile?.booking_restricted && (
+          <View style={[styles.restrictionBanner, { backgroundColor: `${colors.warning}15` }]}>
+            <AlertTriangle size={20} color={colors.warning} />
+            <View style={styles.restrictionTextContainer}>
+              <Text style={[styles.restrictionTitle, { color: colors.warning }]}>
+                {t("student.booking.bookingRestricted")}
+              </Text>
+              {studentProfile.restriction_reason && (
+                <Text style={[styles.restrictionReason, { color: colors.textSecondary }]}>
+                  {studentProfile.restriction_reason}
+                </Text>
+              )}
+            </View>
+          </View>
+        )}
 
         {/* Step content */}
         <Animated.View
@@ -420,41 +568,129 @@ export default function BookingScreen() {
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
             >
-              <Text style={[styles.stepTitle, { color: colors.text }]}>
-                {t("student.booking.selectLessonType")}
-              </Text>
-              <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
-                {t("student.booking.selectLessonTypeDesc")}
-              </Text>
+              {/* Class Selection - Only show if student has multiple classes */}
+              {hasMultipleClasses && (
+                <>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>
+                    {t("student.booking.selectClass")}
+                  </Text>
+                  <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
+                    {t("student.booking.selectClassDesc")}
+                  </Text>
+                  <View style={styles.classOptionsContainer}>
+                    {studentClasses.map((classOption) => (
+                      <Pressable
+                        key={classOption.id}
+                        style={[
+                          styles.classCard,
+                          {
+                            backgroundColor: colors.surface,
+                            borderColor:
+                              selectedClassId === classOption.id ? colors.primary : colors.border,
+                            borderWidth: selectedClassId === classOption.id ? 2 : 1,
+                          },
+                        ]}
+                        onPress={() => handleClassSelect(classOption.id)}
+                      >
+                        <View
+                          style={[
+                            styles.classIconContainer,
+                            { backgroundColor: colors.primary + "15" },
+                          ]}
+                        >
+                          <GraduationCap size={24} color={colors.primary} />
+                        </View>
+                        <View style={styles.classInfo}>
+                          <Text style={[styles.className, { color: colors.text }]}>
+                            {classOption.name}
+                          </Text>
+                          {classOption.description && (
+                            <Text
+                              style={[styles.classDescription, { color: colors.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              {classOption.description}
+                            </Text>
+                          )}
+                        </View>
+                        {selectedClassId === classOption.id && (
+                          <View
+                            style={[styles.classCheckmark, { backgroundColor: colors.primary }]}
+                          >
+                            <Check size={14} color="#FFFFFF" strokeWidth={3} />
+                          </View>
+                        )}
+                      </Pressable>
+                    ))}
+                  </View>
 
-              <View style={styles.optionsContainer}>
-                {LESSON_TYPE_OPTIONS.map((option, index) => (
-                  <Animated.View
-                    key={option.type}
-                    style={{
-                      opacity: fadeAnim,
-                      transform: [
-                        {
-                          translateY: fadeAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [20 + index * 5, 0],
-                          }),
-                        },
-                      ],
-                    }}
-                  >
-                    <LessonTypeCard
-                      type={option.type}
-                      label={option.label}
-                      description={option.description}
-                      icon={option.icon}
-                      isSelected={lessonType === option.type}
-                      onSelect={() => handleLessonTypeSelect(option.type)}
-                      style={styles.optionCard}
+                  {/* Divider after class selection */}
+                  {selectedClassId && (
+                    <View style={[styles.sectionDivider, { borderColor: colors.border }]} />
+                  )}
+                </>
+              )}
+
+              {/* Lesson Type Selection - Show after class is selected (or immediately if single class) */}
+              {(!hasMultipleClasses || selectedClassId) && (
+                <>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>
+                    {t("student.booking.selectLessonType")}
+                  </Text>
+                  <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
+                    {t("student.booking.selectLessonTypeDesc")}
+                  </Text>
+
+                  {lessonTypesLoading ? (
+                    <View style={styles.optionsContainer}>
+                      {[1, 2, 3, 4].map((i) => (
+                        <Skeleton
+                          key={i}
+                          width="100%"
+                          height={80}
+                          borderRadius={12}
+                          style={{ marginBottom: 12 }}
+                        />
+                      ))}
+                    </View>
+                  ) : availableLessonTypes.length === 0 ? (
+                    <EmptyState
+                      icon={<AlertTriangle size={32} color={colors.warning} />}
+                      title={t("student.booking.noLessonTypes")}
+                      description={t("student.booking.noLessonTypesDesc")}
                     />
-                  </Animated.View>
-                ))}
-              </View>
+                  ) : (
+                    <View style={styles.optionsContainer}>
+                      {availableLessonTypes.map((lessonTypeOption, index) => (
+                        <Animated.View
+                          key={lessonTypeOption.id}
+                          style={{
+                            opacity: fadeAnim,
+                            transform: [
+                              {
+                                translateY: fadeAnim.interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [20 + index * 5, 0],
+                                }),
+                              },
+                            ],
+                          }}
+                        >
+                          <LessonTypeCard
+                            type={lessonTypeOption.category}
+                            label={lessonTypeOption.name}
+                            description={`${lessonTypeOption.price_per_unit.toFixed(2)} € / Einheit`}
+                            icon={getCategoryIcon(lessonTypeOption.category)}
+                            isSelected={product?.id === lessonTypeOption.id}
+                            onSelect={() => handleLessonTypeSelect(lessonTypeOption)}
+                            style={styles.optionCard}
+                          />
+                        </Animated.View>
+                      ))}
+                    </View>
+                  )}
+                </>
+              )}
             </ScrollView>
           )}
 
@@ -465,7 +701,7 @@ export default function BookingScreen() {
               showsVerticalScrollIndicator={false}
               refreshControl={
                 <RefreshControl
-                  refreshing={instructorsLoading}
+                  refreshing={instructorsLoading && instructors.length > 0}
                   onRefresh={refetchInstructors}
                   tintColor={colors.primary}
                 />
@@ -478,44 +714,41 @@ export default function BookingScreen() {
                 {t("student.booking.selectInstructorDesc")}
               </Text>
 
-              <View style={styles.optionsContainer}>
-                {instructors.map((inst, index) => (
-                  <Animated.View
-                    key={inst.id}
-                    style={{
-                      opacity: fadeAnim,
-                      transform: [
-                        {
-                          translateY: fadeAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [20 + index * 5, 0],
-                          }),
-                        },
-                      ],
-                    }}
-                  >
-                    <InstructorSelectCard
-                      instructor={{
-                        id: inst.id,
-                        firstName: inst.first_name,
-                        lastName: inst.last_name,
-                        profileImage: inst.image?.url,
+              {instructorsLoading && instructors.length === 0 ? (
+                <SkeletonLayouts.InstructorList count={2} />
+              ) : (
+                <View style={styles.optionsContainer}>
+                  {instructors.map((inst, index) => (
+                    <Animated.View
+                      key={inst.id}
+                      style={{
+                        opacity: fadeAnim,
+                        transform: [
+                          {
+                            translateY: fadeAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [20 + index * 5, 0],
+                            }),
+                          },
+                        ],
                       }}
-                      isSelected={instructor?.id === inst.id}
-                      onSelect={() => handleInstructorSelect(inst)}
-                      style={styles.optionCard}
-                    />
-                  </Animated.View>
-                ))}
-              </View>
-
-              {/* Back button */}
-              <Button
-                title={t("common.back")}
-                onPress={handleBack}
-                variant="ghost"
-                style={styles.backButton}
-              />
+                    >
+                      <InstructorSelectCard
+                        instructor={{
+                          id: inst.id,
+                          firstName: inst.first_name,
+                          lastName: inst.last_name,
+                          profileImage: inst.image?.url,
+                          availableSlotsCount: getAvailabilityCount(inst.id),
+                        }}
+                        isSelected={instructor?.id === inst.id}
+                        onSelect={() => handleInstructorSelect(inst)}
+                        style={styles.optionCard}
+                      />
+                    </Animated.View>
+                  ))}
+                </View>
+              )}
             </ScrollView>
           )}
 
@@ -539,8 +772,12 @@ export default function BookingScreen() {
               <CalendarStrip
                 selectedDate={selectedDate}
                 onSelectDate={handleDateSelect}
+                days={slotSettings?.bookingWindowDays ?? 14}
                 getAvailableCount={getAvailableCount}
                 isDateBlocked={isDateBlocked}
+                getBlockReason={getBlockReason}
+                hasDataForDate={hasDataForDate}
+                isLoading={slotsLoading}
               />
 
               {/* Time slots */}
@@ -570,32 +807,52 @@ export default function BookingScreen() {
               <View style={[styles.bottomActions, { backgroundColor: colors.surface }]}>
                 {slot && (
                   <View style={styles.selectionSummary}>
-                    <Text style={[styles.selectionLabel, { color: colors.textSecondary }]}>
-                      {t("student.booking.selectedTime")}
-                    </Text>
-                    <Text style={[styles.selectionValue, { color: colors.text }]}>
-                      {slot.startTime} - {slot.endTime} ({slot.durationMins} {t("common.minutes")})
-                    </Text>
+                    <View style={styles.summaryRow}>
+                      <View style={styles.summaryItem}>
+                        <Text style={[styles.selectionLabel, { color: colors.textSecondary }]}>
+                          {t("student.booking.selectedTime")}
+                        </Text>
+                        <Text style={[styles.selectionValue, { color: colors.text }]}>
+                          {slot.startTime} - {slot.endTime}
+                        </Text>
+                        <Text style={[styles.durationText, { color: colors.textSecondary }]}>
+                          {slot.durationMins} {t("common.minutes")}
+                        </Text>
+                      </View>
+                      <View style={styles.priceDivider} />
+                      <View style={styles.summaryItem}>
+                        <Text style={[styles.selectionLabel, { color: colors.textSecondary }]}>
+                          {t("student.booking.estimatedPrice")}
+                        </Text>
+                        {priceFetching ? (
+                          <Skeleton width={70} height={22} borderRadius={4} />
+                        ) : totalPrice !== null ? (
+                          <View style={styles.priceContainer}>
+                            <Euro size={16} color={colors.success} strokeWidth={2.5} />
+                            <Text style={[styles.priceValue, { color: colors.success }]}>
+                              {totalPrice.toFixed(2)}
+                            </Text>
+                          </View>
+                        ) : priceError ? (
+                          <Text style={[styles.priceUnavailable, { color: colors.textTertiary }]}>
+                            {t("student.booking.priceUnavailable")}
+                          </Text>
+                        ) : (
+                          <Text style={[styles.priceValue, { color: colors.textTertiary }]}>
+                            --
+                          </Text>
+                        )}
+                      </View>
+                    </View>
                   </View>
                 )}
-                <View style={styles.actionButtons}>
-                  <View style={styles.actionButtonWrapper}>
-                    <Button
-                      title={t("common.back")}
-                      onPress={handleBack}
-                      variant="outline"
-                      fullWidth
-                    />
-                  </View>
-                  <View style={styles.actionButtonWrapper}>
-                    <Button
-                      title={t("common.next")}
-                      onPress={handleConfirmSlots}
-                      disabled={!slot}
-                      fullWidth
-                    />
-                  </View>
-                </View>
+                <Button
+                  title={t("common.next")}
+                  onPress={handleConfirmSlots}
+                  disabled={!slot}
+                  size="sm"
+                  fullWidth
+                />
               </View>
             </View>
           )}
@@ -622,6 +879,9 @@ export default function BookingScreen() {
                 notes={notes}
                 onPickupLocationChange={(value) => setBookingDetails({ pickupLocation: value })}
                 onNotesChange={(value) => setBookingDetails({ notes: value })}
+                price={totalPrice ?? undefined}
+                autoApprove={slotSettings?.autoApprove}
+                cancellationPolicy={cancellationPolicy ?? undefined}
               />
 
               {/* Action buttons */}
@@ -631,13 +891,6 @@ export default function BookingScreen() {
                   onPress={handleConfirmBooking}
                   loading={isSubmitting}
                   fullWidth
-                />
-                <Button
-                  title={t("common.back")}
-                  onPress={handleBack}
-                  variant="ghost"
-                  fullWidth
-                  style={styles.backButtonMargin}
                 />
               </View>
             </ScrollView>
@@ -669,6 +922,27 @@ const styles = StyleSheet.create({
   keyboardView: {
     flex: 1,
   },
+  restrictionBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing[3],
+    marginHorizontal: spacing[4],
+    marginBottom: spacing[3],
+    padding: spacing[3],
+    borderRadius: 12,
+  },
+  restrictionTextContainer: {
+    flex: 1,
+  },
+  restrictionTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: spacing[1],
+  },
+  restrictionReason: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
   content: {
     flex: 1,
   },
@@ -699,12 +973,46 @@ const styles = StyleSheet.create({
   optionCard: {
     marginBottom: 0,
   },
-  backButton: {
-    marginTop: spacing[4],
-    alignSelf: "center",
+  // Class selection styles
+  classOptionsContainer: {
+    gap: spacing[3],
+    marginBottom: spacing[4],
   },
-  backButtonMargin: {
-    marginTop: spacing[3],
+  classCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: spacing[4],
+    borderRadius: 12,
+    gap: spacing[3],
+  },
+  classIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  classInfo: {
+    flex: 1,
+  },
+  className: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  classDescription: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  classCheckmark: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionDivider: {
+    borderTopWidth: 1,
+    marginVertical: spacing[4],
   },
   datetimeContainer: {
     flex: 1,
@@ -734,22 +1042,48 @@ const styles = StyleSheet.create({
   },
   selectionSummary: {
     marginBottom: spacing[3],
+  },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  summaryItem: {
+    flex: 1,
     alignItems: "center",
   },
+  priceDivider: {
+    width: 1,
+    height: 40,
+    backgroundColor: "rgba(0,0,0,0.1)",
+    marginHorizontal: spacing[3],
+  },
   selectionLabel: {
-    fontSize: 12,
+    fontSize: 11,
     marginBottom: spacing[1],
+    textTransform: "uppercase",
+    fontWeight: "500",
   },
   selectionValue: {
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  durationText: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  priceContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[1],
+  },
+  priceValue: {
     fontSize: 18,
     fontWeight: "700",
   },
-  actionButtons: {
-    flexDirection: "row",
-    gap: spacing[3],
-  },
-  actionButtonWrapper: {
-    flex: 1,
+  priceUnavailable: {
+    fontSize: 12,
+    fontStyle: "italic",
   },
   confirmActions: {
     marginTop: spacing[6],

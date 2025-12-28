@@ -9,11 +9,10 @@ import { Car, Route, Map, Moon, Sparkles, ClipboardCheck, LucideIcon } from "luc
 
 import { useStyles, spacing, borderRadius, shadows } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
-import type { LessonType } from "@/types";
 
 interface LessonTypeCardProps {
-  /** Lesson type */
-  type: LessonType;
+  /** Lesson type or category (optional, for semantic purposes) */
+  type?: string;
   /** Display label */
   label: string;
   /** Description text */
