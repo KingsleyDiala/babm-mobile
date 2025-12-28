@@ -138,7 +138,7 @@ export default function BookingScreen() {
   });
 
   // Get student profile for default pickup location and class ID
-  const { profile: studentProfile, classCount } = useStudentProfile();
+  const { profile: studentProfile, classCount, isLoading: profileLoading } = useStudentProfile();
 
   // Class selection state (for students with multiple classes)
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
@@ -568,71 +568,8 @@ export default function BookingScreen() {
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
             >
-              {/* Class Selection - Only show if student has multiple classes */}
-              {hasMultipleClasses && (
-                <>
-                  <Text style={[styles.stepTitle, { color: colors.text }]}>
-                    {t("student.booking.selectClass")}
-                  </Text>
-                  <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
-                    {t("student.booking.selectClassDesc")}
-                  </Text>
-                  <View style={styles.classOptionsContainer}>
-                    {studentClasses.map((classOption) => (
-                      <Pressable
-                        key={classOption.id}
-                        style={[
-                          styles.classCard,
-                          {
-                            backgroundColor: colors.surface,
-                            borderColor:
-                              selectedClassId === classOption.id ? colors.primary : colors.border,
-                            borderWidth: selectedClassId === classOption.id ? 2 : 1,
-                          },
-                        ]}
-                        onPress={() => handleClassSelect(classOption.id)}
-                      >
-                        <View
-                          style={[
-                            styles.classIconContainer,
-                            { backgroundColor: colors.primary + "15" },
-                          ]}
-                        >
-                          <GraduationCap size={24} color={colors.primary} />
-                        </View>
-                        <View style={styles.classInfo}>
-                          <Text style={[styles.className, { color: colors.text }]}>
-                            {classOption.name}
-                          </Text>
-                          {classOption.description && (
-                            <Text
-                              style={[styles.classDescription, { color: colors.textSecondary }]}
-                              numberOfLines={1}
-                            >
-                              {classOption.description}
-                            </Text>
-                          )}
-                        </View>
-                        {selectedClassId === classOption.id && (
-                          <View
-                            style={[styles.classCheckmark, { backgroundColor: colors.primary }]}
-                          >
-                            <Check size={14} color="#FFFFFF" strokeWidth={3} />
-                          </View>
-                        )}
-                      </Pressable>
-                    ))}
-                  </View>
-
-                  {/* Divider after class selection */}
-                  {selectedClassId && (
-                    <View style={[styles.sectionDivider, { borderColor: colors.border }]} />
-                  )}
-                </>
-              )}
-
-              {/* Lesson Type Selection - Show after class is selected (or immediately if single class) */}
-              {(!hasMultipleClasses || selectedClassId) && (
+              {/* Loading state while profile loads */}
+              {profileLoading ? (
                 <>
                   <Text style={[styles.stepTitle, { color: colors.text }]}>
                     {t("student.booking.selectLessonType")}
@@ -640,54 +577,144 @@ export default function BookingScreen() {
                   <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
                     {t("student.booking.selectLessonTypeDesc")}
                   </Text>
-
-                  {lessonTypesLoading ? (
-                    <View style={styles.optionsContainer}>
-                      {[1, 2, 3, 4].map((i) => (
-                        <Skeleton
-                          key={i}
-                          width="100%"
-                          height={80}
-                          borderRadius={12}
-                          style={{ marginBottom: 12 }}
-                        />
-                      ))}
-                    </View>
-                  ) : availableLessonTypes.length === 0 ? (
-                    <EmptyState
-                      icon={<AlertTriangle size={32} color={colors.warning} />}
-                      title={t("student.booking.noLessonTypes")}
-                      description={t("student.booking.noLessonTypesDesc")}
-                    />
-                  ) : (
-                    <View style={styles.optionsContainer}>
-                      {availableLessonTypes.map((lessonTypeOption, index) => (
-                        <Animated.View
-                          key={lessonTypeOption.id}
-                          style={{
-                            opacity: fadeAnim,
-                            transform: [
+                  <View style={styles.optionsContainer}>
+                    {[1, 2, 3, 4].map((i) => (
+                      <Skeleton
+                        key={i}
+                        width="100%"
+                        height={80}
+                        borderRadius={12}
+                        style={{ marginBottom: 12 }}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : (
+                <>
+                  {/* Class Selection - Only show if student has multiple classes */}
+                  {hasMultipleClasses && (
+                    <>
+                      <Text style={[styles.stepTitle, { color: colors.text }]}>
+                        {t("student.booking.selectClass")}
+                      </Text>
+                      <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
+                        {t("student.booking.selectClassDesc")}
+                      </Text>
+                      <View style={styles.classOptionsContainer}>
+                        {studentClasses.map((classOption) => (
+                          <Pressable
+                            key={classOption.id}
+                            style={[
+                              styles.classCard,
                               {
-                                translateY: fadeAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [20 + index * 5, 0],
-                                }),
+                                backgroundColor: colors.surface,
+                                borderColor:
+                                  selectedClassId === classOption.id
+                                    ? colors.primary
+                                    : colors.border,
+                                borderWidth: selectedClassId === classOption.id ? 2 : 1,
                               },
-                            ],
-                          }}
-                        >
-                          <LessonTypeCard
-                            type={lessonTypeOption.category}
-                            label={lessonTypeOption.name}
-                            description={`${lessonTypeOption.price_per_unit.toFixed(2)} € / Einheit`}
-                            icon={getCategoryIcon(lessonTypeOption.category)}
-                            isSelected={product?.id === lessonTypeOption.id}
-                            onSelect={() => handleLessonTypeSelect(lessonTypeOption)}
-                            style={styles.optionCard}
-                          />
-                        </Animated.View>
-                      ))}
-                    </View>
+                            ]}
+                            onPress={() => handleClassSelect(classOption.id)}
+                          >
+                            <View
+                              style={[
+                                styles.classIconContainer,
+                                { backgroundColor: colors.primary + "15" },
+                              ]}
+                            >
+                              <GraduationCap size={24} color={colors.primary} />
+                            </View>
+                            <View style={styles.classInfo}>
+                              <Text style={[styles.className, { color: colors.text }]}>
+                                {classOption.name}
+                              </Text>
+                              {classOption.description && (
+                                <Text
+                                  style={[styles.classDescription, { color: colors.textSecondary }]}
+                                  numberOfLines={1}
+                                >
+                                  {classOption.description}
+                                </Text>
+                              )}
+                            </View>
+                            {selectedClassId === classOption.id && (
+                              <View
+                                style={[styles.classCheckmark, { backgroundColor: colors.primary }]}
+                              >
+                                <Check size={14} color="#FFFFFF" strokeWidth={3} />
+                              </View>
+                            )}
+                          </Pressable>
+                        ))}
+                      </View>
+
+                      {/* Divider after class selection */}
+                      {selectedClassId && (
+                        <View style={[styles.sectionDivider, { borderColor: colors.border }]} />
+                      )}
+                    </>
+                  )}
+
+                  {/* Lesson Type Selection - Show after class is selected (or immediately if single class) */}
+                  {(!hasMultipleClasses || selectedClassId) && (
+                    <>
+                      <Text style={[styles.stepTitle, { color: colors.text }]}>
+                        {t("student.booking.selectLessonType")}
+                      </Text>
+                      <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
+                        {t("student.booking.selectLessonTypeDesc")}
+                      </Text>
+
+                      {lessonTypesLoading ? (
+                        <View style={styles.optionsContainer}>
+                          {[1, 2, 3, 4].map((i) => (
+                            <Skeleton
+                              key={i}
+                              width="100%"
+                              height={80}
+                              borderRadius={12}
+                              style={{ marginBottom: 12 }}
+                            />
+                          ))}
+                        </View>
+                      ) : availableLessonTypes.length === 0 ? (
+                        <EmptyState
+                          icon={<AlertTriangle size={32} color={colors.warning} />}
+                          title={t("student.booking.noLessonTypes")}
+                          description={t("student.booking.noLessonTypesDesc")}
+                        />
+                      ) : (
+                        <View style={styles.optionsContainer}>
+                          {availableLessonTypes.map((lessonTypeOption, index) => (
+                            <Animated.View
+                              key={lessonTypeOption.id}
+                              style={{
+                                opacity: fadeAnim,
+                                transform: [
+                                  {
+                                    translateY: fadeAnim.interpolate({
+                                      inputRange: [0, 1],
+                                      outputRange: [20 + index * 5, 0],
+                                    }),
+                                  },
+                                ],
+                              }}
+                            >
+                              <LessonTypeCard
+                                type={lessonTypeOption.category}
+                                label={lessonTypeOption.name}
+                                description={`${lessonTypeOption.price_per_unit.toFixed(2)} € / Einheit`}
+                                icon={getCategoryIcon(lessonTypeOption.category)}
+                                isSelected={product?.id === lessonTypeOption.id}
+                                onSelect={() => handleLessonTypeSelect(lessonTypeOption)}
+                                style={styles.optionCard}
+                              />
+                            </Animated.View>
+                          ))}
+                        </View>
+                      )}
+                    </>
                   )}
                 </>
               )}
