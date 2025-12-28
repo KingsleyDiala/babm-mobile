@@ -15,6 +15,7 @@ export { useProfileQuery } from "./useProfileQuery";
 
 // Animation hooks
 export { useStaggeredAnimation } from "./useStaggeredAnimation";
+export { useScreenEntryAnimation } from "./useScreenEntryAnimation";
 
 // Icon colors hook (for Lucide icons and programmatic color access)
 export { useIconColors, type IconColors } from "./useIconColors";
@@ -54,12 +55,18 @@ export {
   type UseCopyToClipboardReturn,
 } from "./useCopyToClipboard";
 
-// Availability hook
+// Availability hooks
 export {
   useAvailability,
   type AvailabilityByDay,
   type UseAvailabilityReturn,
 } from "./useAvailability";
+export {
+  useAvailabilityOverrides,
+  overrideQueryKeys,
+  type UseAvailabilityOverridesOptions,
+  type UseAvailabilityOverridesReturn,
+} from "./useAvailabilityOverrides";
 
 // Debounce press hook (prevents double-tap issues)
 export {
@@ -72,6 +79,20 @@ export {
 // Booking hooks
 export { useAvailableSlots } from "./useAvailableSlots";
 export { useBookingRequest } from "./useBookingRequest";
+export { usePriceCalculation } from "./usePriceCalculation";
+export {
+  useAvailableLessonTypes,
+  availableLessonTypesQueryKeys,
+  type UseAvailableLessonTypesOptions,
+  type UseAvailableLessonTypesReturn,
+} from "./useAvailableLessonTypes";
+export {
+  useAvailableLessonTypesForStudent,
+  instructorLessonTypesQueryKeys,
+  type UseAvailableLessonTypesForStudentOptions,
+  type UseAvailableLessonTypesForStudentReturn,
+} from "./useAvailableLessonTypesForStudent";
+export { useInstructorAvailabilityCounts } from "./useInstructorAvailabilityCounts";
 export { useStudentLessons, useStudentLessonDetail } from "./useStudentLessons";
 export { useStudentRequests, studentRequestsKeys } from "./useStudentRequests";
 
@@ -79,6 +100,7 @@ export { useStudentRequests, studentRequestsKeys } from "./useStudentRequests";
 export { useInstructorLessons } from "./useInstructorLessons";
 export { useInstructorStudents, instructorStudentsQueryKey } from "./useInstructorStudents";
 export { useInstructorRequests } from "./useInstructorRequests";
+export { useInstructorDashboard, dashboardQueryKeys } from "./useInstructorDashboard";
 
 // Push notification hooks
 export {
@@ -86,3 +108,16 @@ export {
   type UsePushNotificationsOptions,
   type UsePushNotificationsReturn,
 } from "./usePushNotifications";
+
+// Notification hooks
+export { useNotifications, notificationQueryKeys } from "./useNotifications";
+
+// Calendar sync hook
+export { useCalendarSync, type UseCalendarSyncReturn } from "./useCalendarSync";
+
+// Biometric authentication hook
+export { useBiometricAuth, type UseBiometricAuthReturn } from "./useBiometricAuth";
+
+// Lesson offer hooks (instructor creates, student accepts/declines)
+export { useCreateLessonOffer } from "./useCreateLessonOffer";
+export { useStudentLessonOffers, useStudentLessonOffersCount } from "./useStudentLessonOffers";

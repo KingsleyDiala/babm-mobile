@@ -47,11 +47,8 @@ function createStorage(id: string): StorageInterface {
     const { createMMKV } = require("react-native-mmkv");
     return createMMKV({ id });
   } catch {
-    // Native modules not available (Expo Go) - use in-memory storage
+    // Native modules not available (Expo Go) - use in-memory storage silently
     usingFallbackStorage = true;
-    if (__DEV__) {
-      console.warn(`[Offline] Using in-memory storage for "${id}" (native modules unavailable)`);
-    }
     return createMemoryStorage();
   }
 }

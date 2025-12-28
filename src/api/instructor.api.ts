@@ -59,11 +59,21 @@ export interface InstructorAppointment {
 /**
  * Instructor student with progress info
  */
-export interface InstructorStudent extends Student {
+export interface InstructorStudent extends Omit<Student, "classes"> {
   training_appointments?: TrainingAppointment[];
   next_appointment?: TrainingAppointment | null;
   completed_hours?: number;
   total_hours?: number;
+  /** Selected class ID for booking (set by UI when student has multiple classes) */
+  class_id?: string;
+  /** All classes the student is enrolled in */
+  classes?: Array<{
+    id: string;
+    name: string;
+    description?: string;
+    category?: string;
+    is_active?: boolean;
+  }>;
 }
 
 /**
@@ -118,11 +128,23 @@ export const getInstructorAppointments = async (
  * Get instructor's students list
  * From the instructor profile with students relation
  * @param instructorId - Instructor ID
- * @returns List of students
+ * @returns List of students with classes array and auto-selected class_id if single class
  */
 export const getInstructorStudents = async (instructorId: string): Promise<InstructorStudent[]> => {
   const response = await apiClient.get<Instructor>(`/fahrschule/instructors/${instructorId}`);
-  return (response.data.students || []) as InstructorStudent[];
+  const students = response.data.students || [];
+
+  // Transform students to include class_id (auto-select if single class)
+  return students.map((student) => {
+    const classes = student.classes || [];
+    // Auto-select class_id only if student has exactly one class
+    const classId = classes.length === 1 ? classes[0]?.id : undefined;
+    return {
+      ...student,
+      classes,
+      class_id: classId,
+    } as InstructorStudent;
+  });
 };
 
 /**

@@ -283,12 +283,12 @@ const useSheetStyles = createThemedStyles((colors) => ({
     opacity: 0.7,
   },
   scrollContent: {
-    flexGrow: 0,
-    maxHeight: SCREEN_HEIGHT * 0.8,
+    flexShrink: 1,
   },
   content: {
     padding: 20,
     paddingBottom: 10,
+    flexGrow: 1,
   },
   footer: {
     paddingHorizontal: 20,

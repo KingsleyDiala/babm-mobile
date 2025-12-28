@@ -6,13 +6,18 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useAuth } from "./useAuth";
+import { dashboardQueryKeys } from "./useInstructorDashboard";
 import {
   getInstructorBookingRequests,
   getPendingRequestsCount,
   approveBookingRequest,
   rejectBookingRequest,
 } from "@/api/booking.api";
-import type { InstructorBookingRequest, ApproveBookingRequestInput } from "@/types/booking";
+import type {
+  InstructorBookingRequest,
+  ApproveBookingRequestInput,
+  RejectBookingRequestInput,
+} from "@/types/booking";
 
 // Query keys
 export const instructorRequestsKeys = {
@@ -68,17 +73,21 @@ export function useInstructorRequests(options: UseInstructorRequestsOptions = {}
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // Invalidate all request queries to refresh the list
       queryClient.invalidateQueries({ queryKey: instructorRequestsKeys.all });
+      // Invalidate dashboard stats for real-time update on home screen
+      queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.pendingRequests() });
     },
   });
 
   // Reject mutation
   const rejectMutation = useMutation({
-    mutationFn: ({ requestId, reason }: { requestId: string; reason: string }) =>
-      rejectBookingRequest(requestId, reason),
+    mutationFn: ({ requestId, data }: { requestId: string; data: RejectBookingRequestInput }) =>
+      rejectBookingRequest(requestId, data),
     onSuccess: () => {
       // Haptic feedback on success
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.invalidateQueries({ queryKey: instructorRequestsKeys.all });
+      // Invalidate dashboard stats for real-time update on home screen
+      queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.pendingRequests() });
     },
   });
 

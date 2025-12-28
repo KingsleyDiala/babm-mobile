@@ -15,6 +15,13 @@ interface LogOptions {
 }
 
 /**
+ * Control verbose logging (info/debug level)
+ * Set to true to see all info/debug logs, false for cleaner console output
+ * Errors are always logged regardless of this setting
+ */
+const VERBOSE_LOGGING = false;
+
+/**
  * Sensitive data patterns to redact from logs
  * SECURITY: Prevents tokens, passwords, and other secrets from appearing in logs
  */
@@ -95,12 +102,20 @@ class Logger {
    * Check if logging should occur based on environment and options
    */
   private shouldLog(level: LogLevel, options?: LogOptions): boolean {
-    // Always log errors and warnings
-    if (level === "error" || level === "warn") {
+    // Always log errors
+    if (level === "error") {
       return true;
     }
-    // Log debug/info only in development or when forced
-    return this.isDevelopment || options?.force === true;
+    // Force logging overrides all settings
+    if (options?.force === true) {
+      return true;
+    }
+    // Warnings only logged when verbose logging is enabled
+    if (level === "warn") {
+      return VERBOSE_LOGGING;
+    }
+    // Debug/info only in development with verbose logging enabled
+    return this.isDevelopment && VERBOSE_LOGGING;
   }
 
   /**
@@ -157,8 +172,13 @@ class Logger {
    */
   error(message: string, error?: unknown, options?: LogOptions): void {
     if (this.shouldLog("error", options)) {
-      const errorContext =
-        error instanceof Error ? { error: error.message, stack: error.stack } : { error };
+      // Handle null/undefined errors gracefully
+      let errorContext: Record<string, unknown> = {};
+      if (error instanceof Error) {
+        errorContext = { error: error.message, stack: error.stack };
+      } else if (error !== null && error !== undefined) {
+        errorContext = { error };
+      }
       const allContext = { ...errorContext, ...options?.context };
       const formatted = this.formatMessage(message, allContext);
       console.error(`[ERROR] ${formatted}`);

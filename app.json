@@ -19,7 +19,9 @@
       "infoPlist": {
         "NSFaceIDUsageDescription": "Zur schnellen Anmeldung mit Face ID",
         "NSCameraUsageDescription": "Zum Hochladen von Dokumentenfotos",
-        "NSPhotoLibraryUsageDescription": "Zum Auswählen von Dokumentenfotos"
+        "NSPhotoLibraryUsageDescription": "Zum Auswählen von Dokumentenfotos",
+        "NSCalendarsUsageDescription": "Um Fahrstunden in Ihrem Kalender anzuzeigen",
+        "NSCalendarsFullAccessUsageDescription": "Um Fahrstunden in Ihrem Kalender zu synchronisieren"
       }
     },
     "android": {
@@ -37,7 +39,9 @@
         "android.permission.USE_FINGERPRINT",
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
       ]
     },
     "web": {
@@ -48,6 +52,7 @@
       "expo-router",
       "expo-secure-store",
       "expo-localization",
+      "expo-calendar",
       [
         "expo-local-authentication",
         {

@@ -16,6 +16,7 @@ import {
   Moon,
   Sparkles,
   ClipboardCheck,
+  BookOpen,
 } from "lucide-react-native";
 
 import { Modal } from "@/components/ui/Modal";
@@ -42,6 +43,7 @@ const lessonTypeIcons: Record<LessonType, typeof Car> = {
   NIGHT: Moon,
   SPECIAL: Sparkles,
   EXAM: ClipboardCheck,
+  THEORY: BookOpen,
 };
 
 const useCancellationModalStyles = createThemedStyles((colors) => ({

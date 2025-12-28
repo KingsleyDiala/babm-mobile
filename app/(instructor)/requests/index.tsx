@@ -17,20 +17,25 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Bell, Clock, CheckCircle, XCircle, Archive, Calendar, X } from "lucide-react-native";
 import { format, parseISO, isSameDay, addDays, startOfDay } from "date-fns";
 import { de } from "date-fns/locale";
 import * as Haptics from "expo-haptics";
-import Toast from "react-native-toast-message";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
 import { EmptyState, Skeleton, SkeletonText, SkeletonBox } from "@/components/ui";
 import { RequestCard, ApprovalModal } from "@/components/instructor";
 import { useInstructorRequests } from "@/hooks/useInstructorRequests";
-import type { InstructorBookingRequest, ApproveBookingRequestInput } from "@/types/booking";
+import { useInstructorProfile } from "@/hooks/useInstructorProfile";
+import type {
+  InstructorBookingRequest,
+  ApproveBookingRequestInput,
+  RejectBookingRequestInput,
+} from "@/types/booking";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -112,6 +117,9 @@ export default function RequestsScreen() {
     isRejecting,
   } = useInstructorRequests();
 
+  // Fetch instructor profile (includes vehicles)
+  const { profile: instructorProfile } = useInstructorProfile();
+
   // Run entrance animations
   useEffect(() => {
     const animations = [headerAnim, tabsAnim, contentAnim];
@@ -165,41 +173,23 @@ export default function RequestsScreen() {
       await approve({ requestId: selectedRequest.id, data });
       setShowApprovalModal(false);
       setSelectedRequest(null);
-      Toast.show({
-        type: "success",
-        text1: t("instructor.requests.requestApproved"),
-        position: "bottom",
-      });
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : t("errors.generic");
-      Toast.show({
-        type: "error",
-        text1: t("instructor.requests.approvalFailed"),
-        text2: errorMessage,
-        position: "bottom",
-      });
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : t("instructor.requests.approveError");
+      Alert.alert(t("common.error"), errorMessage);
     }
   };
 
-  const handleReject = async (reason: string) => {
+  const handleReject = async (data: RejectBookingRequestInput) => {
     if (!selectedRequest) return;
     try {
-      await reject({ requestId: selectedRequest.id, reason });
+      await reject({ requestId: selectedRequest.id, data });
       setShowApprovalModal(false);
       setSelectedRequest(null);
-      Toast.show({
-        type: "success",
-        text1: t("instructor.requests.requestRejected"),
-        position: "bottom",
-      });
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : t("errors.generic");
-      Toast.show({
-        type: "error",
-        text1: t("instructor.requests.rejectionFailed"),
-        text2: errorMessage,
-        position: "bottom",
-      });
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : t("instructor.requests.rejectError");
+      Alert.alert(t("common.error"), errorMessage);
     }
   };
 
@@ -624,7 +614,7 @@ export default function RequestsScreen() {
       <ApprovalModal
         visible={showApprovalModal}
         request={selectedRequest}
-        vehicles={[]} // TODO: Fetch instructor's vehicles
+        vehicles={instructorProfile?.vehicles || []}
         isLoading={isApproving || isRejecting}
         onClose={() => {
           setShowApprovalModal(false);

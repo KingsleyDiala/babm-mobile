@@ -176,9 +176,16 @@ export type TrainingAppointmentStatus =
 export type CancellationRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 /**
- * Lesson type (practical driving lessons)
+ * Lesson type (practical and theory driving lessons)
  */
-export type LessonType = "NORMAL" | "NIGHT" | "HIGHWAY" | "OVERLAND" | "SPECIAL" | "EXAM";
+export type LessonType =
+  | "NORMAL"
+  | "NIGHT"
+  | "HIGHWAY"
+  | "OVERLAND"
+  | "SPECIAL"
+  | "EXAM"
+  | "THEORY";
 
 /**
  * Cancellation request
@@ -463,8 +470,15 @@ export const studentQueryKeys = {
   classes: (id: string) => [...studentQueryKeys.all, "classes", id] as const,
   instructors: (id: string) => [...studentQueryKeys.all, "instructors", id] as const,
   appointments: (id: string) => [...studentQueryKeys.all, "appointments", id] as const,
-  lessons: (id: string, status?: "upcoming" | "past" | "all") =>
-    [...studentQueryKeys.all, "lessons", id, status || "all"] as const,
+  lessons: (id: string, params?: { status?: "upcoming" | "past" | "all"; lessonType?: string }) =>
+    [
+      ...studentQueryKeys.all,
+      "lessons",
+      id,
+      params?.status || "all",
+      params?.lessonType || "all",
+    ] as const,
+  theoryLessons: (id: string) => [...studentQueryKeys.all, "lessons", id, "all", "THEORY"] as const,
   progress: (id: string) => [...studentQueryKeys.all, "progress", id] as const,
   documents: (id: string) => [...studentQueryKeys.all, "documents", id] as const,
 };

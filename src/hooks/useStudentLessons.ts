@@ -96,7 +96,7 @@ export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseSt
 
   // Fetch lessons
   const query = useQuery({
-    queryKey: bookingQueryKeys.studentLessons(studentId, status),
+    queryKey: bookingQueryKeys.studentLessons(studentId, status, lessonType),
     queryFn: () =>
       bookingApi.getStudentLessons(studentId, {
         status,

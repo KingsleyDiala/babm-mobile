@@ -17,8 +17,18 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { ChevronRight, Clock, Check, AlertCircle, Calendar, Sun, Moon } from "lucide-react-native";
+import {
+  ChevronRight,
+  Clock,
+  Check,
+  AlertCircle,
+  Calendar,
+  Sun,
+  Moon,
+  CalendarDays,
+} from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { useAvailability, type AvailabilityByDay } from "@/hooks";
@@ -628,6 +638,7 @@ export default function AvailabilityScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const router = useRouter();
 
   const {
     availabilityByDay,
@@ -764,6 +775,9 @@ export default function AvailabilityScreen() {
               <Text style={styles.updateErrorText}>{updateError}</Text>
             </View>
           )}
+
+          {/* Daily Overrides Link Card */}
+          <OverridesLinkCard router={router} />
         </ScrollView>
       )}
 
@@ -779,6 +793,92 @@ export default function AvailabilityScreen() {
         isSaving={isUpdating}
       />
     </SafeAreaView>
+  );
+}
+
+/**
+ * Animated Overrides Link Card with entrance animation
+ */
+function OverridesLinkCard({ router }: { router: ReturnType<typeof useRouter> }) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  // Entrance animation values
+  const slideAnim = useRef(new Animated.Value(30)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  // Trigger entrance animation on mount
+  useEffect(() => {
+    // Delay slightly to let day cards animate first
+    const delay = 7 * 60 + 100; // After all 7 day cards
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 400,
+        delay,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 350,
+        delay,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [slideAnim, fadeAnim]);
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.97,
+      friction: 8,
+      tension: 200,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 150,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <Animated.View
+      style={{
+        transform: [{ translateY: slideAnim }, { scale: scaleAnim }],
+        opacity: fadeAnim,
+      }}
+    >
+      <Pressable
+        style={styles.overridesCard}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.push("/(instructor)/availability/overrides");
+        }}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+      >
+        <View style={styles.overridesCardLeft}>
+          <View style={styles.overridesIconContainer}>
+            <CalendarDays size={22} color={colors.primary} />
+          </View>
+          <View style={styles.overridesCardInfo}>
+            <Text style={styles.overridesCardTitle}>
+              {t("instructor.availability.overrides.viewOverrides")}
+            </Text>
+            <Text style={styles.overridesCardSubtitle}>
+              {t("instructor.availability.overrides.subtitle")}
+            </Text>
+          </View>
+        </View>
+        <ChevronRight size={20} color={colors.textSecondary} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -1169,5 +1269,54 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.text,
     textAlign: "center",
     maxWidth: 200,
+  },
+
+  // Daily Overrides Link Card
+  overridesCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    padding: 16,
+    marginTop: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: `${colors.primary}20`,
+  },
+  overridesCardPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
+  },
+  overridesCardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+  overridesIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: `${colors.primary}12`,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+  },
+  overridesCardInfo: {
+    flex: 1,
+  },
+  overridesCardTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 3,
+  },
+  overridesCardSubtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
   },
 }));

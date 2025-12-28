@@ -43,6 +43,7 @@ export default function InstructorLayout() {
         <Stack.Screen name="lessons" />
         <Stack.Screen name="requests" />
         <Stack.Screen name="availability" />
+        <Stack.Screen name="notifications" />
       </Stack>
     </AuthGuard>
   );

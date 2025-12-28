@@ -41,6 +41,7 @@ export default function StudentLayout() {
         <Stack.Screen name="help" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="lessons" />
+        <Stack.Screen name="requests-offers" />
         <Stack.Screen
           name="booking/index"
           options={{

@@ -5,11 +5,21 @@
 
 import React, { useRef, useEffect } from "react";
 import { View, Text, Image, TextInput, Animated, ViewStyle, StyleSheet } from "react-native";
-import { Calendar, Clock, MapPin, FileText, User, Car } from "lucide-react-native";
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  FileText,
+  User,
+  Car,
+  Zap,
+  AlertCircle,
+} from "lucide-react-native";
 import { format, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
 
 import { useStyles, spacing, borderRadius, shadows } from "@/styles";
+import { useTranslation } from "@/i18n";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { getLessonTypeLabel } from "@/types/booking";
 import type { LessonType } from "@/types";
@@ -42,6 +52,13 @@ interface BookingConfirmationProps {
   onNotesChange: (value: string) => void;
   /** Estimated price */
   price?: number;
+  /** Whether instructor has auto-approve enabled */
+  autoApprove?: boolean;
+  /** Cancellation policy info */
+  cancellationPolicy?: {
+    freeCancellationHours: number;
+    lateCancellationFeePercentage: number;
+  };
   /** Custom style */
   style?: ViewStyle;
   /** Test ID */
@@ -111,10 +128,13 @@ export function BookingConfirmation({
   onPickupLocationChange,
   onNotesChange,
   price,
+  autoApprove,
+  cancellationPolicy,
   style,
   testID,
 }: BookingConfirmationProps) {
   const { colors, palette } = useStyles();
+  const { t } = useTranslation();
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -160,6 +180,16 @@ export function BookingConfirmation({
           </Text>
         </View>
       </View>
+
+      {/* Auto-approve indicator */}
+      {autoApprove && (
+        <View style={[styles.autoApproveBanner, { backgroundColor: `${colors.success}12` }]}>
+          <Zap size={16} color={colors.success} />
+          <Text style={[styles.autoApproveText, { color: colors.success }]}>
+            {t("student.booking.instantConfirmation")}
+          </Text>
+        </View>
+      )}
 
       {/* Summary rows */}
       <View style={[styles.summarySection, { borderBottomColor: colors.border }]}>
@@ -248,11 +278,36 @@ export function BookingConfirmation({
         </View>
       )}
 
+      {/* Cancellation Policy */}
+      {cancellationPolicy && (
+        <View style={[styles.cancellationSection, { backgroundColor: colors.surface }]}>
+          <View style={styles.cancellationHeader}>
+            <AlertCircle size={16} color={colors.info} />
+            <Text style={[styles.cancellationTitle, { color: colors.text }]}>
+              {t("student.booking.cancellationPolicy")}
+            </Text>
+          </View>
+          <Text style={[styles.cancellationText, { color: colors.textSecondary }]}>
+            {t("student.booking.freeCancellation", {
+              hours: cancellationPolicy.freeCancellationHours,
+            })}
+          </Text>
+          {cancellationPolicy.lateCancellationFeePercentage > 0 && (
+            <Text style={[styles.cancellationWarning, { color: colors.warning }]}>
+              {t("student.booking.lateCancellationFee", {
+                percentage: cancellationPolicy.lateCancellationFeePercentage,
+              })}
+            </Text>
+          )}
+        </View>
+      )}
+
       {/* Notice */}
       <View style={[styles.notice, { backgroundColor: colors.surface }]}>
         <Text style={[styles.noticeText, { color: colors.textTertiary }]}>
-          Nach dem Absenden erhaelt Ihr Fahrlehrer eine Benachrichtigung und kann die Anfrage
-          bestaetigen oder ablehnen.
+          {autoApprove
+            ? t("student.booking.autoApproveNotice")
+            : t("student.booking.manualApproveNotice")}
         </Text>
       </View>
     </Animated.View>
@@ -270,6 +325,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: spacing[4],
     borderBottomWidth: 1,
+  },
+  autoApproveBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: spacing[2],
+    paddingHorizontal: spacing[3],
+    gap: spacing[2],
+  },
+  autoApproveText: {
+    fontSize: 13,
+    fontWeight: "600",
   },
   instructorAvatar: {
     width: 48,
@@ -348,6 +415,30 @@ const styles = StyleSheet.create({
   priceValue: {
     fontSize: 20,
     fontWeight: "700",
+  },
+  cancellationSection: {
+    padding: spacing[4],
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E5E5",
+  },
+  cancellationHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[2],
+    marginBottom: spacing[2],
+  },
+  cancellationTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  cancellationText: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  cancellationWarning: {
+    fontSize: 12,
+    fontWeight: "500",
+    marginTop: spacing[1],
   },
   notice: {
     padding: spacing[4],

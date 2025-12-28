@@ -33,7 +33,6 @@ import {
 import { format, parseISO, isSameDay, addDays, startOfDay } from "date-fns";
 import { de } from "date-fns/locale";
 import * as Haptics from "expo-haptics";
-import Toast from "react-native-toast-message";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
@@ -240,17 +239,9 @@ export default function StudentRequestsScreen() {
           onPress: async () => {
             try {
               await cancel(request.id);
-              Toast.show({
-                type: "success",
-                text1: t("student.requests.requestCancelled"),
-                position: "bottom",
-              });
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             } catch {
-              Toast.show({
-                type: "error",
-                text1: t("student.requests.cancelFailed"),
-                position: "bottom",
-              });
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             }
           },
         },

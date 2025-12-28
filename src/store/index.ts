@@ -43,5 +43,14 @@ export {
 // Settings atoms
 export { languagePreferenceAtom, setLanguageAtom } from "./settings.atom";
 
+// Calendar sync atoms
+export {
+  calendarSyncEnabledAtom,
+  calendarPermissionPromptedAtom,
+  lastCalendarSyncAtom,
+  calendarSyncingAtom,
+  syncedEventsCountAtom,
+} from "./calendar-sync.atom";
+
 // Theme atom (from styles/ThemeProvider)
 export { themePreferenceAtom } from "@/styles";

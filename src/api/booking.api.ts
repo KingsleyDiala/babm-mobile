@@ -17,6 +17,16 @@ import type {
   InstructorBookingRequest,
   GetInstructorBookingRequestsResponse,
   ApproveBookingRequestInput,
+  RejectBookingRequestInput,
+  CalculatePriceInput,
+  CalculatePriceForStudentInput,
+  PriceBreakdown,
+  StudentBookingInfo,
+  AvailableLessonTypeFromApi,
+  CreateLessonOfferInput,
+  LessonOffer,
+  GetStudentLessonOffersResponse,
+  DeclineLessonOfferInput,
 } from "@/types/booking";
 
 /**
@@ -204,18 +214,164 @@ export const approveBookingRequest = async (
 /**
  * Reject a booking request (Instructor)
  * @param requestId - Booking request ID
- * @param reason - Rejection reason
+ * @param data - Rejection data with enum reason and optional custom text
  * @returns Updated booking request
  */
 export const rejectBookingRequest = async (
   requestId: string,
-  reason: string
+  data: RejectBookingRequestInput
 ): Promise<{ success: boolean; message: string; data: InstructorBookingRequest }> => {
   const response = await apiClient.patch<{
     success: boolean;
     message: string;
     data: InstructorBookingRequest;
-  }>(`/fahrschule/booking-requests/${requestId}/reject`, { reason });
+  }>(`/fahrschule/booking-requests/${requestId}/reject`, data);
+  return response.data;
+};
+
+// ============================================
+// PRICING & STUDENT INFO
+// ============================================
+
+/**
+ * Calculate price for a lesson booking (Student)
+ * @param data - Lesson type and duration
+ * @returns Price breakdown with unit price, total, and policy info
+ */
+export const calculatePrice = async (data: CalculatePriceInput): Promise<PriceBreakdown> => {
+  const response = await apiClient.post<{ success: boolean; data: PriceBreakdown }>(
+    `/fahrschule/booking-requests/calculate-price`,
+    data
+  );
+  return response.data.data;
+};
+
+/**
+ * Calculate price for a student's lesson (Instructor)
+ * @param data - Student ID, lesson type and duration
+ * @returns Price breakdown with unit price, total, and policy info
+ */
+export const calculatePriceForStudent = async (
+  data: CalculatePriceForStudentInput
+): Promise<PriceBreakdown> => {
+  const response = await apiClient.post<{ success: boolean; data: PriceBreakdown }>(
+    `/fahrschule/booking-requests/calculate-price-for-student`,
+    data
+  );
+  return response.data.data;
+};
+
+/**
+ * Get student booking info (restrictions, available classes)
+ * Uses authenticated student's token
+ * @returns Student booking info including restrictions and available classes
+ */
+export const getStudentBookingInfo = async (): Promise<StudentBookingInfo> => {
+  const response = await apiClient.get<{ success: boolean; data: StudentBookingInfo }>(
+    `/fahrschule/booking-requests/student-info`
+  );
+  return response.data.data;
+};
+
+/**
+ * Get available lesson types for the student based on their price list
+ * @param classId - Optional class ID to filter by
+ * @returns Available lesson types with prices
+ */
+export const getAvailableLessonTypes = async (
+  classId?: string
+): Promise<AvailableLessonTypeFromApi[]> => {
+  const response = await apiClient.get<{ success: boolean; data: AvailableLessonTypeFromApi[] }>(
+    `/fahrschule/booking-requests/lesson-types`,
+    { params: classId ? { class_id: classId } : undefined }
+  );
+  return response.data.data;
+};
+
+/**
+ * Get available lesson types for a specific student (Instructor)
+ * @param studentId - Student ID
+ * @param classId - Optional class ID to filter by
+ * @returns Available lesson types with prices
+ */
+export const getAvailableLessonTypesForStudent = async (
+  studentId: string,
+  classId?: string
+): Promise<AvailableLessonTypeFromApi[]> => {
+  const response = await apiClient.get<{ success: boolean; data: AvailableLessonTypeFromApi[] }>(
+    `/fahrschule/booking-requests/lesson-types-for-student`,
+    { params: { student_id: studentId, ...(classId ? { class_id: classId } : {}) } }
+  );
+  return response.data.data;
+};
+
+// ============================================
+// LESSON OFFERS (Instructor-initiated)
+// ============================================
+
+/**
+ * Create a lesson offer (Instructor)
+ * @param data - Lesson offer data
+ * @returns Created lesson offer
+ */
+export const createLessonOffer = async (
+  data: CreateLessonOfferInput
+): Promise<{ success: boolean; message: string; data: LessonOffer }> => {
+  const response = await apiClient.post<{ success: boolean; message: string; data: LessonOffer }>(
+    `/fahrschule/lesson-offers`,
+    data
+  );
+  return response.data;
+};
+
+/**
+ * Get lesson offers for the authenticated student
+ * @returns Lesson offers with count
+ */
+export const getStudentLessonOffers = async (): Promise<GetStudentLessonOffersResponse> => {
+  const response = await apiClient.get<GetStudentLessonOffersResponse>(`/fahrschule/lesson-offers`);
+  return response.data;
+};
+
+/**
+ * Get lesson offers count for the authenticated student
+ * @returns Count of pending offers
+ */
+export const getStudentLessonOffersCount = async (): Promise<{ count: number }> => {
+  const response = await apiClient.get<{ success: boolean; data: { count: number } }>(
+    `/fahrschule/lesson-offers/count`
+  );
+  return response.data.data;
+};
+
+/**
+ * Accept a lesson offer (Student)
+ * @param offerId - Lesson offer ID
+ * @returns Updated lesson offer
+ */
+export const acceptLessonOffer = async (
+  offerId: string
+): Promise<{ success: boolean; message: string; data: LessonOffer }> => {
+  const response = await apiClient.patch<{ success: boolean; message: string; data: LessonOffer }>(
+    `/fahrschule/lesson-offers/${offerId}/accept`
+  );
+  return response.data;
+};
+
+/**
+ * Decline a lesson offer (Student)
+ * @param offerId - Lesson offer ID
+ * @param data - Optional decline reason
+ * @returns Updated lesson offer
+ */
+export const declineLessonOffer = async (
+  offerId: string,
+  data?: DeclineLessonOfferInput
+): Promise<{ success: boolean; message: string; data: LessonOffer }> => {
+  const response = await apiClient.patch<{ success: boolean; message: string; data: LessonOffer }>(
+    `/fahrschule/lesson-offers/${offerId}/decline`,
+    data || {}
+  );
   return response.data;
 };
 
@@ -278,4 +434,56 @@ export const bookingApi = {
    * Reject a booking request
    */
   rejectBookingRequest,
+
+  // Pricing endpoints
+  /**
+   * Calculate price for a lesson (student)
+   */
+  calculatePrice,
+
+  /**
+   * Calculate price for a student's lesson (instructor)
+   */
+  calculatePriceForStudent,
+
+  /**
+   * Get student booking info
+   */
+  getStudentBookingInfo,
+
+  /**
+   * Get available lesson types (student)
+   */
+  getAvailableLessonTypes,
+
+  /**
+   * Get available lesson types for a specific student (instructor)
+   */
+  getAvailableLessonTypesForStudent,
+
+  // Lesson offer endpoints
+  /**
+   * Create a lesson offer (instructor)
+   */
+  createLessonOffer,
+
+  /**
+   * Get lesson offers (student)
+   */
+  getStudentLessonOffers,
+
+  /**
+   * Get lesson offers count (student)
+   */
+  getStudentLessonOffersCount,
+
+  /**
+   * Accept a lesson offer (student)
+   */
+  acceptLessonOffer,
+
+  /**
+   * Decline a lesson offer (student)
+   */
+  declineLessonOffer,
 };

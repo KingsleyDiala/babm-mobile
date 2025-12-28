@@ -29,11 +29,20 @@ export const persistOptions = {
   // Maximum age of persisted cache (24 hours)
   maxAge: 24 * 60 * 60 * 1000,
   // Buster to invalidate old caches on app update
-  buster: "v1",
+  // v2: Fixed notification query hydration issue
+  buster: "v2",
   dehydrateOptions: {
-    shouldDehydrateQuery: (query: { queryKey: readonly unknown[] }) => {
-      // Only persist queries that are configured for persistence
-      return shouldPersistQuery([...query.queryKey]);
+    shouldDehydrateQuery: (query: {
+      queryKey: readonly unknown[];
+      state: { status: string; data: unknown };
+    }) => {
+      // Only persist queries that:
+      // 1. Are configured for persistence
+      // 2. Have successfully resolved (status is 'success')
+      // 3. Have actual data (not undefined)
+      const shouldPersist = shouldPersistQuery([...query.queryKey]);
+      const hasData = query.state.status === "success" && query.state.data !== undefined;
+      return shouldPersist && hasData;
     },
   },
 };

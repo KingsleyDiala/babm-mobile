@@ -198,7 +198,11 @@ export async function registerPushTokenWithBackend(token: string): Promise<boole
     });
     return false;
   } catch (error) {
-    logger.error("Error registering push token with backend", error);
+    // Use warn instead of error - this is expected to fail in Expo Go
+    // and shouldn't clutter the console with error logs
+    logger.warn("Could not register push token with backend", {
+      context: { error: error instanceof Error ? error.message : "Unknown error" },
+    });
     return false;
   }
 }
@@ -224,7 +228,10 @@ export async function removePushTokenFromBackend(): Promise<boolean> {
 
     return false;
   } catch (error) {
-    logger.error("Error removing push token from backend", error);
+    // Use warn instead of error - this can fail in Expo Go or when offline
+    logger.warn("Could not remove push token from backend", {
+      context: { error: error instanceof Error ? error.message : "Unknown error" },
+    });
     return false;
   }
 }

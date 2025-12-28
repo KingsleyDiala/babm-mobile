@@ -23,6 +23,7 @@ import {
 } from "@/store";
 import { tokenManager, logoutFromServer } from "@/api";
 import { removePushTokenFromBackend } from "@/services/push-notification";
+import { calendarSyncService } from "@/services/calendar-sync";
 import { logger } from "@/utils/logger";
 import type { UserType, AccountRole } from "@/types";
 
@@ -154,6 +155,8 @@ export function useAuth(): UseAuthReturn {
       await removePushTokenFromBackend().catch((err) => {
         logger.warn("Failed to remove push token during logout", { context: { error: err } });
       });
+      // Clear calendar sync in-memory state (user settings are preserved for re-login)
+      calendarSyncService.clearStateOnLogout();
       // Call API to clear server session
       await logoutFromServer();
       // Clear tokens from secure storage

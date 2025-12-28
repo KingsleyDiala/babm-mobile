@@ -50,24 +50,37 @@ export default function StudentProgressScreen() {
   const milestonesAnim = useRef(new Animated.Value(0)).current;
   const focusAnim = useRef(new Animated.Value(0)).current;
 
-  // Run entrance animations
+  // Run entrance animations with bottom-to-top slide
   useEffect(() => {
     const animations = [headerAnim, overallAnim, statsAnim, skillsAnim, milestonesAnim, focusAnim];
 
-    const createFadeIn = (anim: Animated.Value, delay: number) => {
+    const createSlideIn = (anim: Animated.Value, delay: number) => {
       return Animated.timing(anim, {
         toValue: 1,
-        duration: 400,
+        duration: 300,
         delay,
         useNativeDriver: true,
       });
     };
 
-    Animated.parallel(animations.map((anim, index) => createFadeIn(anim, index * 80))).start();
+    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
 
     // Simulate loading
     setTimeout(() => setIsLoading(false), 600);
   }, [headerAnim, overallAnim, statsAnim, skillsAnim, milestonesAnim, focusAnim]);
+
+  // Helper to create animated style with translateY
+  const getAnimatedStyle = (anim: Animated.Value) => ({
+    opacity: anim,
+    transform: [
+      {
+        translateY: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [30, 0],
+        }),
+      },
+    ],
+  });
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -232,7 +245,7 @@ export default function StudentProgressScreen() {
         }
       >
         {/* Header */}
-        <Animated.View style={[styles.headerSection, { opacity: headerAnim }]}>
+        <Animated.View style={[styles.headerSection, getAnimatedStyle(headerAnim)]}>
           <View style={styles.headerContent}>
             <Text style={styles.title}>{t("student.progress.title")}</Text>
             <Text style={styles.subtitle}>{t("student.progress.subtitle")}</Text>
@@ -243,7 +256,7 @@ export default function StudentProgressScreen() {
         </Animated.View>
 
         {/* Overall Progress Card */}
-        <Animated.View style={[styles.overallCard, { opacity: overallAnim }]}>
+        <Animated.View style={[styles.overallCard, getAnimatedStyle(overallAnim)]}>
           <View style={styles.overallHeader}>
             <Text style={styles.overallTitle}>{t("student.progress.overallProgress")}</Text>
             <Text style={styles.overallValue}>{overallProgress}%</Text>
@@ -253,7 +266,7 @@ export default function StudentProgressScreen() {
         </Animated.View>
 
         {/* Stats Grid */}
-        <Animated.View style={[styles.statsGrid, { opacity: statsAnim }]}>
+        <Animated.View style={[styles.statsGrid, getAnimatedStyle(statsAnim)]}>
           <View style={styles.statCard}>
             <View style={[styles.statIconBg, { backgroundColor: `${colors.primary}15` }]}>
               <Clock size={18} color={colors.primary} />
@@ -288,7 +301,7 @@ export default function StudentProgressScreen() {
         </Animated.View>
 
         {/* Skills Section */}
-        <Animated.View style={[styles.section, { opacity: skillsAnim }]}>
+        <Animated.View style={[styles.section, getAnimatedStyle(skillsAnim)]}>
           <SectionHeader title={t("student.progress.skills")} />
           {skills.map((skill) => (
             <SkillProgressCard
@@ -303,7 +316,7 @@ export default function StudentProgressScreen() {
         </Animated.View>
 
         {/* Milestones Section */}
-        <Animated.View style={[styles.section, { opacity: milestonesAnim }]}>
+        <Animated.View style={[styles.section, getAnimatedStyle(milestonesAnim)]}>
           <SectionHeader title={t("student.progress.milestones")} />
           {milestones.map((milestone) => (
             <MilestoneCard
@@ -318,7 +331,7 @@ export default function StudentProgressScreen() {
         </Animated.View>
 
         {/* Focus Areas Section */}
-        <Animated.View style={[styles.section, { opacity: focusAnim }]}>
+        <Animated.View style={[styles.section, getAnimatedStyle(focusAnim)]}>
           <SectionHeader title={t("student.progress.focusAreas")} />
           <ImprovementCard
             title={t("student.progress.needsPractice")}

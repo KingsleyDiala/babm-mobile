@@ -3,9 +3,10 @@
  * Redesigned to match mockup with profile card and menu items
  */
 
-import { View, Text, Pressable, Animated } from "react-native";
-import { useState, useEffect, useRef } from "react";
+import { View, Text, Pressable, Animated, ScrollView, RefreshControl } from "react-native";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Settings,
   HelpCircle,
@@ -13,12 +14,14 @@ import {
   LogOut,
   ChevronRight,
   AlertTriangle,
+  Bell,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { useInstructorProfile } from "@/hooks/useInstructorProfile";
-import { Avatar, BottomSheet, Button, ScreenContainer, IconBackground } from "@/components/ui";
+import { useInstructorRequests } from "@/hooks/useInstructorRequests";
+import { Avatar, BottomSheet, Button, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 
 /**
@@ -65,9 +68,52 @@ export default function MoreScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { logout } = useAuth();
-  const { profile, fullName, isLoading } = useInstructorProfile();
+  const { profile, fullName, isLoading, refetch, isRefetching } = useInstructorProfile();
+  const { pendingCount } = useInstructorRequests();
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Animation values for entry animation
+  const headerAnim = useRef(new Animated.Value(0)).current;
+  const profileAnim = useRef(new Animated.Value(0)).current;
+  const menuAnim = useRef(new Animated.Value(0)).current;
+  const logoutAnim = useRef(new Animated.Value(0)).current;
+
+  // Run entrance animations with bottom-to-top slide
+  useEffect(() => {
+    const animations = [headerAnim, profileAnim, menuAnim, logoutAnim];
+
+    const createSlideIn = (anim: Animated.Value, delay: number) => {
+      return Animated.timing(anim, {
+        toValue: 1,
+        duration: 300,
+        delay,
+        useNativeDriver: true,
+      });
+    };
+
+    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
+  }, [headerAnim, profileAnim, menuAnim, logoutAnim]);
+
+  // Helper to create animated style with translateY
+  const getAnimatedStyle = (anim: Animated.Value) => ({
+    opacity: anim,
+    transform: [
+      {
+        translateY: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [30, 0],
+        }),
+      },
+    ],
+  });
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    refetch();
+    setTimeout(() => setRefreshing(false), 1000);
+  }, [refetch]);
 
   const handleLogout = async () => {
     setShowLogoutConfirm(false);
@@ -75,6 +121,15 @@ export default function MoreScreen() {
   };
 
   const menuItems = [
+    {
+      icon: Bell,
+      label: t("instructor.requests.title"),
+      subtitle: t("instructor.requests.subtitle"),
+      onPress: () => router.push("/(instructor)/requests"),
+      iconColor: colors.warning,
+      iconBgColor: colors.warning,
+      badge: pendingCount > 0 ? pendingCount : undefined,
+    },
     {
       icon: Settings,
       label: t("instructor.settings.title"),
@@ -88,8 +143,8 @@ export default function MoreScreen() {
       label: t("more.helpSupport.title"),
       subtitle: t("more.helpSupport.subtitle"),
       onPress: () => router.push("/(instructor)/help-support"),
-      iconColor: colors.warning,
-      iconBgColor: colors.warning,
+      iconColor: colors.success,
+      iconBgColor: colors.success,
     },
     {
       icon: Info,
@@ -102,51 +157,77 @@ export default function MoreScreen() {
   ];
 
   return (
-    <ScreenContainer scrollable edges={["top"]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>BA Fahrschule</Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || isRefetching}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        {/* Header */}
+        <Animated.View style={[styles.header, getAnimatedStyle(headerAnim)]}>
+          <Text style={styles.title}>BA Fahrschule</Text>
+        </Animated.View>
 
-      {/* Profile Card */}
-      {isLoading ? (
-        <ProfileCardSkeleton />
-      ) : (
-        <Pressable style={styles.profileCard} onPress={() => router.push("/(instructor)/profile")}>
-          <Avatar source={profile?.image?.url} name={fullName} size="xl" />
-          <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{fullName || "—"}</Text>
-            <Text style={styles.profileEmail}>{profile?.email || "—"}</Text>
-          </View>
-        </Pressable>
-      )}
+        {/* Profile Card */}
+        <Animated.View style={getAnimatedStyle(profileAnim)}>
+          {isLoading ? (
+            <ProfileCardSkeleton />
+          ) : (
+            <Pressable
+              style={styles.profileCard}
+              onPress={() => router.push("/(instructor)/profile")}
+            >
+              <Avatar source={profile?.image?.url} name={fullName} size="xl" />
+              <View style={styles.profileInfo}>
+                <Text style={styles.profileName}>{fullName || "—"}</Text>
+                <Text style={styles.profileEmail}>{profile?.email || "—"}</Text>
+              </View>
+            </Pressable>
+          )}
+        </Animated.View>
 
-      {/* Menu Items */}
-      <View style={styles.menuSection}>
-        {menuItems.map((item) => (
-          <Pressable key={item.label} style={styles.menuCard} onPress={item.onPress}>
-            <IconBackground size="medium" color={item.iconBgColor} opacity={15}>
-              <item.icon size={22} color={item.iconColor} />
+        {/* Menu Items */}
+        <Animated.View style={[styles.menuSection, getAnimatedStyle(menuAnim)]}>
+          {menuItems.map((item) => (
+            <Pressable key={item.label} style={styles.menuCard} onPress={item.onPress}>
+              <View style={styles.iconWrapper}>
+                <IconBackground size="medium" color={item.iconBgColor} opacity={15}>
+                  <item.icon size={22} color={item.iconColor} />
+                </IconBackground>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{item.badge > 99 ? "99+" : item.badge}</Text>
+                  </View>
+                )}
+              </View>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{item.label}</Text>
+                <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+              </View>
+              <ChevronRight size={20} color={colors.textSecondary} />
+            </Pressable>
+          ))}
+        </Animated.View>
+
+        {/* Logout Card */}
+        <Animated.View style={getAnimatedStyle(logoutAnim)}>
+          <Pressable style={styles.logoutCard} onPress={() => setShowLogoutConfirm(true)}>
+            <IconBackground size="medium" color={colors.error} opacity={15}>
+              <LogOut size={22} color={colors.error} />
             </IconBackground>
             <View style={styles.menuContent}>
-              <Text style={styles.menuLabel}>{item.label}</Text>
-              <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+              <Text style={styles.logoutLabel}>{t("auth.logout")}</Text>
+              <Text style={styles.menuSubtitle}>{t("more.logout.subtitle")}</Text>
             </View>
-            <ChevronRight size={20} color={colors.textSecondary} />
           </Pressable>
-        ))}
-      </View>
-
-      {/* Logout Card */}
-      <Pressable style={styles.logoutCard} onPress={() => setShowLogoutConfirm(true)}>
-        <IconBackground size="medium" color={colors.error} opacity={15}>
-          <LogOut size={22} color={colors.error} />
-        </IconBackground>
-        <View style={styles.menuContent}>
-          <Text style={styles.logoutLabel}>{t("auth.logout")}</Text>
-          <Text style={styles.menuSubtitle}>{t("more.logout.subtitle")}</Text>
-        </View>
-      </Pressable>
+        </Animated.View>
+      </ScrollView>
 
       {/* Logout Confirmation Bottom Sheet */}
       <BottomSheet
@@ -179,11 +260,19 @@ export default function MoreScreen() {
           </View>
         </View>
       </BottomSheet>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 32,
+  },
   header: {
     marginBottom: 24,
   },
@@ -232,6 +321,26 @@ const useScreenStyles = createThemedStyles((colors) => ({
     shadowOpacity: 0.2,
     shadowRadius: 2,
     elevation: 2,
+  },
+  iconWrapper: {
+    position: "relative" as const,
+  },
+  badge: {
+    position: "absolute" as const,
+    top: -6,
+    right: -6,
+    backgroundColor: colors.error,
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700" as const,
   },
   menuContent: {
     flex: 1,

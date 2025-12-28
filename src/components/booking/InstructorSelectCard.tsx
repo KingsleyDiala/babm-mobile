@@ -5,7 +5,7 @@
 
 import { useRef } from "react";
 import { View, Text, Image, Pressable, Animated, ViewStyle, StyleSheet } from "react-native";
-import { Check } from "lucide-react-native";
+import { Check, CalendarClock } from "lucide-react-native";
 
 import { useStyles, spacing, borderRadius, shadows } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
@@ -18,6 +18,7 @@ interface InstructorData {
   profileImage?: string;
   rating?: number;
   lessonsCompleted?: number;
+  availableSlotsCount?: number;
 }
 
 interface InstructorSelectCardProps {
@@ -121,6 +122,14 @@ export function InstructorSelectCard({
               {instructor.lessonsCompleted} Fahrstunden
             </Text>
           )}
+          {instructor.availableSlotsCount !== undefined && instructor.availableSlotsCount > 0 && (
+            <View style={[styles.availabilityBadge, { backgroundColor: `${colors.success}12` }]}>
+              <CalendarClock size={12} color={colors.success} strokeWidth={2} />
+              <Text style={[styles.availabilityText, { color: colors.success }]}>
+                {instructor.availableSlotsCount} Termine verfuegbar
+              </Text>
+            </View>
+          )}
         </View>
       </Animated.View>
     </Pressable>
@@ -177,6 +186,20 @@ const styles = StyleSheet.create({
   },
   lessons: {
     fontSize: 13,
+  },
+  availabilityBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[1],
+    marginTop: spacing[2],
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderRadius: borderRadius.sm,
+    alignSelf: "flex-start",
+  },
+  availabilityText: {
+    fontSize: 11,
+    fontWeight: "600",
   },
 });
 

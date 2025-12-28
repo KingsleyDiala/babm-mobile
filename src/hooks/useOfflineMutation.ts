@@ -6,8 +6,7 @@
 import { useMutation, UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
 import { useNetworkStatus } from "./useNetworkStatus";
 import { mutationQueue, MutationMethod } from "@/services/offline";
-import { useTranslation } from "@/i18n";
-import Toast from "react-native-toast-message";
+import * as Haptics from "expo-haptics";
 
 /**
  * Options for offline-aware mutations
@@ -66,7 +65,6 @@ export function useOfflineMutation<TData, TVariables>(
   options: OfflineMutationOptions<TData, TVariables>
 ): UseOfflineMutationReturn<TData, TVariables> {
   const { isOnline } = useNetworkStatus();
-  const { t } = useTranslation();
 
   let isQueuedOffline = false;
 
@@ -95,14 +93,9 @@ export function useOfflineMutation<TData, TVariables>(
         options.onOptimisticUpdate(variables);
       }
 
-      // Show offline toast
+      // Haptic feedback for offline queue
       if (options.showOfflineToast !== false) {
-        Toast.show({
-          type: "info",
-          text1: t("offline.queuedForSync"),
-          text2: t("offline.willSyncWhenOnline"),
-          position: "bottom",
-        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
 
       // Return mock success for offline
@@ -124,25 +117,19 @@ export function useOfflineMutation<TData, TVariables>(
 
 /**
  * Simple wrapper for mutations that should just fail when offline
- * (no queueing, shows error toast)
+ * (no queueing, haptic error feedback)
  */
 export function useOnlineMutation<TData, TVariables>(
   mutationFn: (variables: TVariables) => Promise<TData>,
   options?: Omit<UseMutationOptions<TData, Error, TVariables>, "mutationFn">
 ): UseMutationResult<TData, Error, TVariables> {
   const { isOnline } = useNetworkStatus();
-  const { t } = useTranslation();
 
   return useMutation({
     ...options,
     mutationFn: async (variables: TVariables) => {
       if (!isOnline) {
-        Toast.show({
-          type: "error",
-          text1: t("offline.actionRequiresInternet"),
-          text2: t("offline.pleaseConnectAndTryAgain"),
-          position: "bottom",
-        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         throw new Error("No internet connection");
       }
 

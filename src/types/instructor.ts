@@ -192,6 +192,14 @@ export interface Student {
   image?: File;
   status?: string;
   classes?: ClassSummary[];
+  /** Student's branch with address info (for default pickup location) */
+  branch?: {
+    id: string;
+    name: string;
+    address?: string;
+    city?: string;
+    postcode?: string;
+  } | null;
   created_at?: string;
   updated_at?: string;
 }

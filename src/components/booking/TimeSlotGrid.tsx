@@ -9,6 +9,7 @@ import { View, Text, Pressable, Animated, ViewStyle, StyleSheet, Dimensions } fr
 import { Clock, Check } from "lucide-react-native";
 
 import { useStyles, spacing, borderRadius } from "@/styles";
+import { Skeleton } from "@/components/ui";
 import { ANIMATION_DURATION, SCALE, STAGGER_DELAY } from "@/utils/animations";
 import type { AvailableSlot } from "@/types/booking";
 
@@ -258,11 +259,12 @@ export function TimeSlotGrid({
   if (isLoading) {
     return (
       <View style={[styles.container, style]} testID={testID}>
-        <View style={styles.loadingContainer}>
-          <Clock size={32} color={colors.textTertiary} />
-          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-            Lade verfuegbare Zeiten...
-          </Text>
+        <Skeleton width={140} height={20} borderRadius={4} style={styles.skeletonHeader} />
+        <Skeleton width={220} height={14} borderRadius={4} style={styles.skeletonSubheader} />
+        <View style={styles.grid}>
+          {Array.from({ length: 9 }).map((_, index) => (
+            <Skeleton key={index} width={SLOT_WIDTH} height={68} borderRadius={borderRadius.base} />
+          ))}
         </View>
       </View>
     );
@@ -339,15 +341,11 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: SLOT_GAP,
   },
-  loadingContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: spacing[8],
+  skeletonHeader: {
+    marginBottom: spacing[1],
   },
-  loadingText: {
-    marginTop: spacing[3],
-    fontSize: 14,
+  skeletonSubheader: {
+    marginBottom: spacing[3],
   },
   emptyContainer: {
     flex: 1,

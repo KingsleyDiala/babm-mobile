@@ -3,8 +3,9 @@
  * Matches the mockup design with profile card and menu sections
  */
 
-import { View, Text, Pressable, Animated } from "react-native";
+import { View, Text, Pressable, Animated, ScrollView, RefreshControl } from "react-native";
 import { useState, useEffect, useRef, useCallback } from "react";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
@@ -28,7 +29,9 @@ import * as StoreReview from "expo-store-review";
 import { useTranslation, setLocale, type Locale } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
-import { Avatar, BottomSheet, Button, ScreenContainer, IconBackground } from "@/components/ui";
+import { useStudentRequests } from "@/hooks/useStudentRequests";
+import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
+import { Avatar, BottomSheet, Button, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
 
 /**
@@ -327,11 +330,60 @@ export default function StudentMoreScreen() {
   const { logout } = useAuth();
   const { profile, fullName, isLoading, refetch, isRefetching } = useStudentProfile();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
+  const { pendingCount: requestsPendingCount } = useStudentRequests();
+  const { count: offersCount } = useStudentLessonOffersCount();
+  const totalRequestsOffersCount = requestsPendingCount + offersCount;
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Animation values for entry animation
+  const headerAnim = useRef(new Animated.Value(0)).current;
+  const profileAnim = useRef(new Animated.Value(0)).current;
+  const menuAnim = useRef(new Animated.Value(0)).current;
+  const settingsAnim = useRef(new Animated.Value(0)).current;
+  const appSettingsAnim = useRef(new Animated.Value(0)).current;
+  const rateAppAnim = useRef(new Animated.Value(0)).current;
+  const logoutAnim = useRef(new Animated.Value(0)).current;
+
+  // Run entrance animations with bottom-to-top slide
+  useEffect(() => {
+    const animations = [
+      headerAnim,
+      profileAnim,
+      menuAnim,
+      settingsAnim,
+      appSettingsAnim,
+      rateAppAnim,
+      logoutAnim,
+    ];
+
+    const createSlideIn = (anim: Animated.Value, delay: number) => {
+      return Animated.timing(anim, {
+        toValue: 1,
+        duration: 300,
+        delay,
+        useNativeDriver: true,
+      });
+    };
+
+    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
+  }, [headerAnim, profileAnim, menuAnim, settingsAnim, appSettingsAnim, rateAppAnim, logoutAnim]);
+
+  // Helper to create animated style with translateY
+  const getAnimatedStyle = (anim: Animated.Value) => ({
+    opacity: anim,
+    transform: [
+      {
+        translateY: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [30, 0],
+        }),
+      },
+    ],
+  });
 
   // Calculate member since date
   const memberSince = profile?.created_at
@@ -413,10 +465,11 @@ export default function StudentMoreScreen() {
     },
     {
       icon: Send,
-      label: t("student.requests.title"),
-      subtitle: t("student.requests.viewRequests"),
-      onPress: () => router.push("/(student)/requests"),
+      label: t("student.requestsOffers.title"),
+      subtitle: t("student.requestsOffers.subtitle"),
+      onPress: () => router.push("/(student)/requests-offers"),
       iconColor: colors.info,
+      badge: totalRequestsOffersCount > 0 ? totalRequestsOffersCount : undefined,
     },
     {
       icon: FileText,
@@ -472,131 +525,153 @@ export default function StudentMoreScreen() {
   const isInitialLoading = isLoading && !profile;
 
   return (
-    <ScreenContainer
-      scrollable
-      edges={["top"]}
-      refreshing={refreshing || isRefetching}
-      onRefresh={onRefresh}
-    >
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>{t("student.profile.title")}</Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || isRefetching}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        {/* Header */}
+        <Animated.View style={[styles.header, getAnimatedStyle(headerAnim)]}>
+          <Text style={styles.title}>{t("student.profile.title")}</Text>
+        </Animated.View>
 
-      {/* Profile Card */}
-      {isInitialLoading ? (
-        <ProfileCardSkeleton />
-      ) : (
-        <Pressable
-          style={styles.profileCard}
-          onPress={() => handleMenuPress(() => router.push("/(student)/profile/personal-info"))}
-        >
-          <Avatar source={profile?.image?.url} name={fullName} size="xl" />
-          <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{fullName || "—"}</Text>
-            {memberSince && (
-              <View style={styles.memberSinceRow}>
-                <Calendar size={14} color={colors.textSecondary} />
-                <Text style={styles.memberSince}>Mitglied seit {memberSince}</Text>
+        {/* Profile Card */}
+        <Animated.View style={getAnimatedStyle(profileAnim)}>
+          {isInitialLoading ? (
+            <ProfileCardSkeleton />
+          ) : (
+            <Pressable
+              style={styles.profileCard}
+              onPress={() => handleMenuPress(() => router.push("/(student)/profile/personal-info"))}
+            >
+              <Avatar source={profile?.image?.url} name={fullName} size="xl" />
+              <View style={styles.profileInfo}>
+                <Text style={styles.profileName}>{fullName || "—"}</Text>
+                {memberSince && (
+                  <View style={styles.memberSinceRow}>
+                    <Calendar size={14} color={colors.textSecondary} />
+                    <Text style={styles.memberSince}>Mitglied seit {memberSince}</Text>
+                  </View>
+                )}
               </View>
-            )}
-          </View>
-        </Pressable>
-      )}
+            </Pressable>
+          )}
+        </Animated.View>
 
-      {/* Menu Items */}
-      <View style={styles.menuSection}>
-        {isInitialLoading
-          ? Array.from({ length: 3 }).map((_, index) => <MenuCardSkeleton key={index} />)
-          : menuItems.map((item) => (
-              <Pressable
-                key={item.label}
-                style={styles.menuCard}
-                onPress={() => handleMenuPress(item.onPress)}
-              >
-                <IconBackground size="medium" color={item.iconColor} opacity={15}>
-                  <item.icon size={22} color={item.iconColor} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={styles.menuLabel}>{item.label}</Text>
-                  <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
-                </View>
-                <ChevronRight size={20} color={colors.textSecondary} />
-              </Pressable>
-            ))}
-      </View>
+        {/* Menu Items */}
+        <Animated.View style={[styles.menuSection, getAnimatedStyle(menuAnim)]}>
+          {isInitialLoading
+            ? Array.from({ length: 3 }).map((_, index) => <MenuCardSkeleton key={index} />)
+            : menuItems.map((item) => (
+                <Pressable
+                  key={item.label}
+                  style={styles.menuCard}
+                  onPress={() => handleMenuPress(item.onPress)}
+                >
+                  <View style={styles.iconWrapper}>
+                    <IconBackground size="medium" color={item.iconColor} opacity={15}>
+                      <item.icon size={22} color={item.iconColor} />
+                    </IconBackground>
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <View style={styles.menuBadge}>
+                        <Text style={styles.menuBadgeText}>
+                          {item.badge > 99 ? "99+" : item.badge}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={styles.menuContent}>
+                    <Text style={styles.menuLabel}>{item.label}</Text>
+                    <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+                  </View>
+                  <ChevronRight size={20} color={colors.textSecondary} />
+                </Pressable>
+              ))}
+        </Animated.View>
 
-      {/* Settings Section */}
-      <View style={styles.menuSection}>
-        {isInitialLoading
-          ? Array.from({ length: 2 }).map((_, index) => <MenuCardSkeleton key={index} />)
-          : settingsItems.map((item) => (
-              <Pressable
-                key={item.label}
-                style={styles.menuCard}
-                onPress={() => handleMenuPress(item.onPress)}
-              >
-                <IconBackground size="medium" color={item.iconColor} opacity={15}>
-                  <item.icon size={22} color={item.iconColor} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={styles.menuLabel}>{item.label}</Text>
-                  <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
-                </View>
-                <ChevronRight size={20} color={colors.textSecondary} />
-              </Pressable>
-            ))}
-      </View>
+        {/* Settings Section */}
+        <Animated.View style={[styles.menuSection, getAnimatedStyle(settingsAnim)]}>
+          {isInitialLoading
+            ? Array.from({ length: 2 }).map((_, index) => <MenuCardSkeleton key={index} />)
+            : settingsItems.map((item) => (
+                <Pressable
+                  key={item.label}
+                  style={styles.menuCard}
+                  onPress={() => handleMenuPress(item.onPress)}
+                >
+                  <IconBackground size="medium" color={item.iconColor} opacity={15}>
+                    <item.icon size={22} color={item.iconColor} />
+                  </IconBackground>
+                  <View style={styles.menuContent}>
+                    <Text style={styles.menuLabel}>{item.label}</Text>
+                    <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+                  </View>
+                  <ChevronRight size={20} color={colors.textSecondary} />
+                </Pressable>
+              ))}
+        </Animated.View>
 
-      {/* App Settings Section (Language & Theme) */}
-      <View style={styles.menuSection}>
-        {appSettingsItems.map((item) => (
-          <Pressable
-            key={item.label}
-            style={styles.menuCard}
-            onPress={() => handleMenuPress(item.onPress)}
-          >
-            <IconBackground size="medium" color={item.iconColor} opacity={15}>
-              <item.icon size={22} color={item.iconColor} />
+        {/* App Settings Section (Language & Theme) */}
+        <Animated.View style={[styles.menuSection, getAnimatedStyle(appSettingsAnim)]}>
+          {appSettingsItems.map((item) => (
+            <Pressable
+              key={item.label}
+              style={styles.menuCard}
+              onPress={() => handleMenuPress(item.onPress)}
+            >
+              <IconBackground size="medium" color={item.iconColor} opacity={15}>
+                <item.icon size={22} color={item.iconColor} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{item.label}</Text>
+                <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+              </View>
+              <ChevronRight size={20} color={colors.textSecondary} />
+            </Pressable>
+          ))}
+        </Animated.View>
+
+        {/* Rate App Card */}
+        <Animated.View style={getAnimatedStyle(rateAppAnim)}>
+          <Pressable style={styles.rateAppCard} onPress={handleRateApp}>
+            <IconBackground size="medium" color={colors.warning} opacity={15}>
+              <Star size={22} color={colors.warning} />
             </IconBackground>
             <View style={styles.menuContent}>
-              <Text style={styles.menuLabel}>{item.label}</Text>
-              <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+              <Text style={styles.menuLabel}>{t("aboutUs.rateApp")}</Text>
+              <Text style={styles.menuSubtitle}>{t("more.rateApp.subtitle")}</Text>
             </View>
             <ChevronRight size={20} color={colors.textSecondary} />
           </Pressable>
-        ))}
-      </View>
+        </Animated.View>
 
-      {/* Rate App Card */}
-      <Pressable style={styles.rateAppCard} onPress={handleRateApp}>
-        <IconBackground size="medium" color={colors.warning} opacity={15}>
-          <Star size={22} color={colors.warning} />
-        </IconBackground>
-        <View style={styles.menuContent}>
-          <Text style={styles.menuLabel}>{t("aboutUs.rateApp")}</Text>
-          <Text style={styles.menuSubtitle}>{t("more.rateApp.subtitle")}</Text>
-        </View>
-        <ChevronRight size={20} color={colors.textSecondary} />
-      </Pressable>
-
-      {/* Logout Card */}
-      <Pressable
-        style={styles.logoutCard}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          setShowLogoutConfirm(true);
-        }}
-      >
-        <IconBackground size="medium" color={colors.error} opacity={15}>
-          <LogOut size={22} color={colors.error} />
-        </IconBackground>
-        <View style={styles.menuContent}>
-          <Text style={styles.logoutLabel}>{t("auth.logout")}</Text>
-          <Text style={styles.menuSubtitle}>Von Ihrem Konto abmelden</Text>
-        </View>
-        <ChevronRight size={20} color={colors.textSecondary} />
-      </Pressable>
+        {/* Logout Card */}
+        <Animated.View style={getAnimatedStyle(logoutAnim)}>
+          <Pressable
+            style={styles.logoutCard}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setShowLogoutConfirm(true);
+            }}
+          >
+            <IconBackground size="medium" color={colors.error} opacity={15}>
+              <LogOut size={22} color={colors.error} />
+            </IconBackground>
+            <View style={styles.menuContent}>
+              <Text style={styles.logoutLabel}>{t("auth.logout")}</Text>
+              <Text style={styles.menuSubtitle}>Von Ihrem Konto abmelden</Text>
+            </View>
+            <ChevronRight size={20} color={colors.textSecondary} />
+          </Pressable>
+        </Animated.View>
+      </ScrollView>
 
       {/* Logout Confirmation Bottom Sheet */}
       <BottomSheet
@@ -645,11 +720,19 @@ export default function StudentMoreScreen() {
         currentTheme={themeMode}
         onSelect={handleThemeSelect}
       />
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 32,
+  },
   header: {
     marginBottom: 24,
   },
@@ -721,6 +804,27 @@ const useScreenStyles = createThemedStyles((colors) => ({
   menuSubtitle: {
     fontSize: 13,
     color: colors.textSecondary,
+  },
+  // Icon Wrapper for badge positioning
+  iconWrapper: {
+    position: "relative" as const,
+  },
+  menuBadge: {
+    position: "absolute" as const,
+    top: -6,
+    right: -6,
+    backgroundColor: colors.error,
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+    paddingHorizontal: 4,
+  },
+  menuBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700" as const,
   },
   // Rate App Card
   rateAppCard: {

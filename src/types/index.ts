@@ -4,6 +4,17 @@
 
 export * from "./common";
 export * from "./instructor";
+export * from "./availability-override";
+
+// Export booking types
+export {
+  type SelectedProduct,
+  type AvailableLessonTypeFromApi,
+  type CalculatePriceInput,
+  type PriceBreakdown,
+  type CreateBookingRequestInput,
+  type CreateLessonOfferInput,
+} from "./booking";
 
 // Re-export student types with explicit names to avoid conflicts
 // The instructor.ts has a simple Student interface for instructor context

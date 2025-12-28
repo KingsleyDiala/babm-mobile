@@ -33,7 +33,14 @@ export type UserType = "student" | "instructor";
 export type AccountRole = "USER" | "STUDENT" | "INSTRUCTOR";
 
 // Lesson types
-export type LessonType = "NORMAL" | "NIGHT" | "HIGHWAY" | "OVERLAND" | "SPECIAL" | "EXAM";
+export type LessonType =
+  | "NORMAL"
+  | "NIGHT"
+  | "HIGHWAY"
+  | "OVERLAND"
+  | "SPECIAL"
+  | "EXAM"
+  | "THEORY";
 
 // Appointment status
 export type AppointmentStatus = "PLANNED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";

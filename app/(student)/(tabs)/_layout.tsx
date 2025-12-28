@@ -8,7 +8,7 @@
 
 import { Platform } from "react-native";
 import { Tabs } from "expo-router";
-import { Home, CalendarDays, TrendingUp, MoreHorizontal } from "lucide-react-native";
+import { Home, CalendarDays, BookOpen, TrendingUp, MoreHorizontal } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
@@ -78,6 +78,15 @@ export default function StudentTabsLayout() {
           title: t("navigation.lessons"),
           tabBarIcon: ({ color, focused }) => (
             <CalendarDays size={22} color={color} strokeWidth={focused ? 2.5 : 2} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="theory"
+        options={{
+          title: t("navigation.theory"),
+          tabBarIcon: ({ color, focused }) => (
+            <BookOpen size={22} color={color} strokeWidth={focused ? 2.5 : 2} />
           ),
         }}
       />

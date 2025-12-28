@@ -9,6 +9,61 @@ import type { LessonType, BookingRequestStatus, SlotStatus } from "./common";
 export type { LessonType, BookingRequestStatus, SlotStatus };
 
 // ============================================
+// REJECTION REASONS
+// ============================================
+
+/**
+ * Rejection reason enum values
+ * These match the backend RejectionReason Prisma enum
+ */
+export type RejectionReasonEnum =
+  | "NOT_AVAILABLE"
+  | "CHOOSE_DIFFERENT_TIME"
+  | "VEHICLE_NOT_AVAILABLE"
+  | "OTHER_PRIORITY"
+  | "STUDENT_NOT_READY"
+  | "WEATHER_CONDITIONS"
+  | "PERSONAL_REASONS"
+  | "OTHER";
+
+/**
+ * Rejection reason option for UI
+ */
+export interface RejectionReasonOption {
+  value: RejectionReasonEnum;
+  label: string;
+  requiresCustomReason: boolean;
+}
+
+/**
+ * All rejection reason options (German labels)
+ */
+export const REJECTION_REASON_OPTIONS: RejectionReasonOption[] = [
+  { value: "NOT_AVAILABLE", label: "Ich bin nicht verfügbar", requiresCustomReason: false },
+  {
+    value: "CHOOSE_DIFFERENT_TIME",
+    label: "Anderen Zeitpunkt wählen",
+    requiresCustomReason: false,
+  },
+  { value: "VEHICLE_NOT_AVAILABLE", label: "Kein Fahrzeug verfügbar", requiresCustomReason: false },
+  { value: "OTHER_PRIORITY", label: "Anderer Termin hat Vorrang", requiresCustomReason: false },
+  { value: "STUDENT_NOT_READY", label: "Schüler noch nicht bereit", requiresCustomReason: false },
+  {
+    value: "WEATHER_CONDITIONS",
+    label: "Schlechte Wetterbedingungen",
+    requiresCustomReason: false,
+  },
+  { value: "PERSONAL_REASONS", label: "Persönliche Gründe", requiresCustomReason: false },
+  { value: "OTHER", label: "Anderer Grund", requiresCustomReason: true },
+];
+
+/**
+ * Get rejection reason label by enum value
+ */
+export const getRejectionReasonLabel = (value: RejectionReasonEnum): string =>
+  REJECTION_REASON_OPTIONS.find((option) => option.value === value)?.label || value;
+
+// ============================================
 // AVAILABLE SLOTS
 // ============================================
 
@@ -22,12 +77,25 @@ export interface AvailableSlot {
 }
 
 /**
+ * Block reason enum - matches backend Prisma enum
+ */
+export type BlockReason =
+  | "VACATION"
+  | "SICK_LEAVE"
+  | "PERSONAL_DAY"
+  | "TRAINING"
+  | "PUBLIC_HOLIDAY"
+  | "OTHER";
+
+/**
  * Day with available slots
  */
 export interface AvailableDay {
   date: string; // ISO date string (yyyy-MM-dd)
   day_name: string;
   is_blocked: boolean;
+  block_reason?: BlockReason; // Reason for block when is_blocked is true
+  block_reason_text?: string; // Custom text for OTHER reason
   slots: AvailableSlot[];
   available_count: number;
 }
@@ -42,6 +110,8 @@ export interface GetAvailableSlotsResponse {
     slot_duration_mins: number;
     booking_window_days: number;
     min_notice_hours: number;
+    auto_approve: boolean;
+    request_expiry_hours: number;
   };
 }
 
@@ -55,13 +125,13 @@ export interface GetAvailableSlotsResponse {
 export interface CreateBookingRequestInput {
   instructor_id: string;
   class_id: string;
-  lesson_type: LessonType;
+  product_id: string; // Required - entry type ID from price list
+  lesson_type?: LessonType; // Optional - for display purposes
   requested_start: string; // ISO datetime
   requested_end: string; // ISO datetime
   price: number;
   pickup_location?: string;
   notes?: string;
-  product_id?: string;
 }
 
 /**
@@ -118,7 +188,8 @@ export interface InstructorBookingRequest {
   expires_at: string;
   created_at: string;
   updated_at?: string;
-  rejection_reason?: string;
+  rejection_reason_enum?: RejectionReasonEnum; // Structured rejection reason
+  rejection_reason?: string; // Custom text for OTHER or additional details
   instructor_notes?: string;
   approved_lesson_type?: LessonType;
   vehicle_id?: string;
@@ -133,6 +204,11 @@ export interface InstructorBookingRequest {
   class?: {
     id: string;
     name: string;
+  };
+  vehicle?: {
+    id: string;
+    name: string;
+    license_plate?: string;
   };
 }
 
@@ -163,10 +239,11 @@ export interface ApproveBookingRequestInput {
 }
 
 /**
- * Reject booking request input
+ * Reject booking request input (updated with enum)
  */
 export interface RejectBookingRequestInput {
-  reason: string;
+  rejection_reason_enum: RejectionReasonEnum;
+  rejection_reason?: string; // Required when rejection_reason_enum is "OTHER"
 }
 
 // ============================================
@@ -189,6 +266,10 @@ export interface StudentLesson {
     last_name: string;
     email: string;
     telephone: string | null;
+    image?: {
+      id: string;
+      url: string;
+    } | null;
   } | null;
   class: {
     id: string;
@@ -314,8 +395,10 @@ export const bookingQueryKeys = {
   availableSlots: (instructorId: string, startDate: string, endDate: string) =>
     [...bookingQueryKeys.all, "slots", instructorId, startDate, endDate] as const,
   bookingRequests: (studentId: string) => [...bookingQueryKeys.all, "requests", studentId] as const,
-  studentLessons: (studentId: string, status?: string) =>
-    [...bookingQueryKeys.all, "lessons", studentId, status] as const,
+  studentLessons: (studentId: string, status?: string, lessonType?: string) =>
+    [...bookingQueryKeys.all, "lessons", studentId, status, lessonType] as const,
+  theoryLessons: (studentId: string) =>
+    [...bookingQueryKeys.all, "lessons", studentId, "all", "THEORY"] as const,
   lessonDetail: (lessonId: string) => [...bookingQueryKeys.all, "lesson", lessonId] as const,
 };
 
@@ -365,6 +448,12 @@ export const LESSON_TYPE_OPTIONS: LessonTypeOption[] = [
     icon: "clipboard-check",
     priceMultiplier: 1.5,
   },
+  {
+    type: "THEORY",
+    label: "Theorieunterricht",
+    description: "Theoretische Fahrstunde",
+    icon: "book-open",
+  },
 ];
 
 /**
@@ -378,3 +467,193 @@ export const getLessonTypeOption = (type: LessonType): LessonTypeOption | undefi
  */
 export const getLessonTypeLabel = (type: LessonType): string =>
   getLessonTypeOption(type)?.label || type;
+
+// ============================================
+// PRICING
+// ============================================
+
+/**
+ * Calculate price request payload (Student)
+ * Use product_id for reliable price lookup (preferred)
+ */
+export interface CalculatePriceInput {
+  product_id?: string; // Direct lookup by entry type ID (preferred)
+  lesson_type?: LessonType; // Deprecated fallback - use product_id instead
+  duration_minutes: number;
+  class_id?: string; // Optional - uses first class if not provided
+}
+
+/**
+ * Calculate price request payload (Instructor)
+ * Allows instructors to calculate price for a specific student
+ */
+export interface CalculatePriceForStudentInput {
+  student_id: string; // Required - the student to calculate price for
+  product_id?: string; // Direct lookup by entry type ID (preferred)
+  lesson_type?: LessonType; // Deprecated fallback - use product_id instead
+  duration_minutes: number;
+  class_id?: string; // Optional - uses first class if not provided
+}
+
+/**
+ * Price breakdown response from API
+ */
+export interface PriceBreakdown {
+  unit_price: number; // Price per training unit (usually 45 mins)
+  total_price: number; // Total calculated price
+  duration_minutes: number;
+  training_units: number; // How many 45-min units this represents
+  mins_per_unit: number; // Minutes per training unit (usually 45)
+  lesson_type: {
+    id: string;
+    name: string;
+    category: string;
+  };
+  class: {
+    id: string;
+    name: string;
+  };
+  price_list: {
+    id: string;
+    name: string;
+  };
+  tax_rate?: {
+    rate: number;
+    description: string;
+  };
+  cancellation_policy?: {
+    free_cancellation_hours: number;
+    late_cancellation_fee_percentage: number;
+  };
+}
+
+/**
+ * Student booking info response
+ */
+export interface StudentBookingInfo {
+  student_id: string;
+  student_name: string;
+  booking_restricted: boolean;
+  restriction_reason?: string | null;
+  available_classes: Array<{
+    id: string;
+    name: string;
+  }>;
+  price_list?: {
+    id: string;
+    name: string;
+  } | null;
+}
+
+/**
+ * Available lesson type from price list (returned by API)
+ * The `name` field is already localized based on the request language
+ */
+export interface AvailableLessonTypeFromApi {
+  id: string; // This is the product_id / entry_type_id
+  name: string; // Localized name based on request language (name_en for English, name for German)
+  name_de?: string; // Always the German name for reference
+  name_en?: string | null; // English translation if available
+  category: string; // PRACTICE, SPECIAL_TRIP, THEORY, etc.
+  price_per_unit: number;
+}
+
+/**
+ * Selected product for booking (includes product_id and display info)
+ */
+export interface SelectedProduct {
+  id: string; // product_id / entry_type_id
+  name: string;
+  category: string;
+  pricePerUnit: number;
+}
+
+// ============================================
+// LESSON OFFERS (Instructor-initiated)
+// ============================================
+
+/**
+ * Who initiated the booking request
+ */
+export type BookingRequestInitiator = "STUDENT" | "INSTRUCTOR";
+
+/**
+ * Create lesson offer input (from instructor)
+ */
+export interface CreateLessonOfferInput {
+  student_id: string;
+  class_id: string;
+  product_id: string; // Required - entry type ID from price list
+  lesson_type?: LessonType; // Optional - for display purposes
+  requested_start: string; // ISO datetime
+  requested_end: string; // ISO datetime
+  price: number;
+  pickup_location?: string;
+  notes?: string;
+  vehicle_id?: string;
+}
+
+/**
+ * Lesson offer (instructor-initiated booking request for student)
+ */
+export interface LessonOffer {
+  id: string;
+  student_id: string;
+  instructor_id: string;
+  lesson_type: LessonType;
+  requested_start: string;
+  requested_end: string;
+  pickup_location?: string;
+  notes?: string;
+  status: BookingRequestStatus;
+  price?: number;
+  expires_at: string;
+  created_at: string;
+  updated_at?: string;
+  initiated_by: BookingRequestInitiator;
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    image?: { url: string } | null;
+  };
+  class?: {
+    id: string;
+    name: string;
+  };
+  vehicle?: {
+    id: string;
+    name: string;
+  };
+  product?: {
+    id: string;
+    name: string;
+  };
+}
+
+/**
+ * Get student lesson offers response
+ */
+export interface GetStudentLessonOffersResponse {
+  success: boolean;
+  data: LessonOffer[];
+  count: number;
+}
+
+/**
+ * Decline lesson offer input
+ */
+export interface DeclineLessonOfferInput {
+  reason?: string;
+}
+
+/**
+ * React Query keys for lesson offers
+ */
+export const lessonOfferQueryKeys = {
+  all: ["lessonOffers"] as const,
+  list: () => [...lessonOfferQueryKeys.all, "list"] as const,
+  count: () => [...lessonOfferQueryKeys.all, "count"] as const,
+  detail: (id: string) => [...lessonOfferQueryKeys.all, "detail", id] as const,
+};

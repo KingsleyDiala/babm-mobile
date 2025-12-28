@@ -20,3 +20,11 @@ export {
   getStudentInstructors,
   getStudentClasses,
 } from "./student.api";
+export {
+  availabilityOverrideApi,
+  getOverrides,
+  getOverrideById,
+  createOverride,
+  updateOverride,
+  deleteOverride,
+} from "./availability-override.api";

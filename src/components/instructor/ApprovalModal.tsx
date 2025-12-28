@@ -37,13 +37,27 @@ import * as Haptics from "expo-haptics";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
 import { Avatar, Badge } from "@/components/ui";
-import { getLessonTypeLabel, LESSON_TYPE_OPTIONS, type LessonType } from "@/types/booking";
-import type { InstructorBookingRequest, ApproveBookingRequestInput } from "@/types/booking";
+import {
+  getLessonTypeLabel,
+  LESSON_TYPE_OPTIONS,
+  REJECTION_REASON_OPTIONS,
+  getRejectionReasonLabel,
+  type LessonType,
+  type RejectionReasonEnum,
+} from "@/types/booking";
+import type {
+  InstructorBookingRequest,
+  ApproveBookingRequestInput,
+  RejectBookingRequestInput,
+} from "@/types/booking";
 
 interface Vehicle {
   id: string;
   name: string;
   license_plate?: string;
+  brand?: string;
+  model?: string;
+  transmission?: string;
 }
 
 interface ApprovalModalProps {
@@ -53,7 +67,7 @@ interface ApprovalModalProps {
   isLoading?: boolean;
   onClose: () => void;
   onApprove: (data: ApproveBookingRequestInput) => void;
-  onReject: (reason: string) => void;
+  onReject: (data: RejectBookingRequestInput) => void;
 }
 
 type ModalMode = "review" | "approve" | "reject";
@@ -76,9 +90,13 @@ export function ApprovalModal({
   const [selectedLessonType, setSelectedLessonType] = useState<LessonType | undefined>();
   const [pickupLocation, setPickupLocation] = useState("");
   const [instructorNotes, setInstructorNotes] = useState("");
-  const [rejectReason, setRejectReason] = useState("");
+  const [selectedRejectReason, setSelectedRejectReason] = useState<
+    RejectionReasonEnum | undefined
+  >();
+  const [customRejectReason, setCustomRejectReason] = useState("");
   const [showVehiclePicker, setShowVehiclePicker] = useState(false);
   const [showLessonTypePicker, setShowLessonTypePicker] = useState(false);
+  const [showRejectReasonPicker, setShowRejectReasonPicker] = useState(false);
 
   // Reset state when modal opens/closes
   useEffect(() => {
@@ -88,7 +106,9 @@ export function ApprovalModal({
       setSelectedLessonType(request.lesson_type);
       setPickupLocation(request.pickup_location || "");
       setInstructorNotes("");
-      setRejectReason("");
+      setSelectedRejectReason(undefined);
+      setCustomRejectReason("");
+      setShowRejectReasonPicker(false);
     }
   }, [visible, request]);
 
@@ -105,36 +125,45 @@ export function ApprovalModal({
   const isRejected = request.status === "REJECTED";
 
   // Get status config for visual display
+  // Using darker text colors for better contrast against light backgrounds
   const getStatusConfig = () => {
     switch (request.status) {
       case "APPROVED":
         return {
           icon: CheckCircle,
-          color: colors.success,
-          bgColor: colors.successLight || colors.success + "15",
+          iconColor: "#FFFFFF",
+          titleColor: "#FFFFFF",
+          messageColor: "rgba(255, 255, 255, 0.9)",
+          bgColor: "#22C55E", // Solid green background
           title: t("instructor.requests.statusMessages.approvedTitle"),
           message: t("instructor.requests.statusMessages.approvedMessage"),
         };
       case "REJECTED":
         return {
           icon: XCircle,
-          color: colors.error,
-          bgColor: colors.errorLight || colors.error + "15",
+          iconColor: "#FFFFFF",
+          titleColor: "#FFFFFF",
+          messageColor: "rgba(255, 255, 255, 0.9)",
+          bgColor: "#EF4444", // Solid red background
           title: t("instructor.requests.statusMessages.rejectedTitle"),
           message: t("instructor.requests.statusMessages.rejectedMessage"),
         };
       case "EXPIRED":
         return {
           icon: Timer,
-          color: colors.warning,
-          bgColor: colors.warningLight || colors.warning + "15",
+          iconColor: "#FFFFFF",
+          titleColor: "#FFFFFF",
+          messageColor: "rgba(255, 255, 255, 0.9)",
+          bgColor: "#F59E0B", // Solid amber/orange background
           title: t("instructor.requests.statusMessages.expiredTitle"),
           message: t("instructor.requests.statusMessages.expiredMessage"),
         };
       case "CANCELLED":
         return {
           icon: AlertTriangle,
-          color: colors.textSecondary,
+          iconColor: colors.textSecondary,
+          titleColor: colors.text,
+          messageColor: colors.textSecondary,
           bgColor: colors.surface,
           title: t("instructor.requests.statusMessages.cancelledTitle"),
           message: t("instructor.requests.statusMessages.cancelledMessage"),
@@ -148,6 +177,14 @@ export function ApprovalModal({
 
   // Check if vehicle is required and selected
   const canApprove = vehicles.length === 0 || !!selectedVehicle;
+
+  // Check if rejection can be submitted
+  const selectedRejectOption = REJECTION_REASON_OPTIONS.find(
+    (opt) => opt.value === selectedRejectReason
+  );
+  const requiresCustomReason = selectedRejectOption?.requiresCustomReason ?? false;
+  const canReject =
+    !!selectedRejectReason && (!requiresCustomReason || customRejectReason.trim().length >= 10);
 
   const handleApprove = () => {
     // Require vehicle selection if vehicles are available
@@ -167,9 +204,14 @@ export function ApprovalModal({
   };
 
   const handleReject = () => {
-    if (!rejectReason.trim()) return;
+    if (!selectedRejectReason) return;
+    if (requiresCustomReason && customRejectReason.trim().length < 10) return;
+
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    onReject(rejectReason.trim());
+    onReject({
+      rejection_reason_enum: selectedRejectReason,
+      rejection_reason: requiresCustomReason ? customRejectReason.trim() : undefined,
+    });
   };
 
   const handleModeChange = (newMode: ModalMode) => {
@@ -212,12 +254,12 @@ export function ApprovalModal({
           {/* Status Banner for non-pending requests */}
           {statusConfig && (
             <View style={[styles.statusBanner, { backgroundColor: statusConfig.bgColor }]}>
-              <statusConfig.icon size={32} color={statusConfig.color} />
+              <statusConfig.icon size={32} color={statusConfig.iconColor} />
               <View style={styles.statusBannerContent}>
-                <Text style={[styles.statusBannerTitle, { color: statusConfig.color }]}>
+                <Text style={[styles.statusBannerTitle, { color: statusConfig.titleColor }]}>
                   {statusConfig.title}
                 </Text>
-                <Text style={[styles.statusBannerMessage, { color: colors.textSecondary }]}>
+                <Text style={[styles.statusBannerMessage, { color: statusConfig.messageColor }]}>
                   {statusConfig.message}
                 </Text>
               </View>
@@ -333,33 +375,49 @@ export function ApprovalModal({
 
                   {showVehiclePicker && (
                     <View style={styles.pickerOptions}>
-                      {vehicles.map((vehicle) => (
-                        <Pressable
-                          key={vehicle.id}
-                          style={[
-                            styles.pickerOption,
-                            selectedVehicle === vehicle.id && styles.pickerOptionSelected,
-                          ]}
-                          onPress={() => {
-                            setSelectedVehicle(vehicle.id);
-                            setShowVehiclePicker(false);
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          }}
-                        >
-                          <Text
+                      {vehicles.map((vehicle) => {
+                        const vehicleDetails = [
+                          vehicle.brand && vehicle.model
+                            ? `${vehicle.brand} ${vehicle.model}`
+                            : null,
+                          vehicle.transmission,
+                          vehicle.license_plate,
+                        ]
+                          .filter(Boolean)
+                          .join(" • ");
+
+                        return (
+                          <Pressable
+                            key={vehicle.id}
                             style={[
-                              styles.pickerOptionText,
-                              selectedVehicle === vehicle.id && styles.pickerOptionTextSelected,
+                              styles.pickerOption,
+                              selectedVehicle === vehicle.id && styles.pickerOptionSelected,
                             ]}
+                            onPress={() => {
+                              setSelectedVehicle(vehicle.id);
+                              setShowVehiclePicker(false);
+                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            }}
                           >
-                            {vehicle.name}
-                            {vehicle.license_plate && ` (${vehicle.license_plate})`}
-                          </Text>
-                          {selectedVehicle === vehicle.id && (
-                            <CheckCircle size={18} color={colors.primary} />
-                          )}
-                        </Pressable>
-                      ))}
+                            <View style={styles.vehicleOptionContent}>
+                              <Text
+                                style={[
+                                  styles.pickerOptionText,
+                                  selectedVehicle === vehicle.id && styles.pickerOptionTextSelected,
+                                ]}
+                              >
+                                {vehicle.name}
+                              </Text>
+                              {vehicleDetails && (
+                                <Text style={styles.vehicleOptionDetails}>{vehicleDetails}</Text>
+                              )}
+                            </View>
+                            {selectedVehicle === vehicle.id && (
+                              <CheckCircle size={18} color={colors.primary} />
+                            )}
+                          </Pressable>
+                        );
+                      })}
                     </View>
                   )}
                 </View>
@@ -453,20 +511,108 @@ export function ApprovalModal({
             </>
           )}
 
-          {/* Reject Mode: Reason Input */}
+          {/* Reject Mode: Reason Selection */}
           {isPending && mode === "reject" && (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>{t("instructor.requests.rejectReason")}</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Bitte geben Sie einen Grund für die Ablehnung an..."
-                placeholderTextColor={colors.textSecondary}
-                multiline
-                numberOfLines={4}
-                value={rejectReason}
-                onChangeText={setRejectReason}
-              />
-            </View>
+            <>
+              {/* Rejection Reason Picker */}
+              <View style={styles.card}>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle}>{t("instructor.requests.rejectReason")}</Text>
+                  <Text style={styles.requiredBadge}>{t("common.required")}</Text>
+                </View>
+                <Pressable
+                  style={[styles.pickerButton, !selectedRejectReason && styles.pickerButtonError]}
+                  onPress={() => setShowRejectReasonPicker(!showRejectReasonPicker)}
+                >
+                  <XCircle
+                    size={18}
+                    color={selectedRejectReason ? colors.textSecondary : colors.error}
+                  />
+                  <Text
+                    style={[
+                      styles.pickerText,
+                      !selectedRejectReason && styles.pickerPlaceholderError,
+                    ]}
+                  >
+                    {selectedRejectReason
+                      ? getRejectionReasonLabel(selectedRejectReason)
+                      : t("instructor.requests.selectRejectReason")}
+                  </Text>
+                  <ChevronDown
+                    size={18}
+                    color={selectedRejectReason ? colors.textSecondary : colors.error}
+                  />
+                </Pressable>
+
+                {showRejectReasonPicker && (
+                  <View style={styles.pickerOptions}>
+                    {REJECTION_REASON_OPTIONS.map((option) => (
+                      <Pressable
+                        key={option.value}
+                        style={[
+                          styles.pickerOption,
+                          selectedRejectReason === option.value && styles.pickerOptionSelected,
+                        ]}
+                        onPress={() => {
+                          setSelectedRejectReason(option.value);
+                          setShowRejectReasonPicker(false);
+                          // Clear custom reason if switching away from OTHER
+                          if (option.value !== "OTHER") {
+                            setCustomRejectReason("");
+                          }
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.pickerOptionText,
+                            selectedRejectReason === option.value &&
+                              styles.pickerOptionTextSelected,
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                        {selectedRejectReason === option.value && (
+                          <CheckCircle size={18} color={colors.primary} />
+                        )}
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              {/* Custom Reason Input (only for OTHER) */}
+              {requiresCustomReason && (
+                <View style={styles.card}>
+                  <View style={styles.cardTitleRow}>
+                    <Text style={styles.cardTitle}>
+                      {t("instructor.requests.customRejectReason")}
+                    </Text>
+                    <Text style={styles.requiredBadge}>{t("common.required")}</Text>
+                  </View>
+                  <TextInput
+                    style={[
+                      styles.textInput,
+                      customRejectReason.trim().length > 0 &&
+                        customRejectReason.trim().length < 10 &&
+                        styles.textInputError,
+                    ]}
+                    placeholder={t("instructor.requests.customRejectReasonPlaceholder")}
+                    placeholderTextColor={colors.textSecondary}
+                    multiline
+                    numberOfLines={4}
+                    value={customRejectReason}
+                    onChangeText={setCustomRejectReason}
+                  />
+                  {customRejectReason.trim().length > 0 &&
+                    customRejectReason.trim().length < 10 && (
+                      <Text style={styles.customReasonHint}>
+                        {t("instructor.requests.customReasonMinLength", { min: 10 })}
+                      </Text>
+                    )}
+                </View>
+              )}
+            </>
           )}
         </ScrollView>
 
@@ -554,10 +700,10 @@ export function ApprovalModal({
                 style={[
                   styles.footerButton,
                   styles.rejectConfirmButton,
-                  !rejectReason.trim() && styles.disabledButton,
+                  !canReject && styles.disabledButton,
                 ]}
                 onPress={handleReject}
-                disabled={!rejectReason.trim() || isLoading}
+                disabled={!canReject || isLoading}
               >
                 {isLoading ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
@@ -795,6 +941,14 @@ const useModalStyles = createThemedStyles((colors) => ({
     color: colors.textSecondary,
     marginTop: 2,
   },
+  vehicleOptionContent: {
+    flex: 1,
+  },
+  vehicleOptionDetails: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
   textInput: {
     backgroundColor: colors.surface,
     borderRadius: 12,
@@ -806,6 +960,16 @@ const useModalStyles = createThemedStyles((colors) => ({
     color: colors.text,
     minHeight: 100,
     textAlignVertical: "top",
+  },
+  textInputError: {
+    borderColor: colors.error,
+    borderWidth: 1.5,
+  },
+  customReasonHint: {
+    fontSize: 12,
+    color: colors.error,
+    marginTop: 8,
+    fontWeight: "500",
   },
   locationInputWrapper: {
     flexDirection: "row",

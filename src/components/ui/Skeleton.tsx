@@ -206,6 +206,32 @@ export const SkeletonLayouts = {
       </View>
     );
   },
+
+  /** Instructor select card skeleton */
+  InstructorCard: function InstructorCardSkeleton() {
+    const styles = useSkeletonStyles();
+    return (
+      <View style={styles.instructorCard}>
+        <SkeletonAvatar size={56} style={styles.mr12} />
+        <View style={styles.instructorContent}>
+          <SkeletonText width={140} height={16} style={styles.mb8} />
+          <SkeletonText width={100} height={14} />
+        </View>
+      </View>
+    );
+  },
+
+  /** Instructor cards list skeleton */
+  InstructorList: function InstructorListSkeleton({ count = 2 }: { count?: number }) {
+    const styles = useSkeletonStyles();
+    return (
+      <View style={styles.instructorList}>
+        {Array.from({ length: count }).map((_, index) => (
+          <SkeletonLayouts.InstructorCard key={index} />
+        ))}
+      </View>
+    );
+  },
 };
 
 const useSkeletonStyles = createThemedStyles((colors) => ({
@@ -309,6 +335,26 @@ const useSkeletonStyles = createThemedStyles((colors) => ({
   settingLeft: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  instructorCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.border,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  instructorContent: {
+    flex: 1,
+  },
+  instructorList: {
+    gap: 12,
   },
 }));
 

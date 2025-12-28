@@ -20,6 +20,7 @@ import { BookOpen, Calendar, Clock } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { format, parseISO } from "date-fns";
 import { de, enUS } from "date-fns/locale";
+import { useSetAtom } from "jotai";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
@@ -27,7 +28,8 @@ import { EmptyState, Skeleton, SkeletonText, SkeletonBox, Avatar } from "@/compo
 import { StudentLessonCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentLessons } from "@/hooks/useStudentLessons";
-import type { StudentLesson } from "@/types/booking";
+import { prefillBookingAtom } from "@/store";
+import type { StudentLesson, LessonType } from "@/types/booking";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -78,21 +80,34 @@ export default function StudentLessonsScreen() {
   const contentAnim = useRef(new Animated.Value(0)).current;
   const tabIndicatorAnim = useRef(new Animated.Value(0)).current;
 
-  // Run entrance animations
+  // Run entrance animations with bottom-to-top slide
   useEffect(() => {
     const animations = [headerAnim, tabsAnim, contentAnim];
 
-    const createFadeIn = (anim: Animated.Value, delay: number) => {
+    const createSlideIn = (anim: Animated.Value, delay: number) => {
       return Animated.timing(anim, {
         toValue: 1,
-        duration: 400,
+        duration: 300,
         delay,
         useNativeDriver: true,
       });
     };
 
-    Animated.parallel(animations.map((anim, index) => createFadeIn(anim, index * 80))).start();
+    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
   }, [headerAnim, tabsAnim, contentAnim]);
+
+  // Helper to create animated style with translateY
+  const getAnimatedStyle = (anim: Animated.Value) => ({
+    opacity: anim,
+    transform: [
+      {
+        translateY: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [30, 0],
+        }),
+      },
+    ],
+  });
 
   // Animate tab indicator when active tab changes
   useEffect(() => {
@@ -123,6 +138,34 @@ export default function StudentLessonsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push(`/(student)/lessons/${lessonId}` as never);
   };
+
+  // Get the prefillBooking setter
+  const prefillBooking = useSetAtom(prefillBookingAtom);
+
+  // Handle Book Again - prefills booking with lesson data and navigates to booking
+  const handleBookAgain = useCallback(
+    (lesson: StudentLesson) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+      // Prefill booking state with lesson data
+      if (lesson.instructor) {
+        prefillBooking({
+          lessonType: lesson.type as LessonType,
+          instructor: {
+            id: lesson.instructor.id,
+            firstName: lesson.instructor.first_name,
+            lastName: lesson.instructor.last_name,
+            profileImage: lesson.instructor.image?.url,
+          },
+          pickupLocation: lesson.pickup_location ?? undefined,
+        });
+      }
+
+      // Navigate to booking screen (datetime step since lesson type and instructor are prefilled)
+      router.push("/(student)/booking" as never);
+    },
+    [prefillBooking]
+  );
 
   // Map API lesson status to card status
   const mapStatus = useCallback(
@@ -197,6 +240,7 @@ export default function StudentLessonsScreen() {
         duration: formatDuration(lesson.duration_minutes),
         instructor: {
           name: instructorName,
+          image: lesson.instructor?.image?.url,
           role: t("student.lessons.instructor"),
         },
         location: lesson.pickup_location || t("student.lessons.noLocation"),
@@ -299,7 +343,7 @@ export default function StudentLessonsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       {/* Header */}
-      <Animated.View style={[styles.headerSection, { opacity: headerAnim }]}>
+      <Animated.View style={[styles.headerSection, getAnimatedStyle(headerAnim)]}>
         <View style={styles.headerContent}>
           <Text style={styles.title}>{t("student.lessons.title")}</Text>
           <Text style={styles.subtitle}>{t("student.lessons.subtitle")}</Text>
@@ -310,7 +354,7 @@ export default function StudentLessonsScreen() {
       </Animated.View>
 
       {/* Tabs */}
-      <Animated.View style={[styles.tabsContainer, { opacity: tabsAnim }]}>
+      <Animated.View style={[styles.tabsContainer, getAnimatedStyle(tabsAnim)]}>
         <View style={styles.tabsWrapper}>
           {/* Animated indicator */}
           <Animated.View
@@ -351,7 +395,7 @@ export default function StudentLessonsScreen() {
       </Animated.View>
 
       {/* Content */}
-      <Animated.View style={[styles.contentContainer, { opacity: contentAnim }]}>
+      <Animated.View style={[styles.contentContainer, getAnimatedStyle(contentAnim)]}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
@@ -380,7 +424,36 @@ export default function StudentLessonsScreen() {
                 asCard={false}
               />
             </View>
+          ) : activeTab === "past" ? (
+            // Past lessons - show Book Again button
+            apiPastLessons.map((apiLesson, index) => {
+              const lesson = transformLesson(apiLesson);
+              return (
+                <Animated.View
+                  key={lesson.id}
+                  style={{
+                    opacity: contentAnim,
+                    transform: [
+                      {
+                        translateY: contentAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [20 + index * 5, 0],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <StudentLessonCard
+                    lesson={lesson}
+                    onPress={() => handleLessonPress(lesson.id)}
+                    isPastLesson
+                    onBookAgain={() => handleBookAgain(apiLesson)}
+                  />
+                </Animated.View>
+              );
+            })
           ) : (
+            // Upcoming lessons - no Book Again button
             currentLessons.map((lesson, index) => (
               <Animated.View
                 key={lesson.id}

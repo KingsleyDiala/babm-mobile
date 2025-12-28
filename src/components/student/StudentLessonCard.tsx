@@ -4,11 +4,12 @@
  * Matches the mockup design with colored left indicator
  */
 
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { Clock, MapPin } from "lucide-react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Pressable } from "react-native";
+import { Clock, MapPin, RotateCcw } from "lucide-react-native";
 import { useTranslation } from "@/i18n";
 import { Avatar, Badge } from "@/components/ui";
 import { useStyles } from "@/styles";
+import * as Haptics from "expo-haptics";
 
 type LessonStatus = "planned" | "important" | "confirmed" | "pending" | "completed" | "cancelled";
 
@@ -45,6 +46,10 @@ interface StudentLessonData {
 interface StudentLessonCardProps {
   lesson: StudentLessonData;
   onPress?: () => void;
+  /** Show "Book Again" button for past/completed lessons */
+  onBookAgain?: () => void;
+  /** Whether this is a past lesson (enables Book Again button) */
+  isPastLesson?: boolean;
   testID?: string;
 }
 
@@ -58,7 +63,13 @@ const statusVariantMap: Record<LessonStatus, "default" | "warning" | "success" |
     cancelled: "error",
   };
 
-export function StudentLessonCard({ lesson, onPress, testID }: StudentLessonCardProps) {
+export function StudentLessonCard({
+  lesson,
+  onPress,
+  onBookAgain,
+  isPastLesson,
+  testID,
+}: StudentLessonCardProps) {
   const { colors, spacing, borderRadius, fontSize, fontWeight, iconSizes, shadows } = useStyles();
   const { t } = useTranslation();
 
@@ -159,6 +170,31 @@ export function StudentLessonCard({ lesson, onPress, testID }: StudentLessonCard
       color: colors.text,
       flex: 1,
     },
+    bookAgainRow: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      marginTop: spacing[3],
+      paddingTop: spacing[3],
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    bookAgainButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing[2],
+      paddingVertical: spacing[2],
+      paddingHorizontal: spacing[3],
+      borderRadius: borderRadius.md,
+      backgroundColor: colors.primary + "12",
+    },
+    bookAgainButtonPressed: {
+      backgroundColor: colors.primary + "25",
+    },
+    bookAgainText: {
+      fontSize: fontSize.sm,
+      fontWeight: fontWeight.semibold,
+      color: colors.primary,
+    },
   });
 
   const content = (
@@ -211,6 +247,25 @@ export function StudentLessonCard({ lesson, onPress, testID }: StudentLessonCard
               {lesson.location}
             </Text>
           </View>
+
+          {/* Book Again button for past lessons */}
+          {isPastLesson && onBookAgain && (
+            <View style={styles.bookAgainRow}>
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  onBookAgain();
+                }}
+                style={({ pressed }) => [
+                  styles.bookAgainButton,
+                  pressed && styles.bookAgainButtonPressed,
+                ]}
+              >
+                <RotateCcw size={iconSizes.sm} color={colors.primary} />
+                <Text style={styles.bookAgainText}>{t("student.lessons.bookAgain")}</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       </View>
     </View>

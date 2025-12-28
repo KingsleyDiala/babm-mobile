@@ -12,6 +12,7 @@ export default function AvailabilityLayout() {
   return (
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="overrides" />
     </Stack>
   );
 }

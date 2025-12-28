@@ -1,18 +1,23 @@
 /**
  * BookingProgress Component
  * Step indicator for the booking wizard
+ * Completed steps are clickable to navigate back
  */
 
 import { useEffect, useRef } from "react";
-import { View, Text, Animated, ViewStyle, StyleSheet } from "react-native";
+import { View, Text, Animated, Pressable, ViewStyle, StyleSheet } from "react-native";
 import { Check } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
 
 import { useStyles, spacing } from "@/styles";
 import type { BookingStep } from "@/store/booking.atom";
+import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 
 interface BookingProgressProps {
   /** Current step */
   currentStep: BookingStep;
+  /** Step press handler - only called for completed steps */
+  onStepPress?: (step: BookingStep) => void;
   /** Custom style */
   style?: ViewStyle;
   /** Test ID */
@@ -36,11 +41,13 @@ interface StepDotProps {
   step: StepInfo;
   status: "completed" | "current" | "upcoming";
   isLast: boolean;
+  onPress?: () => void;
 }
 
-function StepDot({ step, status, isLast }: StepDotProps) {
+function StepDot({ step, status, isLast, onPress }: StepDotProps) {
   const { colors, palette } = useStyles();
   const scaleAnim = useRef(new Animated.Value(status === "upcoming" ? 0.9 : 1)).current;
+  const pressScaleAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     // Animate scale when status changes
@@ -63,10 +70,51 @@ function StepDot({ step, status, isLast }: StepDotProps) {
     return { backgroundColor: colors.surface, borderColor: colors.border };
   };
 
+  const handlePressIn = () => {
+    if (status === "completed" && onPress) {
+      Animated.timing(pressScaleAnim, {
+        toValue: SCALE.pressed,
+        duration: ANIMATION_DURATION.instant,
+        useNativeDriver: true,
+      }).start();
+    }
+  };
+
+  const handlePressOut = () => {
+    Animated.timing(pressScaleAnim, {
+      toValue: SCALE.normal,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePress = () => {
+    if (status === "completed" && onPress) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      onPress();
+    }
+  };
+
+  const isClickable = status === "completed" && onPress;
+
   return (
-    <View style={styles.stepContainer}>
+    <Pressable
+      style={styles.stepContainer}
+      onPress={handlePress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      disabled={!isClickable}
+    >
       {/* Dot */}
-      <Animated.View style={[styles.dot, getDotStyle(), { transform: [{ scale: scaleAnim }] }]}>
+      <Animated.View
+        style={[
+          styles.dot,
+          getDotStyle(),
+          {
+            transform: [{ scale: Animated.multiply(scaleAnim, pressScaleAnim) }],
+          },
+        ]}
+      >
         {status === "completed" ? (
           <Check size={14} color={palette.common.white} strokeWidth={3} />
         ) : (
@@ -108,11 +156,11 @@ function StepDot({ step, status, isLast }: StepDotProps) {
           />
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
-export function BookingProgress({ currentStep, style, testID }: BookingProgressProps) {
+export function BookingProgress({ currentStep, onStepPress, style, testID }: BookingProgressProps) {
   const { colors } = useStyles();
 
   // Get current step index
@@ -140,6 +188,7 @@ export function BookingProgress({ currentStep, style, testID }: BookingProgressP
             step={step}
             status={getStepStatus(index)}
             isLast={index === STEPS.length - 1}
+            onPress={onStepPress ? () => onStepPress(step.key) : undefined}
           />
         ))}
       </View>

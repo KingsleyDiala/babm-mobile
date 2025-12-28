@@ -18,12 +18,14 @@ import {
   MapPin,
   MessageSquare,
   Award,
+  Gift,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentLessons } from "@/hooks/useStudentLessons";
+import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
 import { createThemedStyles, useStyles } from "@/styles";
 import {
   Avatar,
@@ -56,6 +58,9 @@ export default function StudentDashboard() {
     getLessonTypeLabel,
   } = useStudentLessons();
 
+  // Fetch lesson offers count for badge
+  const { count: offersCount, refetch: refetchOffers } = useStudentLessonOffersCount();
+
   // Animation values for staggered entrance
   const headerAnim = useRef(new Animated.Value(0)).current;
   const statsAnim = useRef(new Animated.Value(0)).current;
@@ -64,7 +69,7 @@ export default function StudentDashboard() {
   const instructorAnim = useRef(new Animated.Value(0)).current;
   const upcomingAnim = useRef(new Animated.Value(0)).current;
 
-  // Run entrance animations
+  // Run entrance animations with bottom-to-top slide
   useEffect(() => {
     if (isLoading) return;
 
@@ -77,32 +82,49 @@ export default function StudentDashboard() {
       upcomingAnim,
     ];
 
-    const createFadeIn = (anim: Animated.Value, delay: number) => {
+    const createSlideIn = (anim: Animated.Value, delay: number) => {
       return Animated.timing(anim, {
         toValue: 1,
-        duration: 400,
+        duration: 300,
         delay,
         useNativeDriver: true,
       });
     };
 
-    Animated.parallel(animations.map((anim, index) => createFadeIn(anim, index * 80))).start();
+    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
   }, [isLoading, headerAnim, statsAnim, actionsAnim, nextLessonAnim, instructorAnim, upcomingAnim]);
+
+  // Helper to create animated style with translateY
+  const getAnimatedStyle = (anim: Animated.Value) => ({
+    opacity: anim,
+    transform: [
+      {
+        translateY: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [30, 0],
+        }),
+      },
+    ],
+  });
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
-      await refetch();
+      await Promise.all([refetch(), refetchOffers()]);
     } finally {
       setRefreshing(false);
     }
-  }, [refetch]);
+  }, [refetch, refetchOffers]);
 
   // Navigation handlers
   const handleBookLesson = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push("/booking" as never);
+  };
+  const handleViewOffers = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/offers" as never);
   };
   const handleViewProgress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -164,7 +186,7 @@ export default function StudentDashboard() {
   const instructor = apiNextLesson?.instructor
     ? {
         name: `${apiNextLesson.instructor.first_name} ${apiNextLesson.instructor.last_name}`,
-        image: undefined,
+        image: apiNextLesson.instructor.image?.url,
         rating: 5.0, // TODO: Get actual rating
         yearsExperience: 8, // TODO: Get from instructor profile
         isCertified: true, // TODO: Get from instructor profile
@@ -257,7 +279,7 @@ export default function StudentDashboard() {
         }
       >
         {/* Header */}
-        <Animated.View style={[styles.header, { opacity: headerAnim }]}>
+        <Animated.View style={[styles.header, getAnimatedStyle(headerAnim)]}>
           <View>
             <Text style={styles.title}>{t("student.dashboard.title")}</Text>
             <Text style={styles.subtitle}>{getCurrentDate()}</Text>
@@ -269,7 +291,7 @@ export default function StudentDashboard() {
         </Animated.View>
 
         {/* Stats Section - Matching mockup design */}
-        <Animated.View style={[styles.statsContainer, { opacity: statsAnim }]}>
+        <Animated.View style={[styles.statsContainer, getAnimatedStyle(statsAnim)]}>
           <View style={styles.statCard}>
             <View style={[styles.statIconBg, { backgroundColor: `${colors.primary}15` }]}>
               <Calendar size={18} color={colors.primary} />
@@ -295,8 +317,31 @@ export default function StudentDashboard() {
           </View>
         </Animated.View>
 
+        {/* Lesson Offers Banner - Only show when there are offers */}
+        {offersCount > 0 && (
+          <Animated.View style={[styles.section, getAnimatedStyle(actionsAnim)]}>
+            <Pressable
+              style={({ pressed }) => [styles.offersBanner, pressed && { opacity: 0.9 }]}
+              onPress={handleViewOffers}
+            >
+              <View style={styles.offersBannerIcon}>
+                <Gift size={20} color="#FFFFFF" />
+              </View>
+              <View style={styles.offersBannerContent}>
+                <Text style={styles.offersBannerTitle}>
+                  {t("student.dashboard.newOffers", { count: offersCount })}
+                </Text>
+                <Text style={styles.offersBannerSubtitle}>{t("student.dashboard.tapToView")}</Text>
+              </View>
+              <View style={styles.offersBannerBadge}>
+                <Text style={styles.offersBannerBadgeText}>{offersCount}</Text>
+              </View>
+            </Pressable>
+          </Animated.View>
+        )}
+
         {/* Quick Actions Section */}
-        <Animated.View style={[styles.section, { opacity: actionsAnim }]}>
+        <Animated.View style={[styles.section, getAnimatedStyle(actionsAnim)]}>
           <SectionHeader title={t("student.dashboard.quickActions")} />
           <View style={styles.actionsContainer}>
             <Pressable
@@ -340,7 +385,7 @@ export default function StudentDashboard() {
         </Animated.View>
 
         {/* Next Lesson Section */}
-        <Animated.View style={[styles.section, { opacity: nextLessonAnim }]}>
+        <Animated.View style={[styles.section, getAnimatedStyle(nextLessonAnim)]}>
           <SectionHeader title={t("student.dashboard.nextLesson")} />
           {nextLesson ? (
             <Pressable
@@ -393,7 +438,7 @@ export default function StudentDashboard() {
 
         {/* Your Instructor Section */}
         {instructor && (
-          <Animated.View style={[styles.section, { opacity: instructorAnim }]}>
+          <Animated.View style={[styles.section, getAnimatedStyle(instructorAnim)]}>
             <SectionHeader title={t("student.dashboard.yourInstructor")} />
             <View style={styles.instructorCard}>
               <View style={styles.instructorInfo}>
@@ -457,7 +502,7 @@ export default function StudentDashboard() {
         )}
 
         {/* Upcoming Lessons Section */}
-        <Animated.View style={[styles.section, { opacity: upcomingAnim }]}>
+        <Animated.View style={[styles.section, getAnimatedStyle(upcomingAnim)]}>
           <SectionHeader
             title={t("student.dashboard.upcomingLessons")}
             actionText={t("common.all")}
@@ -558,6 +603,51 @@ const useScreenStyles = createThemedStyles((colors) => ({
   section: {
     marginBottom: 24,
   },
+
+  // Offers banner
+  offersBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: 16,
+    padding: 14,
+    gap: 12,
+  },
+  offersBannerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  offersBannerContent: {
+    flex: 1,
+  },
+  offersBannerTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  offersBannerSubtitle: {
+    fontSize: 12,
+    color: "rgba(255, 255, 255, 0.8)",
+    marginTop: 2,
+  },
+  offersBannerBadge: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minWidth: 28,
+    alignItems: "center",
+  },
+  offersBannerBadgeText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+
   actionsContainer: {
     flexDirection: "row",
     gap: 10,

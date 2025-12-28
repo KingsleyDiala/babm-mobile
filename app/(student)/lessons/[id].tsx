@@ -7,6 +7,7 @@ import { useState, useCallback } from "react";
 import { View, Text, ScrollView, Pressable, Linking, Alert, RefreshControl } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSetAtom } from "jotai";
 import {
   Calendar,
   Clock,
@@ -28,6 +29,8 @@ import {
   AlertTriangle,
   Timer,
   CreditCard,
+  RotateCcw,
+  BookOpen,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { format, parseISO } from "date-fns";
@@ -47,6 +50,7 @@ import {
 import { CancellationModal } from "@/components/lessons";
 import { useStudentLessonDetail, useStudentLessons } from "@/hooks/useStudentLessons";
 import { getLessonTypeLabel } from "@/types/booking";
+import { prefillBookingAtom } from "@/store";
 import type { LessonType } from "@/types/common";
 
 // Map lesson types to icons
@@ -57,6 +61,7 @@ const lessonTypeIcons: Record<LessonType, typeof Car> = {
   NIGHT: Moon,
   SPECIAL: Sparkles,
   EXAM: ClipboardCheck,
+  THEORY: BookOpen,
 };
 
 // Status configurations
@@ -184,6 +189,30 @@ export default function LessonDetailScreen() {
       }
     );
   };
+
+  // Book Again handler
+  const prefillBooking = useSetAtom(prefillBookingAtom);
+
+  const handleBookAgain = useCallback(() => {
+    if (!lesson || !lesson.instructor) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    // Prefill booking state with lesson data
+    prefillBooking({
+      lessonType: lesson.type,
+      instructor: {
+        id: lesson.instructor.id,
+        firstName: lesson.instructor.first_name,
+        lastName: lesson.instructor.last_name,
+        profileImage: lesson.instructor.image?.url,
+      },
+      pickupLocation: lesson.pickup_location ?? undefined,
+    });
+
+    // Navigate to booking screen (datetime step since lesson type and instructor are prefilled)
+    router.push("/(student)/booking" as never);
+  }, [lesson, prefillBooking]);
 
   // Determine states
   const canCancel =
@@ -514,6 +543,20 @@ export default function LessonDetailScreen() {
           </Pressable>
         )}
 
+        {/* Book Again Button - for past lessons */}
+        {lesson?.is_past && lesson?.instructor && (
+          <Pressable
+            style={({ pressed }) => [
+              styles.bookAgainButton,
+              pressed && styles.bookAgainButtonPressed,
+            ]}
+            onPress={handleBookAgain}
+          >
+            <RotateCcw size={20} color={colors.primary} />
+            <Text style={styles.bookAgainButtonText}>{t("student.lessons.bookAgain")}</Text>
+          </Pressable>
+        )}
+
         {/* Bottom Spacing */}
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -795,5 +838,24 @@ const useDetailStyles = createThemedStyles((colors) => ({
     fontSize: 15,
     fontWeight: "600",
     color: colors.error,
+  },
+  bookAgainButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    backgroundColor: `${colors.primary}12`,
+    borderRadius: 14,
+    paddingVertical: 16,
+    marginTop: 12,
+  },
+  bookAgainButtonPressed: {
+    opacity: 0.8,
+    backgroundColor: `${colors.primary}20`,
+  },
+  bookAgainButtonText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.primary,
   },
 }));

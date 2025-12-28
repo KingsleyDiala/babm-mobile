@@ -3,7 +3,15 @@
  * Comprehensive settings with sections for account, notifications, app, and privacy
  */
 
-import { View, Text, ScrollView, Pressable, Switch, Animated } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  Switch,
+  Animated,
+  ActivityIndicator,
+} from "react-native";
 import { useState, useRef, useCallback } from "react";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,17 +30,44 @@ import {
   Lock,
   ChevronRight,
   Check,
+  CalendarSync,
+  RefreshCw,
 } from "lucide-react-native";
+import { formatDistanceToNow } from "date-fns";
+import { de, enUS } from "date-fns/locale";
 
-import { useTranslation, setLocale, type Locale } from "@/i18n";
+import { useTranslation, setLocale, getCurrentLocale, type Locale } from "@/i18n";
 import { ScreenHeader, IconBackground, BottomSheet } from "@/components/ui";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
+import { useCalendarSync } from "@/hooks";
 
 export default function SettingsScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t, locale } = useTranslation();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
+  const currentLocale = getCurrentLocale();
+  const dateLocale = currentLocale === "de" ? de : enUS;
+
+  // Calendar sync hook
+  const {
+    isEnabled: calendarSyncEnabled,
+    isSyncing,
+    lastSync,
+    enableSync,
+    disableSync,
+    syncNow,
+  } = useCalendarSync();
+
+  // Format last sync time
+  const formatLastSync = (isoString: string | null): string | undefined => {
+    if (!isoString) return undefined;
+    try {
+      return formatDistanceToNow(new Date(isoString), { addSuffix: true, locale: dateLocale });
+    } catch {
+      return undefined;
+    }
+  };
 
   // Notification toggles state
   const [lessonReminders, setLessonReminders] = useState(true);
@@ -263,6 +298,60 @@ export default function SettingsScreen() {
           <View style={styles.card}>
             {appItems.map((item, index) =>
               renderNavigationItem(item, index === appItems.length - 1)
+            )}
+          </View>
+        </View>
+
+        {/* Calendar Sync */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("calendar.syncTitle")}</Text>
+          <View style={styles.card}>
+            <View style={styles.menuRow}>
+              <IconBackground size="medium" color={colors.info} opacity={15}>
+                <CalendarSync size={20} color={colors.info} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{t("calendar.syncWithCalendar")}</Text>
+                <Text style={styles.menuSubtitle}>
+                  {calendarSyncEnabled ? t("calendar.syncEnabled") : t("calendar.syncDisabled")}
+                </Text>
+              </View>
+              <Switch
+                value={calendarSyncEnabled}
+                onValueChange={(value) => {
+                  if (value) {
+                    void enableSync();
+                  } else {
+                    void disableSync();
+                  }
+                }}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor="#FFFFFF"
+                disabled={isSyncing}
+              />
+            </View>
+            {calendarSyncEnabled && (
+              <>
+                <View style={styles.divider} />
+                <Pressable style={styles.menuRow} onPress={syncNow} disabled={isSyncing}>
+                  <IconBackground size="medium" color={colors.success} opacity={15}>
+                    <RefreshCw size={20} color={colors.success} />
+                  </IconBackground>
+                  <View style={styles.menuContent}>
+                    <Text style={styles.menuLabel}>{t("calendar.syncNow")}</Text>
+                    {lastSync && (
+                      <Text style={styles.menuSubtitle}>
+                        {t("calendar.lastSync", { date: formatLastSync(lastSync) || "" })}
+                      </Text>
+                    )}
+                  </View>
+                  {isSyncing ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <ChevronRight size={20} color={colors.textSecondary} />
+                  )}
+                </Pressable>
+              </>
             )}
           </View>
         </View>

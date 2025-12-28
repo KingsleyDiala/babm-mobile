@@ -7,7 +7,11 @@ import { useQuery } from "@tanstack/react-query";
 import { addDays, format, startOfDay } from "date-fns";
 
 import { bookingApi } from "@/api/booking.api";
-import { bookingQueryKeys, type GetAvailableSlotsResponse } from "@/types/booking";
+import {
+  bookingQueryKeys,
+  type GetAvailableSlotsResponse,
+  type BlockReason,
+} from "@/types/booking";
 
 interface UseAvailableSlotsOptions {
   /** Instructor ID to fetch slots for */
@@ -36,6 +40,8 @@ interface UseAvailableSlotsResult {
     slotDurationMins: number;
     bookingWindowDays: number;
     minNoticeHours: number;
+    autoApprove: boolean;
+    requestExpiryHours: number;
   } | null;
   /** All days with their slots */
   days: GetAvailableSlotsResponse["data"];
@@ -43,6 +49,8 @@ interface UseAvailableSlotsResult {
   getAvailableCountForDate: (date: string) => number;
   /** Check if a date is blocked */
   isDateBlocked: (date: string) => boolean;
+  /** Get block reason for a blocked date */
+  getBlockReason: (date: string) => { reason?: BlockReason; text?: string } | null;
 }
 
 /**
@@ -79,12 +87,24 @@ export function useAvailableSlots({
     return day?.is_blocked || false;
   };
 
+  // Helper to get block reason for a blocked date
+  const getBlockReason = (date: string): { reason?: BlockReason; text?: string } | null => {
+    const day = query.data?.data?.find((d) => d.date === date);
+    if (!day?.is_blocked) return null;
+    return {
+      reason: day.block_reason,
+      text: day.block_reason_text,
+    };
+  };
+
   // Extract settings
   const settings = query.data?.settings
     ? {
         slotDurationMins: query.data.settings.slot_duration_mins,
         bookingWindowDays: query.data.settings.booking_window_days,
         minNoticeHours: query.data.settings.min_notice_hours,
+        autoApprove: query.data.settings.auto_approve,
+        requestExpiryHours: query.data.settings.request_expiry_hours,
       }
     : null;
 
@@ -98,5 +118,6 @@ export function useAvailableSlots({
     days: query.data?.data || [],
     getAvailableCountForDate,
     isDateBlocked,
+    getBlockReason,
   };
 }

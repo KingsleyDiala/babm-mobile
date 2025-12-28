@@ -7,7 +7,6 @@ import { useState, useEffect } from "react";
 import { View, Text, ScrollView, Pressable, Switch, ActivityIndicator } from "react-native";
 import { ChevronDown, Clock, Calendar, Bell, CheckCircle } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
-import Toast from "react-native-toast-message";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
@@ -89,19 +88,10 @@ export default function BookingSettingsScreen() {
       // TODO: Call API to save settings
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
-      Toast.show({
-        type: "success",
-        text1: t("instructor.availability.updateSuccess"),
-        position: "bottom",
-      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setHasChanges(false);
-    } catch (error) {
-      Toast.show({
-        type: "error",
-        text1: t("errors.generic"),
-        text2: error instanceof Error ? error.message : String(error),
-        position: "bottom",
-      });
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsSaving(false);
     }

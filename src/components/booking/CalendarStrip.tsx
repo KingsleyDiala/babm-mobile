@@ -3,7 +3,7 @@
  * Horizontal scrolling week calendar for date selection
  */
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -16,12 +16,23 @@ import {
 } from "react-native";
 import { format, addDays, isSameDay, isToday, isTomorrow, startOfDay } from "date-fns";
 import { de } from "date-fns/locale";
+import {
+  Ban,
+  Palmtree,
+  Thermometer,
+  User,
+  GraduationCap,
+  Calendar,
+  HelpCircle,
+} from "lucide-react-native";
 
 import { useStyles, spacing, borderRadius } from "@/styles";
+import type { BlockReason } from "@/types/booking";
+import { Skeleton } from "@/components/ui";
 import { ANIMATION_DURATION, SCALE, STAGGER_DELAY } from "@/utils/animations";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const DAY_ITEM_WIDTH = 60;
+const DAY_ITEM_WIDTH = 64;
 const DAY_ITEM_MARGIN = 8;
 
 interface CalendarStripProps {
@@ -37,6 +48,12 @@ interface CalendarStripProps {
   getAvailableCount?: (date: Date) => number;
   /** Function to check if date is blocked */
   isDateBlocked?: (date: Date) => boolean;
+  /** Function to get block reason for a date */
+  getBlockReason?: (date: Date) => { reason?: BlockReason; text?: string } | null;
+  /** Function to check if we have availability data for a date */
+  hasDataForDate?: (date: Date) => boolean;
+  /** Whether data is loading */
+  isLoading?: boolean;
   /** Custom style */
   style?: ViewStyle;
   /** Test ID */
@@ -48,15 +65,67 @@ interface DayItemProps {
   isSelected: boolean;
   availableCount: number;
   isBlocked: boolean;
+  blockReason?: BlockReason; // Reason for block (VACATION, SICK_LEAVE, etc.)
+  hasData: boolean; // Whether we have availability data for this date
   onPress: () => void;
   index: number;
 }
 
-function DayItem({ date, isSelected, availableCount, isBlocked, onPress, index }: DayItemProps) {
+/**
+ * Get icon for block reason
+ */
+function getBlockReasonIcon(reason: BlockReason | undefined, size: number, color: string) {
+  switch (reason) {
+    case "VACATION":
+      return <Palmtree size={size} color={color} strokeWidth={2} />;
+    case "SICK_LEAVE":
+      return <Thermometer size={size} color={color} strokeWidth={2} />;
+    case "PERSONAL_DAY":
+      return <User size={size} color={color} strokeWidth={2} />;
+    case "TRAINING":
+      return <GraduationCap size={size} color={color} strokeWidth={2} />;
+    case "PUBLIC_HOLIDAY":
+      return <Calendar size={size} color={color} strokeWidth={2} />;
+    case "OTHER":
+      return <HelpCircle size={size} color={color} strokeWidth={2} />;
+    default:
+      return <Ban size={size} color={color} strokeWidth={2} />;
+  }
+}
+
+function DayItem({
+  date,
+  isSelected,
+  availableCount,
+  isBlocked,
+  blockReason,
+  hasData,
+  onPress,
+  index,
+}: DayItemProps) {
   const { colors, palette } = useStyles();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
+
+  // Get day labels
+  const dayName = format(date, "EEE", { locale: de });
+  const dayNumber = format(date, "d");
+  const monthName = format(date, "MMM", { locale: de });
+  const isCurrentDay = isToday(date);
+  const isTomorrowDay = isTomorrow(date);
+
+  // Determine badge text
+  let badge = "";
+  if (isCurrentDay) badge = "Heute";
+  else if (isTomorrowDay) badge = "Morgen";
+
+  // No available slots means unavailable (but not blocked)
+  // Only mark as unavailable if we have data - otherwise the data hasn't loaded yet
+  const isUnavailable = hasData && !isBlocked && availableCount === 0;
+
+  // Only disable if explicitly blocked - unavailable dates can still be tapped to show "no slots" message
+  const isDisabled = isBlocked;
 
   // Entrance animation
   useEffect(() => {
@@ -78,7 +147,7 @@ function DayItem({ date, isSelected, availableCount, isBlocked, onPress, index }
   }, [fadeAnim, slideAnim, index]);
 
   const handlePressIn = () => {
-    if (!isBlocked) {
+    if (!isDisabled) {
       Animated.timing(scaleAnim, {
         toValue: SCALE.pressed,
         duration: ANIMATION_DURATION.instant,
@@ -95,114 +164,155 @@ function DayItem({ date, isSelected, availableCount, isBlocked, onPress, index }
     }).start();
   };
 
-  // Get day labels
-  const dayName = format(date, "EEE", { locale: de });
-  const dayNumber = format(date, "d");
-  const isCurrentDay = isToday(date);
-  const isTomorrowDay = isTomorrow(date);
-
-  // Determine badge text
-  let badge = "";
-  if (isCurrentDay) badge = "Heute";
-  else if (isTomorrowDay) badge = "Morgen";
-
   return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      disabled={isBlocked}
+    <Animated.View
+      style={{
+        opacity: fadeAnim,
+        transform: [{ translateY: slideAnim }],
+      }}
     >
-      <Animated.View
-        style={[
-          styles.dayContainer,
-          { backgroundColor: colors.card, borderColor: colors.border },
-          isSelected && { backgroundColor: colors.primary, borderColor: colors.primary },
-          isBlocked && {
-            backgroundColor: colors.disabled,
-            borderColor: colors.disabled,
-            opacity: 0.6,
-          },
-          {
-            opacity: isBlocked ? 0.6 : fadeAnim,
-            transform: [{ scale: scaleAnim }, { translateY: slideAnim }],
-          },
-        ]}
+      <Pressable
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={isDisabled}
       >
-        {/* Badge (Heute/Morgen) */}
-        {badge && !isBlocked && (
-          <View
-            style={[
-              styles.badge,
-              { backgroundColor: colors.primary },
-              isSelected && { backgroundColor: palette.common.white },
-            ]}
-          >
-            <Text
-              style={[
-                styles.badgeText,
-                { color: palette.common.white },
-                isSelected && { color: colors.primary },
-              ]}
-            >
-              {badge}
-            </Text>
-          </View>
-        )}
-
-        {/* Day name */}
-        <Text
+        <Animated.View
           style={[
-            styles.dayName,
-            { color: colors.textSecondary },
-            isSelected && { color: palette.common.white },
-            isBlocked && { color: colors.textTertiary },
+            styles.dayContainer,
+            { backgroundColor: colors.card, borderColor: colors.border },
+            // Selected state
+            isSelected && { backgroundColor: colors.primary, borderColor: colors.primary },
+            // Blocked state - use dashed border and reduced opacity
+            isBlocked && {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderStyle: "dashed",
+              opacity: 0.5,
+            },
+            // Unavailable (no slots) - same background but with opacity
+            isUnavailable && {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              opacity: 0.6,
+            },
+            {
+              transform: [{ scale: scaleAnim }],
+            },
           ]}
         >
-          {dayName}
-        </Text>
-
-        {/* Day number */}
-        <Text
-          style={[
-            styles.dayNumber,
-            { color: colors.text },
-            isSelected && { color: palette.common.white },
-            isBlocked && { color: colors.textTertiary },
-          ]}
-        >
-          {dayNumber}
-        </Text>
-
-        {/* Available slots indicator */}
-        {!isBlocked && availableCount > 0 && (
-          <View
-            style={[
-              styles.availableDot,
-              { backgroundColor: `${colors.success}20` },
-              isSelected && { backgroundColor: `${palette.common.white}30` },
-            ]}
-          >
-            <Text
+          {/* Badge (Heute/Morgen) */}
+          {badge && !isBlocked && !isUnavailable && (
+            <View
               style={[
-                styles.availableCount,
-                { color: colors.success },
-                isSelected && { color: palette.common.white },
+                styles.badge,
+                { backgroundColor: colors.primary },
+                isSelected && { backgroundColor: palette.common.white },
               ]}
             >
-              {availableCount}
-            </Text>
-          </View>
-        )}
+              <Text
+                style={[
+                  styles.badgeText,
+                  { color: palette.common.white },
+                  isSelected && { color: colors.primary },
+                ]}
+              >
+                {badge}
+              </Text>
+            </View>
+          )}
 
-        {/* Blocked indicator */}
-        {isBlocked && (
-          <View style={styles.blockedIndicator}>
-            <Text style={[styles.blockedText, { color: colors.textTertiary }]}>-</Text>
+          {/* Day name */}
+          <Text
+            style={[
+              styles.dayName,
+              { color: colors.textSecondary },
+              isSelected && { color: palette.common.white },
+              (isBlocked || isUnavailable) && { color: colors.textTertiary },
+            ]}
+          >
+            {dayName}
+          </Text>
+
+          {/* Day number */}
+          <Text
+            style={[
+              styles.dayNumber,
+              { color: colors.text },
+              isSelected && { color: palette.common.white },
+              (isBlocked || isUnavailable) && { color: colors.textTertiary },
+            ]}
+          >
+            {dayNumber}
+          </Text>
+
+          {/* Available slots indicator - show green badge with count */}
+          {!isBlocked && !isUnavailable && availableCount > 0 && (
+            <View
+              style={[
+                styles.availableDot,
+                { backgroundColor: `${colors.success}20` },
+                isSelected && { backgroundColor: `${palette.common.white}30` },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.availableCount,
+                  { color: colors.success },
+                  isSelected && { color: palette.common.white },
+                ]}
+              >
+                {availableCount}
+              </Text>
+            </View>
+          )}
+
+          {/* Blocked indicator - just show icon, no text */}
+          {isBlocked && (
+            <View style={styles.statusIndicator}>
+              {getBlockReasonIcon(blockReason, 14, colors.textTertiary)}
+            </View>
+          )}
+
+          {/* Month abbreviation - show on ALL dates */}
+          <Text
+            style={[
+              styles.monthAbbr,
+              { color: colors.textSecondary },
+              isSelected && { color: `${palette.common.white}CC` },
+              (isBlocked || isUnavailable) && { color: colors.textTertiary },
+            ]}
+          >
+            {monthName}
+          </Text>
+        </Animated.View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/**
+ * Skeleton loading state for CalendarStrip
+ */
+function CalendarStripSkeleton() {
+  return (
+    <View style={styles.container}>
+      <View style={styles.skeletonMonthContainer}>
+        <Skeleton width={150} height={24} borderRadius={4} />
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        scrollEnabled={false}
+      >
+        {Array.from({ length: 7 }).map((_, index) => (
+          <View key={index} style={styles.skeletonDayContainer}>
+            <Skeleton width={DAY_ITEM_WIDTH} height={90} borderRadius={borderRadius.md} />
           </View>
-        )}
-      </Animated.View>
-    </Pressable>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -213,6 +323,9 @@ export function CalendarStrip({
   startDate = new Date(),
   getAvailableCount = () => 0,
   isDateBlocked = () => false,
+  getBlockReason = () => null,
+  hasDataForDate = () => false,
+  isLoading = false,
   style,
   testID,
 }: CalendarStripProps) {
@@ -220,7 +333,10 @@ export function CalendarStrip({
   const scrollViewRef = useRef<ScrollView>(null);
 
   // Generate days array
-  const daysArray = Array.from({ length: days }, (_, i) => addDays(startOfDay(startDate), i));
+  const daysArray = useMemo(
+    () => Array.from({ length: days }, (_, i) => addDays(startOfDay(startDate), i)),
+    [days, startDate]
+  );
 
   // Auto-scroll to selected date
   useEffect(() => {
@@ -236,6 +352,11 @@ export function CalendarStrip({
     }
   }, [selectedDate, daysArray]);
 
+  // Show skeleton while loading
+  if (isLoading) {
+    return <CalendarStripSkeleton />;
+  }
+
   return (
     <View style={[styles.container, style]} testID={testID}>
       {/* Month label */}
@@ -250,17 +371,22 @@ export function CalendarStrip({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {daysArray.map((date, index) => (
-          <DayItem
-            key={date.toISOString()}
-            date={date}
-            isSelected={selectedDate ? isSameDay(date, selectedDate) : false}
-            availableCount={getAvailableCount(date)}
-            isBlocked={isDateBlocked(date)}
-            onPress={() => onSelectDate(date)}
-            index={index}
-          />
-        ))}
+        {daysArray.map((date, index) => {
+          const blockInfo = getBlockReason(date);
+          return (
+            <DayItem
+              key={date.toISOString()}
+              date={date}
+              isSelected={selectedDate ? isSameDay(date, selectedDate) : false}
+              availableCount={getAvailableCount(date)}
+              isBlocked={isDateBlocked(date)}
+              blockReason={blockInfo?.reason}
+              hasData={hasDataForDate(date)}
+              onPress={() => onSelectDate(date)}
+              index={index}
+            />
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -284,7 +410,7 @@ const styles = StyleSheet.create({
   dayContainer: {
     width: DAY_ITEM_WIDTH,
     paddingTop: spacing[4],
-    paddingBottom: spacing[3],
+    paddingBottom: spacing[2],
     borderRadius: borderRadius.md,
     borderWidth: 2,
     alignItems: "center",
@@ -305,14 +431,20 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   dayName: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "500",
-    marginBottom: spacing[1],
+    marginBottom: 2,
     textTransform: "capitalize",
   },
   dayNumber: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "700",
+  },
+  monthAbbr: {
+    fontSize: 10,
+    fontWeight: "500",
+    marginTop: 2,
+    textTransform: "capitalize",
   },
   availableDot: {
     marginTop: spacing[1],
@@ -327,12 +459,18 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "600",
   },
-  blockedIndicator: {
+  statusIndicator: {
     marginTop: spacing[1],
+    minHeight: 16,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  blockedText: {
-    fontSize: 14,
-    fontWeight: "600",
+  skeletonMonthContainer: {
+    paddingHorizontal: spacing[4],
+    marginBottom: spacing[3],
+  },
+  skeletonDayContainer: {
+    marginTop: spacing[2],
   },
 });
 

@@ -125,9 +125,10 @@ export function useBookingRequest({
   // Submit booking from wizard state
   // Errors are handled silently with Alert dialogs - no exceptions thrown
   const submitBooking = async () => {
-    const { lessonType, instructor, slot, pickupLocation, notes } = bookingState;
+    const { product, lessonType, instructor, slot, pickupLocation, notes } = bookingState;
 
-    if (!lessonType || !instructor || !slot) {
+    // Validate required fields - prefer product but allow lessonType fallback
+    if ((!product && !lessonType) || !instructor || !slot) {
       Alert.alert(t("common.error"), t("booking.incompleteData"));
       return;
     }
@@ -150,7 +151,8 @@ export function useBookingRequest({
       await createMutation.mutateAsync({
         instructor_id: instructor.id,
         class_id: classId,
-        lesson_type: lessonType,
+        product_id: product?.id || "", // Required - use product_id for direct price lookup
+        lesson_type: lessonType || undefined, // Optional - for display purposes
         requested_start: requestedStart,
         requested_end: requestedEnd,
         price,

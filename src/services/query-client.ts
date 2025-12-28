@@ -26,16 +26,10 @@ function setupNetworkStatusTracking(): void {
         });
       })
       .catch(() => {
-        // Native module failed
-        if (__DEV__) {
-          console.warn("[QueryClient] NetInfo native module unavailable, assuming online status");
-        }
+        // Native module failed - silently fall back to online status
       });
   } catch {
-    // Module couldn't be loaded
-    if (__DEV__) {
-      console.warn("[QueryClient] NetInfo not available, assuming online status");
-    }
+    // Module couldn't be loaded - silently fall back to online status
   }
 }
 

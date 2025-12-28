@@ -8,3 +8,4 @@ export { CalendarStrip } from "./CalendarStrip";
 export { TimeSlotGrid } from "./TimeSlotGrid";
 export { BookingProgress } from "./BookingProgress";
 export { BookingConfirmation } from "./BookingConfirmation";
+export { LessonDatePicker } from "./LessonDatePicker";
