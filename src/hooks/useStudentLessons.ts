@@ -5,7 +5,12 @@
 
 import { useCallback, useMemo } from "react";
 import { Alert } from "react-native";
-import { useMutation, useQuery, useQueryClient, UseMutationResult } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+} from "@tanstack/react-query";
 import { format, parseISO, isToday, isTomorrow, isThisWeek } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
@@ -13,22 +18,26 @@ import { bookingApi } from "@/api/booking.api";
 import { useAuth } from "./useAuth";
 import {
   bookingQueryKeys,
-  getLessonTypeLabel as getTypeLabelOriginal,
   type StudentLesson,
   type CreateCancellationRequestInput,
   type CancellationRequestResult,
 } from "@/types/booking";
-import type { LessonType } from "@/types/common";
 import { useTranslation, getCurrentLocale } from "@/i18n";
 
-// Wrapper that accepts string and casts to LessonType
-const getLessonTypeLabel = (type: string): string => getTypeLabelOriginal(type as LessonType);
+// ============================================================
+// Types
+// ============================================================
 
-interface UseStudentLessonsOptions {
+/** Status filter options */
+export type LessonStatusFilter = "upcoming" | "past" | "all";
+
+export interface UseStudentLessonsOptions {
   /** Filter by status (upcoming, past, all) */
-  status?: "upcoming" | "past" | "all";
+  status?: LessonStatusFilter;
   /** Filter by lesson type */
   lessonType?: string;
+  /** Filter by class ID */
+  classId?: string;
   /** Page number */
   page?: number;
   /** Items per page */
@@ -37,13 +46,33 @@ interface UseStudentLessonsOptions {
   enabled?: boolean;
 }
 
-type CancellationMutation = UseMutationResult<
+/** Cancellation mutation type */
+export type CancellationMutation = UseMutationResult<
   CancellationRequestResult,
   Error,
   CreateCancellationRequestInput
 >;
 
-interface UseStudentLessonsResult {
+/** Lesson status colors mapping */
+export type LessonStatus =
+  | "PLANNED"
+  | "CONFIRMED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+/** Lesson type enum values */
+export type LessonType =
+  | "NORMAL"
+  | "HIGHWAY"
+  | "OVERLAND"
+  | "NIGHT"
+  | "SPECIAL"
+  | "EXAM"
+  | "THEORY";
+
+export interface UseStudentLessonsReturn {
   /** Lessons list */
   lessons: StudentLesson[];
   /** Upcoming lessons only */
@@ -63,7 +92,7 @@ interface UseStudentLessonsResult {
   /** Error if any */
   error: Error | null;
   /** Refetch function */
-  refetch: () => void;
+  refetch: () => Promise<void>;
   /** Get next lesson */
   nextLesson: StudentLesson | null;
   /** Request cancellation mutation */
@@ -80,32 +109,75 @@ interface UseStudentLessonsResult {
   getLessonStatusColor: (status: string) => string;
 }
 
+// ============================================================
+// Constants
+// ============================================================
+
+/** Stale time for the query (2 minutes) */
+const STALE_TIME = 1000 * 60 * 2;
+
+/** Status colors for lessons */
+const STATUS_COLORS: Record<LessonStatus, string> = {
+  PLANNED: "#FF9500", // warning/orange
+  CONFIRMED: "#2ECC71", // success/green
+  IN_PROGRESS: "#3498DB", // info/blue
+  COMPLETED: "#2ECC71", // success/green
+  CANCELLED: "#E74C3C", // error/red
+  NO_SHOW: "#95A5A6", // gray
+};
+
+/** Default status color */
+const DEFAULT_STATUS_COLOR = "#757575";
+
+/** Lesson type translation key mapping */
+const LESSON_TYPE_KEYS: Record<LessonType, string> = {
+  NORMAL: "normal",
+  HIGHWAY: "highway",
+  OVERLAND: "overland",
+  NIGHT: "night",
+  SPECIAL: "special",
+  EXAM: "exam",
+  THEORY: "theory",
+};
+
+// ============================================================
+// Hook
+// ============================================================
+
 /**
  * Hook to fetch and manage student lessons
  * Uses useAuth to get student ID automatically
+ *
+ * @example
+ * ```tsx
+ * const { lessons, upcomingLessons, nextLesson, formatLessonDate } = useStudentLessons({
+ *   status: 'upcoming',
+ * });
+ * ```
  */
-export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseStudentLessonsResult {
+export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseStudentLessonsReturn {
   const { t } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const locale = getCurrentLocale();
-  const dateLocale = locale === "de" ? de : enUS;
+  const dateLocale = useMemo(() => (locale === "de" ? de : enUS), [locale]);
 
-  const studentId = user?.entityId || "";
-  const { status = "all", lessonType, page = 1, limit = 50, enabled = true } = options;
+  const studentId = user?.entityId ?? "";
+  const { status = "all", lessonType, classId, page = 1, limit = 50, enabled = true } = options;
 
   // Fetch lessons
   const query = useQuery({
-    queryKey: bookingQueryKeys.studentLessons(studentId, status, lessonType),
+    queryKey: bookingQueryKeys.studentLessons(studentId, status, lessonType, classId),
     queryFn: () =>
       bookingApi.getStudentLessons(studentId, {
         status,
         lesson_type: lessonType,
+        class_id: classId,
         page,
         limit,
       }),
     enabled: enabled && !!studentId,
-    staleTime: 1000 * 60 * 2, // 2 minutes
+    staleTime: STALE_TIME,
   });
 
   // Request cancellation mutation
@@ -124,12 +196,12 @@ export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseSt
       }
     },
     onError: (error: Error & { response?: { data?: { message?: string } } }) => {
-      Alert.alert(t("common.error"), error.response?.data?.message || error.message);
+      Alert.alert(t("common.error"), error.response?.data?.message ?? error.message);
     },
   });
 
   // Memoized lesson lists
-  const lessons = useMemo(() => query.data?.data || [], [query.data?.data]);
+  const lessons = useMemo(() => query.data?.data ?? [], [query.data?.data]);
 
   // Upcoming lessons: soonest first (ascending by date)
   const upcomingLessons = useMemo(
@@ -152,9 +224,19 @@ export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseSt
   // Get the next upcoming lesson (already sorted, first one is soonest)
   const nextLesson = useMemo(() => upcomingLessons[0] ?? null, [upcomingLessons]);
 
+  // Memoized counts from query data
+  const { total, upcomingCount, pastCount } = useMemo(
+    () => ({
+      total: query.data?.total ?? 0,
+      upcomingCount: query.data?.upcoming_count ?? 0,
+      pastCount: query.data?.past_count ?? 0,
+    }),
+    [query.data?.total, query.data?.upcoming_count, query.data?.past_count]
+  );
+
   // Format lesson date for display
   const formatLessonDate = useCallback(
-    (lesson: StudentLesson) => {
+    (lesson: StudentLesson): string => {
       const date = parseISO(lesson.start);
 
       if (isToday(date)) {
@@ -173,37 +255,50 @@ export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseSt
   );
 
   // Format lesson time for display
-  const formatLessonTime = useCallback((lesson: StudentLesson) => {
+  const formatLessonTime = useCallback((lesson: StudentLesson): string => {
     const start = parseISO(lesson.start);
     const end = parseISO(lesson.end);
     return `${format(start, "HH:mm")} - ${format(end, "HH:mm")}`;
   }, []);
 
   // Get lesson status color
-  const getLessonStatusColor = useCallback((status: string) => {
-    const statusColors: Record<string, string> = {
-      PLANNED: "#FF9500", // warning/orange
-      CONFIRMED: "#2ECC71", // success/green
-      IN_PROGRESS: "#3498DB", // info/blue
-      COMPLETED: "#2ECC71", // success/green
-      CANCELLED: "#E74C3C", // error/red
-      NO_SHOW: "#95A5A6", // gray
-    };
-
-    return statusColors[status.toUpperCase()] || "#757575";
+  const getLessonStatusColor = useCallback((status: string): string => {
+    const upperStatus = status.toUpperCase() as LessonStatus;
+    return STATUS_COLORS[upperStatus] ?? DEFAULT_STATUS_COLOR;
   }, []);
+
+  // Get localized lesson type label
+  const getLessonTypeLabel = useCallback(
+    (type: string): string => {
+      const upperType = type.toUpperCase() as LessonType;
+      const key = LESSON_TYPE_KEYS[upperType];
+
+      if (key) {
+        return t(`student.booking.lessonTypes.${key}`);
+      }
+
+      // Fallback to the raw type if no translation found
+      return type;
+    },
+    [t]
+  );
+
+  // Stable refetch function
+  const refetch = useCallback(async () => {
+    await query.refetch();
+  }, [query]);
 
   return {
     lessons,
     upcomingLessons,
     pastLessons,
-    total: query.data?.total || 0,
-    upcomingCount: query.data?.upcoming_count || 0,
-    pastCount: query.data?.past_count || 0,
+    total,
+    upcomingCount,
+    pastCount,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     error: query.error as Error | null,
-    refetch: query.refetch,
+    refetch,
     nextLesson,
     requestCancellation: cancellationMutation,
     isCancelling: cancellationMutation.isPending,
@@ -214,26 +309,54 @@ export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseSt
   };
 }
 
+// ============================================================
+// Lesson Detail Hook
+// ============================================================
+
+export interface UseStudentLessonDetailReturn {
+  /** Lesson data */
+  lesson: StudentLesson | null;
+  /** Whether loading */
+  isLoading: boolean;
+  /** Error if any */
+  error: Error | null;
+  /** Refetch function */
+  refetch: () => Promise<void>;
+}
+
 /**
  * Hook to fetch a single lesson detail
  * Uses useAuth to get student ID automatically
+ *
+ * @example
+ * ```tsx
+ * const { lesson, isLoading, error } = useStudentLessonDetail('lesson-123');
+ * ```
  */
-export function useStudentLessonDetail(lessonId: string | undefined, enabled = true) {
+export function useStudentLessonDetail(
+  lessonId: string | undefined,
+  enabled = true
+): UseStudentLessonDetailReturn {
   const { user } = useAuth();
-  const studentId = user?.entityId || "";
+  const studentId = user?.entityId ?? "";
 
   const query = useQuery({
-    queryKey: bookingQueryKeys.lessonDetail(lessonId || ""),
-    queryFn: () => bookingApi.getStudentLesson(studentId, lessonId || ""),
+    queryKey: bookingQueryKeys.lessonDetail(lessonId ?? ""),
+    queryFn: () => bookingApi.getStudentLesson(studentId, lessonId ?? ""),
     enabled: enabled && !!studentId && !!lessonId,
-    staleTime: 1000 * 60 * 2,
+    staleTime: STALE_TIME,
   });
 
+  // Stable refetch function
+  const refetch = useCallback(async () => {
+    await query.refetch();
+  }, [query]);
+
   return {
-    lesson: query.data || null,
+    lesson: query.data ?? null,
     isLoading: query.isLoading,
     error: query.error as Error | null,
-    refetch: query.refetch,
+    refetch,
   };
 }
 

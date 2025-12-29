@@ -53,10 +53,16 @@ export interface UseAvailabilityOverridesReturn {
   dateHasAdditions: (date: Date) => boolean;
   /** Get overrides for a specific date */
   getOverridesForDate: (date: Date) => AvailabilityOverride[];
-  /** Count of blocked days */
+  /** Count of blocked days (full day blocks) */
   blockedCount: number;
   /** Count of days with additions */
   additionsCount: number;
+  /** Count of time slot blocks */
+  timeSlotBlocksCount: number;
+  /** Count of schedule adjustments */
+  scheduleAdjustmentsCount: number;
+  /** Count of lesson type restrictions */
+  lessonRestrictionsCount: number;
   /** Loading state */
   isLoading: boolean;
   /** Refetching state */
@@ -166,23 +172,52 @@ export function useAvailabilityOverrides(
     return grouped;
   }, [overrides]);
 
-  // Count blocked days and days with additions
-  const { blockedCount, additionsCount } = useMemo(() => {
+  // Count blocked days and days with additions by category
+  const {
+    blockedCount,
+    additionsCount,
+    timeSlotBlocksCount,
+    scheduleAdjustmentsCount,
+    lessonRestrictionsCount,
+  } = useMemo(() => {
+    // Reason categories for counting (defined inside useMemo to avoid dependency issues)
+    const TIME_SLOT_REASONS: readonly string[] = ["LUNCH_BREAK", "APPOINTMENT", "BREAK"];
+    const SCHEDULE_ADJUSTMENT_REASONS: readonly string[] = ["LATE_START", "EARLY_FINISH"];
+    const LESSON_RESTRICTION_REASONS: readonly string[] = ["VEHICLE_UNAVAILABLE", "THEORY_ONLY"];
+
     const blockedDates = new Set<string>();
     const additionDates = new Set<string>();
+    const timeSlotDates = new Set<string>();
+    const scheduleAdjustmentDates = new Set<string>();
+    const lessonRestrictionDates = new Set<string>();
 
     overrides.forEach((override) => {
       const dateKey = format(parseISO(override.date), "yyyy-MM-dd");
-      if (override.type === "BLOCK") {
-        blockedDates.add(dateKey);
-      } else if (override.type === "ADDITION") {
+
+      if (override.type === "ADDITION") {
         additionDates.add(dateKey);
+      } else if (override.type === "BLOCK") {
+        const reason = override.block_reason;
+
+        if (reason && TIME_SLOT_REASONS.includes(reason)) {
+          timeSlotDates.add(dateKey);
+        } else if (reason && SCHEDULE_ADJUSTMENT_REASONS.includes(reason)) {
+          scheduleAdjustmentDates.add(dateKey);
+        } else if (reason && LESSON_RESTRICTION_REASONS.includes(reason)) {
+          lessonRestrictionDates.add(dateKey);
+        } else {
+          // Full day blocks (VACATION, SICK_LEAVE, etc.)
+          blockedDates.add(dateKey);
+        }
       }
     });
 
     return {
       blockedCount: blockedDates.size,
       additionsCount: additionDates.size,
+      timeSlotBlocksCount: timeSlotDates.size,
+      scheduleAdjustmentsCount: scheduleAdjustmentDates.size,
+      lessonRestrictionsCount: lessonRestrictionDates.size,
     };
   }, [overrides]);
 
@@ -367,6 +402,40 @@ export function useAvailabilityOverrides(
     return () => clearTimeout(timer);
   }, [isCalendarSyncEnabled, overrides]);
 
+  // Stable mutation wrappers with useCallback
+  const createOverride = useCallback(
+    async (data: CreateOverrideInput): Promise<AvailabilityOverride> => {
+      return createMutation.mutateAsync(data);
+    },
+    [createMutation]
+  );
+
+  const createBulkOverrides = useCallback(
+    async (data: BulkCreateOverrideInput): Promise<BulkCreateOverrideResponse["data"]> => {
+      return bulkCreateMutation.mutateAsync(data);
+    },
+    [bulkCreateMutation]
+  );
+
+  const updateOverride = useCallback(
+    async (overrideId: string, data: UpdateOverrideInput): Promise<AvailabilityOverride> => {
+      return updateMutation.mutateAsync({ overrideId, data });
+    },
+    [updateMutation]
+  );
+
+  const deleteOverride = useCallback(
+    async (overrideId: string): Promise<void> => {
+      await deleteMutation.mutateAsync(overrideId);
+    },
+    [deleteMutation]
+  );
+
+  // Stable refetch wrapper
+  const refetchOverrides = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
   return {
     overrides,
     overridesByDate,
@@ -376,16 +445,17 @@ export function useAvailabilityOverrides(
     getOverridesForDate,
     blockedCount,
     additionsCount,
+    timeSlotBlocksCount,
+    scheduleAdjustmentsCount,
+    lessonRestrictionsCount,
     isLoading,
     isRefetching,
     error: queryError ? getErrorMessage(queryError) : null,
-    refetch,
-    createOverride: createMutation.mutateAsync,
-    createBulkOverrides: bulkCreateMutation.mutateAsync,
-    updateOverride: (id, data) => updateMutation.mutateAsync({ overrideId: id, data }),
-    deleteOverride: async (id: string) => {
-      await deleteMutation.mutateAsync(id);
-    },
+    refetch: refetchOverrides,
+    createOverride,
+    createBulkOverrides,
+    updateOverride,
+    deleteOverride,
     isCreating: createMutation.isPending,
     isBulkCreating: bulkCreateMutation.isPending,
     isUpdating: updateMutation.isPending,

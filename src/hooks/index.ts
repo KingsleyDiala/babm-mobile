@@ -81,6 +81,12 @@ export { useAvailableSlots } from "./useAvailableSlots";
 export { useBookingRequest } from "./useBookingRequest";
 export { usePriceCalculation } from "./usePriceCalculation";
 export {
+  useStudentBookingEligibility,
+  bookingEligibilityQueryKeys,
+  type UseStudentBookingEligibilityOptions,
+  type UseStudentBookingEligibilityReturn,
+} from "./useStudentBookingEligibility";
+export {
   useAvailableLessonTypes,
   availableLessonTypesQueryKeys,
   type UseAvailableLessonTypesOptions,
@@ -121,3 +127,33 @@ export { useBiometricAuth, type UseBiometricAuthReturn } from "./useBiometricAut
 // Lesson offer hooks (instructor creates, student accepts/declines)
 export { useCreateLessonOffer } from "./useCreateLessonOffer";
 export { useStudentLessonOffers, useStudentLessonOffersCount } from "./useStudentLessonOffers";
+export { useInstructorLessonOffers } from "./useInstructorLessonOffers";
+export {
+  useStudentEligibilityForInstructor,
+  studentEligibilityQueryKeys,
+  type UseStudentEligibilityForInstructorOptions,
+  type UseStudentEligibilityForInstructorReturn,
+} from "./useStudentEligibilityForInstructor";
+
+// Document hooks
+export { useStudentDocuments, useStudentDocumentStatus } from "./useStudentDocuments";
+export {
+  useSignDocument,
+  signDocumentQueryKeys,
+  isMinorByBirthday,
+  calculateAge,
+  type UseSignDocumentOptions,
+  type UseSignDocumentReturn,
+} from "./useSignDocument";
+export { useStudentComplianceDocuments } from "./useStudentComplianceDocuments";
+
+// Student Request hooks (instructor-student assignment)
+export {
+  useInstructorStudentRequests,
+  useAvailableStudents,
+  useIncomingStudentRequests,
+  useOutgoingStudentRequests,
+  useStudentRequestCounts,
+  useStudentRequestMutations,
+  studentRequestQueryKeys,
+} from "./useInstructorStudentRequests";

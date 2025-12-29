@@ -4,7 +4,7 @@
  * Provides uniform entrance animation across all tab screens
  */
 
-import { useRef, useEffect, useMemo } from "react";
+import { useRef, useEffect, useMemo, useCallback } from "react";
 import { Animated, ViewStyle } from "react-native";
 
 interface ScreenEntryAnimationOptions {
@@ -58,7 +58,10 @@ export function useScreenEntryAnimation({
     Array.from({ length: sectionCount }, () => new Animated.Value(0))
   ).current;
 
-  const start = () => {
+  // Track if animation has already started to prevent double-animation
+  const hasStarted = useRef(false);
+
+  const start = useCallback(() => {
     const animations = animatedValues.map((anim, index) =>
       Animated.timing(anim, {
         toValue: 1,
@@ -69,18 +72,19 @@ export function useScreenEntryAnimation({
     );
 
     Animated.parallel(animations).start();
-  };
+  }, [animatedValues, duration, staggerDelay]);
 
-  const reset = () => {
+  const reset = useCallback(() => {
     animatedValues.forEach((anim) => anim.setValue(0));
-  };
+    hasStarted.current = false;
+  }, [animatedValues]);
 
   useEffect(() => {
-    if (autoStart) {
+    if (autoStart && !hasStarted.current) {
+      hasStarted.current = true;
       start();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [autoStart, start]);
 
   // Memoize the getAnimatedStyle function
   const getAnimatedStyle = useMemo(() => {
