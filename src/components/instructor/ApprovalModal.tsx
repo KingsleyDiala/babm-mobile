@@ -4,7 +4,7 @@
  * Allows modifications: vehicle, lesson type, time adjustments, notes
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -31,10 +31,11 @@ import {
   AlertTriangle,
   Timer,
   Info,
+  type LucideIcon,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
-import { createThemedStyles, useStyles } from "@/styles";
+import { createThemedStyles, useStyles, type ThemeColors } from "@/styles";
 import { useTranslation } from "@/i18n";
 import { Avatar, Badge } from "@/components/ui";
 import {
@@ -51,7 +52,12 @@ import type {
   RejectBookingRequestInput,
 } from "@/types/booking";
 
-interface Vehicle {
+// ============================================================================
+// Types
+// ============================================================================
+
+/** Vehicle data for selection in approval form */
+export interface Vehicle {
   id: string;
   name: string;
   license_plate?: string;
@@ -60,17 +66,114 @@ interface Vehicle {
   transmission?: string;
 }
 
-interface ApprovalModalProps {
+/** Props for the ApprovalModal component */
+export interface ApprovalModalProps {
+  /** Whether the modal is visible */
   visible: boolean;
+  /** The booking request to display/approve/reject */
   request: InstructorBookingRequest | null;
+  /** Available vehicles for assignment */
   vehicles?: Vehicle[];
+  /** Loading state for approve/reject actions */
   isLoading?: boolean;
+  /** Callback when modal is closed */
   onClose: () => void;
+  /** Callback when request is approved */
   onApprove: (data: ApproveBookingRequestInput) => void;
+  /** Callback when request is rejected */
   onReject: (data: RejectBookingRequestInput) => void;
 }
 
+/** Modal display mode */
 type ModalMode = "review" | "approve" | "reject";
+
+/** Status configuration for visual display */
+interface StatusConfig {
+  icon: LucideIcon;
+  iconColor: string;
+  titleColor: string;
+  messageColor: string;
+  bgColor: string;
+  title: string;
+  message: string;
+}
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/**
+ * Get status configuration for visual display based on request status
+ */
+function getStatusConfig(
+  status: InstructorBookingRequest["status"],
+  colors: ThemeColors,
+  t: ReturnType<typeof useTranslation>["t"]
+): StatusConfig | null {
+  switch (status) {
+    case "APPROVED":
+      return {
+        icon: CheckCircle,
+        iconColor: "#FFFFFF",
+        titleColor: "#FFFFFF",
+        messageColor: "rgba(255, 255, 255, 0.9)",
+        bgColor: "#22C55E",
+        title: t("instructor.requests.statusMessages.approvedTitle"),
+        message: t("instructor.requests.statusMessages.approvedMessage"),
+      };
+    case "REJECTED":
+      return {
+        icon: XCircle,
+        iconColor: "#FFFFFF",
+        titleColor: "#FFFFFF",
+        messageColor: "rgba(255, 255, 255, 0.9)",
+        bgColor: "#EF4444",
+        title: t("instructor.requests.statusMessages.rejectedTitle"),
+        message: t("instructor.requests.statusMessages.rejectedMessage"),
+      };
+    case "EXPIRED":
+      return {
+        icon: Timer,
+        iconColor: "#FFFFFF",
+        titleColor: "#FFFFFF",
+        messageColor: "rgba(255, 255, 255, 0.9)",
+        bgColor: "#F59E0B",
+        title: t("instructor.requests.statusMessages.expiredTitle"),
+        message: t("instructor.requests.statusMessages.expiredMessage"),
+      };
+    case "CANCELLED":
+      return {
+        icon: AlertTriangle,
+        iconColor: colors.textSecondary,
+        titleColor: colors.text,
+        messageColor: colors.textSecondary,
+        bgColor: colors.surface,
+        title: t("instructor.requests.statusMessages.cancelledTitle"),
+        message: t("instructor.requests.statusMessages.cancelledMessage"),
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Format vehicle details string for display
+ */
+function formatVehicleDetails(vehicle: Vehicle): string {
+  const details = [
+    vehicle.brand && vehicle.model ? `${vehicle.brand} ${vehicle.model}` : null,
+    vehicle.transmission,
+    vehicle.license_plate,
+  ].filter(Boolean);
+  return details.join(" - ");
+}
+
+/** Minimum character length for custom rejection reason */
+const MIN_CUSTOM_REASON_LENGTH = 10;
+
+// ============================================================================
+// Component
+// ============================================================================
 
 export function ApprovalModal({
   visible,
@@ -85,6 +188,7 @@ export function ApprovalModal({
   const { colors } = useStyles();
   const { t } = useTranslation();
 
+  // Form state
   const [mode, setMode] = useState<ModalMode>("review");
   const [selectedVehicle, setSelectedVehicle] = useState<string | undefined>();
   const [selectedLessonType, setSelectedLessonType] = useState<LessonType | undefined>();
@@ -94,6 +198,8 @@ export function ApprovalModal({
     RejectionReasonEnum | undefined
   >();
   const [customRejectReason, setCustomRejectReason] = useState("");
+
+  // Picker visibility state
   const [showVehiclePicker, setShowVehiclePicker] = useState(false);
   const [showLessonTypePicker, setShowLessonTypePicker] = useState(false);
   const [showRejectReasonPicker, setShowRejectReasonPicker] = useState(false);
@@ -112,81 +218,50 @@ export function ApprovalModal({
     }
   }, [visible, request]);
 
-  if (!request) return null;
+  // Memoized computed values
+  const formattedDates = useMemo(() => {
+    if (!request) return null;
+    const startDate = parseISO(request.requested_start);
+    const endDate = parseISO(request.requested_end);
+    return {
+      date: format(startDate, "EEEE, dd. MMMM yyyy", { locale: de }),
+      time: `${format(startDate, "HH:mm")} - ${format(endDate, "HH:mm")} Uhr`,
+    };
+  }, [request]);
 
-  const startDate = parseISO(request.requested_start);
-  const endDate = parseISO(request.requested_end);
-  const formattedDate = format(startDate, "EEEE, dd. MMMM yyyy", { locale: de });
-  const formattedTime = `${format(startDate, "HH:mm")} - ${format(endDate, "HH:mm")} Uhr`;
-  const studentName = `${request.student.first_name} ${request.student.last_name}`;
+  const studentName = useMemo(() => {
+    if (!request) return "";
+    return `${request.student.first_name} ${request.student.last_name}`;
+  }, [request]);
+
+  const statusConfig = useMemo(() => {
+    if (!request) return null;
+    return getStatusConfig(request.status, colors, t);
+  }, [request, colors, t]);
+
+  const selectedVehicleData = useMemo(() => {
+    return vehicles.find((v) => v.id === selectedVehicle);
+  }, [vehicles, selectedVehicle]);
+
+  const selectedRejectOption = useMemo(() => {
+    return REJECTION_REASON_OPTIONS.find((opt) => opt.value === selectedRejectReason);
+  }, [selectedRejectReason]);
+
+  const requiresCustomReason = selectedRejectOption?.requiresCustomReason ?? false;
+
+  // Validation states
+  const canApprove = vehicles.length === 0 || !!selectedVehicle;
+  const canReject =
+    !!selectedRejectReason &&
+    (!requiresCustomReason || customRejectReason.trim().length >= MIN_CUSTOM_REASON_LENGTH);
 
   // Check request status
-  const isPending = request.status === "PENDING";
-  const isRejected = request.status === "REJECTED";
+  const isPending = request?.status === "PENDING";
+  const isRejected = request?.status === "REJECTED";
 
-  // Get status config for visual display
-  // Using darker text colors for better contrast against light backgrounds
-  const getStatusConfig = () => {
-    switch (request.status) {
-      case "APPROVED":
-        return {
-          icon: CheckCircle,
-          iconColor: "#FFFFFF",
-          titleColor: "#FFFFFF",
-          messageColor: "rgba(255, 255, 255, 0.9)",
-          bgColor: "#22C55E", // Solid green background
-          title: t("instructor.requests.statusMessages.approvedTitle"),
-          message: t("instructor.requests.statusMessages.approvedMessage"),
-        };
-      case "REJECTED":
-        return {
-          icon: XCircle,
-          iconColor: "#FFFFFF",
-          titleColor: "#FFFFFF",
-          messageColor: "rgba(255, 255, 255, 0.9)",
-          bgColor: "#EF4444", // Solid red background
-          title: t("instructor.requests.statusMessages.rejectedTitle"),
-          message: t("instructor.requests.statusMessages.rejectedMessage"),
-        };
-      case "EXPIRED":
-        return {
-          icon: Timer,
-          iconColor: "#FFFFFF",
-          titleColor: "#FFFFFF",
-          messageColor: "rgba(255, 255, 255, 0.9)",
-          bgColor: "#F59E0B", // Solid amber/orange background
-          title: t("instructor.requests.statusMessages.expiredTitle"),
-          message: t("instructor.requests.statusMessages.expiredMessage"),
-        };
-      case "CANCELLED":
-        return {
-          icon: AlertTriangle,
-          iconColor: colors.textSecondary,
-          titleColor: colors.text,
-          messageColor: colors.textSecondary,
-          bgColor: colors.surface,
-          title: t("instructor.requests.statusMessages.cancelledTitle"),
-          message: t("instructor.requests.statusMessages.cancelledMessage"),
-        };
-      default:
-        return null;
-    }
-  };
-
-  const statusConfig = getStatusConfig();
-
-  // Check if vehicle is required and selected
-  const canApprove = vehicles.length === 0 || !!selectedVehicle;
-
-  // Check if rejection can be submitted
-  const selectedRejectOption = REJECTION_REASON_OPTIONS.find(
-    (opt) => opt.value === selectedRejectReason
-  );
-  const requiresCustomReason = selectedRejectOption?.requiresCustomReason ?? false;
-  const canReject =
-    !!selectedRejectReason && (!requiresCustomReason || customRejectReason.trim().length >= 10);
-
-  const handleApprove = () => {
+  // Memoized callbacks
+  const handleApprove = useCallback(() => {
+    if (!request) return;
     // Require vehicle selection if vehicles are available
     if (vehicles.length > 0 && !selectedVehicle) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -201,25 +276,68 @@ export function ApprovalModal({
         pickupLocation.trim() !== request.pickup_location ? pickupLocation.trim() : undefined,
       instructor_notes: instructorNotes.trim() || undefined,
     });
-  };
+  }, [
+    request,
+    vehicles.length,
+    selectedVehicle,
+    selectedLessonType,
+    pickupLocation,
+    instructorNotes,
+    onApprove,
+  ]);
 
-  const handleReject = () => {
+  const handleReject = useCallback(() => {
     if (!selectedRejectReason) return;
-    if (requiresCustomReason && customRejectReason.trim().length < 10) return;
+    if (requiresCustomReason && customRejectReason.trim().length < MIN_CUSTOM_REASON_LENGTH) return;
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     onReject({
       rejection_reason_enum: selectedRejectReason,
       rejection_reason: requiresCustomReason ? customRejectReason.trim() : undefined,
     });
-  };
+  }, [selectedRejectReason, requiresCustomReason, customRejectReason, onReject]);
 
-  const handleModeChange = (newMode: ModalMode) => {
+  const handleModeChange = useCallback((newMode: ModalMode) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setMode(newMode);
-  };
+  }, []);
 
-  const selectedVehicleData = vehicles.find((v) => v.id === selectedVehicle);
+  const handleVehicleSelect = useCallback((vehicleId: string) => {
+    setSelectedVehicle(vehicleId);
+    setShowVehiclePicker(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const handleLessonTypeSelect = useCallback((lessonType: LessonType) => {
+    setSelectedLessonType(lessonType);
+    setShowLessonTypePicker(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const handleRejectReasonSelect = useCallback((reason: RejectionReasonEnum) => {
+    setSelectedRejectReason(reason);
+    setShowRejectReasonPicker(false);
+    // Clear custom reason if switching away from OTHER
+    if (reason !== "OTHER") {
+      setCustomRejectReason("");
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const toggleVehiclePicker = useCallback(() => {
+    setShowVehiclePicker((prev) => !prev);
+  }, []);
+
+  const toggleLessonTypePicker = useCallback(() => {
+    setShowLessonTypePicker((prev) => !prev);
+  }, []);
+
+  const toggleRejectReasonPicker = useCallback(() => {
+    setShowRejectReasonPicker((prev) => !prev);
+  }, []);
+
+  // Early return if no request
+  if (!request || !formattedDates) return null;
 
   return (
     <Modal
@@ -291,12 +409,12 @@ export function ApprovalModal({
 
             <View style={styles.detailRow}>
               <Calendar size={18} color={colors.textSecondary} />
-              <Text style={styles.detailText}>{formattedDate}</Text>
+              <Text style={styles.detailText}>{formattedDates.date}</Text>
             </View>
 
             <View style={styles.detailRow}>
               <Clock size={18} color={colors.textSecondary} />
-              <Text style={styles.detailText}>{formattedTime}</Text>
+              <Text style={styles.detailText}>{formattedDates.time}</Text>
             </View>
 
             {request.pickup_location && (
@@ -306,10 +424,10 @@ export function ApprovalModal({
               </View>
             )}
 
-            {typeof request.price === "number" && (
+            {request.price !== null && request.price !== undefined && (
               <View style={[styles.priceRow, { borderTopColor: colors.borderLight }]}>
                 <Text style={styles.priceLabel}>Preis</Text>
-                <Text style={styles.priceValue}>{request.price.toFixed(2)} €</Text>
+                <Text style={styles.priceValue}>{Number(request.price).toFixed(2)} €</Text>
               </View>
             )}
           </View>
@@ -352,7 +470,7 @@ export function ApprovalModal({
                   </View>
                   <Pressable
                     style={[styles.pickerButton, !selectedVehicle && styles.pickerButtonError]}
-                    onPress={() => setShowVehiclePicker(!showVehiclePicker)}
+                    onPress={toggleVehiclePicker}
                   >
                     <Car size={18} color={selectedVehicle ? colors.textSecondary : colors.error} />
                     <Text
@@ -376,34 +494,20 @@ export function ApprovalModal({
                   {showVehiclePicker && (
                     <View style={styles.pickerOptions}>
                       {vehicles.map((vehicle) => {
-                        const vehicleDetails = [
-                          vehicle.brand && vehicle.model
-                            ? `${vehicle.brand} ${vehicle.model}`
-                            : null,
-                          vehicle.transmission,
-                          vehicle.license_plate,
-                        ]
-                          .filter(Boolean)
-                          .join(" • ");
+                        const vehicleDetails = formatVehicleDetails(vehicle);
+                        const isSelected = selectedVehicle === vehicle.id;
 
                         return (
                           <Pressable
                             key={vehicle.id}
-                            style={[
-                              styles.pickerOption,
-                              selectedVehicle === vehicle.id && styles.pickerOptionSelected,
-                            ]}
-                            onPress={() => {
-                              setSelectedVehicle(vehicle.id);
-                              setShowVehiclePicker(false);
-                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                            }}
+                            style={[styles.pickerOption, isSelected && styles.pickerOptionSelected]}
+                            onPress={() => handleVehicleSelect(vehicle.id)}
                           >
                             <View style={styles.vehicleOptionContent}>
                               <Text
                                 style={[
                                   styles.pickerOptionText,
-                                  selectedVehicle === vehicle.id && styles.pickerOptionTextSelected,
+                                  isSelected && styles.pickerOptionTextSelected,
                                 ]}
                               >
                                 {vehicle.name}
@@ -412,9 +516,7 @@ export function ApprovalModal({
                                 <Text style={styles.vehicleOptionDetails}>{vehicleDetails}</Text>
                               )}
                             </View>
-                            {selectedVehicle === vehicle.id && (
-                              <CheckCircle size={18} color={colors.primary} />
-                            )}
+                            {isSelected && <CheckCircle size={18} color={colors.primary} />}
                           </Pressable>
                         );
                       })}
@@ -426,10 +528,7 @@ export function ApprovalModal({
               {/* Lesson Type Change */}
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>{t("instructor.requests.changeLessonType")}</Text>
-                <Pressable
-                  style={styles.pickerButton}
-                  onPress={() => setShowLessonTypePicker(!showLessonTypePicker)}
-                >
+                <Pressable style={styles.pickerButton} onPress={toggleLessonTypePicker}>
                   <FileText size={18} color={colors.textSecondary} />
                   <Text style={styles.pickerText}>
                     {getLessonTypeLabel(selectedLessonType || request.lesson_type)}
@@ -439,35 +538,29 @@ export function ApprovalModal({
 
                 {showLessonTypePicker && (
                   <View style={styles.pickerOptions}>
-                    {LESSON_TYPE_OPTIONS.map((option) => (
-                      <Pressable
-                        key={option.type}
-                        style={[
-                          styles.pickerOption,
-                          selectedLessonType === option.type && styles.pickerOptionSelected,
-                        ]}
-                        onPress={() => {
-                          setSelectedLessonType(option.type);
-                          setShowLessonTypePicker(false);
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        }}
-                      >
-                        <View>
-                          <Text
-                            style={[
-                              styles.pickerOptionText,
-                              selectedLessonType === option.type && styles.pickerOptionTextSelected,
-                            ]}
-                          >
-                            {option.label}
-                          </Text>
-                          <Text style={styles.pickerOptionDesc}>{option.description}</Text>
-                        </View>
-                        {selectedLessonType === option.type && (
-                          <CheckCircle size={18} color={colors.primary} />
-                        )}
-                      </Pressable>
-                    ))}
+                    {LESSON_TYPE_OPTIONS.map((option) => {
+                      const isSelected = selectedLessonType === option.type;
+                      return (
+                        <Pressable
+                          key={option.type}
+                          style={[styles.pickerOption, isSelected && styles.pickerOptionSelected]}
+                          onPress={() => handleLessonTypeSelect(option.type)}
+                        >
+                          <View>
+                            <Text
+                              style={[
+                                styles.pickerOptionText,
+                                isSelected && styles.pickerOptionTextSelected,
+                              ]}
+                            >
+                              {option.label}
+                            </Text>
+                            <Text style={styles.pickerOptionDesc}>{option.description}</Text>
+                          </View>
+                          {isSelected && <CheckCircle size={18} color={colors.primary} />}
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 )}
               </View>
@@ -522,7 +615,7 @@ export function ApprovalModal({
                 </View>
                 <Pressable
                   style={[styles.pickerButton, !selectedRejectReason && styles.pickerButtonError]}
-                  onPress={() => setShowRejectReasonPicker(!showRejectReasonPicker)}
+                  onPress={toggleRejectReasonPicker}
                 >
                   <XCircle
                     size={18}
@@ -546,37 +639,26 @@ export function ApprovalModal({
 
                 {showRejectReasonPicker && (
                   <View style={styles.pickerOptions}>
-                    {REJECTION_REASON_OPTIONS.map((option) => (
-                      <Pressable
-                        key={option.value}
-                        style={[
-                          styles.pickerOption,
-                          selectedRejectReason === option.value && styles.pickerOptionSelected,
-                        ]}
-                        onPress={() => {
-                          setSelectedRejectReason(option.value);
-                          setShowRejectReasonPicker(false);
-                          // Clear custom reason if switching away from OTHER
-                          if (option.value !== "OTHER") {
-                            setCustomRejectReason("");
-                          }
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.pickerOptionText,
-                            selectedRejectReason === option.value &&
-                              styles.pickerOptionTextSelected,
-                          ]}
+                    {REJECTION_REASON_OPTIONS.map((option) => {
+                      const isSelected = selectedRejectReason === option.value;
+                      return (
+                        <Pressable
+                          key={option.value}
+                          style={[styles.pickerOption, isSelected && styles.pickerOptionSelected]}
+                          onPress={() => handleRejectReasonSelect(option.value)}
                         >
-                          {option.label}
-                        </Text>
-                        {selectedRejectReason === option.value && (
-                          <CheckCircle size={18} color={colors.primary} />
-                        )}
-                      </Pressable>
-                    ))}
+                          <Text
+                            style={[
+                              styles.pickerOptionText,
+                              isSelected && styles.pickerOptionTextSelected,
+                            ]}
+                          >
+                            {option.label}
+                          </Text>
+                          {isSelected && <CheckCircle size={18} color={colors.primary} />}
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 )}
               </View>
@@ -594,7 +676,7 @@ export function ApprovalModal({
                     style={[
                       styles.textInput,
                       customRejectReason.trim().length > 0 &&
-                        customRejectReason.trim().length < 10 &&
+                        customRejectReason.trim().length < MIN_CUSTOM_REASON_LENGTH &&
                         styles.textInputError,
                     ]}
                     placeholder={t("instructor.requests.customRejectReasonPlaceholder")}
@@ -605,9 +687,11 @@ export function ApprovalModal({
                     onChangeText={setCustomRejectReason}
                   />
                   {customRejectReason.trim().length > 0 &&
-                    customRejectReason.trim().length < 10 && (
+                    customRejectReason.trim().length < MIN_CUSTOM_REASON_LENGTH && (
                       <Text style={styles.customReasonHint}>
-                        {t("instructor.requests.customReasonMinLength", { min: 10 })}
+                        {t("instructor.requests.customReasonMinLength", {
+                          min: MIN_CUSTOM_REASON_LENGTH,
+                        })}
                       </Text>
                     )}
                 </View>

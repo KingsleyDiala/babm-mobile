@@ -21,99 +21,112 @@ import {
   Bell,
   Archive,
   Trash2,
+  type LucideIcon,
 } from "lucide-react-native";
 
-import { createThemedStyles, useStyles } from "@/styles";
+import { createThemedStyles, useStyles, type ThemeColors } from "@/styles";
 import type { Notification, NotificationType, NotificationPriority } from "@/types/notification";
 
-interface NotificationCardProps {
+// ============================================================================
+// Types
+// ============================================================================
+
+/** Props for the NotificationCard component */
+export interface NotificationCardProps {
+  /** The notification to display */
   notification: Notification;
+  /** Callback when notification should be marked as read */
   onMarkAsRead: (id: string) => void;
+  /** Callback when notification should be archived */
   onArchive: (id: string) => void;
+  /** Callback when notification should be deleted */
   onDelete: (id: string) => void;
+  /** Function to format relative time display */
   formatRelativeTime: (notification: Notification) => string;
 }
 
+/** Icon configuration for notification types */
+interface NotificationIconConfig {
+  Icon: LucideIcon;
+  color: string;
+}
+
+// ============================================================================
+// Constants
+// ============================================================================
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
 /**
- * Get icon component based on notification type
+ * Get icon component and color based on notification type and priority
  */
 function getNotificationIcon(
   type: NotificationType,
   priority: NotificationPriority,
-  colors: ReturnType<typeof useStyles>["colors"]
-): { Icon: typeof Calendar; color: string } {
+  colors: ThemeColors
+): NotificationIconConfig {
   const isUrgent = priority === "URGENT" || priority === "HIGH";
 
-  switch (type) {
-    case "APPOINTMENT":
-      return { Icon: Calendar, color: isUrgent ? colors.error : colors.primary };
-    case "STUDENT":
-    case "INSTRUCTOR":
-      return { Icon: Users, color: isUrgent ? colors.error : colors.primaryNavy };
-    case "PAYMENT":
-      return { Icon: CreditCard, color: isUrgent ? colors.error : colors.success };
-    case "DOCUMENT":
-      return { Icon: FileText, color: isUrgent ? colors.error : colors.info };
-    case "EXAM":
-    case "COURSE":
-      return { Icon: ClipboardCheck, color: isUrgent ? colors.error : colors.warning };
-    case "SYSTEM":
-      return { Icon: Settings, color: colors.textSecondary };
-    case "WARNING":
-      return { Icon: AlertTriangle, color: colors.warning };
-    case "ERROR":
-      return { Icon: AlertTriangle, color: colors.error };
-    case "SUCCESS":
-      return { Icon: CheckCircle, color: colors.success };
-    case "INFO":
-      return { Icon: Info, color: colors.info };
-    default:
-      return { Icon: Bell, color: colors.textSecondary };
-  }
+  const typeConfig: Record<NotificationType, NotificationIconConfig> = {
+    APPOINTMENT: { Icon: Calendar, color: isUrgent ? colors.error : colors.primary },
+    STUDENT: { Icon: Users, color: isUrgent ? colors.error : colors.primaryNavy },
+    INSTRUCTOR: { Icon: Users, color: isUrgent ? colors.error : colors.primaryNavy },
+    PAYMENT: { Icon: CreditCard, color: isUrgent ? colors.error : colors.success },
+    DOCUMENT: { Icon: FileText, color: isUrgent ? colors.error : colors.info },
+    EXAM: { Icon: ClipboardCheck, color: isUrgent ? colors.error : colors.warning },
+    COURSE: { Icon: ClipboardCheck, color: isUrgent ? colors.error : colors.warning },
+    SYSTEM: { Icon: Settings, color: colors.textSecondary },
+    WARNING: { Icon: AlertTriangle, color: colors.warning },
+    ERROR: { Icon: AlertTriangle, color: colors.error },
+    SUCCESS: { Icon: CheckCircle, color: colors.success },
+    INFO: { Icon: Info, color: colors.info },
+  };
+
+  return typeConfig[type] ?? { Icon: Bell, color: colors.textSecondary };
 }
 
 /**
- * Get priority border color
+ * Get priority-based border color for high priority notifications
  */
 function getPriorityBorderColor(
   priority: NotificationPriority,
-  colors: ReturnType<typeof useStyles>["colors"]
+  colors: ThemeColors
 ): string | undefined {
-  switch (priority) {
-    case "URGENT":
-      return colors.error;
-    case "HIGH":
-      return colors.warning;
-    default:
-      return undefined;
-  }
+  const priorityColors: Partial<Record<NotificationPriority, string>> = {
+    URGENT: colors.error,
+    HIGH: colors.warning,
+  };
+  return priorityColors[priority];
 }
 
 /**
- * Navigate based on entity type
+ * Navigate to the entity associated with a notification
+ * @returns true if navigation was successful, false otherwise
  */
-function navigateToEntity(notification: Notification) {
+function navigateToEntity(notification: Notification): boolean {
   const { entity_type, entity_id } = notification;
 
   if (!entity_type || !entity_id) {
     return false;
   }
 
-  switch (entity_type.toLowerCase()) {
-    case "appointment":
-    case "training_appointment":
-    case "lesson":
-      router.push(`/(instructor)/lessons/${entity_id}`);
-      return true;
-    case "student":
-      router.push(`/(instructor)/(tabs)/students/${entity_id}`);
-      return true;
-    case "booking_request":
-      router.push("/(instructor)/requests");
-      return true;
-    default:
-      return false;
+  const entityRoutes: Record<string, string> = {
+    appointment: `/(instructor)/lessons/${entity_id}`,
+    training_appointment: `/(instructor)/lessons/${entity_id}`,
+    lesson: `/(instructor)/lessons/${entity_id}`,
+    student: `/(instructor)/(tabs)/students/${entity_id}`,
+    booking_request: "/(instructor)/requests-offers?tab=requests",
+  };
+
+  const route = entityRoutes[entity_type.toLowerCase()];
+  if (route) {
+    router.push(route as never);
+    return true;
   }
+
+  return false;
 }
 
 export function NotificationCard({

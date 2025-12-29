@@ -20,7 +20,7 @@ import {
   Dimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, CalendarX, Send, Gift } from "lucide-react-native";
 import { format, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
@@ -68,8 +68,13 @@ export default function RequestsOffersScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  // State
-  const [activeTab, setActiveTab] = useState<TabType>("requests");
+  // Get initial tab from deep link query params
+  const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>();
+
+  // State - initialize from query param if present
+  const [activeTab, setActiveTab] = useState<TabType>(
+    initialTab === "offers" ? "offers" : "requests"
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [processingOfferId, setProcessingOfferId] = useState<string | null>(null);
   const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
@@ -98,6 +103,18 @@ export default function RequestsOffersScreen() {
 
   const isLoading = isLoadingRequests || isLoadingOffers;
   const totalCount = requests.length + offers.length;
+
+  // Handle deep link tab parameter changes (when screen is already mounted)
+  useEffect(() => {
+    if (initialTab === "offers" && activeTab !== "offers") {
+      LayoutAnimation.configureNext(TAB_SWITCH_ANIMATION);
+      setActiveTab("offers");
+    } else if (initialTab === "requests" && activeTab !== "requests") {
+      LayoutAnimation.configureNext(TAB_SWITCH_ANIMATION);
+      setActiveTab("requests");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTab]);
 
   // Entrance animations
   useEffect(() => {

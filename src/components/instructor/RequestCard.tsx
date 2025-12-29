@@ -198,11 +198,11 @@ export function RequestCard({ request, onPress, testID }: RequestCardProps) {
       </View>
 
       {/* Price */}
-      {typeof request.price === "number" && (
+      {request.price !== null && request.price !== undefined && (
         <View style={[styles.priceRow, { borderTopColor: colors.borderLight }]}>
           <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>Preis</Text>
           <Text style={[styles.priceValue, { color: colors.primary }]}>
-            {request.price.toFixed(2)} €
+            {Number(request.price).toFixed(2)} €
           </Text>
         </View>
       )}
