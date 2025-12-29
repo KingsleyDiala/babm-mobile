@@ -43,6 +43,8 @@ export { Skeleton, SkeletonText, SkeletonAvatar, SkeletonBox, SkeletonLayouts } 
 // Navigation components
 export { ScreenHeader } from "./ScreenHeader";
 export { BackButton } from "./BackButton";
+export { TabBar, type TabConfig } from "./TabBar";
+export { DashboardScreenHeader } from "./DashboardScreenHeader";
 
 // Auth components
 export { AuthGuard } from "./AuthGuard";
@@ -53,9 +55,14 @@ export { VehicleCarousel } from "./VehicleCarousel";
 
 // Sheet components
 export { BottomSheet } from "./BottomSheet";
+export { default as PDFViewer } from "./PDFViewer";
+export { SignatureCapture } from "./SignatureCapture";
 
 // Feedback components
 export { SuccessScreen } from "./SuccessScreen";
 
 // Action components
 export { SwipeToAction } from "./SwipeToAction";
+
+// Content components
+export { HtmlContent } from "./HtmlContent";

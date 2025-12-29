@@ -530,7 +530,7 @@ export default function StudentsScreen() {
         style={styles.fab}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          // TODO: Add new student
+          router.push("/(instructor)/add-student");
         }}
       >
         <Plus size={24} color="#FFFFFF" />

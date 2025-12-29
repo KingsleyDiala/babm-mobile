@@ -7,12 +7,144 @@ import { useRef, useEffect } from "react";
 import { View, Text, Pressable, Animated } from "react-native";
 import { format, parseISO, isToday, isTomorrow } from "date-fns";
 import { de, enUS } from "date-fns/locale";
-import { Ban, Clock, ChevronRight, CalendarX } from "lucide-react-native";
+import {
+  Ban,
+  Clock,
+  ChevronRight,
+  CalendarX,
+  Coffee,
+  ClockArrowUp,
+  ClockArrowDown,
+  Car,
+  BookOpen,
+  Calendar,
+} from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { getCurrentLocale, useTranslation } from "@/i18n";
 import type { AvailabilityOverride } from "@/types/availability-override";
+import {
+  isTimeSlotBlockReason,
+  isScheduleAdjustmentReason,
+  isLessonTypeRestrictionReason,
+} from "@/types/availability-override";
+
+/**
+ * Get display info for an override based on its type and block reason
+ */
+interface OverrideDisplayInfo {
+  icon: React.ReactNode;
+  iconBgColor: string;
+  badgeColor: string;
+  badgeTextColor: string;
+  badgeText: string;
+  detailText: string;
+}
+
+function getOverrideDisplayInfo(
+  override: AvailabilityOverride,
+  colors: ReturnType<typeof useStyles>["colors"],
+  t: ReturnType<typeof useTranslation>["t"],
+  locale: "de" | "en"
+): OverrideDisplayInfo {
+  // Addition type
+  if (override.type === "ADDITION") {
+    return {
+      icon: <Clock size={20} color={colors.success} />,
+      iconBgColor: `${colors.success}20`,
+      badgeColor: `${colors.success}15`,
+      badgeTextColor: colors.success,
+      badgeText: t("instructor.availability.overrides.addition"),
+      detailText: `${override.from_time} - ${override.till_time}`,
+    };
+  }
+
+  // Block type - check the specific reason
+  const reason = override.block_reason;
+
+  // Time slot blocks (partial day)
+  if (isTimeSlotBlockReason(reason)) {
+    const reasonLabel = reason
+      ? t(`instructor.availability.overrides.reasons.${reason}`)
+      : t("instructor.availability.overrides.blocked");
+    return {
+      icon: <Coffee size={20} color={colors.warning} />,
+      iconBgColor: `${colors.warning}20`,
+      badgeColor: `${colors.warning}15`,
+      badgeTextColor: colors.warning,
+      badgeText: reasonLabel,
+      detailText:
+        override.from_time && override.till_time
+          ? `${override.from_time} - ${override.till_time}`
+          : override.reason || reasonLabel,
+    };
+  }
+
+  // Schedule adjustments (late start / early finish)
+  if (isScheduleAdjustmentReason(reason)) {
+    const isLateStart = reason === "LATE_START";
+    const reasonLabel = t(`instructor.availability.overrides.reasons.${reason}`);
+    return {
+      icon: isLateStart ? (
+        <ClockArrowUp size={20} color={colors.info} />
+      ) : (
+        <ClockArrowDown size={20} color={colors.info} />
+      ),
+      iconBgColor: `${colors.info}20`,
+      badgeColor: `${colors.info}15`,
+      badgeTextColor: colors.info,
+      badgeText: reasonLabel,
+      detailText:
+        override.from_time && override.till_time
+          ? `${locale === "de" ? "Blockiert" : "Blocked"}: ${override.from_time} - ${override.till_time}`
+          : override.reason || reasonLabel,
+    };
+  }
+
+  // Lesson type restrictions
+  if (isLessonTypeRestrictionReason(reason)) {
+    const isVehicleUnavailable = reason === "VEHICLE_UNAVAILABLE";
+    const reasonLabel = t(`instructor.availability.overrides.reasons.${reason}`);
+    return {
+      icon: isVehicleUnavailable ? (
+        <Car size={20} color={colors.primary} />
+      ) : (
+        <BookOpen size={20} color={colors.primary} />
+      ),
+      iconBgColor: `${colors.primary}20`,
+      badgeColor: `${colors.primary}15`,
+      badgeTextColor: colors.primary,
+      badgeText: reasonLabel,
+      detailText: isVehicleUnavailable
+        ? locale === "de"
+          ? "Nur Theorie & Simulator"
+          : "Theory & Simulator only"
+        : locale === "de"
+          ? "Nur Theoriestunden"
+          : "Theory lessons only",
+    };
+  }
+
+  // Full day blocks (vacation, sick leave, etc.)
+  const reasonLabel = reason
+    ? t(`instructor.availability.overrides.reasons.${reason}`)
+    : t("instructor.availability.overrides.blocked");
+  return {
+    icon:
+      reason === "PUBLIC_HOLIDAY" ? (
+        <Calendar size={20} color={colors.error} />
+      ) : (
+        <Ban size={20} color={colors.error} />
+      ),
+    iconBgColor: `${colors.error}20`,
+    badgeColor: `${colors.error}15`,
+    badgeTextColor: colors.error,
+    badgeText: reasonLabel,
+    detailText:
+      override.reason || (locale === "de" ? "Ganzer Tag blockiert" : "Entire day blocked"),
+  };
+}
 
 /**
  * Animated list item with fade-in animation
@@ -38,6 +170,9 @@ function AnimatedOverrideItem({
 }) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
+
+  // Get display info based on override type and reason
+  const displayInfo = getOverrideDisplayInfo(override, colors, t, locale);
 
   useEffect(() => {
     Animated.parallel([
@@ -68,52 +203,24 @@ function AnimatedOverrideItem({
         onPress={onPress}
       >
         {/* Icon */}
-        <View
-          style={[
-            styles.iconContainer,
-            override.type === "BLOCK"
-              ? { backgroundColor: `${colors.error}20` }
-              : { backgroundColor: `${colors.success}20` },
-          ]}
-        >
-          {override.type === "BLOCK" ? (
-            <Ban size={20} color={colors.error} />
-          ) : (
-            <Clock size={20} color={colors.success} />
-          )}
+        <View style={[styles.iconContainer, { backgroundColor: displayInfo.iconBgColor }]}>
+          {displayInfo.icon}
         </View>
 
         {/* Content */}
         <View style={styles.content}>
           <View style={styles.topRow}>
             <Text style={styles.dateText}>{formatOverrideDate(override.date)}</Text>
-            <View
-              style={[
-                styles.typeBadge,
-                override.type === "BLOCK"
-                  ? { backgroundColor: `${colors.error}15` }
-                  : { backgroundColor: `${colors.success}15` },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.typeText,
-                  { color: override.type === "BLOCK" ? colors.error : colors.success },
-                ]}
-              >
-                {override.type === "BLOCK"
-                  ? t("instructor.availability.overrides.blocked")
-                  : t("instructor.availability.overrides.addition")}
+            <View style={[styles.typeBadge, { backgroundColor: displayInfo.badgeColor }]}>
+              <Text style={[styles.typeText, { color: displayInfo.badgeTextColor }]}>
+                {displayInfo.badgeText}
               </Text>
             </View>
           </View>
 
-          {/* Time or reason */}
+          {/* Detail text */}
           <Text style={styles.detailText} numberOfLines={1}>
-            {override.type === "ADDITION"
-              ? `${override.from_time} - ${override.till_time}`
-              : override.reason ||
-                (locale === "de" ? "Ganzer Tag blockiert" : "Entire day blocked")}
+            {displayInfo.detailText}
           </Text>
         </View>
 

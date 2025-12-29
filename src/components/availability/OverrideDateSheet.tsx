@@ -37,13 +37,19 @@ import {
   Sun,
   Moon,
   AlertCircle,
+  Coffee,
+  CalendarClock,
+  Car,
+  BookOpen,
+  ClockArrowUp,
+  ClockArrowDown,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { BottomSheet } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { getCurrentLocale, useTranslation } from "@/i18n";
-import { checkConflicts } from "@/api/availability-override.api";
+import { checkConflicts, checkTimeSlotConflicts } from "@/api/availability-override.api";
 import type {
   AvailabilityOverride,
   CreateOverrideInput,
@@ -51,6 +57,12 @@ import type {
   BulkCreateOverrideInput,
   BulkCreateOverrideResponse,
 } from "@/types/availability-override";
+import {
+  isTimeSlotBlockReason,
+  isScheduleAdjustmentReason,
+  isLessonTypeRestrictionReason,
+} from "@/types/availability-override";
+import { getErrorMessage } from "@/api";
 import {
   getRecentTimes,
   saveTimeRange,
@@ -123,7 +135,7 @@ const calculateDuration = (from: string, till: string): string => {
   return `${hours}h ${minutes}m`;
 };
 
-// Reason options with icons
+// Reason options with icons (full day blocks)
 const REASON_OPTIONS: { value: BlockReason; icon: typeof Palmtree }[] = [
   { value: "VACATION", icon: Palmtree },
   { value: "SICK_LEAVE", icon: Thermometer },
@@ -132,6 +144,33 @@ const REASON_OPTIONS: { value: BlockReason; icon: typeof Palmtree }[] = [
   { value: "PUBLIC_HOLIDAY", icon: Calendar },
   { value: "OTHER", icon: Edit3 },
 ];
+
+// Time slot block reason options (partial day blocks)
+const TIME_SLOT_REASON_OPTIONS: { value: BlockReason; icon: typeof Coffee }[] = [
+  { value: "LUNCH_BREAK", icon: Coffee },
+  { value: "APPOINTMENT", icon: CalendarClock },
+  { value: "BREAK", icon: Coffee },
+  { value: "OTHER", icon: Edit3 },
+];
+
+// Schedule adjustment reason options (late start / early finish)
+const SCHEDULE_ADJUSTMENT_OPTIONS: { value: BlockReason; icon: typeof ClockArrowUp }[] = [
+  { value: "LATE_START", icon: ClockArrowUp },
+  { value: "EARLY_FINISH", icon: ClockArrowDown },
+];
+
+// Lesson type restriction reason options
+const LESSON_TYPE_RESTRICTION_OPTIONS: { value: BlockReason; icon: typeof Car }[] = [
+  { value: "VEHICLE_UNAVAILABLE", icon: Car },
+  { value: "THEORY_ONLY", icon: BookOpen },
+];
+
+/** Day working hours info from weekly availability */
+interface DayWorkingHours {
+  from_time: string; // e.g., "08:00"
+  till_time: string; // e.g., "18:00"
+  is_available: boolean;
+}
 
 interface OverrideDateSheetProps {
   visible: boolean;
@@ -151,16 +190,101 @@ interface OverrideDateSheetProps {
   isDeleting: boolean;
   /** Instructor ID for conflict check */
   instructorId?: string;
+  /** Get working hours for a specific date (for schedule adjustments) */
+  getDayWorkingHours?: (date: Date) => DayWorkingHours | null;
 }
 
-type SheetMode = "select" | "block" | "addition" | "view";
+type SheetMode =
+  | "select"
+  | "block"
+  | "addition"
+  | "timeSlot"
+  | "scheduleAdjustment"
+  | "lessonRestriction"
+  | "view";
+
+/**
+ * Get display info for a block override based on its block_reason
+ */
+interface BlockDisplayInfo {
+  icon: React.ReactNode;
+  color: string;
+  subtitle?: string;
+}
+
+function getBlockDisplayInfo(
+  override: AvailabilityOverride,
+  colors: { error: string; warning: string; info: string; primary: string; success: string }
+): BlockDisplayInfo {
+  const reason = override.block_reason;
+
+  // Time slot blocks (partial day)
+  if (isTimeSlotBlockReason(reason)) {
+    return {
+      icon: <Coffee size={18} color={colors.warning} />,
+      color: colors.warning,
+      subtitle:
+        override.from_time && override.till_time
+          ? `${override.from_time} - ${override.till_time}`
+          : undefined,
+    };
+  }
+
+  // Schedule adjustments (late start / early finish)
+  if (isScheduleAdjustmentReason(reason)) {
+    const isLateStart = reason === "LATE_START";
+    return {
+      icon: isLateStart ? (
+        <ClockArrowUp size={18} color={colors.info} />
+      ) : (
+        <ClockArrowDown size={18} color={colors.info} />
+      ),
+      color: colors.info,
+      subtitle:
+        override.from_time && override.till_time
+          ? `${override.from_time} - ${override.till_time}`
+          : undefined,
+    };
+  }
+
+  // Lesson type restrictions
+  if (isLessonTypeRestrictionReason(reason)) {
+    const isVehicleUnavailable = reason === "VEHICLE_UNAVAILABLE";
+    return {
+      icon: isVehicleUnavailable ? (
+        <Car size={18} color={colors.primary} />
+      ) : (
+        <BookOpen size={18} color={colors.primary} />
+      ),
+      color: colors.primary,
+      subtitle: undefined,
+    };
+  }
+
+  // Full day blocks (vacation, sick leave, etc.)
+  const iconMap: Record<string, React.ReactNode> = {
+    VACATION: <Palmtree size={18} color={colors.error} />,
+    SICK_LEAVE: <Thermometer size={18} color={colors.error} />,
+    PERSONAL_DAY: <User size={18} color={colors.error} />,
+    TRAINING: <GraduationCap size={18} color={colors.error} />,
+    PUBLIC_HOLIDAY: <Calendar size={18} color={colors.error} />,
+  };
+
+  return {
+    icon: iconMap[reason as string] || <Ban size={18} color={colors.error} />,
+    color: colors.error,
+    subtitle: undefined,
+  };
+}
 
 /** Style keys used by extracted components */
 interface SharedStyles {
   timeOption: StyleProp<ViewStyle>;
   timeOptionSelected: StyleProp<ViewStyle>;
+  timeOptionDisabled: StyleProp<ViewStyle>;
   timeOptionText: StyleProp<TextStyle>;
   timeOptionTextSelected: StyleProp<TextStyle>;
+  timeOptionTextDisabled: StyleProp<TextStyle>;
   timePickerContainer: StyleProp<ViewStyle>;
   timePickerHeader: StyleProp<ViewStyle>;
   timePickerLabel: StyleProp<TextStyle>;
@@ -180,15 +304,28 @@ interface SharedStyles {
 interface TimeOptionProps {
   time: string;
   isSelected: boolean;
+  isDisabled?: boolean;
+  disabledReason?: string;
   onSelect: () => void;
   styles: SharedStyles;
   primaryColor: string;
+  disabledColor?: string;
 }
 
-function TimeOptionItem({ time, isSelected, onSelect, styles, primaryColor }: TimeOptionProps) {
+function TimeOptionItem({
+  time,
+  isSelected,
+  isDisabled,
+  disabledReason,
+  onSelect,
+  styles,
+  primaryColor,
+  disabledColor,
+}: TimeOptionProps) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
+    if (isDisabled) return;
     Animated.spring(scaleAnim, {
       toValue: 0.95,
       friction: 8,
@@ -197,6 +334,7 @@ function TimeOptionItem({ time, isSelected, onSelect, styles, primaryColor }: Ti
   };
 
   const handlePressOut = () => {
+    if (isDisabled) return;
     Animated.spring(scaleAnim, {
       toValue: 1,
       friction: 6,
@@ -207,21 +345,49 @@ function TimeOptionItem({ time, isSelected, onSelect, styles, primaryColor }: Ti
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <Pressable
-        style={[styles.timeOption, isSelected && styles.timeOptionSelected]}
+        style={[
+          styles.timeOption,
+          isSelected && styles.timeOptionSelected,
+          isDisabled && styles.timeOptionDisabled,
+        ]}
         onPress={() => {
+          if (isDisabled) return;
           Haptics.selectionAsync();
           onSelect();
         }}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
+        disabled={isDisabled}
       >
-        <Text style={[styles.timeOptionText, isSelected && styles.timeOptionTextSelected]}>
-          {time}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text
+            style={[
+              styles.timeOptionText,
+              isSelected && styles.timeOptionTextSelected,
+              isDisabled && styles.timeOptionTextDisabled,
+            ]}
+          >
+            {time}
+          </Text>
+          {isDisabled && disabledReason && (
+            <Text style={[styles.timeOptionText, styles.timeOptionTextDisabled, { fontSize: 11 }]}>
+              ({disabledReason})
+            </Text>
+          )}
+        </View>
         {isSelected && <Check size={16} color={primaryColor} />}
+        {isDisabled && <Ban size={14} color={disabledColor || "#999"} />}
       </Pressable>
     </Animated.View>
   );
+}
+
+/**
+ * Blocked time slot info
+ */
+interface BlockedTimeInfo {
+  isBlocked: boolean;
+  reason?: string;
 }
 
 /**
@@ -234,15 +400,32 @@ interface TimePickerProps {
   icon: React.ReactNode;
   styles: SharedStyles;
   primaryColor: string;
+  /** Optional filtered time slots (defaults to TIME_SLOTS) */
+  timeSlots?: string[];
+  /** Function to check if a time slot is blocked by existing overrides */
+  isTimeBlocked?: (time: string) => BlockedTimeInfo;
+  /** Color for disabled items */
+  disabledColor?: string;
 }
 
-function TimePickerColumn({ label, value, onChange, icon, styles, primaryColor }: TimePickerProps) {
+function TimePickerColumn({
+  label,
+  value,
+  onChange,
+  icon,
+  styles,
+  primaryColor,
+  timeSlots = TIME_SLOTS,
+  isTimeBlocked,
+  disabledColor,
+}: TimePickerProps) {
   const scrollRef = useRef<ScrollView>(null);
   const initialValueRef = useRef(value);
+  const timeSlotsRef = useRef(timeSlots);
 
   // Scroll to selected value on mount only
   useEffect(() => {
-    const selectedIndex = TIME_SLOTS.indexOf(initialValueRef.current);
+    const selectedIndex = timeSlotsRef.current.indexOf(initialValueRef.current);
     if (selectedIndex < 0) return;
 
     const timer = setTimeout(() => {
@@ -266,16 +449,22 @@ function TimePickerColumn({ label, value, onChange, icon, styles, primaryColor }
         nestedScrollEnabled
         contentContainerStyle={styles.timePickerContent}
       >
-        {TIME_SLOTS.map((time) => (
-          <TimeOptionItem
-            key={time}
-            time={time}
-            isSelected={time === value}
-            onSelect={() => onChange(time)}
-            styles={styles}
-            primaryColor={primaryColor}
-          />
-        ))}
+        {timeSlots.map((time) => {
+          const blockedInfo = isTimeBlocked?.(time) ?? { isBlocked: false };
+          return (
+            <TimeOptionItem
+              key={time}
+              time={time}
+              isSelected={time === value}
+              isDisabled={blockedInfo.isBlocked}
+              disabledReason={blockedInfo.reason}
+              onSelect={() => onChange(time)}
+              styles={styles}
+              primaryColor={primaryColor}
+              disabledColor={disabledColor}
+            />
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -356,6 +545,7 @@ export function OverrideDateSheet({
   isBulkCreating = false,
   isDeleting,
   instructorId,
+  getDayWorkingHours,
 }: OverrideDateSheetProps) {
   const styles = useSheetStyles();
   const { colors } = useStyles();
@@ -367,6 +557,59 @@ export function OverrideDateSheet({
   const isMultiDate = dates.length > 0;
   const activeDates = isMultiDate ? dates : date ? [date] : [];
 
+  // Get working hours for the selected date (for schedule adjustments)
+  const dayWorkingHours = useMemo(() => {
+    if (!date || !getDayWorkingHours) return null;
+    return getDayWorkingHours(date);
+  }, [date, getDayWorkingHours]);
+
+  // Filter time slots for LATE_START (only show times AFTER normal start time)
+  const lateStartTimeSlots = useMemo(() => {
+    if (!dayWorkingHours) return TIME_SLOTS;
+    const startTime = dayWorkingHours.from_time;
+    return TIME_SLOTS.filter((time) => time > startTime);
+  }, [dayWorkingHours]);
+
+  // Filter time slots for EARLY_FINISH (only show times BEFORE normal end time)
+  const earlyFinishTimeSlots = useMemo(() => {
+    if (!dayWorkingHours) return TIME_SLOTS;
+    const endTime = dayWorkingHours.till_time;
+    return TIME_SLOTS.filter((time) => time < endTime);
+  }, [dayWorkingHours]);
+
+  // Get blocked time ranges from existing overrides (for graying out time slots)
+  const blockedTimeRanges = useMemo(() => {
+    const ranges: { from: string; till: string; reason: string }[] = [];
+
+    for (const override of existingOverrides) {
+      if (override.type === "BLOCK" && override.from_time && override.till_time) {
+        ranges.push({
+          from: override.from_time,
+          till: override.till_time,
+          reason: override.block_reason
+            ? t(`instructor.availability.overrides.reasons.${override.block_reason}`)
+            : t("instructor.availability.overrides.blocked"),
+        });
+      }
+    }
+
+    return ranges;
+  }, [existingOverrides, t]);
+
+  // Check if a time slot falls within any blocked range
+  const isTimeSlotBlocked = useCallback(
+    (time: string): BlockedTimeInfo => {
+      for (const range of blockedTimeRanges) {
+        // A time slot is blocked if it falls within the blocked range
+        if (time >= range.from && time < range.till) {
+          return { isBlocked: true, reason: range.reason };
+        }
+      }
+      return { isBlocked: false };
+    },
+    [blockedTimeRanges]
+  );
+
   // State
   const [mode, setMode] = useState<SheetMode>("select");
   const [selectedReason, setSelectedReason] = useState<BlockReason | null>(null);
@@ -374,6 +617,8 @@ export function OverrideDateSheet({
   const [fromTime, setFromTime] = useState("09:00");
   const [tillTime, setTillTime] = useState("17:00");
   const [timeError, setTimeError] = useState<string | null>(null);
+  // Schedule adjustment: single time selection (start time for LATE_START, end time for EARLY_FINISH)
+  const [scheduleAdjustmentTime, setScheduleAdjustmentTime] = useState<string | null>(null);
 
   // Recurrence state (only for multi-date mode)
   const [repeatWeekly, setRepeatWeekly] = useState(false);
@@ -406,7 +651,7 @@ export function OverrideDateSheet({
   // Existing overrides (only for single date mode)
   const hasBlock = !isMultiDate && existingOverrides.some((o) => o.type === "BLOCK");
   const additions = !isMultiDate ? existingOverrides.filter((o) => o.type === "ADDITION") : [];
-  const blockOverride = !isMultiDate ? existingOverrides.find((o) => o.type === "BLOCK") : null;
+  const blockOverrides = !isMultiDate ? existingOverrides.filter((o) => o.type === "BLOCK") : [];
 
   // Simple mode change - removed LayoutAnimation to prevent conflicts with BottomSheet's Animated API
   const handleModeChange = useCallback((newMode: SheetMode) => {
@@ -429,6 +674,7 @@ export function OverrideDateSheet({
       setRepeatWeekly(false);
       setRepeatWeeks(4);
       setIsCheckingConflicts(false);
+      setScheduleAdjustmentTime(null);
     }
   }, [visible, isMultiDate, existingOverrides.length]);
 
@@ -503,8 +749,9 @@ export function OverrideDateSheet({
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
       onClose();
-    } catch {
+    } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t("common.error"), getErrorMessage(error));
     }
   };
 
@@ -560,23 +807,378 @@ export function OverrideDateSheet({
     }
   };
 
-  // Submit addition (single only)
+  // Submit addition (single or multi-date)
   const handleAddition = async () => {
-    if (!date || !validateTime()) return;
+    if (activeDates.length === 0 || !validateTime()) return;
+
     try {
-      await onCreate({
-        date: format(date, "yyyy-MM-dd"),
-        type: "ADDITION",
-        from_time: fromTime,
-        till_time: tillTime,
-        reason: customReason.trim() || undefined,
-      });
+      if (isMultiDate && onBulkCreate) {
+        // Bulk create for multiple dates with optional recurrence
+        const result = await onBulkCreate({
+          dates: activeDates.map((d) => format(d, "yyyy-MM-dd")),
+          type: "ADDITION",
+          from_time: fromTime,
+          till_time: tillTime,
+          reason: customReason.trim() || undefined,
+          recurrence: repeatWeekly ? { repeatWeekly: repeatWeeks } : undefined,
+        });
+
+        Haptics.notificationAsync(
+          result.failed_count === 0
+            ? Haptics.NotificationFeedbackType.Success
+            : Haptics.NotificationFeedbackType.Warning
+        );
+
+        // Show detailed result message if there were failures
+        if (result.failed_count > 0) {
+          Alert.alert(
+            t("common.warning"),
+            t("instructor.availability.overrides.bulkAdditionResult", {
+              created: result.created_count,
+              failed: result.failed_count,
+            })
+          );
+        }
+      } else if (date) {
+        // Single date create
+        await onCreate({
+          date: format(date, "yyyy-MM-dd"),
+          type: "ADDITION",
+          from_time: fromTime,
+          till_time: tillTime,
+          reason: customReason.trim() || undefined,
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+
       // Save to recent selections
       await saveTimeRange(fromTime, tillTime);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onClose();
-    } catch {
+    } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t("common.error"), getErrorMessage(error));
+    }
+  };
+
+  // Check if time slot block form is valid
+  const isTimeSlotFormValid =
+    selectedReason !== null &&
+    (selectedReason !== "OTHER" || customReason.trim().length > 0) &&
+    timeValidation.isValid;
+
+  // Execute the actual time slot block creation
+  const executeTimeSlotBlock = async () => {
+    if (activeDates.length === 0 || !selectedReason) return;
+
+    const reasonText = selectedReason === "OTHER" ? customReason.trim() : undefined;
+
+    try {
+      if (isMultiDate && onBulkCreate) {
+        // Bulk create for multiple dates
+        const result = await onBulkCreate({
+          dates: activeDates.map((d) => format(d, "yyyy-MM-dd")),
+          type: "BLOCK",
+          block_reason: selectedReason,
+          from_time: fromTime,
+          till_time: tillTime,
+          reason: reasonText,
+          recurrence: repeatWeekly ? { repeatWeekly: repeatWeeks } : undefined,
+        });
+
+        Haptics.notificationAsync(
+          result.failed_count === 0
+            ? Haptics.NotificationFeedbackType.Success
+            : Haptics.NotificationFeedbackType.Warning
+        );
+
+        // Show detailed result message if there were failures
+        if (result.failed_count > 0 || result.rejected_requests_count > 0) {
+          Alert.alert(
+            result.failed_count === 0 ? t("common.success") : t("common.warning"),
+            t("instructor.availability.overrides.bulkResultDetail", {
+              created: result.created_count,
+              failed: result.failed_count,
+              rejectedRequests: result.rejected_requests_count || 0,
+            })
+          );
+        }
+      } else if (date) {
+        // Single create
+        await onCreate({
+          date: format(date, "yyyy-MM-dd"),
+          type: "BLOCK",
+          block_reason: selectedReason,
+          from_time: fromTime,
+          till_time: tillTime,
+          reason: reasonText,
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+
+      // Save to recent time selections
+      await saveTimeRange(fromTime, tillTime);
+      onClose();
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t("common.error"), getErrorMessage(error));
+    }
+  };
+
+  // Submit time slot block with conflict check
+  const handleTimeSlotBlock = async () => {
+    if (activeDates.length === 0 || !selectedReason || !validateTime()) {
+      return;
+    }
+
+    // For multi-date mode or no instructor ID, skip conflict check and execute directly
+    if (isMultiDate || !instructorId) {
+      executeTimeSlotBlock();
+      return;
+    }
+
+    // Single date with instructor ID - check for conflicts
+    if (!date) return;
+
+    try {
+      setIsCheckingConflicts(true);
+
+      // Check for conflicts in the specific time slot
+      const conflictResult = await checkTimeSlotConflicts(
+        instructorId,
+        format(date, "yyyy-MM-dd"),
+        fromTime,
+        tillTime
+      );
+
+      setIsCheckingConflicts(false);
+
+      if (conflictResult.data.hasConflicts) {
+        // Show confirmation dialog with conflict details
+        const totalAppointments = conflictResult.data.totalAppointments;
+        const totalRequests = conflictResult.data.totalPendingRequests;
+
+        Alert.alert(
+          t("instructor.availability.overrides.timeSlotConflictTitle"),
+          t("instructor.availability.overrides.timeSlotConflictMessage", {
+            appointmentCount: totalAppointments,
+            requestCount: totalRequests,
+            fromTime,
+            tillTime,
+          }),
+          [
+            { text: t("common.cancel"), style: "cancel" },
+            {
+              text: t("instructor.availability.overrides.blockAnyway"),
+              style: "destructive",
+              onPress: () => executeTimeSlotBlock(),
+            },
+          ]
+        );
+        return;
+      }
+
+      // No conflicts, proceed directly
+      executeTimeSlotBlock();
+    } catch {
+      setIsCheckingConflicts(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+  };
+
+  // Check if schedule adjustment form is valid
+  const isScheduleAdjustmentFormValid = useMemo(() => {
+    if (!selectedReason || !scheduleAdjustmentTime || !dayWorkingHours) return false;
+
+    if (selectedReason === "LATE_START") {
+      // Selected time must be after the day's start time
+      return scheduleAdjustmentTime > dayWorkingHours.from_time;
+    } else if (selectedReason === "EARLY_FINISH") {
+      // Selected time must be before the day's end time
+      return scheduleAdjustmentTime < dayWorkingHours.till_time;
+    }
+    return false;
+  }, [selectedReason, scheduleAdjustmentTime, dayWorkingHours]);
+
+  // Calculate blocked time range for schedule adjustment
+  const getScheduleAdjustmentBlockedRange = useCallback(() => {
+    if (!scheduleAdjustmentTime || !dayWorkingHours) return null;
+
+    if (selectedReason === "LATE_START") {
+      // Block from day's start until selected time
+      return {
+        from_time: dayWorkingHours.from_time,
+        till_time: scheduleAdjustmentTime,
+      };
+    } else if (selectedReason === "EARLY_FINISH") {
+      // Block from selected time until day's end
+      return {
+        from_time: scheduleAdjustmentTime,
+        till_time: dayWorkingHours.till_time,
+      };
+    }
+    return null;
+  }, [selectedReason, scheduleAdjustmentTime, dayWorkingHours]);
+
+  // Execute the actual schedule adjustment creation
+  const executeScheduleAdjustment = async () => {
+    if (activeDates.length === 0 || !selectedReason || !scheduleAdjustmentTime) return;
+
+    const blockedRange = getScheduleAdjustmentBlockedRange();
+    if (!blockedRange) return;
+
+    try {
+      if (isMultiDate && onBulkCreate) {
+        // Bulk create for multiple dates
+        const result = await onBulkCreate({
+          dates: activeDates.map((d) => format(d, "yyyy-MM-dd")),
+          type: "BLOCK",
+          block_reason: selectedReason,
+          from_time: blockedRange.from_time,
+          till_time: blockedRange.till_time,
+          recurrence: repeatWeekly ? { repeatWeekly: repeatWeeks } : undefined,
+        });
+
+        Haptics.notificationAsync(
+          result.failed_count === 0
+            ? Haptics.NotificationFeedbackType.Success
+            : Haptics.NotificationFeedbackType.Warning
+        );
+
+        // Show detailed result message if there were failures
+        if (result.failed_count > 0 || result.rejected_requests_count > 0) {
+          Alert.alert(
+            result.failed_count === 0 ? t("common.success") : t("common.warning"),
+            t("instructor.availability.overrides.bulkResultDetail", {
+              created: result.created_count,
+              failed: result.failed_count,
+              rejectedRequests: result.rejected_requests_count || 0,
+            })
+          );
+        }
+      } else if (date) {
+        // Single create
+        await onCreate({
+          date: format(date, "yyyy-MM-dd"),
+          type: "BLOCK",
+          block_reason: selectedReason,
+          from_time: blockedRange.from_time,
+          till_time: blockedRange.till_time,
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      onClose();
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t("common.error"), getErrorMessage(error));
+    }
+  };
+
+  // Submit schedule adjustment with conflict check
+  const handleScheduleAdjustment = async () => {
+    if (activeDates.length === 0 || !selectedReason || !scheduleAdjustmentTime) return;
+
+    const blockedRange = getScheduleAdjustmentBlockedRange();
+    if (!blockedRange) return;
+
+    // For multi-date mode or no instructor ID, skip conflict check and execute directly
+    if (isMultiDate || !instructorId) {
+      executeScheduleAdjustment();
+      return;
+    }
+
+    // Single date with instructor ID - check for conflicts
+    if (!date) return;
+
+    try {
+      setIsCheckingConflicts(true);
+
+      // Check for conflicts in the blocked time range
+      const conflictResult = await checkTimeSlotConflicts(
+        instructorId,
+        format(date, "yyyy-MM-dd"),
+        blockedRange.from_time,
+        blockedRange.till_time
+      );
+
+      setIsCheckingConflicts(false);
+
+      if (conflictResult.data.hasConflicts) {
+        // Show confirmation dialog with conflict details
+        const totalAppointments = conflictResult.data.totalAppointments;
+        const totalRequests = conflictResult.data.totalPendingRequests;
+
+        Alert.alert(
+          t("instructor.availability.overrides.timeSlotConflictTitle"),
+          t("instructor.availability.overrides.timeSlotConflictMessage", {
+            appointmentCount: totalAppointments,
+            requestCount: totalRequests,
+            fromTime: blockedRange.from_time,
+            tillTime: blockedRange.till_time,
+          }),
+          [
+            { text: t("common.cancel"), style: "cancel" },
+            {
+              text: t("instructor.availability.overrides.blockAnyway"),
+              style: "destructive",
+              onPress: () => executeScheduleAdjustment(),
+            },
+          ]
+        );
+        return;
+      }
+
+      // No conflicts, proceed directly
+      executeScheduleAdjustment();
+    } catch {
+      setIsCheckingConflicts(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+  };
+
+  // Handle lesson restriction (single or multi-date)
+  const handleLessonRestriction = async () => {
+    if (activeDates.length === 0 || !selectedReason) return;
+
+    try {
+      if (isMultiDate && onBulkCreate) {
+        // Bulk create for multiple dates
+        const result = await onBulkCreate({
+          dates: activeDates.map((d) => format(d, "yyyy-MM-dd")),
+          type: "BLOCK",
+          block_reason: selectedReason,
+          recurrence: repeatWeekly ? { repeatWeekly: repeatWeeks } : undefined,
+        });
+
+        Haptics.notificationAsync(
+          result.failed_count === 0
+            ? Haptics.NotificationFeedbackType.Success
+            : Haptics.NotificationFeedbackType.Warning
+        );
+
+        // Show detailed result message if there were failures
+        if (result.failed_count > 0 || result.rejected_requests_count > 0) {
+          Alert.alert(
+            result.failed_count === 0 ? t("common.success") : t("common.warning"),
+            t("instructor.availability.overrides.bulkResultDetail", {
+              created: result.created_count,
+              failed: result.failed_count,
+              rejectedRequests: result.rejected_requests_count || 0,
+            })
+          );
+        }
+      } else if (date) {
+        // Single create
+        await onCreate({
+          date: format(date, "yyyy-MM-dd"),
+          type: "BLOCK",
+          block_reason: selectedReason,
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      onClose();
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t("common.error"), getErrorMessage(error));
     }
   };
 
@@ -597,8 +1199,9 @@ export function OverrideDateSheet({
               if (existingOverrides.length <= 1) {
                 handleModeChange("select");
               }
-            } catch {
+            } catch (error) {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              Alert.alert(t("common.error"), getErrorMessage(error));
             }
           },
         },
@@ -628,38 +1231,60 @@ export function OverrideDateSheet({
       case "view":
         return (
           <View style={styles.content}>
-            {/* Existing overrides */}
-            {blockOverride && (
-              <Animated.View style={[styles.existingCard, { borderColor: `${colors.error}40` }]}>
-                <View style={styles.existingCardHeader}>
-                  <View style={[styles.existingCardIcon, { backgroundColor: `${colors.error}15` }]}>
-                    <Ban size={18} color={colors.error} />
+            {/* Existing block overrides - styled by reason type */}
+            {blockOverrides.map((blockOverride) => {
+              const displayInfo = getBlockDisplayInfo(blockOverride, colors);
+              return (
+                <Animated.View
+                  key={blockOverride.id}
+                  style={[styles.existingCard, { borderColor: `${displayInfo.color}40` }]}
+                >
+                  <View style={styles.existingCardHeader}>
+                    <View
+                      style={[
+                        styles.existingCardIcon,
+                        { backgroundColor: `${displayInfo.color}15` },
+                      ]}
+                    >
+                      {displayInfo.icon}
+                    </View>
+                    <View style={styles.existingCardContent}>
+                      <Text style={styles.existingCardTitle}>
+                        {blockOverride.block_reason
+                          ? getReasonLabel(blockOverride.block_reason as BlockReason)
+                          : t("instructor.availability.overrides.blocked")}
+                      </Text>
+                      {/* Show time range for partial day blocks */}
+                      {displayInfo.subtitle && (
+                        <Text style={[styles.existingCardReason, { color: displayInfo.color }]}>
+                          {displayInfo.subtitle}
+                        </Text>
+                      )}
+                      {/* Show custom reason if provided */}
+                      {blockOverride.reason && (
+                        <Text style={styles.existingCardReason}>{blockOverride.reason}</Text>
+                      )}
+                    </View>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.deleteBtn,
+                        pressed && styles.deleteBtnPressed,
+                      ]}
+                      onPress={() => handleDelete(blockOverride)}
+                      disabled={isDeleting}
+                    >
+                      {isDeleting ? (
+                        <ActivityIndicator size="small" color={colors.error} />
+                      ) : (
+                        <Trash2 size={18} color={colors.error} />
+                      )}
+                    </Pressable>
                   </View>
-                  <View style={styles.existingCardContent}>
-                    <Text style={styles.existingCardTitle}>
-                      {blockOverride.block_reason
-                        ? getReasonLabel(blockOverride.block_reason as BlockReason)
-                        : t("instructor.availability.overrides.blocked")}
-                    </Text>
-                    {blockOverride.reason && (
-                      <Text style={styles.existingCardReason}>{blockOverride.reason}</Text>
-                    )}
-                  </View>
-                  <Pressable
-                    style={({ pressed }) => [styles.deleteBtn, pressed && styles.deleteBtnPressed]}
-                    onPress={() => handleDelete(blockOverride)}
-                    disabled={isDeleting}
-                  >
-                    {isDeleting ? (
-                      <ActivityIndicator size="small" color={colors.error} />
-                    ) : (
-                      <Trash2 size={18} color={colors.error} />
-                    )}
-                  </Pressable>
-                </View>
-              </Animated.View>
-            )}
+                </Animated.View>
+              );
+            })}
 
+            {/* Existing additions */}
             {additions.map((addition) => (
               <Animated.View
                 key={addition.id}
@@ -694,36 +1319,23 @@ export function OverrideDateSheet({
               </Animated.View>
             ))}
 
-            {/* Add more if no block */}
+            {/* Add more override button - navigates to selection mode */}
             {!hasBlock && (
-              <View style={styles.addMoreRow}>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.addMoreBtn,
-                    { backgroundColor: `${colors.error}10` },
-                    pressed && styles.addMoreBtnPressed,
-                  ]}
-                  onPress={() => handleModeChange("block")}
-                >
-                  <Ban size={16} color={colors.error} />
-                  <Text style={[styles.addMoreBtnText, { color: colors.error }]}>
-                    {t("instructor.availability.overrides.blockDay")}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.addMoreBtn,
-                    { backgroundColor: `${colors.success}10` },
-                    pressed && styles.addMoreBtnPressed,
-                  ]}
-                  onPress={() => handleModeChange("addition")}
-                >
-                  <Clock size={16} color={colors.success} />
-                  <Text style={[styles.addMoreBtnText, { color: colors.success }]}>
-                    {t("instructor.availability.overrides.addHours")}
-                  </Text>
-                </Pressable>
-              </View>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.addOverrideBtn,
+                  pressed && styles.addOverrideBtnPressed,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  handleModeChange("select");
+                }}
+              >
+                <Plus size={18} color={colors.primary} />
+                <Text style={styles.addOverrideBtnText}>
+                  {t("instructor.availability.overrides.addOverride")}
+                </Text>
+              </Pressable>
             )}
           </View>
         );
@@ -731,11 +1343,12 @@ export function OverrideDateSheet({
       case "select":
         return (
           <View style={styles.content}>
-            <Text style={styles.selectHint}>
-              {isMultiDate
-                ? t("instructor.availability.overrides.multiSelectHint")
-                : t("instructor.availability.overrides.noOverridesDesc")}
-            </Text>
+            {/* Only show hint text for single date mode */}
+            {!isMultiDate && (
+              <Text style={styles.selectHint}>
+                {t("instructor.availability.overrides.noOverridesDesc")}
+              </Text>
+            )}
 
             <Pressable
               style={({ pressed }) => [styles.optionCard, pressed && styles.optionCardPressed]}
@@ -759,28 +1372,103 @@ export function OverrideDateSheet({
               </View>
             </Pressable>
 
-            {/* Addition option only for single date */}
-            {!isMultiDate && (
-              <Pressable
-                style={({ pressed }) => [styles.optionCard, pressed && styles.optionCardPressed]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  handleModeChange("addition");
-                }}
-              >
-                <View style={[styles.optionIcon, { backgroundColor: `${colors.success}15` }]}>
-                  <Clock size={24} color={colors.success} />
-                </View>
-                <View style={styles.optionTextWrap}>
-                  <Text style={styles.optionTitle}>
-                    {t("instructor.availability.overrides.addHours")}
-                  </Text>
-                  <Text style={styles.optionDesc}>
-                    {t("instructor.availability.overrides.addHoursDesc")}
-                  </Text>
-                </View>
-              </Pressable>
-            )}
+            {/* Addition option - available for both single and multi-date */}
+            <Pressable
+              style={({ pressed }) => [styles.optionCard, pressed && styles.optionCardPressed]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                handleModeChange("addition");
+              }}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: `${colors.success}15` }]}>
+                <Clock size={24} color={colors.success} />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={styles.optionTitle}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.addHoursMulti")
+                    : t("instructor.availability.overrides.addHours")}
+                </Text>
+                <Text style={styles.optionDesc}>
+                  {t("instructor.availability.overrides.addHoursDesc")}
+                </Text>
+              </View>
+            </Pressable>
+
+            {/* Time slot block option */}
+            <Pressable
+              style={({ pressed }) => [styles.optionCard, pressed && styles.optionCardPressed]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                handleModeChange("timeSlot");
+              }}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: `${colors.warning}15` }]}>
+                <Coffee size={24} color={colors.warning} />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={styles.optionTitle}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.blockTimeSlotMulti")
+                    : t("instructor.availability.overrides.blockTimeSlot")}
+                </Text>
+                <Text style={styles.optionDesc}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.blockTimeSlotMultiDesc")
+                    : t("instructor.availability.overrides.blockTimeSlotDesc")}
+                </Text>
+              </View>
+            </Pressable>
+
+            {/* Schedule adjustment option */}
+            <Pressable
+              style={({ pressed }) => [styles.optionCard, pressed && styles.optionCardPressed]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                handleModeChange("scheduleAdjustment");
+              }}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: `${colors.info}15` }]}>
+                <ClockArrowUp size={24} color={colors.info} />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={styles.optionTitle}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.scheduleAdjustmentMulti")
+                    : t("instructor.availability.overrides.scheduleAdjustment")}
+                </Text>
+                <Text style={styles.optionDesc}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.scheduleAdjustmentMultiDesc")
+                    : t("instructor.availability.overrides.scheduleAdjustmentDesc")}
+                </Text>
+              </View>
+            </Pressable>
+
+            {/* Lesson type restriction option */}
+            <Pressable
+              style={({ pressed }) => [styles.optionCard, pressed && styles.optionCardPressed]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                handleModeChange("lessonRestriction");
+              }}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: `${colors.primary}15` }]}>
+                <Car size={24} color={colors.primary} />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={styles.optionTitle}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.lessonTypeRestrictionMulti")
+                    : t("instructor.availability.overrides.lessonTypeRestriction")}
+                </Text>
+                <Text style={styles.optionDesc}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.lessonTypeRestrictionMultiDesc")
+                    : t("instructor.availability.overrides.lessonTypeRestrictionDesc")}
+                </Text>
+              </View>
+            </Pressable>
           </View>
         );
 
@@ -939,7 +1627,9 @@ export function OverrideDateSheet({
               <Clock size={22} color={colors.success} />
               <View style={styles.formHeaderContent}>
                 <Text style={[styles.formTitle, { color: colors.success }]}>
-                  {t("instructor.availability.overrides.addHours")}
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.addHoursMulti")
+                    : t("instructor.availability.overrides.addHours")}
                 </Text>
                 <View style={styles.timeRangeSummary}>
                   <Text style={styles.timeRangeSummaryText}>
@@ -1048,6 +1738,8 @@ export function OverrideDateSheet({
                 icon={<Sun size={14} color={colors.success} />}
                 styles={styles}
                 primaryColor={colors.primary}
+                isTimeBlocked={isTimeSlotBlocked}
+                disabledColor={colors.textTertiary}
               />
               <View style={styles.timePickerDivider}>
                 <View style={styles.dividerLine} />
@@ -1061,6 +1753,8 @@ export function OverrideDateSheet({
                 icon={<Moon size={14} color={colors.warning} />}
                 styles={styles}
                 primaryColor={colors.primary}
+                isTimeBlocked={isTimeSlotBlocked}
+                disabledColor={colors.textTertiary}
               />
             </View>
 
@@ -1079,23 +1773,684 @@ export function OverrideDateSheet({
               />
             </View>
 
+            {/* Recurrence toggle (only in multi-date mode) */}
+            {isMultiDate && (
+              <View style={styles.recurrenceContainer}>
+                <Pressable
+                  style={styles.recurrenceToggle}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setRepeatWeekly(!repeatWeekly);
+                  }}
+                >
+                  <CalendarRange size={18} color={colors.textSecondary} />
+                  <Text style={styles.recurrenceLabel}>
+                    {t("instructor.availability.overrides.repeatWeekly")}
+                  </Text>
+                  <View
+                    style={[styles.recurrenceSwitch, repeatWeekly && styles.recurrenceSwitchActive]}
+                  >
+                    <View
+                      style={[
+                        styles.recurrenceSwitchThumb,
+                        repeatWeekly && styles.recurrenceSwitchThumbActive,
+                      ]}
+                    />
+                  </View>
+                </Pressable>
+
+                {repeatWeekly && (
+                  <Animated.View style={styles.weeksStepper}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.stepperButton,
+                        repeatWeeks <= 1 && styles.stepperButtonDisabled,
+                        pressed && styles.stepperButtonPressed,
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setRepeatWeeks(Math.max(1, repeatWeeks - 1));
+                      }}
+                      disabled={repeatWeeks <= 1}
+                    >
+                      <Minus size={18} color={repeatWeeks <= 1 ? colors.border : colors.text} />
+                    </Pressable>
+                    <Text style={styles.weeksText}>
+                      {repeatWeeks} {t("instructor.availability.overrides.weeks")}
+                    </Text>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.stepperButton,
+                        repeatWeeks >= 12 && styles.stepperButtonDisabled,
+                        pressed && styles.stepperButtonPressed,
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setRepeatWeeks(Math.min(12, repeatWeeks + 1));
+                      }}
+                      disabled={repeatWeeks >= 12}
+                    >
+                      <Plus size={18} color={repeatWeeks >= 12 ? colors.border : colors.text} />
+                    </Pressable>
+                  </Animated.View>
+                )}
+              </View>
+            )}
+
             {/* Submit */}
             <Pressable
               style={({ pressed }) => [
                 styles.submitBtn,
-                { backgroundColor: colors.success },
-                pressed && styles.submitBtnPressed,
+                { backgroundColor: timeValidation.isValid ? colors.success : colors.border },
+                pressed && timeValidation.isValid && styles.submitBtnPressed,
               ]}
               onPress={handleAddition}
-              disabled={isCreating}
+              disabled={isCreating || isBulkCreating || !timeValidation.isValid}
             >
-              {isCreating ? (
+              {isCreating || isBulkCreating ? (
                 <ActivityIndicator color="#FFF" />
               ) : (
                 <>
                   <Check size={20} color="#FFF" />
                   <Text style={styles.submitBtnText}>
-                    {t("instructor.availability.overrides.saveAddition")}
+                    {isMultiDate
+                      ? t("instructor.availability.overrides.saveAdditionMulti")
+                      : t("instructor.availability.overrides.saveAddition")}
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+        );
+
+      case "timeSlot":
+        return (
+          <View style={styles.content}>
+            {/* Header with time range summary */}
+            <View style={[styles.formHeader, { backgroundColor: `${colors.warning}10` }]}>
+              <Coffee size={22} color={colors.warning} />
+              <View style={styles.formHeaderContent}>
+                <Text style={[styles.formTitle, { color: colors.warning }]}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.blockTimeSlotMulti")
+                    : t("instructor.availability.overrides.blockTimeSlot")}
+                </Text>
+                <View
+                  style={[
+                    styles.timeRangeSummary,
+                    { backgroundColor: `${colors.warning}20`, borderColor: `${colors.warning}40` },
+                  ]}
+                >
+                  <Text style={styles.timeRangeSummaryText}>
+                    {fromTime} → {tillTime}
+                    {calculateDuration(fromTime, tillTime) && (
+                      <Text style={[styles.durationText, { color: colors.warning }]}>
+                        {" "}
+                        ({calculateDuration(fromTime, tillTime)})
+                      </Text>
+                    )}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Reason selection label */}
+            <Text style={styles.sectionLabel}>
+              {t("instructor.availability.overrides.selectReason")} *
+            </Text>
+
+            {/* Reason chips - time slot specific reasons */}
+            <View style={styles.reasonChipsContainer}>
+              {TIME_SLOT_REASON_OPTIONS.map((option) => (
+                <ReasonChip
+                  key={option.value}
+                  reason={option.value}
+                  icon={option.icon}
+                  isSelected={selectedReason === option.value}
+                  onSelect={handleReasonSelect}
+                  label={getReasonLabel(option.value)}
+                  styles={styles}
+                  textSecondaryColor={colors.textSecondary}
+                />
+              ))}
+            </View>
+
+            {/* Custom reason input (only when OTHER is selected) */}
+            {selectedReason === "OTHER" && (
+              <Animated.View style={styles.inputGroup}>
+                <TextInput
+                  style={styles.textInput}
+                  value={customReason}
+                  onChangeText={setCustomReason}
+                  placeholder={t("instructor.availability.overrides.customReasonPlaceholder")}
+                  placeholderTextColor={colors.textTertiary}
+                  multiline
+                  numberOfLines={2}
+                  textAlignVertical="top"
+                />
+              </Animated.View>
+            )}
+
+            {/* Real-time validation error */}
+            {!timeValidation.isValid && (
+              <View style={styles.inlineError}>
+                <AlertCircle size={14} color={colors.error} />
+                <Text style={styles.inlineErrorText}>{timeValidation.message}</Text>
+              </View>
+            )}
+
+            {/* Side-by-side time pickers */}
+            <View style={styles.timePickersRow}>
+              <TimePickerColumn
+                label={t("instructor.availability.overrides.fromTime")}
+                value={fromTime}
+                onChange={setFromTime}
+                icon={<Sun size={14} color={colors.warning} />}
+                styles={styles}
+                primaryColor={colors.primary}
+                isTimeBlocked={isTimeSlotBlocked}
+                disabledColor={colors.textTertiary}
+              />
+              <View style={styles.timePickerDivider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>{t("instructor.availability.timeTo")}</Text>
+                <View style={styles.dividerLine} />
+              </View>
+              <TimePickerColumn
+                label={t("instructor.availability.overrides.tillTime")}
+                value={tillTime}
+                onChange={setTillTime}
+                icon={<Moon size={14} color={colors.warning} />}
+                styles={styles}
+                primaryColor={colors.primary}
+                isTimeBlocked={isTimeSlotBlocked}
+                disabledColor={colors.textTertiary}
+              />
+            </View>
+
+            {/* Recurrence toggle (only in multi-date mode) */}
+            {isMultiDate && (
+              <View style={styles.recurrenceContainer}>
+                <Pressable
+                  style={styles.recurrenceToggle}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setRepeatWeekly(!repeatWeekly);
+                  }}
+                >
+                  <CalendarRange size={18} color={colors.textSecondary} />
+                  <Text style={styles.recurrenceLabel}>
+                    {t("instructor.availability.overrides.repeatWeekly")}
+                  </Text>
+                  <View
+                    style={[styles.recurrenceSwitch, repeatWeekly && styles.recurrenceSwitchActive]}
+                  >
+                    <View
+                      style={[
+                        styles.recurrenceSwitchThumb,
+                        repeatWeekly && styles.recurrenceSwitchThumbActive,
+                      ]}
+                    />
+                  </View>
+                </Pressable>
+
+                {repeatWeekly && (
+                  <Animated.View style={styles.weeksStepper}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.stepperButton,
+                        repeatWeeks <= 1 && styles.stepperButtonDisabled,
+                        pressed && styles.stepperButtonPressed,
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setRepeatWeeks(Math.max(1, repeatWeeks - 1));
+                      }}
+                      disabled={repeatWeeks <= 1}
+                    >
+                      <Minus size={18} color={repeatWeeks <= 1 ? colors.border : colors.text} />
+                    </Pressable>
+                    <Text style={styles.weeksText}>
+                      {repeatWeeks} {t("instructor.availability.overrides.weeks")}
+                    </Text>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.stepperButton,
+                        repeatWeeks >= 12 && styles.stepperButtonDisabled,
+                        pressed && styles.stepperButtonPressed,
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setRepeatWeeks(Math.min(12, repeatWeeks + 1));
+                      }}
+                      disabled={repeatWeeks >= 12}
+                    >
+                      <Plus size={18} color={repeatWeeks >= 12 ? colors.border : colors.text} />
+                    </Pressable>
+                  </Animated.View>
+                )}
+              </View>
+            )}
+
+            {/* Submit */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.submitBtn,
+                { backgroundColor: isTimeSlotFormValid ? colors.warning : colors.border },
+                pressed && isTimeSlotFormValid && styles.submitBtnPressed,
+              ]}
+              onPress={handleTimeSlotBlock}
+              disabled={isCreating || isBulkCreating || isCheckingConflicts || !isTimeSlotFormValid}
+            >
+              {isCreating || isBulkCreating || isCheckingConflicts ? (
+                <ActivityIndicator color="#FFF" />
+              ) : (
+                <>
+                  <Check size={20} color="#FFF" />
+                  <Text style={styles.submitBtnText}>
+                    {isMultiDate
+                      ? t("instructor.availability.overrides.saveTimeSlotBlockMulti")
+                      : t("instructor.availability.overrides.saveTimeSlotBlock")}
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+        );
+
+      case "scheduleAdjustment": {
+        // Get the blocked time range for display in header
+        const blockedRange = getScheduleAdjustmentBlockedRange();
+        const hasWorkingHours = dayWorkingHours && dayWorkingHours.is_available;
+
+        return (
+          <View style={styles.content}>
+            {/* Header with time range summary */}
+            <View style={[styles.formHeader, { backgroundColor: `${colors.info}10` }]}>
+              <ClockArrowUp size={22} color={colors.info} />
+              <View style={styles.formHeaderContent}>
+                <Text style={[styles.formTitle, { color: colors.info }]}>
+                  {isMultiDate
+                    ? t("instructor.availability.overrides.scheduleAdjustmentMulti")
+                    : t("instructor.availability.overrides.scheduleAdjustment")}
+                </Text>
+                {blockedRange && (
+                  <View
+                    style={[
+                      styles.timeRangeSummary,
+                      { backgroundColor: `${colors.info}20`, borderColor: `${colors.info}40` },
+                    ]}
+                  >
+                    <Text style={styles.timeRangeSummaryText}>
+                      {selectedReason === "LATE_START"
+                        ? `${t("instructor.availability.overrides.startAt")} ${scheduleAdjustmentTime}`
+                        : `${t("instructor.availability.overrides.finishAt")} ${scheduleAdjustmentTime}`}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+
+            {/* Warning if no working hours configured for this day */}
+            {!hasWorkingHours && (
+              <View style={[styles.inlineError, { backgroundColor: `${colors.warning}10` }]}>
+                <AlertCircle size={14} color={colors.warning} />
+                <Text style={[styles.inlineErrorText, { color: colors.warning }]}>
+                  {t("instructor.availability.overrides.noWorkingHoursConfigured")}
+                </Text>
+              </View>
+            )}
+
+            {/* Show normal working hours info */}
+            {hasWorkingHours && (
+              <View
+                style={[
+                  styles.infoBox,
+                  { backgroundColor: `${colors.info}10`, borderColor: `${colors.info}30` },
+                ]}
+              >
+                <Clock size={16} color={colors.info} />
+                <Text style={[styles.infoBoxText, { color: colors.info }]}>
+                  {t("instructor.availability.overrides.normalHours")}: {dayWorkingHours.from_time}{" "}
+                  - {dayWorkingHours.till_time}
+                </Text>
+              </View>
+            )}
+
+            {/* Reason selection label */}
+            <Text style={styles.sectionLabel}>
+              {t("instructor.availability.overrides.selectReason")} *
+            </Text>
+
+            {/* Reason chips - schedule adjustment specific reasons */}
+            <View style={styles.reasonChipsContainer}>
+              {SCHEDULE_ADJUSTMENT_OPTIONS.map((option) => (
+                <ReasonChip
+                  key={option.value}
+                  reason={option.value}
+                  icon={option.icon}
+                  isSelected={selectedReason === option.value}
+                  onSelect={(reason) => {
+                    handleReasonSelect(reason);
+                    // Reset selected time when switching reason
+                    setScheduleAdjustmentTime(null);
+                  }}
+                  label={getReasonLabel(option.value)}
+                  styles={styles}
+                  textSecondaryColor={colors.textSecondary}
+                />
+              ))}
+            </View>
+
+            {/* Time selection hint based on reason */}
+            {selectedReason === "LATE_START" && hasWorkingHours && (
+              <Text style={styles.hintText}>
+                {t("instructor.availability.overrides.lateStartHint", {
+                  normalStart: dayWorkingHours.from_time,
+                })}
+              </Text>
+            )}
+            {selectedReason === "EARLY_FINISH" && hasWorkingHours && (
+              <Text style={styles.hintText}>
+                {t("instructor.availability.overrides.earlyFinishHint", {
+                  normalEnd: dayWorkingHours.till_time,
+                })}
+              </Text>
+            )}
+
+            {/* Single time picker - only show when reason is selected and working hours exist */}
+            {selectedReason && hasWorkingHours && (
+              <View style={styles.singleTimePickerContainer}>
+                <TimePickerColumn
+                  label={
+                    selectedReason === "LATE_START"
+                      ? t("instructor.availability.overrides.startWorkingAt")
+                      : t("instructor.availability.overrides.finishWorkingAt")
+                  }
+                  value={scheduleAdjustmentTime || ""}
+                  onChange={setScheduleAdjustmentTime}
+                  icon={
+                    selectedReason === "LATE_START" ? (
+                      <ClockArrowUp size={14} color={colors.info} />
+                    ) : (
+                      <ClockArrowDown size={14} color={colors.info} />
+                    )
+                  }
+                  styles={styles}
+                  primaryColor={colors.info}
+                  timeSlots={
+                    selectedReason === "LATE_START" ? lateStartTimeSlots : earlyFinishTimeSlots
+                  }
+                  isTimeBlocked={isTimeSlotBlocked}
+                  disabledColor={colors.textTertiary}
+                />
+              </View>
+            )}
+
+            {/* Show what will be blocked */}
+            {blockedRange && (
+              <View
+                style={[
+                  styles.infoBox,
+                  { backgroundColor: `${colors.error}10`, borderColor: `${colors.error}30` },
+                ]}
+              >
+                <Ban size={16} color={colors.error} />
+                <Text style={[styles.infoBoxText, { color: colors.error }]}>
+                  {t("instructor.availability.overrides.willBlock")}: {blockedRange.from_time} -{" "}
+                  {blockedRange.till_time}
+                </Text>
+              </View>
+            )}
+
+            {/* Recurrence toggle (only in multi-date mode) */}
+            {isMultiDate && (
+              <View style={styles.recurrenceContainer}>
+                <Pressable
+                  style={styles.recurrenceToggle}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setRepeatWeekly(!repeatWeekly);
+                  }}
+                >
+                  <CalendarRange size={18} color={colors.textSecondary} />
+                  <Text style={styles.recurrenceLabel}>
+                    {t("instructor.availability.overrides.repeatWeekly")}
+                  </Text>
+                  <View
+                    style={[styles.recurrenceSwitch, repeatWeekly && styles.recurrenceSwitchActive]}
+                  >
+                    <View
+                      style={[
+                        styles.recurrenceSwitchThumb,
+                        repeatWeekly && styles.recurrenceSwitchThumbActive,
+                      ]}
+                    />
+                  </View>
+                </Pressable>
+
+                {repeatWeekly && (
+                  <Animated.View style={styles.weeksStepper}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.stepperButton,
+                        repeatWeeks <= 1 && styles.stepperButtonDisabled,
+                        pressed && styles.stepperButtonPressed,
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setRepeatWeeks(Math.max(1, repeatWeeks - 1));
+                      }}
+                      disabled={repeatWeeks <= 1}
+                    >
+                      <Minus size={18} color={repeatWeeks <= 1 ? colors.border : colors.text} />
+                    </Pressable>
+                    <Text style={styles.weeksText}>
+                      {repeatWeeks} {t("instructor.availability.overrides.weeks")}
+                    </Text>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.stepperButton,
+                        repeatWeeks >= 12 && styles.stepperButtonDisabled,
+                        pressed && styles.stepperButtonPressed,
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setRepeatWeeks(Math.min(12, repeatWeeks + 1));
+                      }}
+                      disabled={repeatWeeks >= 12}
+                    >
+                      <Plus size={18} color={repeatWeeks >= 12 ? colors.border : colors.text} />
+                    </Pressable>
+                  </Animated.View>
+                )}
+              </View>
+            )}
+
+            {/* Submit */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.submitBtn,
+                { backgroundColor: isScheduleAdjustmentFormValid ? colors.info : colors.border },
+                pressed && isScheduleAdjustmentFormValid && styles.submitBtnPressed,
+              ]}
+              onPress={handleScheduleAdjustment}
+              disabled={
+                isCreating ||
+                isBulkCreating ||
+                isCheckingConflicts ||
+                !isScheduleAdjustmentFormValid
+              }
+            >
+              {isCreating || isBulkCreating || isCheckingConflicts ? (
+                <ActivityIndicator color="#FFF" />
+              ) : (
+                <>
+                  <Check size={20} color="#FFF" />
+                  <Text style={styles.submitBtnText}>
+                    {isMultiDate
+                      ? t("instructor.availability.overrides.saveScheduleAdjustmentMulti")
+                      : t("instructor.availability.overrides.saveScheduleAdjustment")}
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+        );
+      }
+
+      case "lessonRestriction":
+        return (
+          <View style={styles.content}>
+            {/* Header */}
+            <View style={[styles.formHeader, { backgroundColor: `${colors.primary}10` }]}>
+              <Car size={22} color={colors.primary} />
+              <Text style={[styles.formTitle, { color: colors.primary }]}>
+                {isMultiDate
+                  ? t("instructor.availability.overrides.lessonTypeRestrictionMulti")
+                  : t("instructor.availability.overrides.lessonTypeRestriction")}
+              </Text>
+            </View>
+
+            {/* Reason selection label */}
+            <Text style={styles.sectionLabel}>
+              {t("instructor.availability.overrides.selectReason")} *
+            </Text>
+
+            {/* Reason chips - lesson type restriction specific */}
+            <View style={styles.reasonChipsContainer}>
+              {LESSON_TYPE_RESTRICTION_OPTIONS.map((option) => (
+                <ReasonChip
+                  key={option.value}
+                  reason={option.value}
+                  icon={option.icon}
+                  isSelected={selectedReason === option.value}
+                  onSelect={handleReasonSelect}
+                  label={getReasonLabel(option.value)}
+                  styles={styles}
+                  textSecondaryColor={colors.textSecondary}
+                />
+              ))}
+            </View>
+
+            {/* Info about what lesson types are allowed */}
+            {selectedReason === "VEHICLE_UNAVAILABLE" && (
+              <View
+                style={[
+                  styles.infoBox,
+                  { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}30` },
+                ]}
+              >
+                <BookOpen size={16} color={colors.primary} />
+                <Text style={[styles.infoBoxText, { color: colors.primary }]}>
+                  {t("instructor.availability.overrides.vehicleUnavailableDesc")}
+                </Text>
+              </View>
+            )}
+            {selectedReason === "THEORY_ONLY" && (
+              <View
+                style={[
+                  styles.infoBox,
+                  { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}30` },
+                ]}
+              >
+                <BookOpen size={16} color={colors.primary} />
+                <Text style={[styles.infoBoxText, { color: colors.primary }]}>
+                  {t("instructor.availability.overrides.theoryOnlyDesc")}
+                </Text>
+              </View>
+            )}
+
+            {/* Hint message */}
+            {selectedReason === null && (
+              <Text style={styles.hintText}>
+                {t("instructor.availability.overrides.reasonRequired")}
+              </Text>
+            )}
+
+            {/* Recurrence toggle (only in multi-date mode) */}
+            {isMultiDate && (
+              <View style={styles.recurrenceContainer}>
+                <Pressable
+                  style={styles.recurrenceToggle}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setRepeatWeekly(!repeatWeekly);
+                  }}
+                >
+                  <CalendarRange size={18} color={colors.textSecondary} />
+                  <Text style={styles.recurrenceLabel}>
+                    {t("instructor.availability.overrides.repeatWeekly")}
+                  </Text>
+                  <View
+                    style={[styles.recurrenceSwitch, repeatWeekly && styles.recurrenceSwitchActive]}
+                  >
+                    <View
+                      style={[
+                        styles.recurrenceSwitchThumb,
+                        repeatWeekly && styles.recurrenceSwitchThumbActive,
+                      ]}
+                    />
+                  </View>
+                </Pressable>
+
+                {repeatWeekly && (
+                  <Animated.View style={styles.weeksStepper}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.stepperButton,
+                        repeatWeeks <= 1 && styles.stepperButtonDisabled,
+                        pressed && styles.stepperButtonPressed,
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setRepeatWeeks(Math.max(1, repeatWeeks - 1));
+                      }}
+                      disabled={repeatWeeks <= 1}
+                    >
+                      <Minus size={18} color={repeatWeeks <= 1 ? colors.border : colors.text} />
+                    </Pressable>
+                    <Text style={styles.weeksText}>
+                      {repeatWeeks} {t("instructor.availability.overrides.weeks")}
+                    </Text>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.stepperButton,
+                        repeatWeeks >= 12 && styles.stepperButtonDisabled,
+                        pressed && styles.stepperButtonPressed,
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setRepeatWeeks(Math.min(12, repeatWeeks + 1));
+                      }}
+                      disabled={repeatWeeks >= 12}
+                    >
+                      <Plus size={18} color={repeatWeeks >= 12 ? colors.border : colors.text} />
+                    </Pressable>
+                  </Animated.View>
+                )}
+              </View>
+            )}
+
+            {/* Submit */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.submitBtn,
+                { backgroundColor: selectedReason ? colors.primary : colors.border },
+                pressed && selectedReason && styles.submitBtnPressed,
+              ]}
+              onPress={handleLessonRestriction}
+              disabled={isCreating || isBulkCreating || !selectedReason}
+            >
+              {isCreating || isBulkCreating ? (
+                <ActivityIndicator color="#FFF" />
+              ) : (
+                <>
+                  <Check size={20} color="#FFF" />
+                  <Text style={styles.submitBtnText}>
+                    {isMultiDate
+                      ? t("instructor.availability.overrides.saveLessonRestrictionMulti")
+                      : t("instructor.availability.overrides.saveLessonRestriction")}
                   </Text>
                 </>
               )}
@@ -1124,8 +2479,7 @@ export function OverrideDateSheet({
 
 const useSheetStyles = createThemedStyles((colors) => ({
   content: {
-    gap: spacing[4],
-    minHeight: 150,
+    gap: spacing[3],
   },
 
   // Select mode
@@ -1229,6 +2583,29 @@ const useSheetStyles = createThemedStyles((colors) => ({
   addMoreBtnText: {
     fontSize: 14,
     fontWeight: "600",
+  },
+  // Single "Add Override" button (replaces 2-button row)
+  addOverrideBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing[2],
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
+    backgroundColor: `${colors.primary}10`,
+    borderWidth: 1.5,
+    borderColor: `${colors.primary}30`,
+    borderStyle: "dashed",
+    marginTop: spacing[2],
+  },
+  addOverrideBtnPressed: {
+    opacity: 0.7,
+    transform: [{ scale: 0.98 }],
+  },
+  addOverrideBtnText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.primary,
   },
 
   // Form mode
@@ -1377,6 +2754,10 @@ const useSheetStyles = createThemedStyles((colors) => ({
     alignItems: "flex-start",
     marginTop: spacing[3],
   },
+  // Single time picker container (for schedule adjustments)
+  singleTimePickerContainer: {
+    marginTop: spacing[3],
+  },
   timePickerContainer: {
     flex: 1,
   },
@@ -1429,6 +2810,10 @@ const useSheetStyles = createThemedStyles((colors) => ({
   timeOptionSelected: {
     backgroundColor: `${colors.primary}15`,
   },
+  timeOptionDisabled: {
+    backgroundColor: `${colors.border}30`,
+    opacity: 0.6,
+  },
   timeOptionText: {
     fontSize: 15,
     color: colors.text,
@@ -1436,6 +2821,10 @@ const useSheetStyles = createThemedStyles((colors) => ({
   timeOptionTextSelected: {
     color: colors.primary,
     fontWeight: "600",
+  },
+  timeOptionTextDisabled: {
+    color: colors.textTertiary,
+    textDecorationLine: "line-through",
   },
   sectionLabel: {
     fontSize: 15,
@@ -1626,6 +3015,23 @@ const useSheetStyles = createThemedStyles((colors) => ({
     fontSize: 16,
     fontWeight: "700",
     color: "#FFF",
+  },
+
+  // Info box for lesson type restrictions
+  infoBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[3],
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
+    borderWidth: 1.5,
+    marginTop: spacing[2],
+  },
+  infoBoxText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "500",
+    lineHeight: 20,
   },
 }));
 

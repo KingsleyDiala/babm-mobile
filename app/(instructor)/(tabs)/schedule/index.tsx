@@ -2,6 +2,7 @@
  * Schedule Screen
  * Calendar view with lessons, filter tabs, and FAB
  * Features: Smooth animations, haptic feedback, LayoutAnimation, modern month/year picker
+ * Enhanced: Swipe gestures, multi-day selection, date range filtering
  */
 
 import {
@@ -16,12 +17,24 @@ import {
   Dimensions,
   Modal,
   PanResponder,
+  GestureResponderEvent,
+  PanResponderGestureState,
 } from "react-native";
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { router } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import { ChevronLeft, ChevronRight, Clock, MapPin, Plus, ChevronDown } from "lucide-react-native";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MapPin,
+  Plus,
+  ChevronDown,
+  X,
+  Calendar,
+} from "lucide-react-native";
+import { parseISO, isSameDay, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 
 import { useTranslation } from "@/i18n";
 import { useInstructorProfile, useInstructorLessons } from "@/hooks";
@@ -39,6 +52,15 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 // Filter types
 type LessonFilter = "all" | "upcoming" | "completed" | "cancelled";
+
+// Selection mode for calendar
+type SelectionMode = "single" | "range";
+
+// Date selection state
+interface DateSelection {
+  mode: SelectionMode;
+  dates: Date[]; // For single mode: [date], For range mode: [startDate, endDate?]
+}
 
 // German month names
 const MONTH_NAMES = [
@@ -321,10 +343,10 @@ function MonthYearPicker({
   );
 }
 
-// Calendar Component with smooth height transitions
+// Calendar Component with smooth height transitions and swipe gestures
 function CalendarView({
   currentDate,
-  selectedDate,
+  selection,
   onSelectDate,
   onPrevMonth,
   onNextMonth,
@@ -332,7 +354,7 @@ function CalendarView({
   lessonsOnDates,
 }: {
   currentDate: Date;
-  selectedDate: Date;
+  selection: DateSelection;
   onSelectDate: (date: Date) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -344,6 +366,115 @@ function CalendarView({
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
+
+  // Swipe animation
+  const slideAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  // Swipe gesture handler for month navigation
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (
+        _: GestureResponderEvent,
+        gestureState: PanResponderGestureState
+      ) => {
+        // Only respond to horizontal swipes
+        return (
+          Math.abs(gestureState.dx) > Math.abs(gestureState.dy) && Math.abs(gestureState.dx) > 20
+        );
+      },
+      onPanResponderMove: (_: GestureResponderEvent, gestureState: PanResponderGestureState) => {
+        // Limit the slide distance
+        const clampedDx = Math.max(-100, Math.min(100, gestureState.dx));
+        slideAnim.setValue(clampedDx);
+        fadeAnim.setValue(1 - Math.abs(clampedDx) / 200);
+      },
+      onPanResponderRelease: (_: GestureResponderEvent, gestureState: PanResponderGestureState) => {
+        const threshold = 50;
+        const velocity = gestureState.vx;
+
+        if (gestureState.dx > threshold || velocity > 0.5) {
+          // Swiped right - go to previous month
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          Animated.parallel([
+            Animated.timing(slideAnim, {
+              toValue: SCREEN_WIDTH,
+              duration: 200,
+              useNativeDriver: true,
+            }),
+            Animated.timing(fadeAnim, {
+              toValue: 0,
+              duration: 150,
+              useNativeDriver: true,
+            }),
+          ]).start(() => {
+            onPrevMonth();
+            slideAnim.setValue(-SCREEN_WIDTH);
+            Animated.parallel([
+              Animated.spring(slideAnim, {
+                toValue: 0,
+                friction: 12,
+                tension: 60,
+                useNativeDriver: true,
+              }),
+              Animated.timing(fadeAnim, {
+                toValue: 1,
+                duration: 200,
+                useNativeDriver: true,
+              }),
+            ]).start();
+          });
+        } else if (gestureState.dx < -threshold || velocity < -0.5) {
+          // Swiped left - go to next month
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          Animated.parallel([
+            Animated.timing(slideAnim, {
+              toValue: -SCREEN_WIDTH,
+              duration: 200,
+              useNativeDriver: true,
+            }),
+            Animated.timing(fadeAnim, {
+              toValue: 0,
+              duration: 150,
+              useNativeDriver: true,
+            }),
+          ]).start(() => {
+            onNextMonth();
+            slideAnim.setValue(SCREEN_WIDTH);
+            Animated.parallel([
+              Animated.spring(slideAnim, {
+                toValue: 0,
+                friction: 12,
+                tension: 60,
+                useNativeDriver: true,
+              }),
+              Animated.timing(fadeAnim, {
+                toValue: 1,
+                duration: 200,
+                useNativeDriver: true,
+              }),
+            ]).start();
+          });
+        } else {
+          // Snap back
+          Animated.parallel([
+            Animated.spring(slideAnim, {
+              toValue: 0,
+              friction: 10,
+              tension: 80,
+              useNativeDriver: true,
+            }),
+            Animated.timing(fadeAnim, {
+              toValue: 1,
+              duration: 150,
+              useNativeDriver: true,
+            }),
+          ]).start();
+        }
+      },
+    })
+  ).current;
 
   // Get first day of month and total days
   const firstDayOfMonth = new Date(year, month, 1);
@@ -384,15 +515,56 @@ function CalendarView({
   }, [month, year]);
 
   const today = new Date();
-  const isToday = (day: number) => {
+  const isTodayDate = (day: number) => {
     return today.getDate() === day && today.getMonth() === month && today.getFullYear() === year;
   };
 
+  // Check if a day is selected (single or in range)
   const isSelected = (day: number) => {
+    const date = new Date(year, month, day);
+
+    if (selection.mode === "single") {
+      const selectedDate = selection.dates[0];
+      return selectedDate ? isSameDay(date, selectedDate) : false;
+    } else {
+      // Range mode
+      const [startDate, endDate] = selection.dates;
+      if (!startDate) return false;
+      if (!endDate) return isSameDay(date, startDate);
+
+      return (
+        isSameDay(date, startDate) ||
+        isSameDay(date, endDate) ||
+        isWithinInterval(date, { start: startOfDay(startDate), end: endOfDay(endDate) })
+      );
+    }
+  };
+
+  // Check if day is start of range
+  const isRangeStart = (day: number) => {
+    if (selection.mode !== "range" || selection.dates.length < 1) return false;
+    const date = new Date(year, month, day);
+    return selection.dates[0] ? isSameDay(date, selection.dates[0]) : false;
+  };
+
+  // Check if day is end of range
+  const isRangeEnd = (day: number) => {
+    if (selection.mode !== "range" || selection.dates.length < 2) return false;
+    const date = new Date(year, month, day);
+    return selection.dates[1] ? isSameDay(date, selection.dates[1]) : false;
+  };
+
+  // Check if day is in the middle of range
+  const isInRange = (day: number) => {
+    if (selection.mode !== "range" || selection.dates.length < 2) return false;
+    const [startDate, endDate] = selection.dates;
+    if (!startDate || !endDate) return false;
+
+    const date = new Date(year, month, day);
     return (
-      selectedDate.getDate() === day &&
-      selectedDate.getMonth() === month &&
-      selectedDate.getFullYear() === year
+      isWithinInterval(date, { start: startOfDay(startDate), end: endOfDay(endDate) }) &&
+      !isSameDay(date, startDate) &&
+      !isSameDay(date, endDate)
     );
   };
 
@@ -402,7 +574,7 @@ function CalendarView({
   };
 
   return (
-    <View style={styles.calendarContainer}>
+    <View style={styles.calendarContainer} {...panResponder.panHandlers}>
       {/* Month Header */}
       <View style={styles.calendarHeader}>
         <Pressable
@@ -444,8 +616,16 @@ function CalendarView({
         ))}
       </View>
 
-      {/* Calendar Grid */}
-      <View style={styles.calendarGrid}>
+      {/* Calendar Grid with swipe animation */}
+      <Animated.View
+        style={[
+          styles.calendarGrid,
+          {
+            transform: [{ translateX: slideAnim }],
+            opacity: fadeAnim,
+          },
+        ]}
+      >
         {calendarDays.map((day, index) => (
           <Pressable
             key={index}
@@ -465,30 +645,36 @@ function CalendarView({
                   {
                     width: dayCellSize - 8,
                     height: dayCellSize - 8,
-                    borderRadius: (dayCellSize - 8) / 2,
+                    borderRadius: isInRange(day) ? 4 : (dayCellSize - 8) / 2,
                   },
                   isSelected(day) && styles.calendarDaySelected,
-                  isToday(day) && !isSelected(day) && styles.calendarDayToday,
+                  isInRange(day) && styles.calendarDayInRange,
+                  isRangeStart(day) && styles.calendarDayRangeStart,
+                  isRangeEnd(day) && styles.calendarDayRangeEnd,
+                  isTodayDate(day) && !isSelected(day) && styles.calendarDayToday,
                 ]}
               >
                 <Text
                   style={[
                     styles.calendarDayText,
-                    isSelected(day) && styles.calendarDayTextSelected,
+                    (isSelected(day) || isInRange(day)) && styles.calendarDayTextSelected,
                   ]}
                 >
                   {day}
                 </Text>
                 {hasLessons(day) && (
                   <View
-                    style={[styles.calendarDot, isSelected(day) && styles.calendarDotSelected]}
+                    style={[
+                      styles.calendarDot,
+                      (isSelected(day) || isInRange(day)) && styles.calendarDotSelected,
+                    ]}
                   />
                 )}
               </View>
             )}
           </Pressable>
         ))}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -607,11 +793,15 @@ function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: n
 
 export default function ScheduleScreen() {
   const styles = useScreenStyles();
+  const { colors } = useStyles();
   const { t } = useTranslation();
   const { profile, fullName } = useInstructorProfile();
 
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selection, setSelection] = useState<DateSelection>({
+    mode: "single",
+    dates: [], // No date selected by default - shows all lessons
+  });
   const [activeFilter, setActiveFilter] = useState<LessonFilter>("all");
   const [showMonthPicker, setShowMonthPicker] = useState(false);
 
@@ -661,9 +851,38 @@ export default function ScheduleScreen() {
     ]).start();
   }, [headerAnim, calendarAnim, filterAnim]);
 
-  // Filter lessons based on status
+  // Check if a lesson falls within selected date(s)
+  const isLessonInSelectedDates = useCallback(
+    (lesson: InstructorAppointment) => {
+      if (selection.dates.length === 0) return true; // No filter - show all
+
+      const lessonDate = parseISO(lesson.start);
+
+      if (selection.mode === "single") {
+        const selectedDate = selection.dates[0];
+        return selectedDate ? isSameDay(lessonDate, selectedDate) : true;
+      } else {
+        // Range mode
+        const [rangeStart, rangeEnd] = selection.dates;
+        if (!rangeStart) return true;
+        if (!rangeEnd) return isSameDay(lessonDate, rangeStart);
+
+        return isWithinInterval(lessonDate, {
+          start: startOfDay(rangeStart),
+          end: endOfDay(rangeEnd),
+        });
+      }
+    },
+    [selection]
+  );
+
+  // Filter lessons based on selected date(s) AND status
   const filteredLessons = useMemo(() => {
     return lessons.filter((lesson) => {
+      // First filter by selected date(s)
+      if (!isLessonInSelectedDates(lesson)) return false;
+
+      // Then filter by status
       const status = lesson.status.toUpperCase();
       if (activeFilter === "all") return true;
       if (activeFilter === "upcoming")
@@ -672,7 +891,21 @@ export default function ScheduleScreen() {
       if (activeFilter === "cancelled") return status === "CANCELLED";
       return true;
     });
-  }, [lessons, activeFilter]);
+  }, [lessons, activeFilter, isLessonInSelectedDates]);
+
+  // Count lessons per filter for badges (based on selected date range)
+  const filterCounts = useMemo(() => {
+    const lessonsInDateRange = lessons.filter(isLessonInSelectedDates);
+    return {
+      all: lessonsInDateRange.length,
+      upcoming: lessonsInDateRange.filter((l) => {
+        const status = l.status.toUpperCase();
+        return status === "CONFIRMED" || status === "PENDING" || status === "PLANNED";
+      }).length,
+      completed: lessonsInDateRange.filter((l) => l.status.toUpperCase() === "COMPLETED").length,
+      cancelled: lessonsInDateRange.filter((l) => l.status.toUpperCase() === "CANCELLED").length,
+    };
+  }, [lessons, isLessonInSelectedDates]);
 
   // Group lessons by date
   const groupedLessons = useMemo(() => {
@@ -681,7 +914,7 @@ export default function ScheduleScreen() {
 
     filteredLessons.forEach((lesson) => {
       const lessonDate = new Date(lesson.start);
-      const isToday =
+      const isTodayLesson =
         lessonDate.getDate() === today.getDate() &&
         lessonDate.getMonth() === today.getMonth() &&
         lessonDate.getFullYear() === today.getFullYear();
@@ -695,7 +928,7 @@ export default function ScheduleScreen() {
 
       const monthShort = (MONTH_NAMES[lessonDate.getMonth()] ?? "").substring(0, 3);
       let dateLabel: string;
-      if (isToday) {
+      if (isTodayLesson) {
         dateLabel = `Heute, ${lessonDate.getDate()}. ${monthShort}`;
       } else if (isTomorrow) {
         dateLabel = `Morgen, ${lessonDate.getDate()}. ${monthShort}`;
@@ -729,6 +962,65 @@ export default function ScheduleScreen() {
     return groups;
   }, [filteredLessons]);
 
+  // Handle date selection with toggle behavior
+  const handleDateSelect = useCallback(
+    (date: Date) => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+
+      if (selection.mode === "single") {
+        // In single mode: toggle the date (select/deselect)
+        const currentSelected = selection.dates[0];
+        if (currentSelected && isSameDay(date, currentSelected)) {
+          // Deselect - clear selection to show all lessons
+          setSelection({ mode: "single", dates: [] });
+        } else {
+          setSelection({ mode: "single", dates: [date] });
+        }
+      } else {
+        // In range mode
+        if (selection.dates.length === 0) {
+          // No selection - start new range
+          setSelection({ mode: "range", dates: [date] });
+        } else if (selection.dates.length === 1) {
+          // Have start date - set end date
+          const rangeStart = selection.dates[0];
+          if (!rangeStart) {
+            setSelection({ mode: "range", dates: [date] });
+          } else if (date < rangeStart) {
+            // If selected date is before start, make it the new start
+            setSelection({ mode: "range", dates: [date, rangeStart] });
+          } else if (isSameDay(date, rangeStart)) {
+            // Tapping same date clears the range
+            setSelection({ mode: "range", dates: [] });
+          } else {
+            setSelection({ mode: "range", dates: [rangeStart, date] });
+          }
+        } else {
+          // Have complete range - start new range
+          setSelection({ mode: "range", dates: [date] });
+        }
+      }
+    },
+    [selection]
+  );
+
+  // Toggle selection mode
+  const toggleSelectionMode = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSelection((prev) => ({
+      mode: prev.mode === "single" ? "range" : "single",
+      dates: [], // Clear dates when switching modes
+    }));
+  }, []);
+
+  // Clear date selection
+  const clearSelection = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSelection((prev) => ({ ...prev, dates: [] }));
+  }, []);
+
   // Handle month navigation
   const handlePrevMonth = useCallback(() => {
     setCurrentDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
@@ -758,6 +1050,31 @@ export default function ScheduleScreen() {
     { key: "cancelled", label: t("instructor.schedule.cancelled") },
   ];
 
+  // Format selection label for display
+  const selectionLabel = useMemo(() => {
+    if (selection.dates.length === 0) return null;
+
+    if (selection.mode === "single") {
+      const date = selection.dates[0];
+      if (!date) return null;
+      const monthShort = (MONTH_NAMES[date.getMonth()] ?? "").substring(0, 3);
+      return `${date.getDate()}. ${monthShort} ${date.getFullYear()}`;
+    } else {
+      const [rangeStart, rangeEnd] = selection.dates;
+      if (!rangeStart) return null;
+
+      const startMonthShort = (MONTH_NAMES[rangeStart.getMonth()] ?? "").substring(0, 3);
+      const startLabel = `${rangeStart.getDate()}. ${startMonthShort}`;
+
+      if (!rangeEnd) return `${startLabel} - ...`;
+
+      const endMonthShort = (MONTH_NAMES[rangeEnd.getMonth()] ?? "").substring(0, 3);
+      const endLabel = `${rangeEnd.getDate()}. ${endMonthShort}`;
+
+      return `${startLabel} - ${endLabel}`;
+    }
+  }, [selection]);
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -776,8 +1093,8 @@ export default function ScheduleScreen() {
         <Animated.View style={{ opacity: calendarAnim }}>
           <CalendarView
             currentDate={currentDate}
-            selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
+            selection={selection}
+            onSelectDate={handleDateSelect}
             onPrevMonth={handlePrevMonth}
             onNextMonth={handleNextMonth}
             onOpenPicker={() => {
@@ -788,37 +1105,88 @@ export default function ScheduleScreen() {
           />
         </Animated.View>
 
-        {/* Filter Tabs */}
+        {/* Selection Controls */}
+        <Animated.View style={[styles.selectionControls, { opacity: calendarAnim }]}>
+          {/* Mode Toggle */}
+          <Pressable style={styles.modeToggle} onPress={toggleSelectionMode}>
+            <Calendar
+              size={16}
+              color={selection.mode === "range" ? colors.primary : colors.textSecondary}
+            />
+            <Text
+              style={[
+                styles.modeToggleText,
+                selection.mode === "range" && styles.modeToggleTextActive,
+              ]}
+            >
+              {selection.mode === "single"
+                ? t("instructor.schedule.singleDay")
+                : t("instructor.schedule.dateRange")}
+            </Text>
+          </Pressable>
+
+          {/* Selection Label and Clear */}
+          {selectionLabel && (
+            <View style={styles.selectionLabelContainer}>
+              <Text style={styles.selectionLabelText}>{selectionLabel}</Text>
+              <Pressable style={styles.clearButton} onPress={clearSelection}>
+                <X size={14} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+          )}
+        </Animated.View>
+
+        {/* Filter Tabs with counts */}
         <Animated.View style={{ opacity: filterAnim }}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterContainer}
           >
-            {filters.map((filter) => (
-              <Pressable
-                key={filter.key}
-                style={[styles.filterTab, activeFilter === filter.key && styles.filterTabActive]}
-                onPress={() => handleFilterChange(filter.key)}
-              >
-                <Text
-                  style={[
-                    styles.filterTabText,
-                    activeFilter === filter.key && styles.filterTabTextActive,
-                  ]}
+            {filters.map((filter) => {
+              const count = filterCounts[filter.key];
+              return (
+                <Pressable
+                  key={filter.key}
+                  style={[styles.filterTab, activeFilter === filter.key && styles.filterTabActive]}
+                  onPress={() => handleFilterChange(filter.key)}
                 >
-                  {filter.label}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={[
+                      styles.filterTabText,
+                      activeFilter === filter.key && styles.filterTabTextActive,
+                    ]}
+                  >
+                    {filter.label}
+                  </Text>
+                  {count > 0 && (
+                    <View
+                      style={[
+                        styles.filterBadge,
+                        activeFilter === filter.key && styles.filterBadgeActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.filterBadgeText,
+                          activeFilter === filter.key && styles.filterBadgeTextActive,
+                        ]}
+                      >
+                        {count}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
           </ScrollView>
         </Animated.View>
 
         {/* Lessons List */}
-        {Object.entries(groupedLessons).map(([dateLabel, lessons]) => (
+        {Object.entries(groupedLessons).map(([dateLabel, dateLessons]) => (
           <View key={dateLabel} style={styles.dateSection}>
             <Text style={styles.dateSectionTitle}>{dateLabel}</Text>
-            {lessons.map((lesson, index) => (
+            {dateLessons.map((lesson, index) => (
               <LessonCard key={lesson.id} lesson={lesson} index={index} />
             ))}
           </View>
@@ -826,7 +1194,11 @@ export default function ScheduleScreen() {
 
         {Object.keys(groupedLessons).length === 0 && (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyStateText}>{t("instructor.schedule.noLessons")}</Text>
+            <Text style={styles.emptyStateText}>
+              {selection.dates.length > 0
+                ? t("instructor.schedule.noLessonsForDate")
+                : t("instructor.schedule.noLessons")}
+            </Text>
           </View>
         )}
       </ScrollView>
@@ -975,6 +1347,69 @@ const useScreenStyles = createThemedStyles((colors) => ({
   calendarDotSelected: {
     backgroundColor: "#FFFFFF",
   },
+  calendarDayInRange: {
+    backgroundColor: colors.primary + "40",
+  },
+  calendarDayRangeStart: {
+    backgroundColor: colors.primary,
+    borderTopLeftRadius: 20,
+    borderBottomLeftRadius: 20,
+  },
+  calendarDayRangeEnd: {
+    backgroundColor: colors.primary,
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
+  },
+
+  // Selection Controls
+  selectionControls: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  modeToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+  },
+  modeToggleText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  modeToggleTextActive: {
+    color: colors.primary,
+    fontWeight: "600",
+  },
+  selectionLabelContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: colors.primary + "15",
+  },
+  selectionLabelText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.primary,
+  },
+  clearButton: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primary + "20",
+    alignItems: "center",
+    justifyContent: "center",
+  },
 
   // Month/Year Picker
   pickerContainer: {
@@ -1090,8 +1525,11 @@ const useScreenStyles = createThemedStyles((colors) => ({
     gap: 10,
   },
   filterTab: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: 24,
     backgroundColor: colors.surface,
     shadowColor: "#000",
@@ -1112,6 +1550,26 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.text,
   },
   filterTabTextActive: {
+    color: "#FFFFFF",
+  },
+  filterBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primary + "20",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+  },
+  filterBadgeActive: {
+    backgroundColor: "rgba(255, 255, 255, 0.3)",
+  },
+  filterBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  filterBadgeTextActive: {
     color: "#FFFFFF",
   },
 

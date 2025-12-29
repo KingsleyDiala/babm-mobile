@@ -1,6 +1,7 @@
 /**
  * Student Theory Screen
  * Shows upcoming and past theory lessons with tab navigation
+ * Supports filtering by class when student has multiple classes
  * Read-only view - theory is managed by admin via TrainingCourse
  */
 
@@ -16,7 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { BookOpen, Calendar, Clock, GraduationCap } from "lucide-react-native";
+import { BookOpen, Calendar, Clock, GraduationCap, Filter } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { format, parseISO } from "date-fns";
 import { de, enUS } from "date-fns/locale";
@@ -26,8 +27,9 @@ import { createThemedStyles, useStyles } from "@/styles";
 import { EmptyState, SkeletonText, SkeletonBox, Avatar } from "@/components/ui";
 import { TheoryProgressCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
-import { useStudentLessons } from "@/hooks/useStudentLessons";
-import type { StudentLesson } from "@/types/booking";
+import { useStudentTheoryLessons } from "@/hooks/useStudentTheoryLessons";
+import { useStudentClasses } from "@/hooks/useStudentClasses";
+import type { StudentTheoryLesson } from "@/types/booking";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -52,17 +54,64 @@ export default function StudentTheoryScreen() {
   const dateLocale = locale === "de" ? de : enUS;
 
   const [activeTab, setActiveTab] = useState<TabType>("upcoming");
+  const [selectedClassId, setSelectedClassId] = useState<string | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Fetch theory lessons only
+  // Fetch student's classes for the filter (includes TrainingProgress)
+  const { classes, isLoading: classesLoading } = useStudentClasses();
+
+  // Show class filter only if student has multiple classes
+  const showClassFilter = classes.length > 1;
+
+  // Fetch theory lessons with optional class filter
   const {
     upcomingLessons: apiUpcomingLessons,
     pastLessons: apiPastLessons,
-    isLoading,
+    completedCount,
+    isLoading: lessonsLoading,
     refetch,
     formatLessonDate,
     formatLessonTime,
-  } = useStudentLessons({ lessonType: "THEORY" });
+  } = useStudentTheoryLessons({ classId: selectedClassId });
+
+  const isLoading = classesLoading || lessonsLoading;
+
+  // Calculate required theory hours based on selected class filter
+  const { requiredTheoryHours, completedTheoryHours } = useMemo(() => {
+    if (!classes.length) {
+      return { requiredTheoryHours: 14, completedTheoryHours: completedCount };
+    }
+
+    if (selectedClassId) {
+      // Single class selected - use that class's progress
+      const selectedClass = classes.find((cls) => cls.id === selectedClassId);
+      const progress = selectedClass?.progress;
+      return {
+        requiredTheoryHours: progress?.theory_hours_required ?? 14,
+        completedTheoryHours: progress?.theory_hours_completed ?? completedCount,
+      };
+    } else {
+      // All classes - combine progress from all classes
+      const totalRequired = classes.reduce(
+        (acc, cls) => acc + (cls.progress?.theory_hours_required ?? 0),
+        0
+      );
+      const totalCompleted = classes.reduce(
+        (acc, cls) => acc + (cls.progress?.theory_hours_completed ?? 0),
+        0
+      );
+      return {
+        requiredTheoryHours: totalRequired || 14,
+        completedTheoryHours: totalCompleted || completedCount,
+      };
+    }
+  }, [classes, selectedClassId, completedCount]);
+
+  // Handle class filter selection
+  const handleClassSelect = useCallback((classId: string | undefined) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedClassId(classId);
+  }, []);
 
   // Animation values
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -127,16 +176,33 @@ export default function StudentTheoryScreen() {
 
   const handleLessonPress = (lessonId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(`/(student)/lessons/${lessonId}` as never);
+    router.push(`/(student)/theory-lesson/${lessonId}` as never);
   };
 
-  // Map API lesson status to card status
+  // Map attendance status to card status
   const mapStatus = useCallback(
-    (status: string, isPast: boolean): "scheduled" | "attended" | "missed" | "cancelled" => {
-      if (status.toUpperCase() === "CANCELLED") return "cancelled";
+    (
+      attendanceStatus: string,
+      lessonStatus: string,
+      isPast: boolean
+    ): "scheduled" | "attended" | "missed" | "cancelled" => {
+      // Check lesson status first
+      if (lessonStatus.toUpperCase() === "CANCELLED") return "cancelled";
+
+      // For past lessons, check attendance status
       if (isPast) {
-        return status.toUpperCase() === "NO_SHOW" ? "missed" : "attended";
+        switch (attendanceStatus.toUpperCase()) {
+          case "PRESENT":
+            return "attended";
+          case "ABSENT":
+            return "missed";
+          case "EXCUSED":
+            return "attended"; // Excused is treated as attended for display
+          default:
+            return "missed";
+        }
       }
+
       return "scheduled";
     },
     []
@@ -173,21 +239,37 @@ export default function StudentTheoryScreen() {
     [locale]
   );
 
+  // Calculate duration in minutes from start/end
+  const calculateDuration = useCallback((lesson: StudentTheoryLesson): number => {
+    const start = parseISO(lesson.start);
+    const end = parseISO(lesson.end);
+    return Math.round((end.getTime() - start.getTime()) / (1000 * 60));
+  }, []);
+
   // Transform API lessons to card format
   const transformLesson = useCallback(
-    (lesson: StudentLesson): TheoryLessonCardData => {
-      const status = mapStatus(lesson.status, lesson.is_past);
+    (lesson: StudentTheoryLesson): TheoryLessonCardData => {
+      const status = mapStatus(lesson.attendance_status, lesson.status, lesson.is_past);
+      const durationMinutes = calculateDuration(lesson);
       return {
         id: lesson.id,
         dateLabel: formatLessonDate(lesson),
         fullDate: format(parseISO(lesson.start), "EEEE, dd. MMM yyyy", { locale: dateLocale }),
         timeRange: `${formatLessonTime(lesson)} Uhr`,
-        duration: formatDuration(lesson.duration_minutes),
+        duration: formatDuration(durationMinutes),
         status,
         statusColor: getStatusColor(status),
       };
     },
-    [formatLessonDate, formatLessonTime, formatDuration, getStatusColor, mapStatus, dateLocale]
+    [
+      formatLessonDate,
+      formatLessonTime,
+      formatDuration,
+      getStatusColor,
+      mapStatus,
+      calculateDuration,
+      dateLocale,
+    ]
   );
 
   // Transform lessons for display
@@ -202,12 +284,6 @@ export default function StudentTheoryScreen() {
   );
 
   const currentLessons = activeTab === "upcoming" ? upcomingLessons : pastLessons;
-
-  // Calculate progress
-  const completedCount = apiPastLessons.filter(
-    (l) => l.status !== "CANCELLED" && l.status !== "NO_SHOW"
-  ).length;
-  const totalCount = apiUpcomingLessons.length + completedCount;
 
   // Calculate tab widths accounting for container padding (16px each side) and wrapper padding (4px each side)
   const tabContainerWidth = SCREEN_WIDTH - 32;
@@ -295,10 +371,58 @@ export default function StudentTheoryScreen() {
         </View>
       </Animated.View>
 
-      {/* Progress Card */}
+      {/* Progress Card - Uses required hours from TrainingProgress */}
       <Animated.View style={[styles.progressContainer, getAnimatedStyle(progressAnim)]}>
-        <TheoryProgressCard completed={completedCount} total={totalCount || 14} />
+        <TheoryProgressCard completed={completedTheoryHours} total={requiredTheoryHours} />
       </Animated.View>
+
+      {/* Class Filter - Only show if student has multiple classes */}
+      {showClassFilter && (
+        <Animated.View style={[styles.classFilterContainer, getAnimatedStyle(tabsAnim)]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.classFilterContent}
+          >
+            {/* All Classes chip */}
+            <Pressable
+              style={[
+                styles.classChip,
+                !selectedClassId && styles.classChipActive,
+                { borderColor: !selectedClassId ? colors.primary : colors.border },
+              ]}
+              onPress={() => handleClassSelect(undefined)}
+            >
+              <Filter size={14} color={!selectedClassId ? colors.primary : colors.textSecondary} />
+              <Text style={[styles.classChipText, !selectedClassId && styles.classChipTextActive]}>
+                {t("student.theory.allClasses")}
+              </Text>
+            </Pressable>
+
+            {/* Individual class chips */}
+            {classes.map((cls) => (
+              <Pressable
+                key={cls.id}
+                style={[
+                  styles.classChip,
+                  selectedClassId === cls.id && styles.classChipActive,
+                  { borderColor: selectedClassId === cls.id ? colors.primary : colors.border },
+                ]}
+                onPress={() => handleClassSelect(cls.id)}
+              >
+                <Text
+                  style={[
+                    styles.classChipText,
+                    selectedClassId === cls.id && styles.classChipTextActive,
+                  ]}
+                >
+                  {cls.name}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </Animated.View>
+      )}
 
       {/* Tabs */}
       <Animated.View style={[styles.tabsContainer, getAnimatedStyle(tabsAnim)]}>
@@ -454,6 +578,35 @@ const useScreenStyles = createThemedStyles((colors) => ({
   progressContainer: {
     paddingHorizontal: 16,
     marginBottom: 16,
+  },
+  classFilterContainer: {
+    marginBottom: 12,
+  },
+  classFilterContent: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  classChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    backgroundColor: colors.card,
+    gap: 6,
+  },
+  classChipActive: {
+    backgroundColor: `${colors.primary}10`,
+  },
+  classChipText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  classChipTextActive: {
+    color: colors.primary,
+    fontWeight: "600",
   },
   tabsContainer: {
     paddingHorizontal: 16,

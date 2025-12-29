@@ -44,6 +44,7 @@ import {
   useInstructorProfile,
   useCreateLessonOffer,
   useAvailableLessonTypesForStudent,
+  useStudentEligibilityForInstructor,
 } from "@/hooks";
 import type {
   AvailableSlot,
@@ -52,49 +53,77 @@ import type {
   BlockReason,
 } from "@/types/booking";
 import { bookingApi } from "@/api/booking.api";
+import { getErrorMessage } from "@/api/client";
 import { LessonDatePicker } from "@/components/booking/LessonDatePicker";
 
 // Icons for lesson types
 import { Route, ClipboardCheck } from "lucide-react-native";
 
+// ============================================================================
+// Constants (defined outside component to prevent recreation on every render)
+// ============================================================================
+
 // Time slots for lesson scheduling (30-minute intervals from 07:00 to 21:00)
-const TIME_SLOTS = Array.from({ length: 29 }, (_, i) => {
+const TIME_SLOTS: readonly string[] = Array.from({ length: 29 }, (_, i) => {
   const totalMinutes = 7 * 60 + i * 30; // Start at 07:00
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
 });
 
+// Helper to get hour from time string
+const getHourFromTimeString = (time: string): number => {
+  return parseInt(time.split(":")[0] ?? "0", 10);
+};
+
 // Group time slots by time of day for better visualization
-const TIME_PERIODS = [
+const TIME_PERIODS: readonly { key: string; labelKey: string; slots: string[] }[] = [
   {
     key: "morning",
     labelKey: "morning",
-    slots: TIME_SLOTS.filter((t) => parseInt(t.split(":")[0] ?? "0", 10) < 12),
+    slots: TIME_SLOTS.filter((t) => getHourFromTimeString(t) < 12),
   },
   {
     key: "afternoon",
     labelKey: "afternoon",
     slots: TIME_SLOTS.filter((t) => {
-      const h = parseInt(t.split(":")[0] ?? "0", 10);
+      const h = getHourFromTimeString(t);
       return h >= 12 && h < 17;
     }),
   },
   {
     key: "evening",
     labelKey: "evening",
-    slots: TIME_SLOTS.filter((t) => parseInt(t.split(":")[0] ?? "0", 10) >= 17),
+    slots: TIME_SLOTS.filter((t) => getHourFromTimeString(t) >= 17),
   },
 ];
 
 // Duration options in minutes (common lesson durations)
-const DURATION_OPTIONS = [
+interface DurationOption {
+  value: number;
+  label: string;
+  units: number;
+}
+
+const DURATION_OPTIONS: readonly DurationOption[] = [
   { value: 45, label: "45 min", units: 1 },
   { value: 90, label: "90 min", units: 2 },
   { value: 135, label: "135 min", units: 3 },
-];
+] as const;
 
-// Calculate end time from start time and duration
+// Standard training unit duration in German driving schools (45 minutes)
+const TRAINING_UNIT_DURATION_MINS = 45;
+
+// ============================================================================
+// Utility Functions (defined outside component for reusability)
+// ============================================================================
+
+/**
+ * Calculate end time from start time and duration
+ * @param startTime - Start time in HH:MM format
+ * @param durationMinutes - Duration in minutes
+ * @returns End time in HH:MM format
+ */
 const calculateEndTime = (startTime: string, durationMinutes: number): string => {
   const [hours, minutes] = startTime.split(":").map(Number);
   const totalMinutes = (hours ?? 0) * 60 + (minutes ?? 0) + durationMinutes;
@@ -103,8 +132,10 @@ const calculateEndTime = (startTime: string, durationMinutes: number): string =>
   return `${endHours.toString().padStart(2, "0")}:${endMins.toString().padStart(2, "0")}`;
 };
 
-// Get icon for category from price list
-const getCategoryIcon = (category: string, color: string, size = 18) => {
+/**
+ * Get icon component for lesson category from price list
+ */
+const getCategoryIcon = (category: string, color: string, size = 18): React.ReactElement => {
   switch (category) {
     case "SPECIAL_TRIP":
       return <Route size={size} color={color} />;
@@ -116,11 +147,18 @@ const getCategoryIcon = (category: string, color: string, size = 18) => {
   }
 };
 
-// Filter lesson types to only include practice types (exclude theory - managed by admin)
-const filterPracticeLessonTypes = (types: AvailableLessonTypeFromApi[]) =>
-  types.filter((t) => t.category !== "THEORY");
+/**
+ * Filter lesson types to only include practice types (exclude theory - managed by admin)
+ */
+const filterPracticeLessonTypes = (
+  types: AvailableLessonTypeFromApi[]
+): AvailableLessonTypeFromApi[] => types.filter((t) => t.category !== "THEORY");
 
-// Class type for selection
+// ============================================================================
+// Type Definitions
+// ============================================================================
+
+/** Class type for selection */
 interface ClassOption {
   id: string;
   name: string;
@@ -128,7 +166,7 @@ interface ClassOption {
   category?: string;
 }
 
-// Student type from hook
+/** Student type from hook */
 interface StudentOption {
   id: string;
   first_name: string;
@@ -137,7 +175,7 @@ interface StudentOption {
   image?: { url: string } | null;
   class_id?: string;
   classes?: ClassOption[];
-  // Branch address for default pickup location
+  /** Branch address for default pickup location */
   branch?: {
     address?: string;
     city?: string;
@@ -145,7 +183,7 @@ interface StudentOption {
   } | null;
 }
 
-// Vehicle type from instructor profile
+/** Vehicle type from instructor profile */
 interface VehicleOption {
   id: string;
   name: string;
@@ -154,6 +192,15 @@ interface VehicleOption {
   license_plate?: string;
   transmission?: string;
 }
+
+/** Slot unavailability reason for visual feedback */
+type SlotUnavailableReason =
+  | "available"
+  | "past"
+  | "booked"
+  | "pending"
+  | "blocked"
+  | "day_blocked";
 
 export default function NewLessonScreen() {
   const styles = useScreenStyles();
@@ -176,6 +223,35 @@ export default function NewLessonScreen() {
   // Check if student has multiple classes (requires class selection)
   const studentHasMultipleClasses = (selectedStudent?.classes?.length ?? 0) > 1;
   const effectiveClassId = selectedClass?.id || selectedStudent?.class_id;
+
+  // Check student booking eligibility (document signing status + admin restrictions)
+  const {
+    canBook: studentCanBook,
+    cannotBookReason: studentCannotBookReason,
+    documentsSigned: studentDocumentsSigned,
+    isLoading: eligibilityLoading,
+  } = useStudentEligibilityForInstructor({
+    studentId: selectedStudent?.id,
+  });
+
+  // Animation for eligibility warning banner
+  const warningBannerAnim = useRef(new Animated.Value(0)).current;
+  const showWarningBanner = selectedStudent && !eligibilityLoading && !studentCanBook;
+
+  useEffect(() => {
+    if (showWarningBanner) {
+      // Animate in with spring
+      Animated.spring(warningBannerAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 8,
+      }).start();
+    } else {
+      // Reset immediately when hidden
+      warningBannerAnim.setValue(0);
+    }
+  }, [showWarningBanner, warningBannerAnim]);
 
   // Fetch available lesson types for selected student and class
   const {
@@ -351,13 +427,6 @@ export default function NewLessonScreen() {
   );
 
   // Get the reason why a slot is unavailable (for visual feedback)
-  type SlotUnavailableReason =
-    | "available"
-    | "past"
-    | "booked"
-    | "pending"
-    | "blocked"
-    | "day_blocked";
   const getSlotUnavailableReason = useCallback(
     (time: string): SlotUnavailableReason => {
       // Check if day is blocked
@@ -466,11 +535,9 @@ export default function NewLessonScreen() {
 
     // Get price per unit from the selected product
     const pricePerUnit = selectedProduct.pricePerUnit || 0;
-    // Standard training unit is 45 minutes in German driving schools
-    const minsPerUnit = 45;
 
     // Calculate number of training units
-    const trainingUnits = Math.ceil(selectedDuration / minsPerUnit);
+    const trainingUnits = Math.ceil(selectedDuration / TRAINING_UNIT_DURATION_MINS);
 
     // Calculate total price
     const totalPrice = pricePerUnit * trainingUnits;
@@ -581,15 +648,22 @@ export default function NewLessonScreen() {
     ]).start();
   }, [fadeAnim, slideAnim]);
 
-  // Format date for display
-  const formatDate = useCallback((date: Date) => {
-    const options: Intl.DateTimeFormatOptions = {
+  // Format date for display - memoized with stable options object
+  const dateFormatOptions = useMemo<Intl.DateTimeFormatOptions>(
+    () => ({
       day: "numeric",
       month: "long",
       year: "numeric",
-    };
-    return date.toLocaleDateString("de-DE", options);
-  }, []);
+    }),
+    []
+  );
+
+  const formatDate = useCallback(
+    (date: Date): string => {
+      return date.toLocaleDateString("de-DE", dateFormatOptions);
+    },
+    [dateFormatOptions]
+  );
 
   // Handle cancel
   const handleCancel = useCallback(() => {
@@ -638,16 +712,11 @@ export default function NewLessonScreen() {
     [selectedDate]
   );
 
-  // Duration is now directly from selectedDuration
-  const durationMinutes = selectedDuration;
-
-  // Calculate end time from start time and duration
+  // Calculate end time from start time and duration - memoized
   const endTime = useMemo(
     () => calculateEndTime(startTime, selectedDuration),
     [startTime, selectedDuration]
   );
-
-  // Price is now fetched from API via priceData query above
 
   // Handle submit
   const handleSubmit = useCallback(async () => {
@@ -699,8 +768,7 @@ export default function NewLessonScreen() {
       setSuccessStudentName(`${selectedStudent.first_name} ${selectedStudent.last_name}`);
       setShowSuccess(true);
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : t("instructor.lessons.newLesson.createError");
+      const errorMessage = getErrorMessage(err);
       Alert.alert(t("common.error"), errorMessage);
     }
   }, [
@@ -718,14 +786,16 @@ export default function NewLessonScreen() {
     t,
   ]);
 
-  // Check if form is valid
+  // Check if form is valid - memoized for performance
   const isFormValid = useMemo(() => {
     // Required: student with a class selected
     if (!selectedStudent || !effectiveClassId) return false;
+    // Required: student must be eligible to book (documents signed, not restricted)
+    if (!studentCanBook) return false;
     // Required: lesson type selected
     if (!selectedProduct) return false;
     // Required: time slot selected
-    if (!startTime || !endTime || durationMinutes <= 0) return false;
+    if (!startTime || !endTime || selectedDuration <= 0) return false;
     // Required: vehicle selected
     if (!selectedVehicle) return false;
 
@@ -733,11 +803,12 @@ export default function NewLessonScreen() {
   }, [
     selectedStudent,
     effectiveClassId,
+    studentCanBook,
     selectedVehicle,
     selectedProduct,
     startTime,
     endTime,
-    durationMinutes,
+    selectedDuration,
   ]);
 
   // Initial loading state - only for blocking loads (students and profile)
@@ -851,6 +922,46 @@ export default function NewLessonScreen() {
                   </View>
                 )}
               </Pressable>
+
+              {/* Student eligibility warning */}
+              {showWarningBanner && (
+                <Animated.View
+                  style={[
+                    styles.warningBanner,
+                    { backgroundColor: colors.error + "15", borderColor: colors.error + "30" },
+                    {
+                      opacity: warningBannerAnim,
+                      transform: [
+                        {
+                          translateY: warningBannerAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [-10, 0],
+                          }),
+                        },
+                        {
+                          scale: warningBannerAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0.95, 1],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                >
+                  <AlertCircle size={18} color={colors.error} />
+                  <View style={styles.warningTextContainer}>
+                    <Text style={[styles.warningTitle, { color: colors.error }]}>
+                      {!studentDocumentsSigned
+                        ? t("instructor.lessons.newLesson.documentsRequired")
+                        : t("instructor.lessons.newLesson.studentRestricted")}
+                    </Text>
+                    <Text style={[styles.warningDescription, { color: colors.textSecondary }]}>
+                      {studentCannotBookReason ||
+                        t("instructor.lessons.newLesson.cannotCreateOffer")}
+                    </Text>
+                  </View>
+                </Animated.View>
+              )}
             </View>
 
             {/* Class Selector - Only show if student has multiple classes */}
@@ -1004,14 +1115,14 @@ export default function NewLessonScreen() {
             </View>
 
             {/* Duration and Price Summary */}
-            {durationMinutes > 0 && (
+            {selectedDuration > 0 && (
               <View style={styles.summaryCard}>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryLabel}>
                     {t("instructor.lessons.newLesson.duration")}
                   </Text>
                   <Text style={styles.summaryValue}>
-                    {durationMinutes} {t("common.minutes")}
+                    {selectedDuration} {t("common.minutes")}
                   </Text>
                 </View>
                 <View style={[styles.summaryRow, styles.summaryRowLast]}>
@@ -1644,6 +1755,27 @@ const useScreenStyles = createThemedStyles((colors) => ({
   selectorCardWarning: {
     borderWidth: 1,
     borderColor: colors.warning,
+  },
+  warningBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 12,
+    gap: 10,
+  },
+  warningTextContainer: {
+    flex: 1,
+  },
+  warningTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  warningDescription: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   selectorContent: {
     flexDirection: "row",

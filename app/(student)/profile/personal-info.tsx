@@ -1,30 +1,33 @@
 /**
  * Personal Info Screen
- * Display and edit personal information in card-based layout matching mockup
+ * Read-only display of student profile information
+ * Students cannot edit their data - must contact driving school
+ * Includes copy-to-clipboard functionality for key fields
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  Animated,
-  Alert,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
-} from "react-native";
+import { useRef, useEffect, useMemo, useState, useCallback } from "react";
+import { View, Text, Animated, Pressable } from "react-native";
+import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
+import * as Clipboard from "expo-clipboard";
 import {
   User,
   Mail,
   Phone,
   MapPin,
   Calendar,
-  Pencil,
+  GraduationCap,
+  Users,
+  Building2,
+  Wallet,
+  AlertTriangle,
+  Info,
+  CreditCard,
+  Hash,
+  Globe,
+  MapPinned,
+  Copy,
   Check,
-  X,
-  AlertCircle,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
@@ -33,6 +36,8 @@ import { ScreenContainer, ScreenHeader, IconBackground, Button, Avatar } from "@
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { formatAddress } from "@/utils/string";
+import { getDateLocale } from "@/utils/date";
+import { format } from "date-fns";
 
 /**
  * Field Row Skeleton
@@ -71,15 +76,156 @@ function FieldRowSkeleton() {
   );
 }
 
+/**
+ * Section Header Component
+ */
+function SectionHeader({ title }: { title: string }) {
+  const styles = useScreenStyles();
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+    </View>
+  );
+}
+
+/**
+ * Info Field Row Component (read-only, optionally copyable)
+ */
+interface InfoFieldProps {
+  icon: React.ComponentType<{ size: number; color: string }>;
+  iconColor: string;
+  label: string;
+  value: string;
+  copyable?: boolean;
+  onCopy?: (value: string) => void;
+  isCopied?: boolean;
+}
+
+function InfoField({
+  icon: Icon,
+  iconColor,
+  label,
+  value,
+  copyable = false,
+  onCopy,
+  isCopied = false,
+}: InfoFieldProps) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePress = useCallback(() => {
+    if (!copyable || !onCopy || value === "-") return;
+
+    // Scale animation
+    Animated.sequence([
+      Animated.timing(scaleAnim, {
+        toValue: 0.98,
+        duration: 50,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    onCopy(value);
+  }, [copyable, onCopy, value, scaleAnim]);
+
+  const content = (
+    <Animated.View style={[styles.fieldRow, copyable && { transform: [{ scale: scaleAnim }] }]}>
+      <IconBackground size="small" color={iconColor} opacity={15}>
+        <Icon size={18} color={iconColor} />
+      </IconBackground>
+      <View style={styles.fieldContent}>
+        <Text style={styles.fieldLabel}>{label}</Text>
+        <Text style={styles.fieldValue}>{value}</Text>
+      </View>
+      {copyable && value !== "-" && (
+        <View style={styles.copyIcon}>
+          {isCopied ? (
+            <Check size={16} color={colors.success} />
+          ) : (
+            <Copy size={16} color={colors.textSecondary} />
+          )}
+        </View>
+      )}
+    </Animated.View>
+  );
+
+  if (copyable && value !== "-") {
+    return (
+      <Pressable onPress={handlePress} style={styles.copyableRow}>
+        {content}
+      </Pressable>
+    );
+  }
+
+  return content;
+}
+
+/**
+ * Copyable Student ID Component
+ */
+interface CopyableIdProps {
+  studentId: string | undefined;
+  onCopy: (value: string) => void;
+  isCopied: boolean;
+}
+
+function CopyableStudentId({ studentId, onCopy, isCopied }: CopyableIdProps) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePress = useCallback(() => {
+    if (!studentId) return;
+
+    // Scale animation
+    Animated.sequence([
+      Animated.timing(scaleAnim, {
+        toValue: 0.95,
+        duration: 50,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    onCopy(studentId);
+  }, [studentId, onCopy, scaleAnim]);
+
+  if (!studentId) {
+    return <Text style={styles.avatarSubtitle}>-</Text>;
+  }
+
+  return (
+    <Pressable onPress={handlePress}>
+      <Animated.View style={[styles.idContainer, { transform: [{ scale: scaleAnim }] }]}>
+        <Text style={styles.avatarSubtitle}>ID: {studentId}</Text>
+        {isCopied ? (
+          <Check size={14} color={colors.success} />
+        ) : (
+          <Copy size={14} color={colors.textSecondary} />
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function PersonalInfoScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const { profile, fullName, isLoading, refetch } = useStudentProfile();
+  const { profile, fullName, isLoading } = useStudentProfile();
 
-  const [editingField, setEditingField] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
+  // Track which field was copied (reset after timeout)
+  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // Animation values for staggered entry
   const avatarAnim = useRef(new Animated.Value(0)).current;
@@ -129,94 +275,75 @@ export default function PersonalInfoScreen() {
     };
   };
 
-  // Handle field edit
-  const handleEdit = useCallback((field: string, currentValue: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setEditingField(field);
-    setEditValue(currentValue);
-  }, []);
+  // Copy to clipboard handler
+  const handleCopy = useCallback(async (fieldKey: string, value: string) => {
+    await Clipboard.setStringAsync(value);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCopiedField(fieldKey);
 
-  const handleSave = useCallback(async () => {
-    if (!editingField) return;
-
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setIsSaving(true);
-    try {
-      // TODO: Implement API call to update field
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(t("common.success"), "Änderungen gespeichert");
-      setEditingField(null);
-      refetch();
-    } catch {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), "Fehler beim Speichern");
-    } finally {
-      setIsSaving(false);
-    }
-  }, [editingField, refetch, t]);
-
-  const handleCancel = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setEditingField(null);
-    setEditValue("");
+    // Reset after 2 seconds
+    setTimeout(() => {
+      setCopiedField(null);
+    }, 2000);
   }, []);
 
   // Format the address
   const address = formatAddress(profile?.address, profile?.city, profile?.postcode);
 
-  // Format birth date
+  // Format dates
+  const dateLocale = getDateLocale();
   const birthDate = profile?.birthday
-    ? new Date(profile.birthday).toLocaleDateString("de-DE", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      })
+    ? format(new Date(profile.birthday), "d. MMMM yyyy", { locale: dateLocale })
     : "-";
 
-  // Personal info fields configuration
-  const personalInfoFields = [
-    {
-      key: "fullName",
-      label: t("student.profile.fullName"),
-      value: fullName || "-",
-      icon: User,
-      iconColor: colors.primary,
-      editable: true,
-    },
-    {
-      key: "email",
-      label: t("student.profile.emailAddress"),
-      value: profile?.email || "-",
-      icon: Mail,
-      iconColor: colors.warning,
-      editable: false, // Email usually not editable
-    },
-    {
-      key: "phone",
-      label: t("student.profile.phoneNumber"),
-      value: profile?.telephone || "-",
-      icon: Phone,
-      iconColor: colors.success,
-      editable: true,
-    },
-    {
-      key: "address",
-      label: t("student.profile.address"),
-      value: address,
-      icon: MapPin,
-      iconColor: colors.info,
-      editable: true,
-    },
-    {
-      key: "birthDate",
-      label: t("student.profile.birthDate"),
-      value: birthDate,
-      icon: Calendar,
-      iconColor: colors.error,
-      editable: false,
-    },
-  ];
+  const registrationDate = profile?.registered_at
+    ? format(new Date(profile.registered_at), "d. MMMM yyyy", { locale: dateLocale })
+    : "-";
+
+  // Get status translation
+  const getStatusLabel = (status: string | undefined) => {
+    switch (status) {
+      case "Aktiv":
+        return t("student.profile.statusActive");
+      case "Inaktiv":
+        return t("student.profile.statusInactive");
+      case "Archiviert":
+        return t("student.profile.statusArchived");
+      default:
+        return status || "-";
+    }
+  };
+
+  // Format currency
+  const formatCurrency = (amount: number | undefined) => {
+    if (amount === undefined || amount === null) return "€0.00";
+    return new Intl.NumberFormat("de-DE", {
+      style: "currency",
+      currency: "EUR",
+    }).format(amount);
+  };
+
+  // Get enrolled classes names
+  const enrolledClasses = useMemo(() => {
+    if (!profile?.classes || profile.classes.length === 0) {
+      return t("student.profile.noClassesEnrolled");
+    }
+    return profile.classes.map((c) => c.name).join(", ");
+  }, [profile?.classes, t]);
+
+  // Get instructor names
+  const instructorNames = useMemo(() => {
+    if (!profile?.driving_instructors || profile.driving_instructors.length === 0) {
+      return t("student.profile.noInstructorsAssigned");
+    }
+    return profile.driving_instructors.map((i) => `${i.first_name} ${i.last_name}`).join(", ");
+  }, [profile?.driving_instructors, t]);
+
+  // Navigate to help screen
+  const handleContactDrivingSchool = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/(student)/help");
+  }, []);
 
   const isInitialLoading = isLoading && !profile;
 
@@ -224,161 +351,245 @@ export default function PersonalInfoScreen() {
     <ScreenContainer scrollable edges={[]}>
       <ScreenHeader title={t("student.profile.personalInfo")} />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1 }}
+      {/* Profile Avatar Section */}
+      <Animated.View
+        style={[
+          styles.avatarSection,
+          {
+            opacity: avatarAnim,
+            transform: [
+              {
+                scale: avatarAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.9, 1],
+                }),
+              },
+            ],
+          },
+        ]}
       >
-        {/* Profile Avatar Section */}
-        <Animated.View
-          style={[
-            styles.avatarSection,
-            {
-              opacity: avatarAnim,
-              transform: [
-                {
-                  scale: avatarAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.9, 1],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
+        {isInitialLoading ? (
+          <View style={styles.avatarSkeleton} />
+        ) : (
+          <Avatar source={profile?.image?.url} name={fullName} size="xl" />
+        )}
+        <Text style={styles.avatarName}>{fullName || "-"}</Text>
+        <CopyableStudentId
+          studentId={profile?.id}
+          onCopy={(value) => handleCopy("studentId", value)}
+          isCopied={copiedField === "studentId"}
+        />
+      </Animated.View>
+
+      {/* Admin Notice Banner */}
+      <Animated.View style={[styles.noticeBanner, getAnimStyle(0)]}>
+        <Info size={18} color={colors.info} />
+        <Text style={styles.noticeText}>{t("student.profile.adminOnlyNotice")}</Text>
+      </Animated.View>
+
+      {/* Personal Information Card */}
+      <Animated.View style={getAnimStyle(1)}>
+        <SectionHeader title={t("student.profile.personalInfo")} />
+        <View style={styles.infoCard}>
           {isInitialLoading ? (
-            <View style={styles.avatarSkeleton} />
+            Array.from({ length: 6 }).map((_, index) => (
+              <View key={index}>
+                <FieldRowSkeleton />
+                {index < 5 && <View style={styles.divider} />}
+              </View>
+            ))
           ) : (
             <>
-              <Avatar source={profile?.image?.url} name={fullName} size="xl" />
-              <Pressable style={styles.editAvatarButton}>
-                <Pencil size={14} color={colors.card} />
-              </Pressable>
+              <InfoField
+                icon={User}
+                iconColor={colors.primary}
+                label={t("student.profile.fullName")}
+                value={fullName || "-"}
+                copyable
+                onCopy={(value) => handleCopy("fullName", value)}
+                isCopied={copiedField === "fullName"}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={Mail}
+                iconColor={colors.warning}
+                label={t("student.profile.emailAddress")}
+                value={profile?.email || "-"}
+                copyable
+                onCopy={(value) => handleCopy("email", value)}
+                isCopied={copiedField === "email"}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={Phone}
+                iconColor={colors.success}
+                label={t("student.profile.phoneNumber")}
+                value={profile?.telephone || "-"}
+                copyable
+                onCopy={(value) => handleCopy("phone", value)}
+                isCopied={copiedField === "phone"}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={MapPin}
+                iconColor={colors.info}
+                label={t("student.profile.address")}
+                value={address}
+                copyable
+                onCopy={(value) => handleCopy("address", value)}
+                isCopied={copiedField === "address"}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={Calendar}
+                iconColor={colors.error}
+                label={t("student.profile.birthDate")}
+                value={birthDate}
+              />
+              {profile?.place_of_birth && (
+                <>
+                  <View style={styles.divider} />
+                  <InfoField
+                    icon={MapPinned}
+                    iconColor={colors.textSecondary}
+                    label={t("student.profile.placeOfBirth")}
+                    value={profile.place_of_birth}
+                  />
+                </>
+              )}
+              {profile?.citizenship && (
+                <>
+                  <View style={styles.divider} />
+                  <InfoField
+                    icon={Globe}
+                    iconColor={colors.textSecondary}
+                    label={t("student.profile.citizenship")}
+                    value={profile.citizenship}
+                  />
+                </>
+              )}
             </>
           )}
-          <Text style={styles.avatarName}>{fullName || "-"}</Text>
-          <Text style={styles.avatarSubtitle}>
-            {profile?.id ? `ID: ${profile.id.slice(-8).toUpperCase()}` : "Fahrschüler"}
-          </Text>
-        </Animated.View>
-
-        {/* Personal Information Card */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Persönliche Daten</Text>
-
-          <View style={styles.infoCard}>
-            {isInitialLoading
-              ? Array.from({ length: 5 }).map((_, index) => (
-                  <View key={index}>
-                    <FieldRowSkeleton />
-                    {index < 4 && <View style={styles.divider} />}
-                  </View>
-                ))
-              : personalInfoFields.map((field, index) => (
-                  <Animated.View key={field.key} style={getAnimStyle(index)}>
-                    {editingField === field.key ? (
-                      <View style={styles.editFieldRow}>
-                        <IconBackground size="small" color={field.iconColor} opacity={15}>
-                          <field.icon size={18} color={field.iconColor} />
-                        </IconBackground>
-                        <View style={styles.editFieldContent}>
-                          <Text style={styles.fieldLabel}>{field.label}</Text>
-                          <TextInput
-                            style={styles.editInput}
-                            value={editValue}
-                            onChangeText={setEditValue}
-                            autoFocus
-                            selectTextOnFocus
-                          />
-                        </View>
-                        <View style={styles.editActions}>
-                          <Pressable
-                            style={[styles.editActionButton, styles.saveButton]}
-                            onPress={handleSave}
-                            disabled={isSaving}
-                          >
-                            <Check size={16} color={colors.card} />
-                          </Pressable>
-                          <Pressable
-                            style={[styles.editActionButton, styles.cancelButton]}
-                            onPress={handleCancel}
-                            disabled={isSaving}
-                          >
-                            <X size={16} color={colors.error} />
-                          </Pressable>
-                        </View>
-                      </View>
-                    ) : (
-                      <Pressable
-                        style={styles.fieldRow}
-                        onPress={
-                          field.editable ? () => handleEdit(field.key, field.value) : undefined
-                        }
-                        disabled={!field.editable}
-                      >
-                        <IconBackground size="small" color={field.iconColor} opacity={15}>
-                          <field.icon size={18} color={field.iconColor} />
-                        </IconBackground>
-                        <View style={styles.fieldContent}>
-                          <Text style={styles.fieldLabel}>{field.label}</Text>
-                          <Text style={styles.fieldValue}>{field.value}</Text>
-                        </View>
-                        {field.editable && <Pencil size={16} color={colors.textSecondary} />}
-                      </Pressable>
-                    )}
-                    {index < personalInfoFields.length - 1 && <View style={styles.divider} />}
-                  </Animated.View>
-                ))}
-          </View>
         </View>
+      </Animated.View>
 
-        {/* Emergency Contact Card */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Notfallkontakt</Text>
-
-          <View style={styles.infoCard}>
-            {isInitialLoading ? (
-              <>
+      {/* Training Status Card */}
+      <Animated.View style={getAnimStyle(2)}>
+        <SectionHeader title={t("student.profile.trainingStatus")} />
+        <View style={styles.infoCard}>
+          {isInitialLoading ? (
+            Array.from({ length: 4 }).map((_, index) => (
+              <View key={index}>
                 <FieldRowSkeleton />
-                <View style={styles.divider} />
-                <FieldRowSkeleton />
-              </>
-            ) : (
-              <>
-                <View style={styles.fieldRow}>
-                  <IconBackground size="small" color={colors.error} opacity={15}>
-                    <AlertCircle size={18} color={colors.error} />
-                  </IconBackground>
-                  <View style={styles.fieldContent}>
-                    <Text style={styles.fieldLabel}>Kontaktperson</Text>
-                    <Text style={styles.fieldValue}>Nicht angegeben</Text>
-                  </View>
-                  <Pencil size={16} color={colors.textSecondary} />
-                </View>
-                <View style={styles.divider} />
-                <View style={styles.fieldRow}>
-                  <IconBackground size="small" color={colors.error} opacity={15}>
-                    <Phone size={18} color={colors.error} />
-                  </IconBackground>
-                  <View style={styles.fieldContent}>
-                    <Text style={styles.fieldLabel}>Telefonnummer</Text>
-                    <Text style={styles.fieldValue}>Nicht angegeben</Text>
-                  </View>
-                  <Pencil size={16} color={colors.textSecondary} />
-                </View>
-              </>
-            )}
-          </View>
+                {index < 3 && <View style={styles.divider} />}
+              </View>
+            ))
+          ) : (
+            <>
+              <InfoField
+                icon={GraduationCap}
+                iconColor={colors.primary}
+                label={t("student.profile.enrolledClasses")}
+                value={enrolledClasses}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={Users}
+                iconColor={colors.success}
+                label={t("student.profile.assignedInstructors")}
+                value={instructorNames}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={Building2}
+                iconColor={colors.info}
+                label={t("student.profile.branch")}
+                value={profile?.branch?.name || t("student.profile.noBranchAssigned")}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={Calendar}
+                iconColor={colors.warning}
+                label={t("student.profile.registrationDate")}
+                value={registrationDate}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={Hash}
+                iconColor={colors.textSecondary}
+                label={t("student.profile.accountStatus")}
+                value={getStatusLabel(profile?.status)}
+              />
+            </>
+          )}
         </View>
+      </Animated.View>
 
-        {/* Save All Changes Button */}
-        <View style={styles.footer}>
-          <Button
-            title={t("student.profile.saveChanges")}
-            onPress={() => Alert.alert("Speichern", "Alle Änderungen werden gespeichert")}
-            fullWidth
-          />
+      {/* Account Balance Card */}
+      <Animated.View style={getAnimStyle(3)}>
+        <SectionHeader title={t("student.profile.accountBalance")} />
+        <View style={styles.infoCard}>
+          {isInitialLoading ? (
+            Array.from({ length: 3 }).map((_, index) => (
+              <View key={index}>
+                <FieldRowSkeleton />
+                {index < 2 && <View style={styles.divider} />}
+              </View>
+            ))
+          ) : (
+            <>
+              <InfoField
+                icon={Wallet}
+                iconColor={colors.success}
+                label={t("student.profile.currentBalance")}
+                value={formatCurrency(profile?.balance)}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={CreditCard}
+                iconColor={colors.primary}
+                label={t("student.profile.totalAmount")}
+                value={formatCurrency(profile?.total)}
+              />
+              <View style={styles.divider} />
+              <InfoField
+                icon={CreditCard}
+                iconColor={profile?.to_pay && profile.to_pay > 0 ? colors.error : colors.success}
+                label={t("student.profile.amountToPay")}
+                value={formatCurrency(profile?.to_pay)}
+              />
+              {profile?.booking_restricted && (
+                <>
+                  <View style={styles.divider} />
+                  <View style={styles.fieldRow}>
+                    <IconBackground size="small" color={colors.error} opacity={15}>
+                      <AlertTriangle size={18} color={colors.error} />
+                    </IconBackground>
+                    <View style={styles.fieldContent}>
+                      <Text style={styles.fieldLabel}>
+                        {t("student.profile.bookingRestricted")}
+                      </Text>
+                      <Text style={[styles.fieldValue, { color: colors.error }]}>
+                        {profile.restriction_reason || t("student.profile.noRestriction")}
+                      </Text>
+                    </View>
+                  </View>
+                </>
+              )}
+            </>
+          )}
         </View>
-      </KeyboardAvoidingView>
+      </Animated.View>
+
+      {/* Contact Driving School Button */}
+      <Animated.View style={[styles.footer, getAnimStyle(4)]}>
+        <Button
+          title={t("student.profile.contactDrivingSchool")}
+          onPress={handleContactDrivingSchool}
+          variant="outline"
+          fullWidth
+        />
+      </Animated.View>
     </ScreenContainer>
   );
 }
@@ -386,26 +597,13 @@ export default function PersonalInfoScreen() {
 const useScreenStyles = createThemedStyles((colors) => ({
   avatarSection: {
     alignItems: "center" as const,
-    marginBottom: 32,
+    marginBottom: 24,
   },
   avatarSkeleton: {
     width: 96,
     height: 96,
     borderRadius: 48,
     backgroundColor: colors.border,
-  },
-  editAvatarButton: {
-    position: "absolute" as const,
-    bottom: 44,
-    right: "35%" as const,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-    borderWidth: 2,
-    borderColor: colors.card,
   },
   avatarName: {
     fontSize: 22,
@@ -416,16 +614,42 @@ const useScreenStyles = createThemedStyles((colors) => ({
   avatarSubtitle: {
     fontSize: 14,
     color: colors.textSecondary,
-    marginTop: 4,
   },
-  section: {
+  idContainer: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 6,
+    marginTop: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+  },
+  noticeBanner: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    backgroundColor: colors.info + "15",
+    borderRadius: 12,
+    padding: 14,
     marginBottom: 24,
+    gap: 12,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.info,
+    lineHeight: 18,
+  },
+  sectionHeader: {
+    marginBottom: 8,
+    paddingHorizontal: 4,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 13,
     fontWeight: "600" as const,
-    color: colors.text,
-    marginBottom: 12,
+    color: colors.textSecondary,
+    textTransform: "uppercase" as const,
+    letterSpacing: 0.5,
   },
   infoCard: {
     backgroundColor: colors.card,
@@ -436,6 +660,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     shadowOpacity: 0.08,
     shadowRadius: 6,
     elevation: 3,
+    marginBottom: 24,
   },
   fieldRow: {
     flexDirection: "row" as const,
@@ -443,18 +668,10 @@ const useScreenStyles = createThemedStyles((colors) => ({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  editFieldRow: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: colors.surface,
+  copyableRow: {
+    // No additional styles needed, just wraps for pressable
   },
   fieldContent: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  editFieldContent: {
     flex: 1,
     marginLeft: 12,
   },
@@ -468,32 +685,9 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "500" as const,
     color: colors.text,
   },
-  editInput: {
-    fontSize: 15,
-    fontWeight: "500" as const,
-    color: colors.text,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.primary,
-    paddingVertical: 4,
-  },
-  editActions: {
-    flexDirection: "row" as const,
-    gap: 8,
-  },
-  editActionButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-  },
-  saveButton: {
-    backgroundColor: colors.success,
-  },
-  cancelButton: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.error,
+  copyIcon: {
+    marginLeft: 8,
+    padding: 4,
   },
   divider: {
     height: 1,

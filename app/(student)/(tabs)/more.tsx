@@ -1,6 +1,6 @@
 /**
  * Student More/Profile Screen
- * Matches the mockup design with profile card and menu sections
+ * Organized with clear section headers for better UX
  */
 
 import { View, Text, Pressable, Animated, ScrollView, RefreshControl } from "react-native";
@@ -17,19 +17,19 @@ import {
   ChevronRight,
   LogOut,
   AlertTriangle,
-  Calendar,
   Globe,
   Palette,
   Check,
   Star,
   Send,
+  Info,
 } from "lucide-react-native";
 import * as StoreReview from "expo-store-review";
+import Constants from "expo-constants";
 
 import { useTranslation, setLocale, type Locale } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
-import { useStudentRequests } from "@/hooks/useStudentRequests";
 import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
 import { Avatar, BottomSheet, Button, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
@@ -72,9 +72,9 @@ function ProfileCardSkeleton() {
 }
 
 /**
- * Menu Card Skeleton
+ * Menu Item Skeleton - for loading state within grouped cards
  */
-function MenuCardSkeleton() {
+function MenuItemSkeleton({ isLast = false }: { isLast?: boolean }) {
   const styles = useScreenStyles();
   const shimmerAnim = useRef(new Animated.Value(0.4)).current;
 
@@ -98,7 +98,9 @@ function MenuCardSkeleton() {
   }, [shimmerAnim]);
 
   return (
-    <Animated.View style={[styles.menuCard, { opacity: shimmerAnim }]}>
+    <Animated.View
+      style={[styles.menuItem, !isLast && styles.menuItemBorder, { opacity: shimmerAnim }]}
+    >
       <View style={styles.skeletonIcon} />
       <View style={styles.menuContent}>
         <View style={styles.skeletonMenuTitle} />
@@ -323,6 +325,18 @@ function ThemeBottomSheet({
   );
 }
 
+/**
+ * Section Header Component
+ */
+function SectionHeader({ title }: { title: string }) {
+  const styles = useScreenStyles();
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionHeaderText}>{title}</Text>
+    </View>
+  );
+}
+
 export default function StudentMoreScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
@@ -330,9 +344,8 @@ export default function StudentMoreScreen() {
   const { logout } = useAuth();
   const { profile, fullName, isLoading, refetch, isRefetching } = useStudentProfile();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
-  const { pendingCount: requestsPendingCount } = useStudentRequests();
+  // Only show badge for offers (requires student action), not requests (waiting on instructor)
   const { count: offersCount } = useStudentLessonOffersCount();
-  const totalRequestsOffersCount = requestsPendingCount + offersCount;
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
@@ -342,10 +355,10 @@ export default function StudentMoreScreen() {
   // Animation values for entry animation
   const headerAnim = useRef(new Animated.Value(0)).current;
   const profileAnim = useRef(new Animated.Value(0)).current;
-  const menuAnim = useRef(new Animated.Value(0)).current;
-  const settingsAnim = useRef(new Animated.Value(0)).current;
-  const appSettingsAnim = useRef(new Animated.Value(0)).current;
-  const rateAppAnim = useRef(new Animated.Value(0)).current;
+  const accountAnim = useRef(new Animated.Value(0)).current;
+  const activityAnim = useRef(new Animated.Value(0)).current;
+  const preferencesAnim = useRef(new Animated.Value(0)).current;
+  const supportAnim = useRef(new Animated.Value(0)).current;
   const logoutAnim = useRef(new Animated.Value(0)).current;
 
   // Run entrance animations with bottom-to-top slide
@@ -353,10 +366,10 @@ export default function StudentMoreScreen() {
     const animations = [
       headerAnim,
       profileAnim,
-      menuAnim,
-      settingsAnim,
-      appSettingsAnim,
-      rateAppAnim,
+      accountAnim,
+      activityAnim,
+      preferencesAnim,
+      supportAnim,
       logoutAnim,
     ];
 
@@ -369,8 +382,16 @@ export default function StudentMoreScreen() {
       });
     };
 
-    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
-  }, [headerAnim, profileAnim, menuAnim, settingsAnim, appSettingsAnim, rateAppAnim, logoutAnim]);
+    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 50))).start();
+  }, [
+    headerAnim,
+    profileAnim,
+    accountAnim,
+    activityAnim,
+    preferencesAnim,
+    supportAnim,
+    logoutAnim,
+  ]);
 
   // Helper to create animated style with translateY
   const getAnimatedStyle = (anim: Animated.Value) => ({
@@ -385,9 +406,9 @@ export default function StudentMoreScreen() {
     ],
   });
 
-  // Calculate member since date
-  const memberSince = profile?.created_at
-    ? new Date(profile.created_at).toLocaleDateString("de-DE", {
+  // Format member since date
+  const memberSinceFormatted = profile?.created_at
+    ? new Date(profile.created_at).toLocaleDateString(locale === "de" ? "de-DE" : "en-US", {
         month: "short",
         year: "numeric",
       })
@@ -454,58 +475,55 @@ export default function StudentMoreScreen() {
     return locale === "de" ? "Deutsch" : "English";
   };
 
-  // Menu items matching the mockup
-  const menuItems = [
+  // Get app version
+  const appVersion = Constants.expoConfig?.version || "1.0.0";
+
+  // ACCOUNT section items
+  const accountItems = [
     {
       icon: User,
       label: t("student.profile.personalInfo"),
-      subtitle: "Name, E-Mail, Telefon, Adresse",
+      subtitle: t("more.personalInfo.subtitle"),
       onPress: () => router.push("/(student)/profile/personal-info"),
       iconColor: colors.primary,
     },
     {
-      icon: Send,
-      label: t("student.requestsOffers.title"),
-      subtitle: t("student.requestsOffers.subtitle"),
-      onPress: () => router.push("/(student)/requests-offers"),
-      iconColor: colors.info,
-      badge: totalRequestsOffersCount > 0 ? totalRequestsOffersCount : undefined,
-    },
-    {
       icon: FileText,
       label: t("student.profile.documents"),
-      subtitle: "Führerscheinantrag, Genehmigungen",
+      subtitle: t("more.documents.subtitle"),
       onPress: () => router.push("/(student)/profile/documents"),
       iconColor: colors.warning,
     },
     {
       icon: CreditCard,
-      label: "Zahlungsmethoden",
-      subtitle: "Karten und Abrechnung verwalten",
+      label: t("more.paymentMethods.title"),
+      subtitle: t("more.paymentMethods.subtitle"),
       onPress: () => router.push("/(student)/profile/payment-methods"),
       iconColor: colors.success,
     },
   ];
 
-  const settingsItems = [
+  // ACTIVITY section items
+  const activityItems = [
     {
-      icon: Bell,
-      label: t("student.profile.notificationSettings"),
-      subtitle: "Warnungen und Erinnerungen verwalten",
-      onPress: () => router.push("/(student)/profile/notifications"),
-      iconColor: colors.error,
-    },
-    {
-      icon: HelpCircle,
-      label: t("student.profile.help"),
-      subtitle: "FAQs und Kontakt",
-      onPress: () => router.push("/(student)/help"),
-      iconColor: colors.warning,
+      icon: Send,
+      label: t("student.requestsOffers.title"),
+      subtitle: t("more.requestsOffers.subtitle"),
+      onPress: () => router.push("/(student)/requests-offers"),
+      iconColor: colors.info,
+      badge: offersCount > 0 ? offersCount : undefined,
     },
   ];
 
-  // App settings (language & theme)
-  const appSettingsItems = [
+  // PREFERENCES section items
+  const preferencesItems = [
+    {
+      icon: Bell,
+      label: t("student.profile.notificationSettings"),
+      subtitle: t("more.notifications.subtitle"),
+      onPress: () => router.push("/(student)/profile/notifications"),
+      iconColor: colors.error,
+    },
     {
       icon: Globe,
       label: t("settings.language"),
@@ -522,7 +540,67 @@ export default function StudentMoreScreen() {
     },
   ];
 
+  // SUPPORT section items
+  const supportItems = [
+    {
+      icon: HelpCircle,
+      label: t("more.helpSupport.title"),
+      subtitle: t("more.helpSupport.subtitle"),
+      onPress: () => router.push("/(student)/help"),
+      iconColor: colors.warning,
+    },
+    {
+      icon: Star,
+      label: t("aboutUs.rateApp"),
+      subtitle: t("more.rateApp.subtitle"),
+      onPress: handleRateApp,
+      iconColor: colors.warning,
+    },
+    {
+      icon: Info,
+      label: t("more.aboutUs.title"),
+      subtitle: t("more.aboutUs.subtitle"),
+      onPress: () => router.push("/(student)/about"),
+      iconColor: colors.textSecondary,
+    },
+  ];
+
   const isInitialLoading = isLoading && !profile;
+
+  // Render menu item helper
+  const renderMenuItem = (
+    item: {
+      icon: typeof User;
+      label: string;
+      subtitle: string;
+      onPress: () => void;
+      iconColor: string;
+      badge?: number;
+    },
+    isLast = false
+  ) => (
+    <Pressable
+      key={item.label}
+      style={[styles.menuItem, !isLast && styles.menuItemBorder]}
+      onPress={() => handleMenuPress(item.onPress)}
+    >
+      <View style={styles.iconWrapper}>
+        <IconBackground size="medium" color={item.iconColor} opacity={15}>
+          <item.icon size={22} color={item.iconColor} />
+        </IconBackground>
+        {item.badge !== undefined && item.badge > 0 && (
+          <View style={styles.menuBadge}>
+            <Text style={styles.menuBadgeText}>{item.badge > 99 ? "99+" : item.badge}</Text>
+          </View>
+        )}
+      </View>
+      <View style={styles.menuContent}>
+        <Text style={styles.menuLabel}>{item.label}</Text>
+        <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+      </View>
+      <ChevronRight size={20} color={colors.textSecondary} />
+    </Pressable>
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -554,122 +632,74 @@ export default function StudentMoreScreen() {
               <Avatar source={profile?.image?.url} name={fullName} size="xl" />
               <View style={styles.profileInfo}>
                 <Text style={styles.profileName}>{fullName || "—"}</Text>
-                {memberSince && (
-                  <View style={styles.memberSinceRow}>
-                    <Calendar size={14} color={colors.textSecondary} />
-                    <Text style={styles.memberSince}>Mitglied seit {memberSince}</Text>
-                  </View>
+                {memberSinceFormatted && (
+                  <Text style={styles.memberSince}>
+                    {t("more.memberSince", { date: memberSinceFormatted })}
+                  </Text>
                 )}
               </View>
+              <ChevronRight size={20} color={colors.textSecondary} />
             </Pressable>
           )}
         </Animated.View>
 
-        {/* Menu Items */}
-        <Animated.View style={[styles.menuSection, getAnimatedStyle(menuAnim)]}>
-          {isInitialLoading
-            ? Array.from({ length: 3 }).map((_, index) => <MenuCardSkeleton key={index} />)
-            : menuItems.map((item) => (
-                <Pressable
-                  key={item.label}
-                  style={styles.menuCard}
-                  onPress={() => handleMenuPress(item.onPress)}
-                >
-                  <View style={styles.iconWrapper}>
-                    <IconBackground size="medium" color={item.iconColor} opacity={15}>
-                      <item.icon size={22} color={item.iconColor} />
-                    </IconBackground>
-                    {item.badge !== undefined && item.badge > 0 && (
-                      <View style={styles.menuBadge}>
-                        <Text style={styles.menuBadgeText}>
-                          {item.badge > 99 ? "99+" : item.badge}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  <View style={styles.menuContent}>
-                    <Text style={styles.menuLabel}>{item.label}</Text>
-                    <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
-                  </View>
-                  <ChevronRight size={20} color={colors.textSecondary} />
-                </Pressable>
-              ))}
+        {/* ACCOUNT Section */}
+        <Animated.View style={[styles.menuSection, getAnimatedStyle(accountAnim)]}>
+          <SectionHeader title={t("more.sections.account")} />
+          <View style={styles.menuCard}>
+            {isInitialLoading
+              ? Array.from({ length: 3 }).map((_, index) => (
+                  <MenuItemSkeleton key={index} isLast={index === 2} />
+                ))
+              : accountItems.map((item, index) =>
+                  renderMenuItem(item, index === accountItems.length - 1)
+                )}
+          </View>
         </Animated.View>
 
-        {/* Settings Section */}
-        <Animated.View style={[styles.menuSection, getAnimatedStyle(settingsAnim)]}>
-          {isInitialLoading
-            ? Array.from({ length: 2 }).map((_, index) => <MenuCardSkeleton key={index} />)
-            : settingsItems.map((item) => (
-                <Pressable
-                  key={item.label}
-                  style={styles.menuCard}
-                  onPress={() => handleMenuPress(item.onPress)}
-                >
-                  <IconBackground size="medium" color={item.iconColor} opacity={15}>
-                    <item.icon size={22} color={item.iconColor} />
-                  </IconBackground>
-                  <View style={styles.menuContent}>
-                    <Text style={styles.menuLabel}>{item.label}</Text>
-                    <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
-                  </View>
-                  <ChevronRight size={20} color={colors.textSecondary} />
-                </Pressable>
-              ))}
+        {/* ACTIVITY Section */}
+        <Animated.View style={[styles.menuSection, getAnimatedStyle(activityAnim)]}>
+          <SectionHeader title={t("more.sections.activity")} />
+          <View style={styles.menuCard}>
+            {activityItems.map((item, index) =>
+              renderMenuItem(item, index === activityItems.length - 1)
+            )}
+          </View>
         </Animated.View>
 
-        {/* App Settings Section (Language & Theme) */}
-        <Animated.View style={[styles.menuSection, getAnimatedStyle(appSettingsAnim)]}>
-          {appSettingsItems.map((item) => (
-            <Pressable
-              key={item.label}
-              style={styles.menuCard}
-              onPress={() => handleMenuPress(item.onPress)}
-            >
-              <IconBackground size="medium" color={item.iconColor} opacity={15}>
-                <item.icon size={22} color={item.iconColor} />
-              </IconBackground>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuLabel}>{item.label}</Text>
-                <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
-              </View>
-              <ChevronRight size={20} color={colors.textSecondary} />
-            </Pressable>
-          ))}
+        {/* PREFERENCES Section */}
+        <Animated.View style={[styles.menuSection, getAnimatedStyle(preferencesAnim)]}>
+          <SectionHeader title={t("more.sections.preferences")} />
+          <View style={styles.menuCard}>
+            {preferencesItems.map((item, index) =>
+              renderMenuItem(item, index === preferencesItems.length - 1)
+            )}
+          </View>
         </Animated.View>
 
-        {/* Rate App Card */}
-        <Animated.View style={getAnimatedStyle(rateAppAnim)}>
-          <Pressable style={styles.rateAppCard} onPress={handleRateApp}>
-            <IconBackground size="medium" color={colors.warning} opacity={15}>
-              <Star size={22} color={colors.warning} />
-            </IconBackground>
-            <View style={styles.menuContent}>
-              <Text style={styles.menuLabel}>{t("aboutUs.rateApp")}</Text>
-              <Text style={styles.menuSubtitle}>{t("more.rateApp.subtitle")}</Text>
-            </View>
-            <ChevronRight size={20} color={colors.textSecondary} />
-          </Pressable>
+        {/* SUPPORT Section */}
+        <Animated.View style={[styles.menuSection, getAnimatedStyle(supportAnim)]}>
+          <SectionHeader title={t("more.sections.support")} />
+          <View style={styles.menuCard}>
+            {supportItems.map((item, index) =>
+              renderMenuItem(item, index === supportItems.length - 1)
+            )}
+          </View>
         </Animated.View>
 
-        {/* Logout Card */}
-        <Animated.View style={getAnimatedStyle(logoutAnim)}>
+        {/* Logout Button */}
+        <Animated.View style={[styles.logoutSection, getAnimatedStyle(logoutAnim)]}>
           <Pressable
-            style={styles.logoutCard}
+            style={styles.logoutButton}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               setShowLogoutConfirm(true);
             }}
           >
-            <IconBackground size="medium" color={colors.error} opacity={15}>
-              <LogOut size={22} color={colors.error} />
-            </IconBackground>
-            <View style={styles.menuContent}>
-              <Text style={styles.logoutLabel}>{t("auth.logout")}</Text>
-              <Text style={styles.menuSubtitle}>Von Ihrem Konto abmelden</Text>
-            </View>
-            <ChevronRight size={20} color={colors.textSecondary} />
+            <LogOut size={20} color={colors.error} />
+            <Text style={styles.logoutButtonText}>{t("auth.logout")}</Text>
           </Pressable>
+          <Text style={styles.versionText}>v{appVersion}</Text>
         </Animated.View>
       </ScrollView>
 
@@ -734,12 +764,24 @@ const useScreenStyles = createThemedStyles((colors) => ({
     paddingBottom: 32,
   },
   header: {
-    marginBottom: 24,
+    marginBottom: 20,
   },
   title: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: "700",
     color: colors.text,
+  },
+  // Section Header
+  sectionHeader: {
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  sectionHeaderText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
   // Profile Card
   profileCard: {
@@ -763,12 +805,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 20,
     fontWeight: "600",
     color: colors.text,
-    marginBottom: 4,
-  },
-  memberSinceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+    marginBottom: 2,
   },
   memberSince: {
     fontSize: 14,
@@ -776,20 +813,26 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   // Menu Section
   menuSection: {
-    gap: 12,
-    marginBottom: 24,
+    marginBottom: 20,
   },
   menuCard: {
-    flexDirection: "row",
-    alignItems: "center",
     backgroundColor: colors.card,
     borderRadius: 16,
-    padding: 16,
+    overflow: "hidden",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 6,
     elevation: 3,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+  },
+  menuItemBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   menuContent: {
     flex: 1,
@@ -826,39 +869,34 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 11,
     fontWeight: "700" as const,
   },
-  // Rate App Card
-  rateAppCard: {
+  // Logout Section
+  logoutSection: {
+    marginTop: 8,
+    marginBottom: 16,
+    alignItems: "center",
+  },
+  logoutButton: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.error,
     backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
+    width: "100%",
   },
-  // Logout Card
-  logoutCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
-    marginBottom: 24,
-  },
-  logoutLabel: {
+  logoutButtonText: {
     fontSize: 16,
     fontWeight: "600",
     color: colors.error,
-    marginBottom: 2,
+  },
+  versionText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 16,
   },
   // Logout Bottom Sheet
   logoutContent: {

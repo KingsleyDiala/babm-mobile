@@ -1,9 +1,16 @@
 /**
  * OverrideCalendar Component
  * Month grid calendar with override indicators, multi-select support, and smooth animations
+ *
+ * Features:
+ * - Single and multi-date selection modes
+ * - Swipe navigation between months
+ * - Month/year picker modal
+ * - Override indicators (blocked/additions)
+ * - Smooth spring animations
  */
 
-import { useState, useMemo, useCallback, useRef } from "react";
+import { useState, useMemo, useCallback, useRef, memo } from "react";
 import {
   View,
   Text,
@@ -15,12 +22,28 @@ import {
   Animated,
   Modal,
   ScrollView,
+  PanResponder,
+  StyleSheet,
+  type GestureResponderEvent,
+  type PanResponderGestureState,
 } from "react-native";
 import { ChevronLeft, ChevronRight, ChevronDown, X } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { getCurrentLocale, useTranslation } from "@/i18n";
+import {
+  type AppLocale,
+  isSameDay,
+  getDayNames,
+  getMonthNames,
+  getShortMonthNames,
+  generateCalendarDays,
+  generateYearRange,
+  useMonthChangeAnimation,
+  useModalAnimation,
+  isPastDate as checkIsPastDate,
+} from "./utils";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -30,7 +53,7 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 // Smooth spring animation config
-const springConfig = {
+const SPRING_CONFIG = {
   duration: 300,
   create: {
     type: LayoutAnimation.Types.spring,
@@ -46,71 +69,11 @@ const springConfig = {
     property: LayoutAnimation.Properties.opacity,
     springDamping: 0.85,
   },
-};
+} as const;
 
-// Day names based on locale
-const DAY_NAMES_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const DAY_NAMES_DE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
-
-// Month names based on locale
-const MONTH_NAMES_EN = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-const MONTH_NAMES_DE = [
-  "Januar",
-  "Februar",
-  "März",
-  "April",
-  "Mai",
-  "Juni",
-  "Juli",
-  "August",
-  "September",
-  "Oktober",
-  "November",
-  "Dezember",
-];
-
-// Short month names
-const MONTH_NAMES_SHORT_EN = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-const MONTH_NAMES_SHORT_DE = [
-  "Jan",
-  "Feb",
-  "Mär",
-  "Apr",
-  "Mai",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Dez",
-];
+// ============================================================================
+// TYPES
+// ============================================================================
 
 interface OverrideCalendarProps {
   /** Currently selected date (single select mode) */
@@ -133,14 +96,174 @@ interface OverrideCalendarProps {
   onSelectDates?: (dates: Date[]) => void;
 }
 
-// Helper to compare dates (ignoring time)
-const isSameDay = (d1: Date, d2: Date): boolean => {
+interface DisplayedMonth {
+  year: number;
+  month: number;
+}
+
+// ============================================================================
+// SUB-COMPONENTS
+// ============================================================================
+
+interface DayNameCellProps {
+  name: string;
+  cellSize: number;
+  style: object;
+  textStyle: object;
+}
+
+/** Memoized day name cell to prevent unnecessary re-renders */
+const DayNameCell = memo(function DayNameCell({
+  name,
+  cellSize,
+  style,
+  textStyle,
+}: DayNameCellProps) {
   return (
-    d1.getDate() === d2.getDate() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getFullYear() === d2.getFullYear()
+    <View style={[style, { width: cellSize }]}>
+      <Text style={textStyle}>{name}</Text>
+    </View>
   );
-};
+});
+
+interface DayCellProps {
+  day: number | null;
+  cellSize: number;
+  isSelected: boolean;
+  isToday: boolean;
+  isPast: boolean;
+  hasBlock: boolean;
+  hasAdditions: boolean;
+  onPress: (day: number) => void;
+  styles: ReturnType<typeof useCalendarStyles>;
+  colors: ReturnType<typeof useStyles>["colors"];
+}
+
+/** Memoized day cell for better performance in calendar grid */
+const DayCell = memo(function DayCell({
+  day,
+  cellSize,
+  isSelected,
+  isToday,
+  isPast,
+  hasBlock,
+  hasAdditions,
+  onPress,
+  styles,
+  colors,
+}: DayCellProps) {
+  const isDisabled = !day || isPast;
+  const innerSize = cellSize - 8;
+
+  const handlePress = useCallback(() => {
+    if (day && !isDisabled) {
+      onPress(day);
+    }
+  }, [day, isDisabled, onPress]);
+
+  return (
+    <Pressable
+      style={[styles.dayCell, { width: cellSize, height: cellSize }]}
+      onPress={handlePress}
+      disabled={isDisabled}
+    >
+      {day && (
+        <View
+          style={[
+            styles.dayInner,
+            {
+              width: innerSize,
+              height: innerSize,
+              borderRadius: innerSize / 2,
+            },
+            isSelected && styles.daySelected,
+            isToday && !isSelected && styles.dayToday,
+            isPast && styles.dayPast,
+          ]}
+        >
+          <Text
+            style={[
+              styles.dayText,
+              isSelected && styles.dayTextSelected,
+              isPast && styles.dayTextPast,
+            ]}
+          >
+            {day}
+          </Text>
+
+          {/* Override indicators */}
+          {(hasBlock || hasAdditions) && (
+            <View style={styles.indicatorRow}>
+              {hasBlock && (
+                <View
+                  style={[
+                    styles.indicator,
+                    { backgroundColor: isSelected ? "#FFFFFF" : colors.error },
+                  ]}
+                />
+              )}
+              {hasAdditions && (
+                <View
+                  style={[
+                    styles.indicator,
+                    { backgroundColor: isSelected ? "#FFFFFF" : colors.success },
+                  ]}
+                />
+              )}
+            </View>
+          )}
+        </View>
+      )}
+    </Pressable>
+  );
+});
+
+interface MonthPickerItemProps {
+  monthName: string;
+  monthIndex: number;
+  year: number;
+  isCurrentMonth: boolean;
+  isToday: boolean;
+  onSelect: (year: number, month: number) => void;
+  styles: ReturnType<typeof useCalendarStyles>;
+}
+
+/** Memoized month picker item */
+const MonthPickerItem = memo(function MonthPickerItem({
+  monthName,
+  monthIndex,
+  year,
+  isCurrentMonth,
+  isToday,
+  onSelect,
+  styles,
+}: MonthPickerItemProps) {
+  const handlePress = useCallback(() => {
+    onSelect(year, monthIndex);
+  }, [year, monthIndex, onSelect]);
+
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.monthPickerItem,
+        isCurrentMonth && styles.monthPickerItemSelected,
+        isToday && !isCurrentMonth && styles.monthPickerItemToday,
+        pressed && styles.monthPickerItemPressed,
+      ]}
+      onPress={handlePress}
+    >
+      <Text
+        style={[styles.monthPickerItemText, isCurrentMonth && styles.monthPickerItemTextSelected]}
+      >
+        {monthName}
+      </Text>
+    </Pressable>
+  );
+});
+
+// ============================================================================
+// MAIN COMPONENT
+// ============================================================================
 
 export function OverrideCalendar({
   selectedDate,
@@ -154,66 +277,45 @@ export function OverrideCalendar({
   const styles = useCalendarStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const locale = getCurrentLocale() as "de" | "en";
+  const locale = getCurrentLocale() as AppLocale;
 
-  const DAY_NAMES = locale === "de" ? DAY_NAMES_DE : DAY_NAMES_EN;
-  const MONTH_NAMES = locale === "de" ? MONTH_NAMES_DE : MONTH_NAMES_EN;
-  const MONTH_NAMES_SHORT = locale === "de" ? MONTH_NAMES_SHORT_DE : MONTH_NAMES_SHORT_EN;
+  // Localized names
+  const DAY_NAMES = useMemo(() => getDayNames(locale), [locale]);
+  const MONTH_NAMES = useMemo(() => getMonthNames(locale), [locale]);
+  const MONTH_NAMES_SHORT = useMemo(() => getShortMonthNames(locale), [locale]);
 
-  // Animation refs
-  const fadeAnim = useRef(new Animated.Value(1)).current;
-  const slideAnim = useRef(new Animated.Value(0)).current;
-  const modalFadeAnim = useRef(new Animated.Value(0)).current;
+  // Animation hooks
+  const monthAnimation = useMonthChangeAnimation();
+  const modalAnimation = useModalAnimation();
+
+  // Month picker scroll ref
+  const monthPickerScrollRef = useRef<ScrollView>(null);
 
   // Manage displayed month internally (separate from selected date)
-  const [displayedMonth, setDisplayedMonth] = useState(() => {
+  const [displayedMonth, setDisplayedMonth] = useState<DisplayedMonth>(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [showMonthPicker, setShowMonthPicker] = useState(false);
 
-  const year = displayedMonth.year;
-  const month = displayedMonth.month;
+  const { year, month } = displayedMonth;
 
-  // Get first day of month and total days
-  const firstDayOfMonth = new Date(year, month, 1);
-  const lastDayOfMonth = new Date(year, month + 1, 0);
-  const daysInMonth = lastDayOfMonth.getDate();
-  const startingDay = firstDayOfMonth.getDay();
-
-  // Calculate day cell size for perfect circles
+  // Calendar grid calculations
   const calendarWidth = SCREEN_WIDTH - 64;
   const dayCellSize = Math.floor(calendarWidth / 7);
 
-  // Generate calendar days
-  const calendarDays = useMemo(() => {
-    const days: (number | null)[] = [];
+  // Generate calendar days - memoized for performance
+  const calendarDays = useMemo(() => generateCalendarDays(year, month), [year, month]);
 
-    // Add empty cells for days before the first day of the month
-    for (let i = 0; i < startingDay; i++) {
-      days.push(null);
-    }
-
-    // Add days of the month
-    for (let day = 1; day <= daysInMonth; day++) {
-      days.push(day);
-    }
-
-    return days;
-  }, [startingDay, daysInMonth]);
-
-  // Generate years for picker (5 years back, 2 years forward)
+  // Generate years for picker
   const currentYear = new Date().getFullYear();
-  const years = useMemo(() => {
-    const result = [];
-    for (let y = currentYear - 2; y <= currentYear + 3; y++) {
-      result.push(y);
-    }
-    return result;
-  }, [currentYear]);
+  const years = useMemo(() => generateYearRange(currentYear), [currentYear]);
 
-  // Check if a day is today
-  const isTodayDay = useCallback(
+  // ============================================================================
+  // DAY STATE CHECKERS - Memoized callbacks
+  // ============================================================================
+
+  const checkIsToday = useCallback(
     (day: number) => {
       const today = new Date();
       return today.getDate() === day && today.getMonth() === month && today.getFullYear() === year;
@@ -221,8 +323,7 @@ export function OverrideCalendar({
     [month, year]
   );
 
-  // Check if a day is selected (single mode)
-  const isSelectedSingle = useCallback(
+  const checkIsSelectedSingle = useCallback(
     (day: number) => {
       if (!selectedDate || multiSelect) return false;
       return (
@@ -234,8 +335,7 @@ export function OverrideCalendar({
     [selectedDate, month, year, multiSelect]
   );
 
-  // Check if a day is selected (multi mode)
-  const isSelectedMulti = useCallback(
+  const checkIsSelectedMulti = useCallback(
     (day: number) => {
       if (!multiSelect || selectedDates.length === 0) return false;
       const date = new Date(year, month, day);
@@ -244,16 +344,14 @@ export function OverrideCalendar({
     [multiSelect, selectedDates, year, month]
   );
 
-  // Combined selection check
-  const isSelected = useCallback(
+  const checkIsSelected = useCallback(
     (day: number) => {
-      return multiSelect ? isSelectedMulti(day) : isSelectedSingle(day);
+      return multiSelect ? checkIsSelectedMulti(day) : checkIsSelectedSingle(day);
     },
-    [multiSelect, isSelectedMulti, isSelectedSingle]
+    [multiSelect, checkIsSelectedMulti, checkIsSelectedSingle]
   );
 
-  // Check if date has block
-  const hasBlock = useCallback(
+  const checkHasBlock = useCallback(
     (day: number) => {
       const date = new Date(year, month, day);
       return isDateBlocked(date);
@@ -261,8 +359,7 @@ export function OverrideCalendar({
     [year, month, isDateBlocked]
   );
 
-  // Check if date has additions
-  const hasAdditions = useCallback(
+  const checkHasAdditions = useCallback(
     (day: number) => {
       const date = new Date(year, month, day);
       return dateHasAdditions(date);
@@ -270,60 +367,22 @@ export function OverrideCalendar({
     [year, month, dateHasAdditions]
   );
 
-  // Check if date is in the past (cannot be selected)
-  const isPastDate = useCallback(
+  const checkIsPast = useCallback(
     (day: number) => {
       const date = new Date(year, month, day);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      date.setHours(0, 0, 0, 0);
-      return date < today;
+      return checkIsPastDate(date);
     },
     [year, month]
   );
 
-  // Animate month change
-  const animateMonthChange = useCallback(
-    (direction: "left" | "right", callback: () => void) => {
-      const toValue = direction === "left" ? 50 : -50;
+  // ============================================================================
+  // NAVIGATION HANDLERS
+  // ============================================================================
 
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 0,
-          duration: 120,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue,
-          duration: 120,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        callback();
-        slideAnim.setValue(-toValue);
-        Animated.parallel([
-          Animated.timing(fadeAnim, {
-            toValue: 1,
-            duration: 180,
-            useNativeDriver: true,
-          }),
-          Animated.spring(slideAnim, {
-            toValue: 0,
-            friction: 8,
-            tension: 60,
-            useNativeDriver: true,
-          }),
-        ]).start();
-      });
-    },
-    [fadeAnim, slideAnim]
-  );
-
-  // Navigate to previous month (does NOT select a date)
   const handlePrevMonth = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    animateMonthChange("left", () => {
-      LayoutAnimation.configureNext(springConfig);
+    monthAnimation.animateMonthChange("left", () => {
+      LayoutAnimation.configureNext(SPRING_CONFIG);
       setDisplayedMonth((prev) => {
         const newMonth = prev.month - 1;
         if (newMonth < 0) {
@@ -332,13 +391,12 @@ export function OverrideCalendar({
         return { ...prev, month: newMonth };
       });
     });
-  }, [animateMonthChange]);
+  }, [monthAnimation]);
 
-  // Navigate to next month (does NOT select a date)
   const handleNextMonth = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    animateMonthChange("right", () => {
-      LayoutAnimation.configureNext(springConfig);
+    monthAnimation.animateMonthChange("right", () => {
+      LayoutAnimation.configureNext(SPRING_CONFIG);
       setDisplayedMonth((prev) => {
         const newMonth = prev.month + 1;
         if (newMonth > 11) {
@@ -347,50 +405,84 @@ export function OverrideCalendar({
         return { ...prev, month: newMonth };
       });
     });
-  }, [animateMonthChange]);
+  }, [monthAnimation]);
 
-  // Open month picker modal
+  // Swipe gesture handler for month navigation
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (
+          _evt: GestureResponderEvent,
+          gestureState: PanResponderGestureState
+        ) => {
+          const { dx, dy } = gestureState;
+          return Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 20;
+        },
+        onPanResponderRelease: (
+          _evt: GestureResponderEvent,
+          gestureState: PanResponderGestureState
+        ) => {
+          const { dx, vx } = gestureState;
+          const swipeThreshold = 50;
+          const velocityThreshold = 0.3;
+
+          if (dx < -swipeThreshold || vx < -velocityThreshold) {
+            handleNextMonth();
+          } else if (dx > swipeThreshold || vx > velocityThreshold) {
+            handlePrevMonth();
+          }
+        },
+      }),
+    [handleNextMonth, handlePrevMonth]
+  );
+
+  // ============================================================================
+  // MONTH PICKER HANDLERS
+  // ============================================================================
+
   const handleOpenMonthPicker = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowMonthPicker(true);
-    Animated.timing(modalFadeAnim, {
-      toValue: 1,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-  }, [modalFadeAnim]);
+    modalAnimation.open();
 
-  // Close month picker modal
+    // Scroll to the selected year after modal opens
+    const yearIndex = years.indexOf(year);
+    if (yearIndex > 0) {
+      const scrollY = yearIndex * 130;
+      setTimeout(() => {
+        monthPickerScrollRef.current?.scrollTo({ y: scrollY, animated: false });
+      }, 50);
+    }
+  }, [modalAnimation, years, year]);
+
   const handleCloseMonthPicker = useCallback(() => {
-    Animated.timing(modalFadeAnim, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: true,
-    }).start(() => {
+    modalAnimation.close(() => {
       setShowMonthPicker(false);
     });
-  }, [modalFadeAnim]);
+  }, [modalAnimation]);
 
-  // Select month from picker
   const handleSelectMonth = useCallback(
     (selectedYear: number, selectedMonth: number) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      LayoutAnimation.configureNext(springConfig);
+      LayoutAnimation.configureNext(SPRING_CONFIG);
       setDisplayedMonth({ year: selectedYear, month: selectedMonth });
       handleCloseMonthPicker();
     },
     [handleCloseMonthPicker]
   );
 
-  // Handle day press
+  // ============================================================================
+  // DAY SELECTION HANDLERS
+  // ============================================================================
+
   const handleDayPress = useCallback(
     (day: number) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const date = new Date(year, month, day);
 
       if (multiSelect && onSelectDates) {
-        // Multi-select mode: toggle date in array
-        LayoutAnimation.configureNext(springConfig);
+        LayoutAnimation.configureNext(SPRING_CONFIG);
         const exists = selectedDates.some((d) => isSameDay(d, date));
         if (exists) {
           onSelectDates(selectedDates.filter((d) => !isSameDay(d, date)));
@@ -398,17 +490,15 @@ export function OverrideCalendar({
           onSelectDates([...selectedDates, date]);
         }
       } else {
-        // Single select mode
         onSelectDate(date);
       }
     },
     [year, month, multiSelect, onSelectDate, onSelectDates, selectedDates]
   );
 
-  // Clear all selected dates
   const handleClearSelection = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    LayoutAnimation.configureNext(springConfig);
+    LayoutAnimation.configureNext(SPRING_CONFIG);
     onSelectDates?.([]);
   }, [onSelectDates]);
 
@@ -446,7 +536,9 @@ export function OverrideCalendar({
       {multiSelect && selectedDates.length > 0 && (
         <Animated.View style={styles.multiSelectBar}>
           <Text style={styles.multiSelectText}>
-            {t("instructor.availability.overrides.selectedDays", { count: selectedDates.length })}
+            {t("instructor.availability.overrides.selectedDays", {
+              count: selectedDates.length,
+            })}
           </Text>
           <Pressable
             style={({ pressed }) => [styles.clearButton, pressed && styles.clearButtonPressed]}
@@ -469,88 +561,44 @@ export function OverrideCalendar({
         </Animated.View>
       )}
 
-      {/* Day Names */}
-      <View style={styles.dayNamesRow}>
-        {DAY_NAMES.map((name) => (
-          <View key={name} style={[styles.dayNameCell, { width: dayCellSize }]}>
-            <Text style={styles.dayName}>{name}</Text>
-          </View>
-        ))}
+      {/* Swipeable calendar area */}
+      <View {...panResponder.panHandlers}>
+        {/* Day Names */}
+        <View style={styles.dayNamesRow}>
+          {DAY_NAMES.map((name) => (
+            <DayNameCell
+              key={name}
+              name={name}
+              cellSize={dayCellSize}
+              style={styles.dayNameCell}
+              textStyle={styles.dayName}
+            />
+          ))}
+        </View>
+
+        {/* Calendar Grid with animation */}
+        <Animated.View style={[styles.grid, monthAnimation.animatedStyle]}>
+          {calendarDays.map((day, index) => {
+            const isPast = day ? checkIsPast(day) : false;
+
+            return (
+              <DayCell
+                key={index}
+                day={day}
+                cellSize={dayCellSize}
+                isSelected={day ? checkIsSelected(day) : false}
+                isToday={day ? checkIsToday(day) : false}
+                isPast={isPast}
+                hasBlock={day ? checkHasBlock(day) : false}
+                hasAdditions={day ? checkHasAdditions(day) : false}
+                onPress={handleDayPress}
+                styles={styles}
+                colors={colors}
+              />
+            );
+          })}
+        </Animated.View>
       </View>
-
-      {/* Calendar Grid with animation */}
-      <Animated.View
-        style={[
-          styles.grid,
-          {
-            opacity: fadeAnim,
-            transform: [{ translateX: slideAnim }],
-          },
-        ]}
-      >
-        {calendarDays.map((day, index) => {
-          const isPast = day ? isPastDate(day) : false;
-          // Disable past dates in both single and multi-select modes (cannot block past dates)
-          const isDisabled = !day || isPast;
-
-          return (
-            <Pressable
-              key={index}
-              style={[styles.dayCell, { width: dayCellSize, height: dayCellSize }]}
-              onPress={() => day && !isDisabled && handleDayPress(day)}
-              disabled={isDisabled}
-            >
-              {day && (
-                <View
-                  style={[
-                    styles.dayInner,
-                    {
-                      width: dayCellSize - 8,
-                      height: dayCellSize - 8,
-                      borderRadius: (dayCellSize - 8) / 2,
-                    },
-                    isSelected(day) && styles.daySelected,
-                    isTodayDay(day) && !isSelected(day) && styles.dayToday,
-                    isPast && styles.dayPast,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.dayText,
-                      isSelected(day) && styles.dayTextSelected,
-                      isPast && styles.dayTextPast,
-                    ]}
-                  >
-                    {day}
-                  </Text>
-
-                  {/* Override indicators */}
-                  {(hasBlock(day) || hasAdditions(day)) && (
-                    <View style={styles.indicatorRow}>
-                      {hasBlock(day) && (
-                        <View
-                          style={[
-                            styles.indicator,
-                            { backgroundColor: isSelected(day) ? "#FFFFFF" : colors.error },
-                          ]}
-                        />
-                      )}
-                      {hasAdditions(day) && (
-                        <View
-                          style={[
-                            styles.indicator,
-                            { backgroundColor: isSelected(day) ? "#FFFFFF" : colors.success },
-                          ]}
-                        />
-                      )}
-                    </View>
-                  )}
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
-      </Animated.View>
 
       {/* Legend */}
       <View style={styles.legend}>
@@ -575,23 +623,9 @@ export function OverrideCalendar({
         animationType="none"
         onRequestClose={handleCloseMonthPicker}
       >
-        <Animated.View style={[styles.modalOverlay, { opacity: modalFadeAnim }]}>
+        <Animated.View style={[styles.modalOverlay, modalAnimation.overlayStyle]}>
           <Pressable style={styles.modalBackdrop} onPress={handleCloseMonthPicker} />
-          <Animated.View
-            style={[
-              styles.modalContent,
-              {
-                transform: [
-                  {
-                    scale: modalFadeAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.9, 1],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
+          <Animated.View style={[styles.modalContent, modalAnimation.contentStyle]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
                 {locale === "de" ? "Monat wählen" : "Select Month"}
@@ -608,6 +642,7 @@ export function OverrideCalendar({
             </View>
 
             <ScrollView
+              ref={monthPickerScrollRef}
               style={styles.monthPickerScroll}
               contentContainerStyle={styles.monthPickerContent}
               showsVerticalScrollIndicator={false}
@@ -620,25 +655,16 @@ export function OverrideCalendar({
                       const isCurrentMonth = y === year && monthIndex === month;
                       const isToday = y === currentYear && monthIndex === new Date().getMonth();
                       return (
-                        <Pressable
+                        <MonthPickerItem
                           key={monthIndex}
-                          style={({ pressed }) => [
-                            styles.monthPickerItem,
-                            isCurrentMonth && styles.monthPickerItemSelected,
-                            isToday && !isCurrentMonth && styles.monthPickerItemToday,
-                            pressed && styles.monthPickerItemPressed,
-                          ]}
-                          onPress={() => handleSelectMonth(y, monthIndex)}
-                        >
-                          <Text
-                            style={[
-                              styles.monthPickerItemText,
-                              isCurrentMonth && styles.monthPickerItemTextSelected,
-                            ]}
-                          >
-                            {monthName}
-                          </Text>
-                        </Pressable>
+                          monthName={monthName}
+                          monthIndex={monthIndex}
+                          year={y}
+                          isCurrentMonth={isCurrentMonth}
+                          isToday={isToday}
+                          onSelect={handleSelectMonth}
+                          styles={styles}
+                        />
                       );
                     })}
                   </View>
@@ -651,6 +677,10 @@ export function OverrideCalendar({
     </View>
   );
 }
+
+// ============================================================================
+// STYLES
+// ============================================================================
 
 const useCalendarStyles = createThemedStyles((colors) => ({
   container: {
@@ -914,8 +944,5 @@ const useCalendarStyles = createThemedStyles((colors) => ({
     color: "#FFFFFF",
   },
 }));
-
-// Need to import StyleSheet for absoluteFillObject
-import { StyleSheet } from "react-native";
 
 export default OverrideCalendar;

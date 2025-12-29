@@ -466,6 +466,13 @@ class CalendarSyncService {
       PERSONAL_DAY: "Privat",
       TRAINING: "Schulung",
       PUBLIC_HOLIDAY: "Feiertag",
+      LUNCH_BREAK: "Mittagspause",
+      APPOINTMENT: "Termin",
+      BREAK: "Pause",
+      LATE_START: "Später Start",
+      EARLY_FINISH: "Früher Feierabend",
+      VEHICLE_UNAVAILABLE: "Kein Fahrzeug",
+      THEORY_ONLY: "Nur Theorie",
       OTHER: "Blockiert",
     };
     return labels[reason] || "Blockiert";

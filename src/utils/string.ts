@@ -190,3 +190,51 @@ export function formatAddress(
 
   return parts.join(", ");
 }
+
+/**
+ * Strip HTML tags from a string and convert to plain text
+ * Handles common HTML elements and entities
+ * @param html - HTML string or plain text
+ * @returns Plain text with HTML removed
+ */
+export function stripHtml(html: string | null | undefined): string {
+  if (!html) return "";
+
+  return (
+    html
+      // Replace line breaks and paragraphs with newlines
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/p>/gi, "\n\n")
+      .replace(/<\/div>/gi, "\n")
+      .replace(/<\/li>/gi, "\n")
+      // Remove all remaining HTML tags
+      .replace(/<[^>]*>/g, "")
+      // Decode common HTML entities
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&ouml;/g, "ö")
+      .replace(/&auml;/g, "ä")
+      .replace(/&uuml;/g, "ü")
+      .replace(/&Ouml;/g, "Ö")
+      .replace(/&Auml;/g, "Ä")
+      .replace(/&Uuml;/g, "Ü")
+      .replace(/&szlig;/g, "ß")
+      // Clean up extra whitespace
+      .replace(/\n{3,}/g, "\n\n")
+      .trim()
+  );
+}
+
+/**
+ * Check if a string contains HTML tags
+ * @param str - String to check
+ * @returns True if string contains HTML
+ */
+export function containsHtml(str: string | null | undefined): boolean {
+  if (!str) return false;
+  return /<[^>]*>/.test(str);
+}

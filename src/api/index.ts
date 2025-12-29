@@ -28,3 +28,33 @@ export {
   updateOverride,
   deleteOverride,
 } from "./availability-override.api";
+export {
+  studentRequestApi,
+  getAvailableStudents,
+  createStudentRequest,
+  getIncomingStudentRequests,
+  getOutgoingStudentRequests,
+  getStudentRequestCounts,
+  approveStudentRequest,
+  rejectStudentRequest,
+  cancelStudentRequest,
+  type StudentRequestReason,
+  type StudentRequestRejection,
+  type StudentInstructorRequestStatus,
+  type AvailableStudent,
+  type StudentInstructorRequest,
+  type CreateStudentRequestInput,
+  type RejectStudentRequestInput,
+  type StudentRequestCounts,
+  type StudentRequestListResponse,
+} from "./student-request.api";
+export {
+  complianceDocumentApi,
+  getStudentComplianceDocuments,
+  createComplianceDocument,
+  updateComplianceDocument,
+  deleteComplianceDocument,
+  uploadComplianceDocumentFile,
+  reuploadComplianceDocument,
+  getComplianceDocumentFileUrl,
+} from "./compliance-document.api";

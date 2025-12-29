@@ -5,46 +5,54 @@
  * Structure:
  * - AuthGuard with requiredRole="instructor" (protects all instructor routes)
  * - Stack (enables swipe-back gestures)
- *   - (tabs) - Tab navigator with 4 visible tabs
+ *   - (tabs) - Tab navigator with visible tabs
  *   - profile, settings, lessons, etc. - Stack screens with swipe-back
  */
 
+import { useMemo, memo, type JSX } from "react";
 import { Stack } from "expo-router";
 import { useTheme } from "@/hooks/useTheme";
 import { AuthGuard } from "@/components/ui";
+import {
+  createBaseScreenOptions,
+  instructorScreens,
+  type StackScreenConfig,
+} from "@/utils/navigation-config";
 
-export default function InstructorLayout() {
+/**
+ * Renders a Stack.Screen component from configuration
+ * Extracted as a pure function to avoid re-creation on each render
+ */
+function renderStackScreen(screen: StackScreenConfig): JSX.Element {
+  return <Stack.Screen key={screen.name} name={screen.name} options={screen.options} />;
+}
+
+/**
+ * Instructor navigation stack component
+ * Memoized to prevent unnecessary re-renders when parent components update
+ */
+const InstructorNavigationStack = memo(function InstructorNavigationStack(): JSX.Element {
   const { colors } = useTheme();
 
+  const screenOptions = useMemo(() => createBaseScreenOptions(colors), [colors]);
+
+  return <Stack screenOptions={screenOptions}>{instructorScreens.map(renderStackScreen)}</Stack>;
+});
+
+/**
+ * Instructor Layout Component
+ * Wraps the instructor navigation with authentication guard
+ *
+ * @remarks
+ * All instructor routes are protected by AuthGuard which:
+ * - Redirects unauthenticated users to login
+ * - Redirects students to their dashboard
+ * - Shows loading state while checking auth
+ */
+export default function InstructorLayout(): JSX.Element {
   return (
     <AuthGuard requiredRole="instructor">
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: {
-            backgroundColor: colors.background,
-          },
-          animation: "slide_from_right",
-          gestureEnabled: true,
-          gestureDirection: "horizontal",
-        }}
-      >
-        {/* Main tabs - no gesture (root of instructor section) */}
-        <Stack.Screen
-          name="(tabs)"
-          options={{
-            gestureEnabled: false,
-          }}
-        />
-
-        {/* Stack screens with swipe-back enabled */}
-        <Stack.Screen name="profile" />
-        <Stack.Screen name="settings" />
-        <Stack.Screen name="lessons" />
-        <Stack.Screen name="requests" />
-        <Stack.Screen name="availability" />
-        <Stack.Screen name="notifications" />
-      </Stack>
+      <InstructorNavigationStack />
     </AuthGuard>
   );
 }

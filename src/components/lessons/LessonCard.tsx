@@ -3,96 +3,105 @@
  * Displays a student lesson card with lesson details
  */
 
-import { useRef } from "react";
+import { useMemo } from "react";
 import { View, Text, Pressable, Animated, ViewStyle, StyleSheet } from "react-native";
 import { Calendar, Clock, MapPin, Car } from "lucide-react-native";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 
 import { useStyles, spacing, borderRadius, shadows } from "@/styles";
-import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 import { Badge } from "@/components/ui";
 import { useTranslation } from "@/i18n";
 import { getLessonTypeLabel } from "@/types/booking";
 import type { StudentLesson } from "@/types/booking";
+import {
+  usePressAnimation,
+  getInitials,
+  formatFullName,
+  getStatusBadgeVariant,
+} from "../student/shared";
+
+// ============================================================================
+// Types
+// ============================================================================
 
 interface LessonCardProps {
+  /** Lesson data to display */
   lesson: StudentLesson;
+  /** Press handler for navigation */
   onPress?: () => void;
+  /** Custom container style */
   style?: ViewStyle;
+  /** Test ID for testing */
   testID?: string;
 }
+
+// ============================================================================
+// Status Mapping
+// ============================================================================
+
+/**
+ * Get translated status label for a lesson status
+ */
+function getStatusLabel(status: string, t: (key: string) => string): string {
+  const labels: Record<string, string> = {
+    PLANNED: t("status.planned"),
+    COMPLETED: t("status.completed"),
+    CANCELLED: t("status.cancelled"),
+    NO_SHOW: t("status.noShow"),
+  };
+  return labels[status] || status;
+}
+
+// ============================================================================
+// Component
+// ============================================================================
 
 export function LessonCard({ lesson, onPress, style, testID }: LessonCardProps) {
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const scaleAnim = useRef(new Animated.Value(1)).current;
 
-  const handlePressIn = () => {
-    if (onPress) {
-      Animated.timing(scaleAnim, {
-        toValue: SCALE.pressed,
-        duration: ANIMATION_DURATION.instant,
-        useNativeDriver: true,
-      }).start();
-    }
-  };
+  // Use shared press animation hook
+  const { scaleAnim, handlePressIn, handlePressOut } = usePressAnimation({
+    pressedScale: 0.97,
+  });
 
-  const handlePressOut = () => {
-    Animated.timing(scaleAnim, {
-      toValue: SCALE.normal,
-      duration: ANIMATION_DURATION.instant,
-      useNativeDriver: true,
-    }).start();
-  };
+  // Memoize date parsing
+  const startDate = useMemo(() => new Date(lesson.start), [lesson.start]);
+  const endDate = useMemo(() => new Date(lesson.end), [lesson.end]);
 
-  // Format dates
-  const startDate = new Date(lesson.start);
-  const endDate = new Date(lesson.end);
-  const formattedDate = format(startDate, "dd. MMM yyyy", { locale: de });
-  const formattedTime = `${format(startDate, "HH:mm")} - ${format(endDate, "HH:mm")}`;
+  // Memoize formatted strings
+  const formattedDate = useMemo(
+    () => format(startDate, "dd. MMM yyyy", { locale: de }),
+    [startDate]
+  );
 
-  // Get instructor name
-  const instructorName = lesson.instructor
-    ? `${lesson.instructor.first_name} ${lesson.instructor.last_name}`
-    : "-";
+  const formattedTime = useMemo(
+    () => `${format(startDate, "HH:mm")} - ${format(endDate, "HH:mm")}`,
+    [startDate, endDate]
+  );
 
-  // Get initials for avatar fallback
-  const initials = lesson.instructor
-    ? `${lesson.instructor.first_name.charAt(0)}${lesson.instructor.last_name.charAt(0)}`.toUpperCase()
-    : "?";
+  // Memoize instructor info
+  const instructorName = useMemo(
+    () =>
+      lesson.instructor
+        ? formatFullName(lesson.instructor.first_name, lesson.instructor.last_name)
+        : "-",
+    [lesson.instructor]
+  );
 
-  // Get status badge variant
-  const getStatusVariant = () => {
-    switch (lesson.status) {
-      case "PLANNED":
-        return "primary";
-      case "COMPLETED":
-        return "success";
-      case "CANCELLED":
-        return "error";
-      case "NO_SHOW":
-        return "warning";
-      default:
-        return "default";
-    }
-  };
+  const initials = useMemo(
+    () =>
+      lesson.instructor
+        ? getInitials(lesson.instructor.first_name, lesson.instructor.last_name)
+        : "?",
+    [lesson.instructor]
+  );
 
-  // Get status label
-  const getStatusLabel = () => {
-    switch (lesson.status) {
-      case "PLANNED":
-        return t("status.planned");
-      case "COMPLETED":
-        return t("status.completed");
-      case "CANCELLED":
-        return t("status.cancelled");
-      case "NO_SHOW":
-        return t("status.noShow");
-      default:
-        return lesson.status;
-    }
-  };
+  // Memoize status info
+  const statusVariant = useMemo(() => getStatusBadgeVariant(lesson.status), [lesson.status]);
+
+  const statusLabel = useMemo(() => getStatusLabel(lesson.status, t), [lesson.status, t]);
 
   const content = (
     <Animated.View
@@ -106,7 +115,7 @@ export function LessonCard({ lesson, onPress, style, testID }: LessonCardProps) 
       {/* Header: Type Badge + Status Badge */}
       <View style={styles.header}>
         <Badge label={getLessonTypeLabel(lesson.type)} variant="primary" size="sm" />
-        <Badge label={getStatusLabel()} variant={getStatusVariant()} size="sm" />
+        <Badge label={statusLabel} variant={statusVariant} size="sm" />
       </View>
 
       {/* Cancellation Pending Indicator */}
@@ -173,7 +182,7 @@ export function LessonCard({ lesson, onPress, style, testID }: LessonCardProps) 
             {t("lessons.price")}
           </Text>
           <Text style={[styles.priceValue, { color: colors.primary }]}>
-            {lesson.price.toFixed(2)} €
+            {Number(lesson.price).toFixed(2)} €
           </Text>
         </View>
       )}

@@ -1,9 +1,21 @@
 /**
  * Root Layout
  * Sets up all providers: Theme, Query, Jotai, Navigation, Offline Support
+ *
+ * Provider hierarchy (outermost to innermost):
+ * 1. GestureHandlerRootView - Required for gesture-based navigation
+ * 2. JotaiProvider - Global state management
+ * 3. PersistQueryClientProvider - Server state with offline persistence
+ * 4. SafeAreaProvider - Safe area insets
+ * 5. ThemeProvider - Dark/light mode
+ * 6. LanguageInitializer - i18n locale setup
+ * 7. AuthInitializer - Auth state restoration
+ * 8. NetworkSyncHandler - Offline mutation sync
+ * 9. PushNotificationInitializer - Push notification registration
+ * 10. BiometricGate - Biometric lock screen overlay
  */
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo, type ReactNode, type JSX } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -12,13 +24,16 @@ import { Provider as JotaiProvider } from "jotai";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
-import { Animated, View, Image, StyleSheet, useColorScheme, LogBox } from "react-native";
-
-// Suppress harmless warnings from React Native internals
-LogBox.ignoreLogs([
-  "Sending `onAnimatedValueUpdate` with no listeners registered",
-  "No native splash screen registered",
-]);
+import {
+  Animated,
+  View,
+  Image,
+  StyleSheet,
+  useColorScheme,
+  LogBox,
+  Dimensions,
+  Easing,
+} from "react-native";
 
 import { queryClient } from "@/services/query-client";
 import { persistOptions, syncPendingMutations, mutationQueue } from "@/services/offline";
@@ -33,21 +48,79 @@ import { useAtomValue } from "jotai";
 import { languagePreferenceAtom } from "@/store";
 import { setLocale, getDeviceLocale } from "@/i18n";
 import { logger } from "@/utils/logger";
+import {
+  createBaseScreenOptions,
+  rootScreens,
+  type StackScreenConfig,
+} from "@/utils/navigation-config";
+import type { AccountRole } from "@/types";
+
+// =============================================================================
+// Constants
+// =============================================================================
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+/** Light mode background color */
+const LIGHT_BACKGROUND = "#E8EDF2";
+
+/** Dark mode background color */
+const DARK_BACKGROUND = "#121212";
+
+/** Delay before push notification registration (ms) */
+const PUSH_NOTIFICATION_DELAY = 2000;
+
+/** Delay before splash slide-out animation (ms) */
+const SPLASH_ANIMATION_DELAY = 200;
+
+/** Duration of splash slide-out animation (ms) */
+const SPLASH_ANIMATION_DURATION = 300;
+
+// =============================================================================
+// Warning Suppressions
+// =============================================================================
+
+// Suppress harmless warnings from React Native internals
+LogBox.ignoreLogs([
+  "Sending `onAnimatedValueUpdate` with no listeners registered",
+  "No native splash screen registered",
+  "Uncaught (in promise",
+]);
+
+// Suppress console errors for splash screen issues in development
+if (__DEV__) {
+  const originalConsoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    const message = typeof args[0] === "string" ? args[0] : String(args[0] ?? "");
+    if (message.includes("No native splash screen registered")) {
+      return;
+    }
+    originalConsoleError.apply(console, args);
+  };
+}
 
 // Keep splash screen visible while loading (wrapped to handle Expo Go)
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Ignore - splash screen may not be available in Expo Go
 });
 
-// Dark mode colors
-const LIGHT_BACKGROUND = "#E8EDF2";
-const DARK_BACKGROUND = "#121212";
+// =============================================================================
+// Child Component Props Interface
+// =============================================================================
+
+interface ChildrenProps {
+  children: ReactNode;
+}
+
+// =============================================================================
+// System UI Components
+// =============================================================================
 
 /**
  * Sets the root view background color based on system color scheme
- * This prevents white flash during app launch in dark mode
+ * Prevents white flash during app launch in dark mode
  */
-function SystemBackgroundSetter() {
+function SystemBackgroundSetter(): null {
   const colorScheme = useColorScheme();
 
   useEffect(() => {
@@ -60,21 +133,25 @@ function SystemBackgroundSetter() {
 
 /**
  * Theme-aware status bar component
+ * Automatically adjusts status bar style based on current theme
  */
-function ThemedStatusBar() {
+function ThemedStatusBar(): JSX.Element {
   const { isDark } = useThemeMode();
   return <StatusBar style={isDark ? "light" : "dark"} />;
 }
+
+// =============================================================================
+// Initialization Components
+// =============================================================================
 
 /**
  * Language initialization component
  * Applies persisted language preference on app start
  */
-function LanguageInitializer({ children }: { children: React.ReactNode }) {
+function LanguageInitializer({ children }: ChildrenProps): JSX.Element {
   const languagePreference = useAtomValue(languagePreferenceAtom);
 
   useEffect(() => {
-    // Apply the persisted language preference
     const actualLocale = languagePreference === "system" ? getDeviceLocale() : languagePreference;
     setLocale(actualLocale);
   }, [languagePreference]);
@@ -86,53 +163,48 @@ function LanguageInitializer({ children }: { children: React.ReactNode }) {
  * Auth initialization component
  * Checks for stored tokens and initializes auth state
  */
-function AuthInitializer({ children }: { children: React.ReactNode }) {
+function AuthInitializer({ children }: ChildrenProps): JSX.Element | null {
   const { setUser, setLoading } = useAuth();
   const [isInitialized, setIsInitialized] = useState(false);
 
-  useEffect(() => {
-    async function initializeAuth() {
-      try {
-        // Check for stored session
-        const hasSession = await tokenManager.hasValidSession();
+  const initializeAuth = useCallback(async () => {
+    try {
+      const hasSession = await tokenManager.hasValidSession();
 
-        if (hasSession) {
-          // Get stored user data
-          const userData = await tokenManager.getUserData();
-          if (userData) {
-            setUser({
-              id: userData.id,
-              entityId: userData.entityId,
-              email: userData.email,
-              firstName: userData.firstName,
-              lastName: userData.lastName,
-              role: userData.role as import("@/types").AccountRole,
-              userType: userData.userType,
-              profileImage: userData.profileImage,
-            });
-          } else {
-            // Token exists but no user data - clear and start fresh
-            await tokenManager.clearAll();
-            setLoading(false);
-          }
+      if (hasSession) {
+        const userData = await tokenManager.getUserData();
+        if (userData) {
+          setUser({
+            id: userData.id,
+            entityId: userData.entityId,
+            email: userData.email,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            role: userData.role as AccountRole,
+            userType: userData.userType,
+            profileImage: userData.profileImage,
+          });
         } else {
-          // No stored session
+          // Token exists but no user data - clear and start fresh
+          await tokenManager.clearAll();
           setLoading(false);
         }
-      } catch (error) {
-        console.error("Auth initialization error:", error);
-        // On error, clear everything and start fresh
-        await tokenManager.clearAll();
+      } else {
         setLoading(false);
-      } finally {
-        setIsInitialized(true);
       }
+    } catch (error) {
+      logger.error("Auth initialization error", { error });
+      await tokenManager.clearAll();
+      setLoading(false);
+    } finally {
+      setIsInitialized(true);
     }
-
-    initializeAuth();
   }, [setUser, setLoading]);
 
-  // Don't render children until auth is initialized
+  useEffect(() => {
+    initializeAuth();
+  }, [initializeAuth]);
+
   if (!isInitialized) {
     return null;
   }
@@ -144,13 +216,10 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
  * Push notification initialization component
  * Registers for push notifications when user is authenticated
  */
-function PushNotificationInitializer({ children }: { children: React.ReactNode }) {
+function PushNotificationInitializer({ children }: ChildrenProps): JSX.Element {
   const { isAuthenticated, isLoading } = useAuth();
-
-  // Set up push notification listeners and register when authenticated
   const { registerForPushNotifications } = usePushNotifications({});
 
-  // Register for push notifications when user becomes authenticated
   useEffect(() => {
     if (!isAuthenticated || isLoading) {
       return;
@@ -159,7 +228,7 @@ function PushNotificationInitializer({ children }: { children: React.ReactNode }
     // Small delay to ensure app is fully initialized
     const timer = setTimeout(() => {
       registerForPushNotifications();
-    }, 2000);
+    }, PUSH_NOTIFICATION_DELAY);
 
     return () => clearTimeout(timer);
   }, [isAuthenticated, isLoading, registerForPushNotifications]);
@@ -167,18 +236,21 @@ function PushNotificationInitializer({ children }: { children: React.ReactNode }
   return <>{children}</>;
 }
 
+// =============================================================================
+// Network & Security Components
+// =============================================================================
+
 /**
  * Network sync handler component
  * Automatically syncs pending mutations when coming back online
  */
-function NetworkSyncHandler({ children }: { children: React.ReactNode }) {
+function NetworkSyncHandler({ children }: ChildrenProps): JSX.Element {
   const { isOnline } = useNetworkStatus();
   const wasOfflineRef = useRef(false);
 
   useEffect(() => {
     // Check if we're coming back online after being offline
     if (isOnline && wasOfflineRef.current) {
-      // Check if there are pending mutations to sync
       if (mutationQueue.hasPending()) {
         syncPendingMutations().catch((error) => {
           logger.error("Sync failed", { error });
@@ -196,14 +268,11 @@ function NetworkSyncHandler({ children }: { children: React.ReactNode }) {
  * Biometric lock gate component
  * Shows lock screen overlay when biometric auth is enabled and app is locked
  */
-function BiometricGate({ children }: { children: React.ReactNode }) {
+function BiometricGate({ children }: ChildrenProps): JSX.Element {
   const { isAuthenticated } = useAuth();
   const { isEnabled, isLocked, unlock } = useBiometricAuth();
 
-  // Only show lock screen if:
-  // 1. User is authenticated (has a session)
-  // 2. Biometric is enabled
-  // 3. App is currently locked
+  // Only show lock screen if user is authenticated, biometric is enabled, and app is locked
   const showLockScreen = isAuthenticated && isEnabled && isLocked;
 
   return (
@@ -214,20 +283,29 @@ function BiometricGate({ children }: { children: React.ReactNode }) {
   );
 }
 
+// =============================================================================
+// Splash Screen Animation
+// =============================================================================
+
+interface AnimatedSplashProps {
+  onAnimationComplete: () => void;
+}
+
 /**
- * Splash overlay that fades out quickly - no animation on the logo itself
+ * Splash overlay that slides out to the left
+ * Creates a smooth transition effect like navigating to a new screen
  */
-function AnimatedSplash({ onAnimationComplete }: { onAnimationComplete: () => void }) {
+function AnimatedSplash({ onAnimationComplete }: AnimatedSplashProps): JSX.Element {
   const { colors } = useStyles();
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const slideAnim = useRef(new Animated.Value(0)).current;
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
 
   useEffect(() => {
-    // Quick fade out after brief delay
     const timer = setTimeout(() => {
-      animationRef.current = Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 250,
+      animationRef.current = Animated.timing(slideAnim, {
+        toValue: -SCREEN_WIDTH,
+        duration: SPLASH_ANIMATION_DURATION,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       });
       animationRef.current.start(({ finished }) => {
@@ -235,25 +313,28 @@ function AnimatedSplash({ onAnimationComplete }: { onAnimationComplete: () => vo
           onAnimationComplete();
         }
       });
-    }, 200);
+    }, SPLASH_ANIMATION_DELAY);
 
     return () => {
       clearTimeout(timer);
       // Stop animation on unmount to prevent "no listeners" warning
       animationRef.current?.stop();
     };
-  }, [fadeAnim, onAnimationComplete]);
+  }, [slideAnim, onAnimationComplete]);
+
+  const animatedStyle = useMemo(
+    () => [
+      styles.splashContainer,
+      {
+        backgroundColor: colors.background,
+        transform: [{ translateX: slideAnim }],
+      },
+    ],
+    [colors.background, slideAnim]
+  );
 
   return (
-    <Animated.View
-      style={[
-        styles.splashContainer,
-        {
-          backgroundColor: colors.background,
-          opacity: fadeAnim,
-        },
-      ]}
-    >
+    <Animated.View style={animatedStyle}>
       <Image
         source={require("../assets/images/logo.png")}
         style={styles.splashLogo}
@@ -263,10 +344,22 @@ function AnimatedSplash({ onAnimationComplete }: { onAnimationComplete: () => vo
   );
 }
 
+// =============================================================================
+// Navigation Stack
+// =============================================================================
+
+/**
+ * Renders a Stack.Screen component from configuration
+ */
+function renderStackScreen(screen: StackScreenConfig): JSX.Element {
+  return <Stack.Screen key={screen.name} name={screen.name} options={screen.options} />;
+}
+
 /**
  * Navigation stack with theme awareness
+ * Main navigation container for the app
  */
-function NavigationStack() {
+function NavigationStack(): JSX.Element {
   const { colors } = useStyles();
   const [showSplash, setShowSplash] = useState(true);
 
@@ -274,9 +367,10 @@ function NavigationStack() {
     setShowSplash(false);
   }, []);
 
+  const screenOptions = useMemo(() => createBaseScreenOptions(colors), [colors]);
+
   useEffect(() => {
     // Hide native splash screen immediately
-    // Wrapped in try-catch to handle hot reload scenarios
     SplashScreen.hideAsync().catch(() => {
       // Ignore error - happens during hot reload when splash screen isn't registered
     });
@@ -285,50 +379,24 @@ function NavigationStack() {
   return (
     <View style={styles.container}>
       <ThemedStatusBar />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: {
-            backgroundColor: colors.background,
-          },
-          animation: "slide_from_right",
-          gestureEnabled: true,
-          gestureDirection: "horizontal",
-        }}
-      >
-        <Stack.Screen name="index" />
-        <Stack.Screen
-          name="(auth)"
-          options={{
-            animation: "slide_from_right",
-            gestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="(student)"
-          options={{
-            animation: "slide_from_right",
-            gestureEnabled: false,
-          }}
-        />
-        <Stack.Screen
-          name="(instructor)"
-          options={{
-            animation: "slide_from_right",
-            gestureEnabled: false,
-          }}
-        />
-      </Stack>
+      <Stack screenOptions={screenOptions}>{rootScreens.map(renderStackScreen)}</Stack>
       {showSplash && <AnimatedSplash onAnimationComplete={handleSplashComplete} />}
     </View>
   );
 }
 
+// =============================================================================
+// Root Layout Component
+// =============================================================================
+
 /**
  * Root Layout Component
  * Wraps app with all necessary providers including offline persistence
+ *
+ * This is the entry point for the entire application's component tree.
+ * All providers are ordered specifically to ensure proper dependency resolution.
  */
-export default function RootLayout() {
+export default function RootLayout(): JSX.Element {
   return (
     <GestureHandlerRootView style={styles.container}>
       <SystemBackgroundSetter />
@@ -354,6 +422,10 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+// =============================================================================
+// Styles
+// =============================================================================
 
 const styles = StyleSheet.create({
   container: {

@@ -1,6 +1,6 @@
 /**
  * More Screen - Quick access to additional instructor features
- * Redesigned to match mockup with profile card and menu items
+ * Redesigned with grouped sections for better UX
  */
 
 import { View, Text, Pressable, Animated, ScrollView, RefreshControl } from "react-native";
@@ -23,6 +23,21 @@ import { useInstructorProfile } from "@/hooks/useInstructorProfile";
 import { useInstructorRequests } from "@/hooks/useInstructorRequests";
 import { Avatar, BottomSheet, Button, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
+
+interface MenuItem {
+  icon: typeof Bell;
+  label: string;
+  subtitle: string;
+  onPress: () => void;
+  iconColor: string;
+  iconBgColor: string;
+  badge?: number;
+}
+
+interface MenuSection {
+  title: string;
+  items: MenuItem[];
+}
 
 /**
  * Profile Card Skeleton - Shimmer loading state
@@ -63,6 +78,50 @@ function ProfileCardSkeleton() {
   );
 }
 
+/**
+ * Menu Card Component
+ */
+function MenuCard({
+  item,
+  isFirst,
+  isLast,
+}: {
+  item: MenuItem;
+  isFirst: boolean;
+  isLast: boolean;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+
+  return (
+    <Pressable
+      style={[
+        styles.menuCard,
+        isFirst && styles.menuCardFirst,
+        isLast && styles.menuCardLast,
+        !isLast && styles.menuCardWithBorder,
+      ]}
+      onPress={item.onPress}
+    >
+      <View style={styles.iconWrapper}>
+        <IconBackground size="medium" color={item.iconBgColor} opacity={15}>
+          <item.icon size={22} color={item.iconColor} />
+        </IconBackground>
+        {item.badge !== undefined && item.badge > 0 && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{item.badge > 99 ? "99+" : item.badge}</Text>
+          </View>
+        )}
+      </View>
+      <View style={styles.menuContent}>
+        <Text style={styles.menuLabel}>{item.label}</Text>
+        <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+      </View>
+      <ChevronRight size={20} color={colors.textSecondary} />
+    </Pressable>
+  );
+}
+
 export default function MoreScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
@@ -77,12 +136,24 @@ export default function MoreScreen() {
   // Animation values for entry animation
   const headerAnim = useRef(new Animated.Value(0)).current;
   const profileAnim = useRef(new Animated.Value(0)).current;
-  const menuAnim = useRef(new Animated.Value(0)).current;
+  const activityAnim = useRef(new Animated.Value(0)).current;
+  const preferencesAnim = useRef(new Animated.Value(0)).current;
+  const supportAnim = useRef(new Animated.Value(0)).current;
   const logoutAnim = useRef(new Animated.Value(0)).current;
+
+  // Section animation refs array for dynamic access
+  const sectionAnims = [activityAnim, preferencesAnim, supportAnim];
 
   // Run entrance animations with bottom-to-top slide
   useEffect(() => {
-    const animations = [headerAnim, profileAnim, menuAnim, logoutAnim];
+    const animations = [
+      headerAnim,
+      profileAnim,
+      activityAnim,
+      preferencesAnim,
+      supportAnim,
+      logoutAnim,
+    ];
 
     const createSlideIn = (anim: Animated.Value, delay: number) => {
       return Animated.timing(anim, {
@@ -93,8 +164,8 @@ export default function MoreScreen() {
       });
     };
 
-    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
-  }, [headerAnim, profileAnim, menuAnim, logoutAnim]);
+    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 50))).start();
+  }, [headerAnim, profileAnim, activityAnim, preferencesAnim, supportAnim, logoutAnim]);
 
   // Helper to create animated style with translateY
   const getAnimatedStyle = (anim: Animated.Value) => ({
@@ -120,39 +191,55 @@ export default function MoreScreen() {
     await logout();
   };
 
-  const menuItems = [
+  // Menu sections with grouped items (3 groups for better organization)
+  const menuSections: MenuSection[] = [
     {
-      icon: Bell,
-      label: t("instructor.requests.title"),
-      subtitle: t("instructor.requests.subtitle"),
-      onPress: () => router.push("/(instructor)/requests"),
-      iconColor: colors.warning,
-      iconBgColor: colors.warning,
-      badge: pendingCount > 0 ? pendingCount : undefined,
+      title: t("more.sections.activity"),
+      items: [
+        {
+          icon: Bell,
+          label: t("instructor.requestsOffers.title"),
+          subtitle: t("instructor.requestsOffers.subtitle"),
+          onPress: () => router.push("/(instructor)/requests-offers"),
+          iconColor: colors.warning,
+          iconBgColor: colors.warning,
+          badge: pendingCount > 0 ? pendingCount : undefined,
+        },
+      ],
     },
     {
-      icon: Settings,
-      label: t("instructor.settings.title"),
-      subtitle: t("more.settings.subtitle"),
-      onPress: () => router.push("/(instructor)/settings"),
-      iconColor: colors.primary,
-      iconBgColor: colors.primary,
+      title: t("more.sections.preferences"),
+      items: [
+        {
+          icon: Settings,
+          label: t("instructor.settings.title"),
+          subtitle: t("more.settings.subtitle"),
+          onPress: () => router.push("/(instructor)/settings"),
+          iconColor: colors.primary,
+          iconBgColor: colors.primary,
+        },
+      ],
     },
     {
-      icon: HelpCircle,
-      label: t("more.helpSupport.title"),
-      subtitle: t("more.helpSupport.subtitle"),
-      onPress: () => router.push("/(instructor)/help-support"),
-      iconColor: colors.success,
-      iconBgColor: colors.success,
-    },
-    {
-      icon: Info,
-      label: t("more.aboutUs.title"),
-      subtitle: t("more.aboutUs.subtitle"),
-      onPress: () => router.push("/(instructor)/about-us"),
-      iconColor: colors.info,
-      iconBgColor: colors.info,
+      title: t("more.sections.support"),
+      items: [
+        {
+          icon: HelpCircle,
+          label: t("more.helpSupport.title"),
+          subtitle: t("more.helpSupport.subtitle"),
+          onPress: () => router.push("/(instructor)/help-support"),
+          iconColor: colors.success,
+          iconBgColor: colors.success,
+        },
+        {
+          icon: Info,
+          label: t("more.aboutUs.title"),
+          subtitle: t("more.aboutUs.subtitle"),
+          onPress: () => router.push("/(instructor)/about-us"),
+          iconColor: colors.info,
+          iconBgColor: colors.info,
+        },
+      ],
     },
   ];
 
@@ -192,28 +279,28 @@ export default function MoreScreen() {
           )}
         </Animated.View>
 
-        {/* Menu Items */}
-        <Animated.View style={[styles.menuSection, getAnimatedStyle(menuAnim)]}>
-          {menuItems.map((item) => (
-            <Pressable key={item.label} style={styles.menuCard} onPress={item.onPress}>
-              <View style={styles.iconWrapper}>
-                <IconBackground size="medium" color={item.iconBgColor} opacity={15}>
-                  <item.icon size={22} color={item.iconColor} />
-                </IconBackground>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{item.badge > 99 ? "99+" : item.badge}</Text>
-                  </View>
-                )}
-              </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuLabel}>{item.label}</Text>
-                <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
-              </View>
-              <ChevronRight size={20} color={colors.textSecondary} />
-            </Pressable>
-          ))}
-        </Animated.View>
+        {/* Menu Sections */}
+        {menuSections.map((section, sectionIndex) => (
+          <Animated.View
+            key={section.title}
+            style={[
+              styles.menuSection,
+              getAnimatedStyle(sectionAnims[sectionIndex] || activityAnim),
+            ]}
+          >
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.sectionCard}>
+              {section.items.map((item, index) => (
+                <MenuCard
+                  key={item.label}
+                  item={item}
+                  isFirst={index === 0}
+                  isLast={index === section.items.length - 1}
+                />
+              ))}
+            </View>
+          </Animated.View>
+        ))}
 
         {/* Logout Card */}
         <Animated.View style={getAnimatedStyle(logoutAnim)}>
@@ -289,7 +376,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     backgroundColor: colors.primary,
     borderRadius: 16,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 24,
   },
   profileInfo: {
     marginLeft: 16,
@@ -305,22 +392,46 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 14,
     color: "rgba(255, 255, 255, 0.8)",
   },
-  // Menu Section
+  // Menu Sections
   menuSection: {
-    gap: 12,
-    marginBottom: 16,
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  sectionCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
   menuCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.surface,
-    borderRadius: 16,
     padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
+    backgroundColor: colors.surface,
+  },
+  menuCardFirst: {
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+  },
+  menuCardLast: {
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+  },
+  menuCardWithBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   iconWrapper: {
     position: "relative" as const,
@@ -365,8 +476,8 @@ const useScreenStyles = createThemedStyles((colors) => ({
     padding: 16,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
     elevation: 2,
   },
   logoutLabel: {
@@ -414,7 +525,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     backgroundColor: colors.primary,
     borderRadius: 16,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 24,
   },
   skeletonAvatar: {
     width: 64,

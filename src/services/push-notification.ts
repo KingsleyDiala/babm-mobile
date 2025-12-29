@@ -65,6 +65,7 @@ const ALLOWED_NOTIFICATION_ROUTES: readonly string[] = [
   "/(student)/appointments",
   "/(student)/booking",
   "/(student)/notifications",
+  "/(student)/requests-offers",
   // Instructor routes
   "/(instructor)/(tabs)",
   "/(instructor)/(tabs)/home",
@@ -72,17 +73,23 @@ const ALLOWED_NOTIFICATION_ROUTES: readonly string[] = [
   "/(instructor)/(tabs)/students",
   "/(instructor)/(tabs)/profile",
   "/(instructor)/appointments",
-  "/(instructor)/requests",
+  "/(instructor)/requests-offers",
   "/(instructor)/notifications",
 ] as const;
 
 /**
  * SECURITY: Validate that a route is in the allowlist
  * Routes with dynamic segments (e.g., /appointments/123) are validated by prefix
+ * Routes with query parameters (e.g., /requests-offers?tab=offers) are validated by base path
  */
 function isValidNotificationRoute(route: string): boolean {
-  // Check exact match first
-  if (ALLOWED_NOTIFICATION_ROUTES.includes(route)) {
+  // Extract base path (remove query params)
+  const basePath = route.split("?")[0] || route;
+
+  // Check exact match first (with or without query params)
+  if (
+    ALLOWED_NOTIFICATION_ROUTES.includes(basePath as (typeof ALLOWED_NOTIFICATION_ROUTES)[number])
+  ) {
     return true;
   }
 
@@ -90,7 +97,7 @@ function isValidNotificationRoute(route: string): boolean {
   return ALLOWED_NOTIFICATION_ROUTES.some((allowedRoute) => {
     // Allow routes that extend an allowed route with an ID segment
     // e.g., "/(student)/appointments/123" matches "/(student)/appointments"
-    return route.startsWith(allowedRoute + "/");
+    return basePath.startsWith(allowedRoute + "/");
   });
 }
 

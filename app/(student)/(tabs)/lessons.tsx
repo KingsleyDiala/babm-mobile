@@ -14,9 +14,9 @@ import {
   RefreshControl,
   Dimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { BookOpen, Calendar, Clock } from "lucide-react-native";
+import { BookOpen, Calendar, Clock, Plus } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { format, parseISO } from "date-fns";
 import { de, enUS } from "date-fns/locale";
@@ -59,6 +59,7 @@ export default function StudentLessonsScreen() {
   const { user, fullName } = useAuth();
   const locale = getCurrentLocale();
   const dateLocale = locale === "de" ? de : enUS;
+  const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState<TabType>("upcoming");
   const [refreshing, setRefreshing] = useState(false);
@@ -166,6 +167,12 @@ export default function StudentLessonsScreen() {
     },
     [prefillBooking]
   );
+
+  // Navigate to booking screen
+  const handleNewBooking = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push("/(student)/booking" as never);
+  }, []);
 
   // Map API lesson status to card status
   const mapStatus = useCallback(
@@ -475,6 +482,14 @@ export default function StudentLessonsScreen() {
           )}
         </ScrollView>
       </Animated.View>
+
+      {/* FAB - New Booking */}
+      <Pressable
+        style={[styles.fab, { bottom: 24 + insets.bottom, backgroundColor: colors.primary }]}
+        onPress={handleNewBooking}
+      >
+        <Plus size={28} color="#FFFFFF" strokeWidth={2.5} />
+      </Pressable>
     </SafeAreaView>
   );
 }
@@ -562,7 +577,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingBottom: 32,
+    paddingBottom: 100, // Extra padding to account for FAB
   },
   emptyContainer: {
     flex: 1,
@@ -577,5 +592,20 @@ const useScreenStyles = createThemedStyles((colors) => ({
     borderColor: colors.border,
     marginBottom: 12,
     overflow: "hidden",
+  },
+  // FAB style
+  fab: {
+    position: "absolute",
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 8,
   },
 }));

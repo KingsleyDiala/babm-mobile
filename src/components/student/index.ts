@@ -13,3 +13,9 @@ export { StudentRequestCard } from "./StudentRequestCard";
 export { TheoryProgressCard } from "./TheoryProgressCard";
 export { OfferCard } from "./OfferCard";
 export { RequestCardSkeleton, OfferCardSkeleton } from "./RequestsOffersSkeletons";
+export { DocumentAlertBanner } from "./DocumentAlertBanner";
+
+// Compliance document components
+export { ComplianceDocumentCard } from "./ComplianceDocumentCard";
+export { ComplianceDocumentPlaceholder } from "./ComplianceDocumentPlaceholder";
+export { ComplianceDocumentUploadSheet } from "./ComplianceDocumentUploadSheet";

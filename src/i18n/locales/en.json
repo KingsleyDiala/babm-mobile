@@ -44,10 +44,45 @@
     "male": "Male",
     "female": "Female",
     "call": "Call",
+    "email": "Email",
     "message": "Message",
     "ok": "OK",
     "pleaseSignFirst": "Please sign first",
-    "tooManyRequests": "Too Many Requests"
+    "tooManyRequests": "Too Many Requests",
+    "day": "Day",
+    "days": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    }
+  },
+  "lessonTypes": {
+    "NORMAL": "Normal Lesson",
+    "HIGHWAY": "Highway Drive",
+    "OVERLAND": "Overland Drive",
+    "NIGHT": "Night Drive",
+    "SPECIAL": "Special Lesson",
+    "EXAM": "Exam Preparation",
+    "THEORY": "Theory Lesson"
+  },
+  "lessonStatus": {
+    "scheduled": "Scheduled",
+    "inProgress": "In Progress",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
+    "rescheduled": "Rescheduled",
+    "unknown": "Unknown"
+  },
+  "attendanceStatus": {
+    "pending": "Pending",
+    "present": "Present",
+    "absent": "Absent",
+    "excused": "Excused",
+    "unknown": "Unknown"
   },
   "auth": {
     "login": "Login",
@@ -134,22 +169,49 @@
       "quickActions": "Quick Actions",
       "bookLesson": "Book Lesson",
       "viewProgress": "View Progress",
-      "contactInstructor": "Contact Instructor",
+      "requestsOffers": "Requests & Offers",
       "nextLesson": "Next Lesson",
       "tomorrow": "Tomorrow",
       "today": "Today",
       "pickupLocation": "Pickup Location",
       "yourInstructor": "Your Instructor",
+      "yourInstructors": "Your Instructors",
+      "noInstructor": "No Instructor Assigned",
+      "noInstructorDesc": "Contact your driving school to get an instructor assigned.",
       "yearsExperience": "{{years}} Years Exp.",
+      "yearsActive": "{{years}} years active",
       "certified": "Certified",
       "call": "Call",
+      "callConfirmTitle": "Call Instructor",
+      "callConfirmMessage": "Do you want to call {{name}} now?",
       "message": "Message",
+      "messageConfirmTitle": "Send Message",
+      "messageConfirmMessage": "Do you want to send an email to {{name}}?",
       "planned": "Planned",
       "important": "Important",
       "hour": "hour",
       "hours": "hours",
       "newOffers": "{{count}} New Offer(s)",
-      "tapToView": "Tap to view and respond"
+      "tapToView": "Tap to view and respond",
+      "noUpcomingLessons": "No upcoming lessons",
+      "noUpcomingLessonsDesc": "You have no scheduled driving lessons. Book your next lesson now!"
+    },
+    "instructorDetail": {
+      "title": "Instructor",
+      "instructor": "Instructor",
+      "about": "About",
+      "availability": "Availability",
+      "noAvailability": "No availability set",
+      "contact": "Contact",
+      "phone": "Phone",
+      "email": "Email",
+      "appointments": "Appointments",
+      "noAppointments": "No appointments with this instructor",
+      "bookLesson": "Book a Lesson",
+      "notFound": "Instructor Not Found",
+      "notFoundDesc": "The requested instructor could not be found.",
+      "callError": "Could not start the call",
+      "messageError": "Could not open email"
     },
     "booking": {
       "title": "Book a Lesson",
@@ -170,7 +232,9 @@
         "special": "Special Lesson",
         "specialDesc": "Special practice session",
         "exam": "Exam Drive",
-        "examDesc": "Practical driving exam"
+        "examDesc": "Practical driving exam",
+        "theory": "Theory Lesson",
+        "theoryDesc": "Theoretical driving lesson"
       },
       "pickupLocation": "Pickup Location",
       "pickupPlaceholder": "Enter address",
@@ -196,6 +260,10 @@
       "selectInstructorDesc": "Choose your instructor for this lesson.",
       "selectDateTimeDesc": "Select a date and time for your lesson.",
       "selectDateFirst": "Please select a date first",
+      "chooseDifferentDate": "Please choose a different date",
+      "lessonTypeRestricted": "Lesson Type Restricted",
+      "vehicleUnavailableWarning": "No vehicle available on this day. Only theory and simulator lessons are possible.",
+      "theoryOnlyWarning": "Only theory lessons are available on this day.",
       "noInstructors": "No Instructor Assigned",
       "noInstructorsDesc": "You have not been assigned an instructor yet. Please contact your driving school.",
       "cancelled": "Booking cancelled",
@@ -217,7 +285,12 @@
       "manualApproveNotice": "After submitting, your instructor will receive a notification and can confirm or decline the request.",
       "cancellationPolicy": "Cancellation Policy",
       "freeCancellation": "Free cancellation up to {{hours}} hours before the lesson.",
-      "lateCancellationFee": "Late cancellation will incur a {{percentage}}% fee."
+      "lateCancellationFee": "Late cancellation will incur a {{percentage}}% fee.",
+      "cannotBook": "Cannot Book Lessons",
+      "documentsRequired": "Documents Required",
+      "signDocumentsFirst": "You must sign the required documents before you can book lessons.",
+      "goToDocuments": "View Documents",
+      "checkingEligibility": "Checking eligibility..."
     },
     "lessons": {
       "title": "Practical Lessons",
@@ -264,7 +337,48 @@
       "rescheduleRequest": "Request Reschedule",
       "rescheduleReason": "Reason for reschedule",
       "requestSent": "Request sent",
-      "awaitingResponse": "Awaiting response"
+      "awaitingResponse": "Awaiting response",
+      "detail": {
+        "status": {
+          "PLANNED": "Planned",
+          "CONFIRMED": "Confirmed",
+          "IN_PROGRESS": "In Progress",
+          "COMPLETED": "Completed",
+          "CANCELLED": "Cancelled",
+          "NO_SHOW": "No Show",
+          "unknown": "Unknown"
+        },
+        "stats": {
+          "start": "Start",
+          "minutes": "Minutes",
+          "price": "Price"
+        },
+        "sections": {
+          "timeLocation": "Time & Location",
+          "time": "Time",
+          "pickupLocation": "Pickup Location",
+          "instructor": "Instructor",
+          "yourInstructor": "Your Instructor",
+          "vehicle": "Vehicle",
+          "licenseClass": "License Class",
+          "notes": "Notes"
+        },
+        "actions": {
+          "call": "Call",
+          "email": "Email",
+          "cancelLesson": "Cancel Lesson"
+        },
+        "cancellation": {
+          "pendingWarning": "Cancellation pending - Waiting for approval",
+          "freeCancellation": "Free cancellation up to 24 hours before start",
+          "requiresApproval": "Cancellation requires instructor approval"
+        },
+        "errors": {
+          "noPhone": "No phone number available",
+          "noEmail": "No email address available",
+          "notFound": "Lesson not found"
+        }
+      }
     },
     "requests": {
       "title": "My Requests",
@@ -293,6 +407,7 @@
       "subtitle": "Your theory sessions",
       "upcoming": "Upcoming",
       "past": "Past",
+      "allClasses": "All Classes",
       "noUpcoming": "No upcoming theory lessons",
       "noUpcomingDesc": "Your upcoming theory sessions will appear here",
       "noPast": "No theory lessons attended yet",
@@ -307,7 +422,23 @@
       "location": "Location",
       "atDrivingSchool": "At driving school",
       "chapter": "Topic",
-      "noChapter": "No topic specified"
+      "noChapter": "No topic specified",
+      "lessonDetails": "Theory Lesson Details",
+      "lessonNotFound": "Theory lesson not found",
+      "theoryLesson": "Theory Lesson",
+      "startTime": "Start",
+      "minutes": "Minutes",
+      "attendance": "Attendance",
+      "attendanceStatus": "Attendance Status",
+      "signedAt": "Signed at",
+      "countedForProgress": "Counted for progress",
+      "timeAndClass": "Time & Class",
+      "time": "Time",
+      "licenseClass": "License Class",
+      "topicsCovered": "Topics Covered",
+      "instructor": "Instructor",
+      "theoryInstructor": "Theory Instructor",
+      "notes": "Notes"
     },
     "progress": {
       "title": "My Progress",
@@ -399,6 +530,10 @@
       "requestsEmpty": "No Requests",
       "offersEmpty": "No Offers"
     },
+    "documents": {
+      "alertTitle": "{{count}} Document(s) Require Signature",
+      "alertSubtitle": "Tap to view and sign documents"
+    },
     "profile": {
       "title": "My Profile",
       "personalInfo": "Personal Information",
@@ -408,11 +543,39 @@
       "birthDate": "Birth Date",
       "birthDatePlaceholder": "DD.MM.YYYY",
       "address": "Address",
+      "gender": "Gender",
+      "citizenship": "Citizenship",
+      "placeOfBirth": "Place of Birth",
+      "studentId": "Student ID",
       "emergencyContact": "Emergency Contact",
       "contactName": "Contact Name",
       "contactPhone": "Contact Phone",
       "relationship": "Relationship",
       "saveChanges": "Save Changes",
+
+      "trainingStatus": "Training Status",
+      "enrolledClasses": "Enrolled Classes",
+      "assignedInstructors": "Assigned Instructors",
+      "branch": "Branch",
+      "registrationDate": "Registration Date",
+      "accountStatus": "Account Status",
+      "statusActive": "Active",
+      "statusInactive": "Inactive",
+      "statusArchived": "Archived",
+      "noClassesEnrolled": "No classes enrolled",
+      "noInstructorsAssigned": "No instructors assigned",
+      "noBranchAssigned": "No branch assigned",
+
+      "accountBalance": "Account Balance",
+      "currentBalance": "Current Balance",
+      "totalAmount": "Total Amount",
+      "amountToPay": "Amount to Pay",
+      "bookingRestricted": "Booking Restricted",
+      "bookingRestrictedReason": "Reason",
+      "noRestriction": "No restrictions",
+
+      "adminOnlyNotice": "To update your personal information, please contact your driving school.",
+      "contactDrivingSchool": "Contact Driving School",
 
       "documents": "Documents",
       "learnerPermit": "Learner's Permit",
@@ -603,6 +766,7 @@
       "weekView": "Week",
       "monthView": "Month",
       "noLessons": "No appointments on this day",
+      "noLessonsForDate": "No appointments for selected date",
       "noLessonsDescription": "No driving lessons scheduled for this day",
       "addLesson": "Add Appointment",
       "manageSchedule": "Manage your schedule",
@@ -613,7 +777,9 @@
       "today": "Today",
       "appointment": "appointment",
       "appointments": "appointments",
-      "unknownStudent": "Unknown Student"
+      "unknownStudent": "Unknown Student",
+      "singleDay": "Single Day",
+      "dateRange": "Date Range"
     },
     "students": {
       "title": "My Students",
@@ -727,11 +893,15 @@
         "successTitle": "Offer Sent!",
         "successMessage": "Your lesson offer has been sent to {{studentName}}. They will be notified and can accept or decline the offer.",
         "successButton": "Done",
-        "createAnother": "Create Another Offer"
+        "createAnother": "Create Another Offer",
+        "documentsRequired": "Documents Not Signed",
+        "studentRestricted": "Student Restricted",
+        "cannotCreateOffer": "This student cannot receive lesson offers at this time."
       }
     },
     "requests": {
       "title": "Requests",
+      "subtitle": "Manage student booking requests",
       "bookingRequests": "Booking Requests",
       "changeRequests": "Change Requests",
       "approve": "Approve",
@@ -809,6 +979,100 @@
       "customRejectReasonPlaceholder": "Please describe the reason for rejection...",
       "customReasonMinLength": "Minimum {{min}} characters required"
     },
+    "requestsOffers": {
+      "title": "Requests & Offers",
+      "subtitle": "Manage bookings and lesson offers",
+      "tabs": {
+        "requests": "Requests",
+        "offers": "My Offers"
+      }
+    },
+    "offers": {
+      "myOffers": "My Offers",
+      "myOffersSubtitle": "Your sent lesson offers",
+      "noOffers": "No Offers",
+      "createNewOffer": "Create New Offer",
+      "status": {
+        "pending": "Pending",
+        "accepted": "Accepted",
+        "declined": "Declined",
+        "expired": "Expired"
+      },
+      "emptyStates": {
+        "pending": "You have no pending lesson offers.",
+        "approved": "No offers have been accepted yet.",
+        "rejected": "No offers have been declined yet.",
+        "expired": "No offers have expired yet."
+      }
+    },
+    "studentRequests": {
+      "title": "Add Student",
+      "subtitle": "Request a new student",
+      "searchPlaceholder": "Search students by name or email...",
+      "noStudentsFound": "No students found",
+      "noStudentsFoundDesc": "Try a different search term",
+      "availableStudents": "Available Students",
+      "unassigned": "Unassigned",
+      "currentInstructor": "Current Instructor",
+      "pendingRequest": "Request pending",
+      "anotherInstructorRequested": "Another instructor has already requested this student",
+      "requestStudent": "Request Student",
+      "selectReason": "Select reason",
+      "reasonRequired": "Please select a reason",
+      "additionalNotes": "Additional notes (optional)",
+      "notesPlaceholder": "Explain your request...",
+      "submitRequest": "Submit Request",
+      "requestSuccess": "Request submitted successfully",
+      "requestSuccessAssigned": "Student has been assigned to you successfully",
+      "requestFailed": "Request failed",
+      "incoming": "Incoming",
+      "outgoing": "Outgoing",
+      "incomingRequests": "Incoming Requests",
+      "outgoingRequests": "Sent Requests",
+      "noIncomingRequests": "No incoming requests",
+      "noIncomingRequestsDesc": "When other instructors request your students, the requests will appear here.",
+      "noOutgoingRequests": "No sent requests",
+      "noOutgoingRequestsDesc": "Your sent student requests will appear here.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "cancel": "Withdraw",
+      "requestedBy": "Requested by",
+      "requestedOn": "Requested on",
+      "cancelConfirmTitle": "Withdraw request?",
+      "cancelConfirmMessage": "Are you sure you want to withdraw this request?",
+      "approveConfirmTitle": "Approve request?",
+      "approveConfirmMessage": "Do you want to approve this request? The student will be assigned to the other instructor.",
+      "rejectConfirmTitle": "Reject request?",
+      "rejectConfirmMessage": "Are you sure you want to reject this request?",
+      "selectRejectReason": "Select rejection reason",
+      "rejectReasonRequired": "Please select a rejection reason",
+      "reasons": {
+        "SCHEDULE_CONFLICT": "Schedule Conflict",
+        "STUDENT_PREFERENCE": "Student Preference",
+        "LANGUAGE_BARRIER": "Language Barrier",
+        "TEACHING_STYLE": "Teaching Style",
+        "LOCATION_PROXIMITY": "Location Proximity",
+        "AVAILABILITY": "Availability",
+        "SPECIALIZATION": "Specialization",
+        "OTHER": "Other"
+      },
+      "rejectionReasons": {
+        "WORKLOAD_FULL": "Workload Full",
+        "SCHEDULE_CONFLICT": "Schedule Conflict",
+        "CLASS_MISMATCH": "Class Mismatch",
+        "STUDENT_NOT_READY": "Student Not Ready",
+        "PERSONAL_REASONS": "Personal Reasons",
+        "OTHER": "Other"
+      },
+      "status": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "CANCELLED": "Withdrawn",
+        "ESCALATED": "Escalated"
+      },
+      "escalatedNote": "This request was escalated to administration because no response was received within 7 days."
+    },
     "availability": {
       "title": "Availability",
       "weeklyPattern": "Weekly Pattern",
@@ -857,8 +1121,11 @@
         "title": "Daily Overrides",
         "viewOverrides": "Manage Daily Overrides",
         "subtitle": "Vacation, sick days & extra hours",
-        "blockedDays": "Blocked Days",
-        "additionDays": "Additional Hours",
+        "blockedDays": "Blocked",
+        "additionDays": "Added",
+        "timeSlotBlocks": "Time Slots",
+        "scheduleAdjustments": "Adjusted",
+        "lessonRestrictions": "Restricted",
         "additionalHours": "Additional Hours",
         "calendarTitle": "Select a Date",
         "upcomingOverrides": "Upcoming Overrides",
@@ -870,7 +1137,48 @@
         "blockDays": "Block Days",
         "blockDayDesc": "For vacation, sick days or other absences",
         "addHours": "Add Hours",
+        "addHoursMulti": "Add Hours",
         "addHoursDesc": "Additional availability for this day",
+        "addOverride": "Add Override",
+        "blockTimeSlot": "Block Time Slot",
+        "blockTimeSlotDesc": "Break, appointment or other interruption",
+        "blockTimeSlotMulti": "Block Time Slots",
+        "blockTimeSlotMultiDesc": "Block time slots on selected days",
+        "saveTimeSlotBlock": "Block Time Slot",
+        "saveTimeSlotBlockMulti": "Block Time Slots",
+        "scheduleAdjustment": "Adjust Schedule",
+        "scheduleAdjustmentDesc": "Start later or finish earlier",
+        "scheduleAdjustmentMulti": "Adjust Schedules",
+        "scheduleAdjustmentMultiDesc": "Adjust working hours on selected days",
+        "lateStart": "Late Start",
+        "lateStartDesc": "Start later than usual today",
+        "earlyFinish": "Early Finish",
+        "earlyFinishDesc": "Finish earlier than usual today",
+        "lessonTypeRestriction": "Restrict Lesson Types",
+        "lessonTypeRestrictionDesc": "Only allow certain lesson types",
+        "lessonTypeRestrictionMulti": "Restrict Lesson Types",
+        "lessonTypeRestrictionMultiDesc": "Restrict lesson types on selected days",
+        "vehicleUnavailable": "Vehicle Unavailable",
+        "vehicleUnavailableDesc": "Only theory and simulator lessons possible",
+        "theoryOnly": "Theory Only",
+        "theoryOnlyDesc": "Only theory lessons on this day",
+        "saveScheduleAdjustment": "Adjust Schedule",
+        "saveScheduleAdjustmentMulti": "Adjust Schedules",
+        "saveLessonRestriction": "Save Restriction",
+        "saveLessonRestrictionMulti": "Save Restrictions",
+        "startingFrom": "Starting from",
+        "endingAt": "Ending at",
+        "startAt": "Start",
+        "finishAt": "Finish",
+        "normalHours": "Normal working hours",
+        "noWorkingHoursConfigured": "No working hours configured for this day",
+        "lateStartHint": "Select when you want to start (normally {{normalStart}})",
+        "earlyFinishHint": "Select when you want to finish (normally {{normalEnd}})",
+        "startWorkingAt": "Start working at",
+        "finishWorkingAt": "Finish working at",
+        "willBlock": "Will block",
+        "allowedLessonTypes": "Allowed lesson types",
+        "blockedLessonTypes": "Blocked lesson types",
         "reason": "Reason (optional)",
         "reasonPlaceholder": "e.g. Vacation, Doctor's appointment",
         "selectReason": "Select reason",
@@ -880,12 +1188,16 @@
         "forWeeks": "for {{count}} weeks",
         "selectedDays": "{{count}} day(s) selected",
         "clearSelection": "Clear selection",
-        "multiSelectHint": "Tap multiple days to block them at once",
+        "multiSelectHint": "Tap multiple days to edit them at once",
+        "multiSelectMode": "Select multiple days",
+        "manageSelectedDays": "Manage selected days",
         "bulkCreateSuccess": "{{count}} override(s) created successfully",
         "bulkCreatePartial": "{{created}} created, {{failed}} failed",
         "bulkResultDetail": "{{created}} created, {{failed}} failed. {{rejectedRequests}} request(s) auto-rejected.",
         "conflictTitle": "Existing Appointments",
         "conflictMessage": "There are {{appointmentCount}} appointments and {{requestCount}} pending requests on the selected days. These will be automatically cancelled/rejected.",
+        "timeSlotConflictTitle": "Appointments in Time Slot",
+        "timeSlotConflictMessage": "There are {{appointmentCount}} appointments and {{requestCount}} pending requests in the time slot {{fromTime}} - {{tillTime}}. These will be affected.",
         "blockAnyway": "Block Anyway",
         "weeks": "weeks",
         "cannotBlockPast": "Cannot block past dates",
@@ -895,12 +1207,21 @@
           "PERSONAL_DAY": "Personal Day",
           "TRAINING": "Training",
           "PUBLIC_HOLIDAY": "Public Holiday",
+          "LUNCH_BREAK": "Lunch Break",
+          "APPOINTMENT": "Appointment",
+          "BREAK": "Break",
+          "LATE_START": "Late Start",
+          "EARLY_FINISH": "Early Finish",
+          "VEHICLE_UNAVAILABLE": "Vehicle Unavailable",
+          "THEORY_ONLY": "Theory Only",
           "OTHER": "Other"
         },
         "fromTime": "From",
         "tillTime": "To",
         "saveBlock": "Block Day",
         "saveAddition": "Add Hours",
+        "saveAdditionMulti": "Add Hours",
+        "bulkAdditionResult": "{{created}} created, {{failed}} failed (overlaps).",
         "saveChanges": "Save Changes",
         "deleteOverride": "Delete Override",
         "deleteConfirm": "Are you sure you want to delete this override?",
@@ -973,22 +1294,51 @@
     "changeRequestRejected": "Change request rejected"
   },
   "more": {
+    "sections": {
+      "account": "Account",
+      "activity": "Activity",
+      "preferences": "Preferences",
+      "support": "Support"
+    },
+    "memberSince": "Member since {{date}}",
+    "personalInfo": {
+      "subtitle": "Name, email, phone, address"
+    },
+    "documents": {
+      "subtitle": "License application, permits"
+    },
+    "paymentMethods": {
+      "title": "Payment Methods",
+      "subtitle": "Manage cards and billing"
+    },
+    "requestsOffers": {
+      "subtitle": "Pending bookings and offers"
+    },
     "settings": {
-      "subtitle": "Manage your settings"
+      "subtitle": "Preferences and app settings"
+    },
+    "notifications": {
+      "subtitle": "Manage alerts and reminders"
     },
     "helpSupport": {
       "title": "Help & Support",
-      "subtitle": "Get support at any time"
+      "subtitle": "FAQs and contact"
     },
     "aboutUs": {
-      "title": "About Us",
-      "subtitle": "Learn more about us"
+      "title": "About & Legal",
+      "subtitle": "App info, terms, privacy"
     },
     "logout": {
       "subtitle": "Sign out of your account"
     },
     "rateApp": {
       "subtitle": "Rate us on the App Store"
+    },
+    "language": {
+      "subtitle": "{{language}}"
+    },
+    "theme": {
+      "subtitle": "{{theme}}"
     }
   },
   "settings": {
@@ -1288,5 +1638,116 @@
     "error": "Error",
     "createCalendarError": "Could not create the calendar.",
     "enableError": "Could not enable sync."
+  },
+  "documents": {
+    "title": "Documents",
+    "yourDocuments": "Your Documents",
+    "subtitle": "View and download your training documents",
+    "sections": {
+      "contracts": "Contracts & Agreements",
+      "contractsDescription": "Training contracts and data protection agreements for signature"
+    },
+    "noDocuments": "No documents yet",
+    "noDocumentsDescription": "Your documents will appear here once they have been generated by your driving school.",
+    "pendingSignature": "Pending Signature",
+    "pendingSignatureDescription": "These documents require your signature",
+    "allDocuments": "All Documents",
+    "viewDocument": "View Document",
+    "downloadDocument": "Download Document",
+    "downloadFailed": "Could not download document",
+    "cannotOpenDocument": "Could not open document",
+    "signatureRequired": "Signature Required",
+    "contactToSign": "Contact your driving school to sign this document",
+    "createdOn": "Created on {{date}}",
+    "signedOn": "Signed on {{date}}",
+    "expiresOn": "Expires on {{date}}",
+    "status": {
+      "draft": "Draft",
+      "generated": "Generated",
+      "signed": "Signed",
+      "completed": "Completed",
+      "archived": "Archived",
+      "expired": "Expired"
+    },
+    "types": {
+      "dataProtection": "Data Protection",
+      "consentForm": "Consent Form",
+      "termsAndConditions": "Terms & Conditions",
+      "trainingContract": "Training Contract",
+      "progressCard": "Progress Card",
+      "attendanceRecord": "Attendance Record",
+      "certificate": "Certificate",
+      "examRegistration": "Exam Registration",
+      "medicalCertificate": "Medical Certificate",
+      "other": "Other Document"
+    },
+    "signing": {
+      "signDocument": "Sign Document",
+      "signDigitally": "Sign digitally",
+      "signatureTitle": "Sign Document",
+      "signatureSubtitle": "Please sign in the field below",
+      "signHere": "Sign here",
+      "confirmSignature": "Confirm Signature",
+      "clearSignature": "Clear",
+      "signingSuccess": "The document has been signed successfully.",
+      "signingFailed": "Signing failed",
+      "minorTitle": "Guardian Signature Required",
+      "minorMessage": "Since you are under 18 years old, this document must be signed by a guardian. Please visit our office with a parent or guardian to sign the document.",
+      "understood": "Understood"
+    }
+  },
+  "compliance": {
+    "sectionTitle": "Application Documents",
+    "sectionSubtitle": "Required documents for your license application",
+    "contractsSection": "Contracts & Agreements",
+    "applicationSection": "Application Documents",
+    "types": {
+      "firstAid": "First Aid Course",
+      "eyeTestGroup1": "Eye Test",
+      "eyeTestGroup2": "Eye Test (Extended)",
+      "medicalExam": "Medical Examination",
+      "biometricPhoto": "Biometric Photo"
+    },
+    "status": {
+      "pendingUpload": "Upload required",
+      "pendingVerification": "Pending verification",
+      "verified": "Verified",
+      "rejected": "Rejected",
+      "expired": "Expired"
+    },
+    "notUploaded": "Not yet uploaded",
+    "issuedOn": "Issued on",
+    "expiresIn": "Expires in {{days}} days",
+    "validityLifetime": "Valid for lifetime",
+    "validityYears": "Valid for {{years}} years",
+    "upload": {
+      "title": "Upload Document",
+      "reuploadTitle": "Re-upload Document",
+      "selectFile": "Select file",
+      "camera": "Camera",
+      "gallery": "Gallery",
+      "file": "File",
+      "issueDate": "Issue date",
+      "expiryDate": "Expiry date",
+      "optionalInfo": "Additional information (optional)",
+      "issuerPlaceholder": "Issuer (e.g., Optician, Red Cross)",
+      "certificatePlaceholder": "Certificate number (if available)",
+      "submitButton": "Upload",
+      "reuploadButton": "Re-upload",
+      "permissionRequired": "Permission required",
+      "cameraPermissionMessage": "Please allow camera access to take photos.",
+      "galleryPermissionMessage": "Please allow access to your photos.",
+      "errors": {
+        "noFile": "Please select a file",
+        "noDate": "Please select an issue date",
+        "uploadFailed": "Upload failed. Please try again."
+      }
+    },
+    "progress": {
+      "title": "Document Status",
+      "complete": "{{count}} of {{total}} complete",
+      "allComplete": "All documents complete!",
+      "actionRequired": "Action required"
+    }
   }
 }

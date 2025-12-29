@@ -10,7 +10,7 @@
  * 5. Success - Booking confirmation
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -22,13 +22,23 @@ import {
   StyleSheet,
   Pressable,
   Alert,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useAtom, useSetAtom } from "jotai";
 import { format } from "date-fns";
 import * as Haptics from "expo-haptics";
-import { CalendarCheck2, X, AlertTriangle, Euro, GraduationCap, Check } from "lucide-react-native";
+import {
+  CalendarCheck2,
+  X,
+  AlertTriangle,
+  Euro,
+  GraduationCap,
+  Check,
+  FileText,
+} from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { useStyles, spacing } from "@/styles";
@@ -63,25 +73,129 @@ import {
   usePriceCalculation,
   useInstructorAvailabilityCounts,
   useAvailableLessonTypes,
+  useStudentBookingEligibility,
 } from "@/hooks";
 import { type BlockReason, type AvailableLessonTypeFromApi } from "@/types/booking";
 import { ANIMATION_DURATION, ANIMATION_EASING } from "@/utils/animations";
+
+// ============================================================================
+// Constants
+// ============================================================================
+
+/**
+ * Category to icon mapping for lesson type cards
+ */
+const CATEGORY_ICON_MAP: Readonly<Record<string, string>> = {
+  PRACTICE: "car",
+  SPECIAL_TRIP: "route",
+  THEORY: "book-open",
+  EXAM: "clipboard-check",
+  FEE: "receipt",
+  MATERIAL: "package",
+  OTHER: "circle",
+} as const;
+
+const DEFAULT_ICON = "circle";
+
+// ============================================================================
+// Utility Functions
+// ============================================================================
 
 /**
  * Get icon name based on price list entry category
  */
 const getCategoryIcon = (category: string): string => {
-  const iconMap: Record<string, string> = {
-    PRACTICE: "car",
-    SPECIAL_TRIP: "route",
-    THEORY: "book-open",
-    EXAM: "clipboard-check",
-    FEE: "receipt",
-    MATERIAL: "package",
-    OTHER: "circle",
-  };
-  return iconMap[category] || "circle";
+  return CATEGORY_ICON_MAP[category] ?? DEFAULT_ICON;
 };
+
+// ============================================================================
+// Types
+// ============================================================================
+
+interface ClassOption {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+// ============================================================================
+// Sub-Components
+// ============================================================================
+
+interface BookingHeaderProps {
+  title: string;
+  onClose: () => void;
+  colors: { background: string; text: string };
+}
+
+/**
+ * Header component for the booking wizard
+ */
+function BookingHeader({ title, onClose, colors }: BookingHeaderProps) {
+  return (
+    <View style={styles.header}>
+      <Text style={[styles.headerTitle, { color: colors.text }]}>{title}</Text>
+      <Pressable onPress={onClose} hitSlop={8} style={styles.closeButton}>
+        <X size={24} color={colors.text} strokeWidth={2} />
+      </Pressable>
+    </View>
+  );
+}
+
+interface ClassCardProps {
+  classOption: ClassOption;
+  isSelected: boolean;
+  onSelect: () => void;
+  colors: {
+    surface: string;
+    primary: string;
+    border: string;
+    text: string;
+    textSecondary: string;
+  };
+}
+
+/**
+ * Card component for class selection
+ */
+function ClassCard({ classOption, isSelected, onSelect, colors }: ClassCardProps) {
+  const cardStyle: StyleProp<ViewStyle> = [
+    styles.classCard,
+    {
+      backgroundColor: colors.surface,
+      borderColor: isSelected ? colors.primary : colors.border,
+      borderWidth: isSelected ? 2 : 1,
+    },
+  ];
+
+  return (
+    <Pressable style={cardStyle} onPress={onSelect}>
+      <View style={[styles.classIconContainer, { backgroundColor: colors.primary + "15" }]}>
+        <GraduationCap size={24} color={colors.primary} />
+      </View>
+      <View style={styles.classInfo}>
+        <Text style={[styles.className, { color: colors.text }]}>{classOption.name}</Text>
+        {classOption.description && (
+          <Text
+            style={[styles.classDescription, { color: colors.textSecondary }]}
+            numberOfLines={1}
+          >
+            {classOption.description}
+          </Text>
+        )}
+      </View>
+      {isSelected && (
+        <View style={[styles.classCheckmark, { backgroundColor: colors.primary }]}>
+          <Check size={14} color="#FFFFFF" strokeWidth={3} />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+// ============================================================================
+// Main Component
+// ============================================================================
 
 export default function BookingScreen() {
   const { colors } = useStyles();
@@ -132,6 +246,8 @@ export default function BookingScreen() {
     isFetching: slotsFetching,
     settings: slotSettings,
     getBlockReason: getBlockReasonForDateStr,
+    getLessonTypeRestriction: getLessonTypeRestrictionForDateStr,
+    isLessonTypeAllowed: checkLessonTypeAllowed,
   } = useAvailableSlots({
     instructorId: instructor?.id || "",
     enabled: step === "datetime" && !!instructor?.id,
@@ -139,6 +255,32 @@ export default function BookingScreen() {
 
   // Get student profile for default pickup location and class ID
   const { profile: studentProfile, classCount, isLoading: profileLoading } = useStudentProfile();
+
+  // Check booking eligibility (document signing status + admin restrictions)
+  const {
+    canBook,
+    cannotBookReason,
+    documentsSigned,
+    isLoading: eligibilityLoading,
+  } = useStudentBookingEligibility();
+
+  // Animation for eligibility blocking state
+  const eligibilityBlockAnim = useRef(new Animated.Value(0)).current;
+  const showEligibilityBlock = !eligibilityLoading && !canBook;
+
+  useEffect(() => {
+    if (showEligibilityBlock) {
+      // Animate in with spring for a smooth entrance
+      Animated.spring(eligibilityBlockAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 8,
+      }).start();
+    } else {
+      eligibilityBlockAnim.setValue(0);
+    }
+  }, [showEligibilityBlock, eligibilityBlockAnim]);
 
   // Class selection state (for students with multiple classes)
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
@@ -437,6 +579,22 @@ export default function BookingScreen() {
     [getBlockReasonForDateStr]
   );
 
+  // Get lesson type restriction for a date (wrapper that takes Date instead of string)
+  const getLessonTypeRestriction = useCallback(
+    (date: Date) => {
+      const dateStr = format(date, "yyyy-MM-dd");
+      return getLessonTypeRestrictionForDateStr(dateStr);
+    },
+    [getLessonTypeRestrictionForDateStr]
+  );
+
+  // Check if selected lesson type is allowed on selected date
+  const selectedLessonTypeAllowed = useMemo(() => {
+    if (!selectedDate || !lessonType) return true;
+    const dateStr = format(selectedDate, "yyyy-MM-dd");
+    return checkLessonTypeAllowed(dateStr, lessonType);
+  }, [selectedDate, lessonType, checkLessonTypeAllowed]);
+
   // Get slots for selected date (filtered by minimum notice hours)
   const getSlotsForDate = useCallback(() => {
     if (!selectedDate) return [];
@@ -485,6 +643,80 @@ export default function BookingScreen() {
     );
   }
 
+  // Show blocking state if student cannot book (documents not signed or booking restricted)
+  if (showEligibilityBlock) {
+    const handleGoToDocuments = () => {
+      resetBooking();
+      router.replace("/(student)/profile/documents");
+    };
+
+    return (
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        edges={["top"]}
+      >
+        <BookingHeader title={t("student.booking.title")} onClose={handleClose} colors={colors} />
+        <Animated.View
+          style={[
+            styles.emptyContainer,
+            {
+              opacity: eligibilityBlockAnim,
+              transform: [
+                {
+                  translateY: eligibilityBlockAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [20, 0],
+                  }),
+                },
+                {
+                  scale: eligibilityBlockAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.95, 1],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <EmptyState
+            icon={<FileText size={48} color={colors.warning} />}
+            title={
+              !documentsSigned
+                ? t("student.booking.documentsRequired")
+                : t("student.booking.cannotBook")
+            }
+            description={cannotBookReason || t("student.booking.signDocumentsFirst")}
+            asCard={false}
+          />
+          {!documentsSigned && (
+            <Button
+              title={t("student.booking.goToDocuments")}
+              onPress={handleGoToDocuments}
+              style={{ marginTop: spacing[4] }}
+            />
+          )}
+        </Animated.View>
+      </SafeAreaView>
+    );
+  }
+
+  // Show loading while checking eligibility
+  if (eligibilityLoading) {
+    return (
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        edges={["top"]}
+      >
+        <BookingHeader title={t("student.booking.title")} onClose={handleClose} colors={colors} />
+        <View style={styles.emptyContainer}>
+          <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
+            {t("student.booking.checkingEligibility")}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   // Check if user has no instructors assigned
   if (step === "instructor" && !instructorsLoading && instructors.length === 0) {
     return (
@@ -492,14 +724,7 @@ export default function BookingScreen() {
         style={[styles.container, { backgroundColor: colors.background }]}
         edges={["top"]}
       >
-        <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {t("student.booking.title")}
-          </Text>
-          <Pressable onPress={handleClose} hitSlop={8} style={styles.closeButton}>
-            <X size={24} color={colors.text} strokeWidth={2} />
-          </Pressable>
-        </View>
+        <BookingHeader title={t("student.booking.title")} onClose={handleClose} colors={colors} />
         <BookingProgress currentStep={step} onStepPress={handleStepPress} />
         <View style={styles.emptyContainer}>
           <EmptyState
@@ -518,15 +743,7 @@ export default function BookingScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
       edges={["top"]}
     >
-      {/* Header with close button */}
-      <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>
-          {t("student.booking.title")}
-        </Text>
-        <Pressable onPress={handleClose} hitSlop={8} style={styles.closeButton}>
-          <X size={24} color={colors.text} strokeWidth={2} />
-        </Pressable>
-      </View>
+      <BookingHeader title={t("student.booking.title")} onClose={handleClose} colors={colors} />
 
       <KeyboardAvoidingView
         style={styles.keyboardView}
@@ -602,50 +819,13 @@ export default function BookingScreen() {
                       </Text>
                       <View style={styles.classOptionsContainer}>
                         {studentClasses.map((classOption) => (
-                          <Pressable
+                          <ClassCard
                             key={classOption.id}
-                            style={[
-                              styles.classCard,
-                              {
-                                backgroundColor: colors.surface,
-                                borderColor:
-                                  selectedClassId === classOption.id
-                                    ? colors.primary
-                                    : colors.border,
-                                borderWidth: selectedClassId === classOption.id ? 2 : 1,
-                              },
-                            ]}
-                            onPress={() => handleClassSelect(classOption.id)}
-                          >
-                            <View
-                              style={[
-                                styles.classIconContainer,
-                                { backgroundColor: colors.primary + "15" },
-                              ]}
-                            >
-                              <GraduationCap size={24} color={colors.primary} />
-                            </View>
-                            <View style={styles.classInfo}>
-                              <Text style={[styles.className, { color: colors.text }]}>
-                                {classOption.name}
-                              </Text>
-                              {classOption.description && (
-                                <Text
-                                  style={[styles.classDescription, { color: colors.textSecondary }]}
-                                  numberOfLines={1}
-                                >
-                                  {classOption.description}
-                                </Text>
-                              )}
-                            </View>
-                            {selectedClassId === classOption.id && (
-                              <View
-                                style={[styles.classCheckmark, { backgroundColor: colors.primary }]}
-                              >
-                                <Check size={14} color="#FFFFFF" strokeWidth={3} />
-                              </View>
-                            )}
-                          </Pressable>
+                            classOption={classOption}
+                            isSelected={selectedClassId === classOption.id}
+                            onSelect={() => handleClassSelect(classOption.id)}
+                            colors={colors}
+                          />
                         ))}
                       </View>
 
@@ -803,9 +983,32 @@ export default function BookingScreen() {
                 getAvailableCount={getAvailableCount}
                 isDateBlocked={isDateBlocked}
                 getBlockReason={getBlockReason}
+                getLessonTypeRestriction={getLessonTypeRestriction}
                 hasDataForDate={hasDataForDate}
                 isLoading={slotsLoading}
               />
+
+              {/* Lesson type restriction warning */}
+              {selectedDate && !selectedLessonTypeAllowed && (
+                <View
+                  style={[
+                    styles.restrictionWarning,
+                    { backgroundColor: `${colors.warning}15`, borderColor: `${colors.warning}40` },
+                  ]}
+                >
+                  <AlertTriangle size={18} color={colors.warning} strokeWidth={2} />
+                  <View style={styles.restrictionWarningContent}>
+                    <Text style={[styles.restrictionWarningTitle, { color: colors.warning }]}>
+                      {t("student.booking.lessonTypeRestricted")}
+                    </Text>
+                    <Text style={[styles.restrictionWarningText, { color: colors.textSecondary }]}>
+                      {getLessonTypeRestriction(selectedDate)?.type === "VEHICLE_UNAVAILABLE"
+                        ? t("student.booking.vehicleUnavailableWarning")
+                        : t("student.booking.theoryOnlyWarning")}
+                    </Text>
+                  </View>
+                </View>
+              )}
 
               {/* Time slots */}
               <ScrollView
@@ -814,13 +1017,21 @@ export default function BookingScreen() {
                 showsVerticalScrollIndicator={false}
               >
                 {selectedDate ? (
-                  <TimeSlotGrid
-                    slots={getSlotsForDate()}
-                    selectedTimes={selectedTimes}
-                    onToggleTime={handleTimeToggle}
-                    slotDurationMins={slotSettings?.slotDurationMins ?? 45}
-                    isLoading={slotsLoading || slotsFetching}
-                  />
+                  selectedLessonTypeAllowed ? (
+                    <TimeSlotGrid
+                      slots={getSlotsForDate()}
+                      selectedTimes={selectedTimes}
+                      onToggleTime={handleTimeToggle}
+                      slotDurationMins={slotSettings?.slotDurationMins ?? 45}
+                      isLoading={slotsLoading || slotsFetching}
+                    />
+                  ) : (
+                    <View style={styles.selectDatePrompt}>
+                      <Text style={[styles.selectDateText, { color: colors.textSecondary }]}>
+                        {t("student.booking.chooseDifferentDate")}
+                      </Text>
+                    </View>
+                  )
                 ) : (
                   <View style={styles.selectDatePrompt}>
                     <Text style={[styles.selectDateText, { color: colors.textSecondary }]}>
@@ -1060,6 +1271,28 @@ const styles = StyleSheet.create({
   selectDateText: {
     fontSize: 16,
     textAlign: "center",
+  },
+  restrictionWarning: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    padding: spacing[3],
+    marginHorizontal: spacing[4],
+    marginBottom: spacing[3],
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: spacing[3],
+  },
+  restrictionWarningContent: {
+    flex: 1,
+  },
+  restrictionWarningTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  restrictionWarningText: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   bottomActions: {
     paddingHorizontal: spacing[4],

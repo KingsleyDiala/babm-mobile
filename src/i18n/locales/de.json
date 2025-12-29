@@ -44,10 +44,45 @@
     "male": "Männlich",
     "female": "Weiblich",
     "call": "Anrufen",
+    "email": "E-Mail",
     "message": "Nachricht",
     "ok": "OK",
     "pleaseSignFirst": "Bitte zuerst unterschreiben",
-    "tooManyRequests": "Zu viele Anfragen"
+    "tooManyRequests": "Zu viele Anfragen",
+    "day": "Tag",
+    "days": {
+      "monday": "Montag",
+      "tuesday": "Dienstag",
+      "wednesday": "Mittwoch",
+      "thursday": "Donnerstag",
+      "friday": "Freitag",
+      "saturday": "Samstag",
+      "sunday": "Sonntag"
+    }
+  },
+  "lessonTypes": {
+    "NORMAL": "Normale Fahrstunde",
+    "HIGHWAY": "Autobahnfahrt",
+    "OVERLAND": "Überlandfahrt",
+    "NIGHT": "Nachtfahrt",
+    "SPECIAL": "Sonderfahrt",
+    "EXAM": "Prüfungsvorbereitung",
+    "THEORY": "Theorieunterricht"
+  },
+  "lessonStatus": {
+    "scheduled": "Geplant",
+    "inProgress": "Läuft",
+    "completed": "Abgeschlossen",
+    "cancelled": "Abgesagt",
+    "rescheduled": "Verschoben",
+    "unknown": "Unbekannt"
+  },
+  "attendanceStatus": {
+    "pending": "Ausstehend",
+    "present": "Anwesend",
+    "absent": "Abwesend",
+    "excused": "Entschuldigt",
+    "unknown": "Unbekannt"
   },
   "auth": {
     "login": "Anmelden",
@@ -134,22 +169,49 @@
       "quickActions": "Schnellaktionen",
       "bookLesson": "Lektion Buchen",
       "viewProgress": "Fortschritt Ansehen",
-      "contactInstructor": "Fahrlehrer Kontaktieren",
+      "requestsOffers": "Anfragen & Angebote",
       "nextLesson": "Nächste Lektion",
       "tomorrow": "Morgen",
       "today": "Heute",
       "pickupLocation": "Abholort",
       "yourInstructor": "Ihr Fahrlehrer",
+      "yourInstructors": "Ihre Fahrlehrer",
+      "noInstructor": "Kein Fahrlehrer zugewiesen",
+      "noInstructorDesc": "Kontaktieren Sie Ihre Fahrschule, um einen Fahrlehrer zugewiesen zu bekommen.",
       "yearsExperience": "{{years}} Jahre Erf.",
+      "yearsActive": "{{years}} Jahre aktiv",
       "certified": "Zertifiziert",
       "call": "Anrufen",
+      "callConfirmTitle": "Fahrlehrer anrufen",
+      "callConfirmMessage": "Möchten Sie {{name}} jetzt anrufen?",
       "message": "Nachricht",
+      "messageConfirmTitle": "Nachricht senden",
+      "messageConfirmMessage": "Möchten Sie {{name}} eine E-Mail senden?",
       "planned": "Geplant",
       "important": "Wichtig",
       "hour": "Stunde",
       "hours": "Stunden",
       "newOffers": "{{count}} neue(s) Angebot(e)",
-      "tapToView": "Tippen zum Ansehen und Antworten"
+      "tapToView": "Tippen zum Ansehen und Antworten",
+      "noUpcomingLessons": "Keine anstehenden Lektionen",
+      "noUpcomingLessonsDesc": "Sie haben aktuell keine geplanten Fahrstunden. Buchen Sie jetzt Ihre nächste Lektion!"
+    },
+    "instructorDetail": {
+      "title": "Fahrlehrer",
+      "instructor": "Fahrlehrer",
+      "about": "Über",
+      "availability": "Verfügbarkeit",
+      "noAvailability": "Keine Verfügbarkeit hinterlegt",
+      "contact": "Kontakt",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "appointments": "Termine",
+      "noAppointments": "Keine anstehenden Termine",
+      "bookLesson": "Fahrstunde buchen",
+      "notFound": "Fahrlehrer nicht gefunden",
+      "notFoundDesc": "Der angeforderte Fahrlehrer konnte nicht gefunden werden.",
+      "callError": "Anruf konnte nicht gestartet werden",
+      "messageError": "E-Mail konnte nicht geöffnet werden"
     },
     "booking": {
       "title": "Fahrstunde buchen",
@@ -173,7 +235,9 @@
         "special": "Sonderfahrt",
         "specialDesc": "Spezielle Übungsfahrt",
         "exam": "Prüfungsfahrt",
-        "examDesc": "Praktische Fahrprüfung"
+        "examDesc": "Praktische Fahrprüfung",
+        "theory": "Theorieunterricht",
+        "theoryDesc": "Theoretische Fahrstunde"
       },
       "pickupLocation": "Abholort",
       "pickupPlaceholder": "Adresse eingeben",
@@ -203,6 +267,10 @@
       "selectInstructorDesc": "Wählen Sie Ihren Fahrlehrer für diese Fahrstunde.",
       "selectDateTimeDesc": "Wählen Sie ein Datum und eine Uhrzeit für Ihre Fahrstunde.",
       "selectDateFirst": "Bitte wählen Sie zuerst ein Datum aus",
+      "chooseDifferentDate": "Bitte wählen Sie ein anderes Datum",
+      "lessonTypeRestricted": "Fahrstundenart eingeschränkt",
+      "vehicleUnavailableWarning": "An diesem Tag ist kein Fahrzeug verfügbar. Nur Theorie- und Simulatorstunden sind möglich.",
+      "theoryOnlyWarning": "An diesem Tag sind nur Theoriestunden möglich.",
       "noInstructors": "Kein Fahrlehrer zugewiesen",
       "noInstructorsDesc": "Ihnen wurde noch kein Fahrlehrer zugewiesen. Bitte kontaktieren Sie Ihre Fahrschule.",
       "cancelled": "Buchung storniert",
@@ -219,7 +287,12 @@
       "manualApproveNotice": "Nach dem Absenden erhält Ihr Fahrlehrer eine Benachrichtigung und kann die Anfrage bestätigen oder ablehnen.",
       "cancellationPolicy": "Stornierungsbedingungen",
       "freeCancellation": "Kostenlose Stornierung bis {{hours}} Stunden vor der Fahrstunde möglich.",
-      "lateCancellationFee": "Bei späterer Stornierung werden {{percentage}}% des Preises berechnet."
+      "lateCancellationFee": "Bei späterer Stornierung werden {{percentage}}% des Preises berechnet.",
+      "cannotBook": "Buchung nicht möglich",
+      "documentsRequired": "Dokumente erforderlich",
+      "signDocumentsFirst": "Sie müssen die erforderlichen Dokumente unterschreiben, bevor Sie Fahrstunden buchen können.",
+      "goToDocuments": "Zu den Dokumenten",
+      "checkingEligibility": "Berechtigung wird geprüft..."
     },
     "lessons": {
       "title": "Praxisfahrstunden",
@@ -268,7 +341,48 @@
       "rescheduleRequest": "Verschiebung anfragen",
       "rescheduleReason": "Grund für die Verschiebung",
       "requestSent": "Anfrage gesendet",
-      "awaitingResponse": "Wartet auf Antwort"
+      "awaitingResponse": "Wartet auf Antwort",
+      "detail": {
+        "status": {
+          "PLANNED": "Geplant",
+          "CONFIRMED": "Bestätigt",
+          "IN_PROGRESS": "Laufend",
+          "COMPLETED": "Abgeschlossen",
+          "CANCELLED": "Storniert",
+          "NO_SHOW": "Nicht erschienen",
+          "unknown": "Unbekannt"
+        },
+        "stats": {
+          "start": "Beginn",
+          "minutes": "Minuten",
+          "price": "Preis"
+        },
+        "sections": {
+          "timeLocation": "Zeit & Ort",
+          "time": "Uhrzeit",
+          "pickupLocation": "Abholort",
+          "instructor": "Fahrlehrer",
+          "yourInstructor": "Ihr Fahrlehrer",
+          "vehicle": "Fahrzeug",
+          "licenseClass": "Führerscheinklasse",
+          "notes": "Notizen"
+        },
+        "actions": {
+          "call": "Anrufen",
+          "email": "E-Mail",
+          "cancelLesson": "Fahrstunde stornieren"
+        },
+        "cancellation": {
+          "pendingWarning": "Stornierung ausstehend - Warten auf Genehmigung",
+          "freeCancellation": "Kostenlose Stornierung bis 24 Stunden vor Beginn möglich",
+          "requiresApproval": "Stornierung nur mit Genehmigung des Fahrlehrers möglich"
+        },
+        "errors": {
+          "noPhone": "Keine Telefonnummer verfügbar",
+          "noEmail": "Keine E-Mail-Adresse verfügbar",
+          "notFound": "Fahrstunde nicht gefunden"
+        }
+      }
     },
     "requests": {
       "title": "Meine Anfragen",
@@ -327,6 +441,7 @@
       "subtitle": "Deine Theoriestunden",
       "upcoming": "Anstehend",
       "past": "Vergangene",
+      "allClasses": "Alle Klassen",
       "noUpcoming": "Keine anstehenden Theoriestunden",
       "noUpcomingDesc": "Deine kommenden Theoriestunden erscheinen hier",
       "noPast": "Noch keine Theoriestunden besucht",
@@ -341,7 +456,23 @@
       "location": "Standort",
       "atDrivingSchool": "In der Fahrschule",
       "chapter": "Thema",
-      "noChapter": "Kein Thema angegeben"
+      "noChapter": "Kein Thema angegeben",
+      "lessonDetails": "Theoriestunde Details",
+      "lessonNotFound": "Theoriestunde nicht gefunden",
+      "theoryLesson": "Theoriestunde",
+      "startTime": "Beginn",
+      "minutes": "Minuten",
+      "attendance": "Anwesenheit",
+      "attendanceStatus": "Anwesenheitsstatus",
+      "signedAt": "Unterschrieben am",
+      "countedForProgress": "Für Fortschritt gezählt",
+      "timeAndClass": "Zeit & Klasse",
+      "time": "Uhrzeit",
+      "licenseClass": "Führerscheinklasse",
+      "topicsCovered": "Behandelte Themen",
+      "instructor": "Fahrlehrer",
+      "theoryInstructor": "Theorielehrer",
+      "notes": "Notizen"
     },
     "progress": {
       "title": "Mein Fortschritt",
@@ -402,6 +533,10 @@
       },
       "practiceNow": "Jetzt üben"
     },
+    "documents": {
+      "alertTitle": "{{count}} Dokument(e) benötigen Unterschrift",
+      "alertSubtitle": "Tippen zum Anzeigen und Unterschreiben"
+    },
     "profile": {
       "title": "Mein Profil",
       "personalInfo": "Persönliche Informationen",
@@ -411,11 +546,39 @@
       "birthDate": "Geburtsdatum",
       "birthDatePlaceholder": "TT.MM.JJJJ",
       "address": "Adresse",
+      "gender": "Geschlecht",
+      "citizenship": "Staatsangehörigkeit",
+      "placeOfBirth": "Geburtsort",
+      "studentId": "Fahrschüler-ID",
       "emergencyContact": "Notfallkontakt",
       "contactName": "Kontaktname",
       "contactPhone": "Kontakttelefon",
       "relationship": "Beziehung",
       "saveChanges": "Änderungen speichern",
+
+      "trainingStatus": "Ausbildungsstatus",
+      "enrolledClasses": "Eingeschriebene Klassen",
+      "assignedInstructors": "Zugewiesene Fahrlehrer",
+      "branch": "Filiale",
+      "registrationDate": "Anmeldedatum",
+      "accountStatus": "Kontostatus",
+      "statusActive": "Aktiv",
+      "statusInactive": "Inaktiv",
+      "statusArchived": "Archiviert",
+      "noClassesEnrolled": "Keine Klassen eingeschrieben",
+      "noInstructorsAssigned": "Keine Fahrlehrer zugewiesen",
+      "noBranchAssigned": "Keine Filiale zugewiesen",
+
+      "accountBalance": "Kontostand",
+      "currentBalance": "Aktuelles Guthaben",
+      "totalAmount": "Gesamtbetrag",
+      "amountToPay": "Offener Betrag",
+      "bookingRestricted": "Buchung eingeschränkt",
+      "bookingRestrictedReason": "Grund",
+      "noRestriction": "Keine Einschränkungen",
+
+      "adminOnlyNotice": "Um Ihre persönlichen Daten zu ändern, wenden Sie sich bitte an Ihre Fahrschule.",
+      "contactDrivingSchool": "Fahrschule kontaktieren",
 
       "documents": "Dokumente",
       "learnerPermit": "Lernfahrausweis",
@@ -608,6 +771,7 @@
       "weekView": "Woche",
       "monthView": "Monat",
       "noLessons": "Keine Termine an diesem Tag",
+      "noLessonsForDate": "Keine Termine für das ausgewählte Datum",
       "noLessonsDescription": "An diesem Tag sind keine Fahrstunden geplant",
       "addLesson": "Termin hinzufügen",
       "manageSchedule": "Verwalten Sie Ihre Fahrstunden",
@@ -618,7 +782,9 @@
       "today": "Heute",
       "appointment": "Termin",
       "appointments": "Termine",
-      "unknownStudent": "Unbekannter Schüler"
+      "unknownStudent": "Unbekannter Schüler",
+      "singleDay": "Einzelner Tag",
+      "dateRange": "Datumsbereich"
     },
     "students": {
       "title": "Meine Schüler",
@@ -732,11 +898,15 @@
         "successTitle": "Angebot gesendet!",
         "successMessage": "Ihr Fahrstundenangebot wurde an {{studentName}} gesendet. Der Schüler wird benachrichtigt und kann das Angebot annehmen oder ablehnen.",
         "successButton": "Fertig",
-        "createAnother": "Weiteres Angebot erstellen"
+        "createAnother": "Weiteres Angebot erstellen",
+        "documentsRequired": "Dokumente nicht unterschrieben",
+        "studentRestricted": "Schüler eingeschränkt",
+        "cannotCreateOffer": "Diesem Schüler können derzeit keine Fahrstundenangebote gesendet werden."
       }
     },
     "requests": {
       "title": "Anfragen",
+      "subtitle": "Buchungsanfragen von Schülern verwalten",
       "bookingRequests": "Buchungsanfragen",
       "changeRequests": "Änderungsanfragen",
       "approve": "Genehmigen",
@@ -814,6 +984,100 @@
       "customRejectReasonPlaceholder": "Bitte beschreiben Sie den Grund für die Ablehnung...",
       "customReasonMinLength": "Mindestens {{min}} Zeichen erforderlich"
     },
+    "requestsOffers": {
+      "title": "Anfragen & Angebote",
+      "subtitle": "Buchungen und Terminangebote verwalten",
+      "tabs": {
+        "requests": "Anfragen",
+        "offers": "Meine Angebote"
+      }
+    },
+    "offers": {
+      "myOffers": "Meine Angebote",
+      "myOffersSubtitle": "Ihre gesendeten Terminangebote",
+      "noOffers": "Keine Angebote",
+      "createNewOffer": "Neues Angebot erstellen",
+      "status": {
+        "pending": "Ausstehend",
+        "accepted": "Angenommen",
+        "declined": "Abgelehnt",
+        "expired": "Abgelaufen"
+      },
+      "emptyStates": {
+        "pending": "Sie haben keine ausstehenden Terminangebote.",
+        "approved": "Noch keine Angebote wurden angenommen.",
+        "rejected": "Noch keine Angebote wurden abgelehnt.",
+        "expired": "Noch keine Angebote sind abgelaufen."
+      }
+    },
+    "studentRequests": {
+      "title": "Schüler hinzufügen",
+      "subtitle": "Einen neuen Schüler anfordern",
+      "searchPlaceholder": "Schüler nach Namen oder E-Mail suchen...",
+      "noStudentsFound": "Keine Schüler gefunden",
+      "noStudentsFoundDesc": "Versuchen Sie einen anderen Suchbegriff",
+      "availableStudents": "Verfügbare Schüler",
+      "unassigned": "Nicht zugewiesen",
+      "currentInstructor": "Aktueller Fahrlehrer",
+      "pendingRequest": "Anfrage ausstehend",
+      "anotherInstructorRequested": "Ein anderer Fahrlehrer hat diesen Schüler bereits angefragt",
+      "requestStudent": "Schüler anfordern",
+      "selectReason": "Grund auswählen",
+      "reasonRequired": "Bitte wählen Sie einen Grund",
+      "additionalNotes": "Zusätzliche Anmerkungen (optional)",
+      "notesPlaceholder": "Begründen Sie Ihre Anfrage...",
+      "submitRequest": "Anfrage senden",
+      "requestSuccess": "Anfrage erfolgreich gesendet",
+      "requestSuccessAssigned": "Der Schüler wurde Ihnen erfolgreich zugewiesen",
+      "requestFailed": "Anfrage fehlgeschlagen",
+      "incoming": "Eingehend",
+      "outgoing": "Ausgehend",
+      "incomingRequests": "Eingehende Anfragen",
+      "outgoingRequests": "Gesendete Anfragen",
+      "noIncomingRequests": "Keine eingehenden Anfragen",
+      "noIncomingRequestsDesc": "Wenn andere Fahrlehrer Ihre Schüler anfordern, erscheinen die Anfragen hier.",
+      "noOutgoingRequests": "Keine gesendeten Anfragen",
+      "noOutgoingRequestsDesc": "Ihre gesendeten Schüleranfragen erscheinen hier.",
+      "approve": "Genehmigen",
+      "reject": "Ablehnen",
+      "cancel": "Zurückziehen",
+      "requestedBy": "Angefragt von",
+      "requestedOn": "Angefragt am",
+      "cancelConfirmTitle": "Anfrage zurückziehen?",
+      "cancelConfirmMessage": "Möchten Sie diese Anfrage wirklich zurückziehen?",
+      "approveConfirmTitle": "Anfrage genehmigen?",
+      "approveConfirmMessage": "Möchten Sie diese Anfrage genehmigen? Der Schüler wird dem anderen Fahrlehrer zugewiesen.",
+      "rejectConfirmTitle": "Anfrage ablehnen?",
+      "rejectConfirmMessage": "Möchten Sie diese Anfrage wirklich ablehnen?",
+      "selectRejectReason": "Ablehnungsgrund auswählen",
+      "rejectReasonRequired": "Bitte wählen Sie einen Ablehnungsgrund",
+      "reasons": {
+        "SCHEDULE_CONFLICT": "Terminkonflikt",
+        "STUDENT_PREFERENCE": "Schülerpräferenz",
+        "LANGUAGE_BARRIER": "Sprachbarriere",
+        "TEACHING_STYLE": "Unterrichtsstil",
+        "LOCATION_PROXIMITY": "Nähe zum Standort",
+        "AVAILABILITY": "Verfügbarkeit",
+        "SPECIALIZATION": "Spezialisierung",
+        "OTHER": "Sonstiges"
+      },
+      "rejectionReasons": {
+        "WORKLOAD_FULL": "Zu viele Schüler",
+        "SCHEDULE_CONFLICT": "Terminkonflikt",
+        "CLASS_MISMATCH": "Klasse nicht passend",
+        "STUDENT_NOT_READY": "Schüler nicht bereit",
+        "PERSONAL_REASONS": "Persönliche Gründe",
+        "OTHER": "Sonstiges"
+      },
+      "status": {
+        "PENDING": "Ausstehend",
+        "APPROVED": "Genehmigt",
+        "REJECTED": "Abgelehnt",
+        "CANCELLED": "Zurückgezogen",
+        "ESCALATED": "Eskaliert"
+      },
+      "escalatedNote": "Diese Anfrage wurde an die Verwaltung eskaliert, da keine Antwort innerhalb von 7 Tagen erfolgte."
+    },
     "availability": {
       "title": "Verfügbarkeit",
       "weeklyPattern": "Wöchentliches Muster",
@@ -862,8 +1126,11 @@
         "title": "Tagesausnahmen",
         "viewOverrides": "Tagesausnahmen verwalten",
         "subtitle": "Urlaub, Krankheit & zusätzliche Stunden",
-        "blockedDays": "Blockierte Tage",
-        "additionDays": "Zusätzliche Stunden",
+        "blockedDays": "Blockiert",
+        "additionDays": "Hinzugefügt",
+        "timeSlotBlocks": "Zeitfenster",
+        "scheduleAdjustments": "Angepasst",
+        "lessonRestrictions": "Eingeschr.",
         "additionalHours": "Zusätzliche Stunden",
         "calendarTitle": "Datum wählen",
         "upcomingOverrides": "Anstehende Ausnahmen",
@@ -875,7 +1142,48 @@
         "blockDays": "Tage blockieren",
         "blockDayDesc": "Für Urlaub, Krankheit oder andere Abwesenheiten",
         "addHours": "Stunden hinzufügen",
+        "addHoursMulti": "Stunden hinzufügen",
         "addHoursDesc": "Zusätzliche Verfügbarkeit für diesen Tag",
+        "addOverride": "Ausnahme hinzufügen",
+        "blockTimeSlot": "Zeitfenster blockieren",
+        "blockTimeSlotDesc": "Pause, Termin oder andere Unterbrechung",
+        "blockTimeSlotMulti": "Zeitfenster blockieren",
+        "blockTimeSlotMultiDesc": "Zeitfenster an ausgewählten Tagen blockieren",
+        "saveTimeSlotBlock": "Zeitfenster blockieren",
+        "saveTimeSlotBlockMulti": "Zeitfenster blockieren",
+        "scheduleAdjustment": "Zeitplan anpassen",
+        "scheduleAdjustmentDesc": "Später anfangen oder früher aufhören",
+        "scheduleAdjustmentMulti": "Zeitpläne anpassen",
+        "scheduleAdjustmentMultiDesc": "Arbeitszeiten an ausgewählten Tagen anpassen",
+        "lateStart": "Später Start",
+        "lateStartDesc": "Heute später als üblich anfangen",
+        "earlyFinish": "Früher Feierabend",
+        "earlyFinishDesc": "Heute früher als üblich aufhören",
+        "lessonTypeRestriction": "Fahrstundenart einschränken",
+        "lessonTypeRestrictionDesc": "Nur bestimmte Fahrstundenarten zulassen",
+        "lessonTypeRestrictionMulti": "Fahrstundenarten einschränken",
+        "lessonTypeRestrictionMultiDesc": "Fahrstundenarten an ausgewählten Tagen einschränken",
+        "vehicleUnavailable": "Kein Fahrzeug",
+        "vehicleUnavailableDesc": "Nur Theorie- und Simulatorstunden möglich",
+        "theoryOnly": "Nur Theorie",
+        "theoryOnlyDesc": "Nur Theoriestunden an diesem Tag",
+        "saveScheduleAdjustment": "Zeitplan anpassen",
+        "saveScheduleAdjustmentMulti": "Zeitpläne anpassen",
+        "saveLessonRestriction": "Einschränkung speichern",
+        "saveLessonRestrictionMulti": "Einschränkungen speichern",
+        "startingFrom": "Ab",
+        "endingAt": "Bis",
+        "startAt": "Start",
+        "finishAt": "Ende",
+        "normalHours": "Normale Arbeitszeit",
+        "noWorkingHoursConfigured": "Keine Arbeitszeit für diesen Tag konfiguriert",
+        "lateStartHint": "Wählen Sie, wann Sie anfangen möchten (normalerweise {{normalStart}})",
+        "earlyFinishHint": "Wählen Sie, wann Sie aufhören möchten (normalerweise {{normalEnd}})",
+        "startWorkingAt": "Arbeitsbeginn",
+        "finishWorkingAt": "Arbeitsende",
+        "willBlock": "Wird blockiert",
+        "allowedLessonTypes": "Erlaubte Fahrstundenarten",
+        "blockedLessonTypes": "Gesperrte Fahrstundenarten",
         "reason": "Grund (optional)",
         "reasonPlaceholder": "z.B. Urlaub, Arzttermin",
         "selectReason": "Grund auswählen",
@@ -885,12 +1193,16 @@
         "forWeeks": "für {{count}} Wochen",
         "selectedDays": "{{count}} Tag(e) ausgewählt",
         "clearSelection": "Auswahl löschen",
-        "multiSelectHint": "Tippe auf mehrere Tage, um sie gleichzeitig zu blockieren",
+        "multiSelectHint": "Tippe auf mehrere Tage, um sie gleichzeitig zu bearbeiten",
+        "multiSelectMode": "Mehrere Tage auswählen",
+        "manageSelectedDays": "Ausgewählte Tage bearbeiten",
         "bulkCreateSuccess": "{{count}} Ausnahme(n) erfolgreich erstellt",
         "bulkCreatePartial": "{{created}} erstellt, {{failed}} fehlgeschlagen",
         "bulkResultDetail": "{{created}} erstellt, {{failed}} fehlgeschlagen. {{rejectedRequests}} Anfrage(n) automatisch abgelehnt.",
         "conflictTitle": "Bestehende Termine",
         "conflictMessage": "An den ausgewählten Tagen gibt es {{appointmentCount}} Termine und {{requestCount}} ausstehende Anfragen. Diese werden automatisch abgesagt/abgelehnt.",
+        "timeSlotConflictTitle": "Termine im Zeitfenster",
+        "timeSlotConflictMessage": "Im Zeitfenster {{fromTime}} - {{tillTime}} gibt es {{appointmentCount}} Termine und {{requestCount}} ausstehende Anfragen. Diese werden betroffen sein.",
         "blockAnyway": "Trotzdem blockieren",
         "weeks": "Wochen",
         "cannotBlockPast": "Vergangene Tage können nicht blockiert werden",
@@ -900,12 +1212,21 @@
           "PERSONAL_DAY": "Privat",
           "TRAINING": "Schulung",
           "PUBLIC_HOLIDAY": "Feiertag",
+          "LUNCH_BREAK": "Mittagspause",
+          "APPOINTMENT": "Termin",
+          "BREAK": "Pause",
+          "LATE_START": "Später Start",
+          "EARLY_FINISH": "Früher Feierabend",
+          "VEHICLE_UNAVAILABLE": "Kein Fahrzeug",
+          "THEORY_ONLY": "Nur Theorie",
           "OTHER": "Sonstiges"
         },
         "fromTime": "Von",
         "tillTime": "Bis",
         "saveBlock": "Tag blockieren",
         "saveAddition": "Stunden hinzufügen",
+        "saveAdditionMulti": "Stunden hinzufügen",
+        "bulkAdditionResult": "{{created}} erstellt, {{failed}} fehlgeschlagen (Überschneidungen).",
         "saveChanges": "Änderungen speichern",
         "deleteOverride": "Ausnahme löschen",
         "deleteConfirm": "Möchtest du diese Ausnahme wirklich löschen?",
@@ -989,22 +1310,51 @@
     "changeRequestRejected": "Änderungsanfrage abgelehnt"
   },
   "more": {
+    "sections": {
+      "account": "Konto",
+      "activity": "Aktivität",
+      "preferences": "Einstellungen",
+      "support": "Support"
+    },
+    "memberSince": "Mitglied seit {{date}}",
+    "personalInfo": {
+      "subtitle": "Name, E-Mail, Telefon, Adresse"
+    },
+    "documents": {
+      "subtitle": "Führerscheinantrag, Genehmigungen"
+    },
+    "paymentMethods": {
+      "title": "Zahlungsmethoden",
+      "subtitle": "Karten und Abrechnung verwalten"
+    },
+    "requestsOffers": {
+      "subtitle": "Ausstehende Buchungen und Angebote"
+    },
     "settings": {
-      "subtitle": "Verwalten Sie Ihre Einstellungen"
+      "subtitle": "Einstellungen und App-Präferenzen"
+    },
+    "notifications": {
+      "subtitle": "Benachrichtigungen verwalten"
     },
     "helpSupport": {
       "title": "Hilfe & Support",
-      "subtitle": "Erhalten Sie jederzeit Unterstützung"
+      "subtitle": "FAQs und Kontakt"
     },
     "aboutUs": {
-      "title": "Über uns",
-      "subtitle": "Erfahren Sie mehr über uns"
+      "title": "Über uns & Rechtliches",
+      "subtitle": "App-Info, AGB, Datenschutz"
     },
     "logout": {
       "subtitle": "Von Ihrem Konto abmelden"
     },
     "rateApp": {
       "subtitle": "Bewerten Sie uns im App Store"
+    },
+    "language": {
+      "subtitle": "{{language}}"
+    },
+    "theme": {
+      "subtitle": "{{theme}}"
     }
   },
   "settings": {
@@ -1294,5 +1644,116 @@
     "error": "Fehler",
     "createCalendarError": "Der Kalender konnte nicht erstellt werden.",
     "enableError": "Die Synchronisierung konnte nicht aktiviert werden."
+  },
+  "documents": {
+    "title": "Dokumente",
+    "yourDocuments": "Ihre Dokumente",
+    "subtitle": "Ihre Ausbildungsdokumente ansehen und herunterladen",
+    "sections": {
+      "contracts": "Verträge & Vereinbarungen",
+      "contractsDescription": "Ausbildungsverträge und Datenschutzerklärungen zur Unterschrift"
+    },
+    "noDocuments": "Noch keine Dokumente",
+    "noDocumentsDescription": "Ihre Dokumente werden hier angezeigt, sobald sie von Ihrer Fahrschule erstellt wurden.",
+    "pendingSignature": "Unterschrift ausstehend",
+    "pendingSignatureDescription": "Diese Dokumente benötigen Ihre Unterschrift",
+    "allDocuments": "Alle Dokumente",
+    "viewDocument": "Dokument anzeigen",
+    "downloadDocument": "Dokument herunterladen",
+    "downloadFailed": "Dokument konnte nicht heruntergeladen werden",
+    "cannotOpenDocument": "Dokument konnte nicht geöffnet werden",
+    "signatureRequired": "Unterschrift erforderlich",
+    "contactToSign": "Kontaktieren Sie Ihre Fahrschule, um dieses Dokument zu unterschreiben",
+    "createdOn": "Erstellt am {{date}}",
+    "signedOn": "Unterschrieben am {{date}}",
+    "expiresOn": "Läuft ab am {{date}}",
+    "status": {
+      "draft": "Entwurf",
+      "generated": "Erstellt",
+      "signed": "Unterschrieben",
+      "completed": "Abgeschlossen",
+      "archived": "Archiviert",
+      "expired": "Abgelaufen"
+    },
+    "types": {
+      "dataProtection": "Datenschutz",
+      "consentForm": "Einwilligungserklärung",
+      "termsAndConditions": "AGB",
+      "trainingContract": "Ausbildungsvertrag",
+      "progressCard": "Ausbildungsnachweis",
+      "attendanceRecord": "Anwesenheitsliste",
+      "certificate": "Bescheinigung",
+      "examRegistration": "Prüfungsanmeldung",
+      "medicalCertificate": "Ärztliche Bescheinigung",
+      "other": "Sonstiges Dokument"
+    },
+    "signing": {
+      "signDocument": "Dokument unterschreiben",
+      "signDigitally": "Digital unterschreiben",
+      "signatureTitle": "Dokument unterschreiben",
+      "signatureSubtitle": "Bitte unterschreiben Sie unten im Feld",
+      "signHere": "Hier unterschreiben",
+      "confirmSignature": "Unterschrift bestätigen",
+      "clearSignature": "Löschen",
+      "signingSuccess": "Das Dokument wurde erfolgreich unterschrieben.",
+      "signingFailed": "Signatur fehlgeschlagen",
+      "minorTitle": "Unterschrift durch Erziehungsberechtigten erforderlich",
+      "minorMessage": "Da du unter 18 Jahre alt bist, muss dieses Dokument von einem Erziehungsberechtigten unterschrieben werden. Bitte besuche unser Büro mit einem Elternteil oder Erziehungsberechtigten, um das Dokument zu unterschreiben.",
+      "understood": "Verstanden"
+    }
+  },
+  "compliance": {
+    "sectionTitle": "Antragsunterlagen",
+    "sectionSubtitle": "Erforderliche Dokumente für Ihre Führerscheinbeantragung",
+    "contractsSection": "Verträge & Vereinbarungen",
+    "applicationSection": "Antragsunterlagen",
+    "types": {
+      "firstAid": "Erste-Hilfe-Kurs",
+      "eyeTestGroup1": "Sehtest",
+      "eyeTestGroup2": "Sehtest (Erweitert)",
+      "medicalExam": "Ärztliche Untersuchung",
+      "biometricPhoto": "Biometrisches Passfoto"
+    },
+    "status": {
+      "pendingUpload": "Hochladen erforderlich",
+      "pendingVerification": "Prüfung ausstehend",
+      "verified": "Bestätigt",
+      "rejected": "Abgelehnt",
+      "expired": "Abgelaufen"
+    },
+    "notUploaded": "Noch nicht hochgeladen",
+    "issuedOn": "Ausgestellt am",
+    "expiresIn": "Läuft in {{days}} Tagen ab",
+    "validityLifetime": "Lebenslang gültig",
+    "validityYears": "Gültig für {{years}} Jahre",
+    "upload": {
+      "title": "Dokument hochladen",
+      "reuploadTitle": "Dokument erneut hochladen",
+      "selectFile": "Datei auswählen",
+      "camera": "Kamera",
+      "gallery": "Galerie",
+      "file": "Datei",
+      "issueDate": "Ausstellungsdatum",
+      "expiryDate": "Ablaufdatum",
+      "optionalInfo": "Zusätzliche Informationen (optional)",
+      "issuerPlaceholder": "Aussteller (z.B. Optiker, Rotes Kreuz)",
+      "certificatePlaceholder": "Zertifikatsnummer (falls vorhanden)",
+      "submitButton": "Hochladen",
+      "reuploadButton": "Erneut hochladen",
+      "permissionRequired": "Berechtigung erforderlich",
+      "cameraPermissionMessage": "Bitte erlauben Sie den Kamerazugriff, um Fotos aufzunehmen.",
+      "galleryPermissionMessage": "Bitte erlauben Sie den Zugriff auf Ihre Fotos.",
+      "errors": {
+        "noFile": "Bitte wählen Sie eine Datei aus",
+        "noDate": "Bitte wählen Sie ein Ausstellungsdatum",
+        "uploadFailed": "Hochladen fehlgeschlagen. Bitte versuchen Sie es erneut."
+      }
+    },
+    "progress": {
+      "title": "Dokumentenstatus",
+      "complete": "{{count}} von {{total}} vollständig",
+      "allComplete": "Alle Dokumente vollständig!",
+      "actionRequired": "Handlung erforderlich"
+    }
   }
 }

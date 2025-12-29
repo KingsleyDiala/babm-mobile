@@ -38,6 +38,10 @@ import { useStudentLessonOffers } from "@/hooks/useStudentLessonOffers";
 import { getLessonTypeLabel } from "@/types/booking";
 import type { LessonOffer } from "@/types/booking";
 
+// ============================================================================
+// Platform Configuration
+// ============================================================================
+
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -209,7 +213,7 @@ function OfferCard({
       {offer.price && (
         <View style={styles.priceRow}>
           <Text style={styles.priceLabel}>{t("student.offers.price")}</Text>
-          <Text style={styles.priceValue}>{offer.price.toFixed(2)} EUR</Text>
+          <Text style={styles.priceValue}>{Number(offer.price).toFixed(2)} EUR</Text>
         </View>
       )}
 

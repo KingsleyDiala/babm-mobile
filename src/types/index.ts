@@ -55,3 +55,52 @@ export {
   getStudentInitials,
   calculateOverallProgress,
 } from "./student";
+
+// Export compliance document types
+export {
+  // Enums & union types
+  type ComplianceDocumentType,
+  type ComplianceDocumentStatus,
+  type LicenseClass,
+  // Base & shared types
+  type ComplianceDocumentFile,
+  type VerificationInfo,
+  type AuditTimestamps,
+  // Document entities
+  type ComplianceDocument,
+  type ComplianceDocumentTypeInfo,
+  // API request types
+  type CreateComplianceDocumentRequest,
+  type UpdateComplianceDocumentRequest,
+  // API response types
+  type GetComplianceDocumentsResponse,
+  type ComplianceDocumentResponse,
+  type DeleteComplianceDocumentResponse,
+  // Query keys
+  complianceDocumentQueryKeys,
+  type ComplianceDocumentQueryKey,
+  // Constants
+  COMPLIANCE_DOCUMENT_TYPES,
+  DEFAULT_EXPIRY_WARNING_DAYS,
+  STATUS_CONFIG,
+  // Type guards
+  isDocumentVerified,
+  isAwaitingUpload,
+  isPendingVerification,
+  isDocumentRejected,
+  isDocumentExpired,
+  requiresStudentAction,
+  // Expiry utilities
+  isExpiringSoon,
+  getDaysUntilExpiry,
+  calculateExpiryDate,
+  // Lookup utilities
+  getComplianceDocumentTypeInfo,
+  getStatusColor,
+  getStatusIcon,
+  getRequiredDocumentTypes,
+  // Deprecated (backward compatibility)
+  documentNeedsUpload,
+  getComplianceStatusColor,
+  getComplianceStatusIcon,
+} from "./compliance-document";

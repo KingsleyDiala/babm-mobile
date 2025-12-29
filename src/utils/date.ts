@@ -3,6 +3,19 @@
  * Helpers for date formatting and manipulation
  */
 
+import { de, enUS } from "date-fns/locale";
+import type { Locale } from "date-fns";
+import { getCurrentLocale } from "@/i18n";
+
+/**
+ * Get date-fns locale based on current app locale
+ * @returns date-fns Locale object
+ */
+export function getDateLocale(): Locale {
+  const appLocale = getCurrentLocale();
+  return appLocale === "en" ? enUS : de;
+}
+
 /**
  * Format a date to German locale string
  * @param date - Date to format

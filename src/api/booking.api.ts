@@ -1,9 +1,18 @@
 /**
  * Booking API
- * Handles all booking-related API calls
+ *
+ * Handles all booking-related API calls including:
+ * - Available slots retrieval
+ * - Booking request management (student and instructor)
+ * - Lesson management
+ * - Pricing calculations
+ * - Lesson offers (instructor-initiated bookings)
+ *
+ * @module api/booking
  */
 
 import { apiClient } from "./client";
+import { routes, type ApiResponse, type ApiMutationResponse, type PaginationParams } from "./types";
 import type {
   CreateBookingRequestInput,
   BookingRequest,
@@ -12,6 +21,10 @@ import type {
   GetStudentLessonsResponse,
   GetStudentLessonsApiResponse,
   StudentLesson,
+  StudentTheoryLesson,
+  GetStudentTheoryLessonsApiResponse,
+  GetStudentTheoryLessonsResponse,
+  GetStudentTheoryLessonDetailApiResponse,
   CreateCancellationRequestInput,
   CancellationRequestResult,
   InstructorBookingRequest,
@@ -27,463 +40,872 @@ import type {
   LessonOffer,
   GetStudentLessonOffersResponse,
   DeclineLessonOfferInput,
+  GetInstructorLessonOffersResponse,
+  BookingRequestStatus,
 } from "@/types/booking";
 
+// ============================================
+// TYPE DEFINITIONS
+// ============================================
+
 /**
- * Get available time slots for an instructor
- * @param instructorId - Instructor ID
- * @param startDate - Start date (ISO string)
- * @param endDate - End date (ISO string)
- * @returns Available slots grouped by day
+ * Booking request status filter options.
  */
-export const getAvailableSlots = async (
+type BookingStatusFilter = "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+
+/**
+ * Lesson status filter options.
+ */
+type LessonStatusFilter = "upcoming" | "past" | "all";
+
+/**
+ * Parameters for filtering booking requests.
+ */
+interface BookingRequestParams extends PaginationParams {
+  /** Filter by student ID */
+  student_id?: string;
+  /** Filter by status */
+  status?: BookingStatusFilter;
+}
+
+/**
+ * Parameters for filtering student lessons.
+ */
+interface StudentLessonParams extends PaginationParams {
+  /** Filter by status (upcoming/past/all) */
+  status?: LessonStatusFilter;
+  /** Filter by lesson type */
+  lesson_type?: string;
+  /** Filter by class ID */
+  class_id?: string;
+}
+
+/**
+ * Parameters for filtering theory lessons.
+ */
+interface TheoryLessonParams extends PaginationParams {
+  /** Filter by status (upcoming/past/all) */
+  status?: LessonStatusFilter;
+  /** Filter by class ID */
+  class_id?: string;
+}
+
+/**
+ * Parameters for filtering instructor booking requests.
+ */
+interface InstructorBookingRequestParams extends PaginationParams {
+  /** Filter by status */
+  status?: BookingStatusFilter;
+}
+
+// ============================================
+// HELPER FUNCTIONS
+// ============================================
+
+/**
+ * Build student lesson route.
+ */
+const studentLessonsRoute = (studentId: string): string =>
+  routes.fahrschule.studentResource(studentId, "lessons");
+
+/**
+ * Build student lesson detail route.
+ */
+const studentLessonRoute = (studentId: string, lessonId: string): string =>
+  routes.fahrschule.studentSubResource(studentId, "lessons", lessonId);
+
+// ============================================
+// AVAILABLE SLOTS
+// ============================================
+
+/**
+ * Retrieves available time slots for an instructor within a date range.
+ * Slots are grouped by day and exclude already booked times.
+ *
+ * @param instructorId - The instructor's unique identifier
+ * @param startDate - Start date (ISO string, YYYY-MM-DD)
+ * @param endDate - End date (ISO string, YYYY-MM-DD)
+ * @returns Available slots grouped by day
+ *
+ * @example
+ * ```typescript
+ * const slots = await getAvailableSlots(
+ *   "instructor-123",
+ *   "2024-01-15",
+ *   "2024-01-21"
+ * );
+ *
+ * slots.data.forEach(day => {
+ *   console.log(`${day.date}: ${day.slots.length} slots available`);
+ * });
+ * ```
+ */
+export async function getAvailableSlots(
   instructorId: string,
   startDate: string,
   endDate: string
-): Promise<GetAvailableSlotsResponse> => {
+): Promise<GetAvailableSlotsResponse> {
   const response = await apiClient.get<GetAvailableSlotsResponse>(
-    `/fahrschule/instructors/${instructorId}/available-slots`,
-    {
-      params: { start_date: startDate, end_date: endDate },
-    }
+    routes.fahrschule.instructorResource(instructorId, "available-slots"),
+    { params: { start_date: startDate, end_date: endDate } }
   );
   return response.data;
-};
+}
+
+// ============================================
+// BOOKING REQUESTS (STUDENT)
+// ============================================
 
 /**
- * Create a booking request
- * Student ID is inferred from the authenticated user's token
- * @param data - Booking request data
- * @returns Created booking request
+ * Creates a new booking request from a student.
+ * The student ID is inferred from the authenticated user's token.
+ *
+ * @param data - Booking request data including instructor, time, and lesson type
+ * @returns Created booking request with confirmation message
+ *
+ * @example
+ * ```typescript
+ * const result = await createBookingRequest({
+ *   instructor_id: "instructor-123",
+ *   start_time: "2024-01-15T14:00:00Z",
+ *   end_time: "2024-01-15T15:30:00Z",
+ *   lesson_type: "NORMAL",
+ *   class_id: "class-456"
+ * });
+ *
+ * console.log(result.message); // "Buchungsanfrage erstellt"
+ * ```
  */
-export const createBookingRequest = async (
+export async function createBookingRequest(
   data: CreateBookingRequestInput
-): Promise<{ data: BookingRequest; message: string }> => {
-  const response = await apiClient.post<{ data: BookingRequest; message: string }>(
-    `/fahrschule/booking-requests`,
+): Promise<ApiMutationResponse<BookingRequest>> {
+  const response = await apiClient.post<ApiMutationResponse<BookingRequest>>(
+    routes.fahrschule.bookingRequests,
     data
   );
   return response.data;
-};
+}
 
 /**
- * Get booking requests
- * Student ID can be passed as a query param, otherwise returns based on authenticated user
+ * Retrieves booking requests with optional filters.
+ * Returns requests based on authenticated user's role.
+ *
  * @param params - Optional filters (student_id, status, page, limit)
- * @returns Booking requests with counts
+ * @returns Paginated booking requests with status counts
+ *
+ * @example
+ * ```typescript
+ * // Get all pending requests
+ * const requests = await getBookingRequests({ status: "PENDING" });
+ *
+ * // Get requests for specific student
+ * const studentRequests = await getBookingRequests({
+ *   student_id: "student-123",
+ *   page: 1,
+ *   limit: 10
+ * });
+ * ```
  */
-export const getBookingRequests = async (params?: {
-  student_id?: string;
-  status?: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED";
-  page?: number;
-  limit?: number;
-}): Promise<GetBookingRequestsResponse> => {
-  const response = await apiClient.get<GetBookingRequestsResponse>(`/fahrschule/booking-requests`, {
-    params,
-  });
-  return response.data;
-};
-
-/**
- * Cancel a booking request
- * @param requestId - Booking request ID
- * @returns Success message
- */
-export const cancelBookingRequest = async (requestId: string): Promise<{ message: string }> => {
-  const response = await apiClient.patch<{ message: string }>(
-    `/fahrschule/booking-requests/${requestId}/cancel`
-  );
-  return response.data;
-};
-
-/**
- * Get student's lessons (training appointments)
- * @param studentId - Student ID
- * @param params - Optional filters (status, lesson_type, page, limit)
- * @returns Student lessons with counts
- */
-export const getStudentLessons = async (
-  studentId: string,
-  params?: {
-    status?: "upcoming" | "past" | "all";
-    lesson_type?: string;
-    page?: number;
-    limit?: number;
-  }
-): Promise<GetStudentLessonsResponse> => {
-  const response = await apiClient.get<GetStudentLessonsApiResponse>(
-    `/fahrschule/students/${studentId}/lessons`,
+export async function getBookingRequests(
+  params?: BookingRequestParams
+): Promise<GetBookingRequestsResponse> {
+  const response = await apiClient.get<GetBookingRequestsResponse>(
+    routes.fahrschule.bookingRequests,
     { params }
   );
-  // Normalize the response from backend structure to expected format
+  return response.data;
+}
+
+/**
+ * Cancels a pending booking request.
+ * Can only be performed by the student who created the request.
+ *
+ * @param requestId - The booking request ID to cancel
+ * @returns Success message
+ *
+ * @example
+ * ```typescript
+ * const result = await cancelBookingRequest("request-123");
+ * console.log(result.message); // "Anfrage storniert"
+ * ```
+ */
+export async function cancelBookingRequest(requestId: string): Promise<{ message: string }> {
+  const response = await apiClient.patch<{ message: string }>(
+    routes.fahrschule.bookingRequestAction(requestId, "cancel")
+  );
+  return response.data;
+}
+
+// ============================================
+// STUDENT LESSONS
+// ============================================
+
+/**
+ * Retrieves a student's driving lessons (training appointments).
+ * Normalizes the API response to a consistent format.
+ *
+ * @param studentId - The student's unique identifier
+ * @param params - Optional filters (status, lesson_type, class_id, pagination)
+ * @returns Student lessons with counts
+ *
+ * @example
+ * ```typescript
+ * // Get upcoming lessons
+ * const lessons = await getStudentLessons("student-123", { status: "upcoming" });
+ *
+ * console.log(`${lessons.upcoming_count} upcoming lessons`);
+ * console.log(`${lessons.past_count} completed lessons`);
+ * ```
+ */
+export async function getStudentLessons(
+  studentId: string,
+  params?: StudentLessonParams
+): Promise<GetStudentLessonsResponse> {
+  const response = await apiClient.get<GetStudentLessonsApiResponse>(
+    studentLessonsRoute(studentId),
+    { params }
+  );
+
+  // Normalize response from backend meta structure to flat format
   return {
     data: response.data.data,
     total: response.data.meta.total,
     upcoming_count: response.data.meta.upcoming_count,
     past_count: response.data.meta.past_count,
   };
-};
+}
 
 /**
- * Get a single lesson by ID
- * @param studentId - Student ID
- * @param lessonId - Lesson ID
- * @returns Single student lesson
+ * Retrieves a student's theory lessons from the TrainingCourse system.
+ * These are different from driving appointments - they're classroom lessons.
+ *
+ * @param studentId - The student's unique identifier
+ * @param params - Optional filters (status, class_id, pagination)
+ * @returns Theory lessons with attendance counts
+ *
+ * @example
+ * ```typescript
+ * const theoryLessons = await getStudentTheoryLessons("student-123");
+ *
+ * console.log(`${theoryLessons.completed_count} lessons completed`);
+ * console.log(`${theoryLessons.upcoming_count} lessons remaining`);
+ * ```
  */
-export const getStudentLesson = async (
+export async function getStudentTheoryLessons(
+  studentId: string,
+  params?: TheoryLessonParams
+): Promise<GetStudentTheoryLessonsResponse> {
+  const response = await apiClient.get<GetStudentTheoryLessonsApiResponse>(
+    `${studentLessonsRoute(studentId)}/theory`,
+    { params }
+  );
+
+  return {
+    data: response.data.data,
+    total: response.data.meta.total,
+    upcoming_count: response.data.meta.upcoming_count,
+    past_count: response.data.meta.past_count,
+    completed_count: response.data.meta.completed_count,
+  };
+}
+
+/**
+ * Retrieves detailed information about a specific theory lesson.
+ * Includes chapters covered and attendance status.
+ *
+ * @param studentId - The student's unique identifier
+ * @param lessonId - The lesson ID (from Lesson table)
+ * @returns Theory lesson details with chapters
+ *
+ * @example
+ * ```typescript
+ * const lesson = await getStudentTheoryLessonDetail("student-123", "lesson-456");
+ *
+ * lesson.chapters.forEach(chapter => {
+ *   console.log(`Chapter: ${chapter.name} - ${chapter.completed ? "Done" : "Pending"}`);
+ * });
+ * ```
+ */
+export async function getStudentTheoryLessonDetail(
   studentId: string,
   lessonId: string
-): Promise<StudentLesson> => {
-  const response = await apiClient.get<{ success: boolean; data: StudentLesson }>(
-    `/fahrschule/students/${studentId}/lessons/${lessonId}`
+): Promise<StudentTheoryLesson> {
+  const response = await apiClient.get<GetStudentTheoryLessonDetailApiResponse>(
+    `${studentLessonsRoute(studentId)}/theory/${lessonId}`
   );
   return response.data.data;
-};
+}
 
 /**
- * Request cancellation for a lesson
- * @param studentId - Student ID
- * @param data - Cancellation request data (includes appointment_id)
- * @returns Cancellation result
+ * Retrieves a single driving lesson by ID.
+ *
+ * @param studentId - The student's unique identifier
+ * @param lessonId - The lesson ID
+ * @returns Lesson details
+ *
+ * @example
+ * ```typescript
+ * const lesson = await getStudentLesson("student-123", "lesson-456");
+ *
+ * console.log(`Lesson with ${lesson.instructor.first_name}`);
+ * console.log(`Status: ${lesson.status}`);
+ * ```
  */
-export const requestLessonCancellation = async (
+export async function getStudentLesson(
+  studentId: string,
+  lessonId: string
+): Promise<StudentLesson> {
+  const response = await apiClient.get<ApiResponse<StudentLesson>>(
+    studentLessonRoute(studentId, lessonId)
+  );
+  return response.data.data;
+}
+
+/**
+ * Requests cancellation for a scheduled lesson.
+ * May be auto-approved based on cancellation policy.
+ *
+ * @param studentId - The student's unique identifier
+ * @param data - Cancellation data including appointment ID and reason
+ * @returns Cancellation result (may include auto_cancelled flag)
+ *
+ * @example
+ * ```typescript
+ * const result = await requestLessonCancellation("student-123", {
+ *   appointment_id: "apt-456",
+ *   reason: "Krankheit"
+ * });
+ *
+ * if (result.auto_cancelled) {
+ *   console.log("Lesson cancelled immediately");
+ * } else {
+ *   console.log("Cancellation request submitted for approval");
+ * }
+ * ```
+ */
+export async function requestLessonCancellation(
   studentId: string,
   data: CreateCancellationRequestInput
-): Promise<CancellationRequestResult> => {
+): Promise<CancellationRequestResult> {
   const response = await apiClient.post<CancellationRequestResult>(
-    `/fahrschule/students/${studentId}/lessons/${data.appointment_id}/cancel`,
+    `${studentLessonRoute(studentId, data.appointment_id)}/cancel`,
     { reason: data.reason }
   );
   return response.data;
-};
+}
 
 // ============================================
-// INSTRUCTOR BOOKING REQUESTS
+// BOOKING REQUESTS (INSTRUCTOR)
 // ============================================
 
 /**
- * Get instructor's booking requests
- * @param instructorId - Instructor ID
- * @param params - Optional filters (status, page, limit)
- * @returns Booking requests for the instructor
+ * Retrieves booking requests assigned to an instructor.
+ *
+ * @param instructorId - The instructor's unique identifier
+ * @param params - Optional filters (status, pagination)
+ * @returns Booking requests with status counts
+ *
+ * @example
+ * ```typescript
+ * const requests = await getInstructorBookingRequests("instructor-123", {
+ *   status: "PENDING"
+ * });
+ *
+ * console.log(`${requests.counts.PENDING} pending requests`);
+ * ```
  */
-export const getInstructorBookingRequests = async (
+export async function getInstructorBookingRequests(
   instructorId: string,
-  params?: {
-    status?: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED";
-    page?: number;
-    limit?: number;
-  }
-): Promise<GetInstructorBookingRequestsResponse> => {
+  params?: InstructorBookingRequestParams
+): Promise<GetInstructorBookingRequestsResponse> {
   const response = await apiClient.get<GetInstructorBookingRequestsResponse>(
-    `/fahrschule/booking-requests`,
+    routes.fahrschule.bookingRequests,
     { params: { instructor_id: instructorId, ...params } }
   );
   return response.data;
-};
+}
 
 /**
- * Get pending requests count for instructor
+ * Gets the count of pending booking requests for the instructor.
+ * Useful for displaying badges in the UI.
+ *
  * @returns Count of pending requests
+ *
+ * @example
+ * ```typescript
+ * const { count } = await getPendingRequestsCount();
+ * console.log(`${count} requests waiting for approval`);
+ * ```
  */
-export const getPendingRequestsCount = async (): Promise<{ count: number }> => {
-  const response = await apiClient.get<{ success: boolean; data: { count: number } }>(
-    `/fahrschule/booking-requests/pending-count`
+export async function getPendingRequestsCount(): Promise<{ count: number }> {
+  const response = await apiClient.get<ApiResponse<{ count: number }>>(
+    `${routes.fahrschule.bookingRequests}/pending-count`
   );
   return response.data.data;
-};
+}
 
 /**
- * Approve a booking request (Instructor)
- * @param requestId - Booking request ID
- * @param data - Approval modifications
+ * Approves a booking request and creates a scheduled lesson.
+ * Instructor can optionally modify time, vehicle, or notes.
+ *
+ * @param requestId - The booking request ID
+ * @param data - Optional modifications (time, vehicle, notes)
  * @returns Updated booking request
+ *
+ * @example
+ * ```typescript
+ * // Approve with modifications
+ * const result = await approveBookingRequest("request-123", {
+ *   vehicle_id: "vehicle-456",
+ *   instructor_notes: "Pick up at home address"
+ * });
+ *
+ * // Simple approval
+ * const result = await approveBookingRequest("request-123", {});
+ * ```
  */
-export const approveBookingRequest = async (
+export async function approveBookingRequest(
   requestId: string,
   data: ApproveBookingRequestInput
-): Promise<{ success: boolean; message: string; data: InstructorBookingRequest }> => {
-  const response = await apiClient.patch<{
-    success: boolean;
-    message: string;
-    data: InstructorBookingRequest;
-  }>(`/fahrschule/booking-requests/${requestId}/approve`, data);
+): Promise<ApiMutationResponse<InstructorBookingRequest>> {
+  const response = await apiClient.patch<ApiMutationResponse<InstructorBookingRequest>>(
+    routes.fahrschule.bookingRequestAction(requestId, "approve"),
+    data
+  );
   return response.data;
-};
+}
 
 /**
- * Reject a booking request (Instructor)
- * @param requestId - Booking request ID
- * @param data - Rejection data with enum reason and optional custom text
+ * Rejects a booking request with a reason.
+ * The student will be notified of the rejection.
+ *
+ * @param requestId - The booking request ID
+ * @param data - Rejection reason (enum) and optional custom text
  * @returns Updated booking request
+ *
+ * @example
+ * ```typescript
+ * const result = await rejectBookingRequest("request-123", {
+ *   rejection_reason: "SCHEDULE_CONFLICT",
+ *   rejection_text: "I'm on vacation that week"
+ * });
+ * ```
  */
-export const rejectBookingRequest = async (
+export async function rejectBookingRequest(
   requestId: string,
   data: RejectBookingRequestInput
-): Promise<{ success: boolean; message: string; data: InstructorBookingRequest }> => {
-  const response = await apiClient.patch<{
-    success: boolean;
-    message: string;
-    data: InstructorBookingRequest;
-  }>(`/fahrschule/booking-requests/${requestId}/reject`, data);
+): Promise<ApiMutationResponse<InstructorBookingRequest>> {
+  const response = await apiClient.patch<ApiMutationResponse<InstructorBookingRequest>>(
+    routes.fahrschule.bookingRequestAction(requestId, "reject"),
+    data
+  );
   return response.data;
-};
+}
 
 // ============================================
 // PRICING & STUDENT INFO
 // ============================================
 
 /**
- * Calculate price for a lesson booking (Student)
+ * Calculates the price for a lesson booking (student perspective).
+ * Uses the student's assigned price list.
+ *
  * @param data - Lesson type and duration
- * @returns Price breakdown with unit price, total, and policy info
+ * @returns Price breakdown including unit price, total, and policy info
+ *
+ * @example
+ * ```typescript
+ * const price = await calculatePrice({
+ *   lesson_type: "NORMAL",
+ *   duration_minutes: 90,
+ *   class_id: "class-123"
+ * });
+ *
+ * console.log(`Total: ${price.total}EUR`);
+ * console.log(`Cancellation fee: ${price.cancellation_fee}EUR`);
+ * ```
  */
-export const calculatePrice = async (data: CalculatePriceInput): Promise<PriceBreakdown> => {
-  const response = await apiClient.post<{ success: boolean; data: PriceBreakdown }>(
-    `/fahrschule/booking-requests/calculate-price`,
+export async function calculatePrice(data: CalculatePriceInput): Promise<PriceBreakdown> {
+  const response = await apiClient.post<ApiResponse<PriceBreakdown>>(
+    `${routes.fahrschule.bookingRequests}/calculate-price`,
     data
   );
   return response.data.data;
-};
+}
 
 /**
- * Calculate price for a student's lesson (Instructor)
- * @param data - Student ID, lesson type and duration
- * @returns Price breakdown with unit price, total, and policy info
+ * Calculates the price for a student's lesson (instructor perspective).
+ * Allows instructor to check pricing before creating an offer.
+ *
+ * @param data - Student ID, lesson type, and duration
+ * @returns Price breakdown
+ *
+ * @example
+ * ```typescript
+ * const price = await calculatePriceForStudent({
+ *   student_id: "student-123",
+ *   lesson_type: "AUTOBAHN",
+ *   duration_minutes: 90
+ * });
+ * ```
  */
-export const calculatePriceForStudent = async (
+export async function calculatePriceForStudent(
   data: CalculatePriceForStudentInput
-): Promise<PriceBreakdown> => {
-  const response = await apiClient.post<{ success: boolean; data: PriceBreakdown }>(
-    `/fahrschule/booking-requests/calculate-price-for-student`,
+): Promise<PriceBreakdown> {
+  const response = await apiClient.post<ApiResponse<PriceBreakdown>>(
+    `${routes.fahrschule.bookingRequests}/calculate-price-for-student`,
     data
   );
   return response.data.data;
-};
+}
 
 /**
- * Get student booking info (restrictions, available classes)
- * Uses authenticated student's token
- * @returns Student booking info including restrictions and available classes
+ * Retrieves booking restrictions and available classes for the authenticated student.
+ * Use this to determine if a student can book lessons.
+ *
+ * @returns Student booking info including restrictions and classes
+ *
+ * @example
+ * ```typescript
+ * const info = await getStudentBookingInfo();
+ *
+ * if (info.booking_allowed) {
+ *   console.log(`Available classes: ${info.classes.length}`);
+ * } else {
+ *   console.log(`Cannot book: ${info.restriction_reason}`);
+ * }
+ * ```
  */
-export const getStudentBookingInfo = async (): Promise<StudentBookingInfo> => {
-  const response = await apiClient.get<{ success: boolean; data: StudentBookingInfo }>(
-    `/fahrschule/booking-requests/student-info`
+export async function getStudentBookingInfo(): Promise<StudentBookingInfo> {
+  const response = await apiClient.get<ApiResponse<StudentBookingInfo>>(
+    `${routes.fahrschule.bookingRequests}/student-info`
   );
   return response.data.data;
-};
+}
 
 /**
- * Get available lesson types for the student based on their price list
+ * Checks booking eligibility for a specific student (instructor perspective).
+ * Use before creating a lesson offer to verify the student can be booked.
+ *
+ * @param studentId - The student to check
+ * @returns Eligibility status and restrictions
+ *
+ * @example
+ * ```typescript
+ * const eligibility = await getStudentBookingEligibility("student-123");
+ *
+ * if (!eligibility.booking_allowed) {
+ *   alert(eligibility.restriction_reason);
+ * }
+ * ```
+ */
+export async function getStudentBookingEligibility(studentId: string): Promise<StudentBookingInfo> {
+  const response = await apiClient.get<ApiResponse<StudentBookingInfo>>(
+    `${routes.fahrschule.bookingRequests}/student-eligibility/${studentId}`
+  );
+  return response.data.data;
+}
+
+/**
+ * Retrieves available lesson types for the authenticated student.
+ * Types are filtered based on the student's price list assignment.
+ *
  * @param classId - Optional class ID to filter by
  * @returns Available lesson types with prices
+ *
+ * @example
+ * ```typescript
+ * const lessonTypes = await getAvailableLessonTypes("class-123");
+ *
+ * lessonTypes.forEach(type => {
+ *   console.log(`${type.name}: ${type.price_per_unit}EUR`);
+ * });
+ * ```
  */
-export const getAvailableLessonTypes = async (
+export async function getAvailableLessonTypes(
   classId?: string
-): Promise<AvailableLessonTypeFromApi[]> => {
-  const response = await apiClient.get<{ success: boolean; data: AvailableLessonTypeFromApi[] }>(
-    `/fahrschule/booking-requests/lesson-types`,
+): Promise<AvailableLessonTypeFromApi[]> {
+  const response = await apiClient.get<ApiResponse<AvailableLessonTypeFromApi[]>>(
+    `${routes.fahrschule.bookingRequests}/lesson-types`,
     { params: classId ? { class_id: classId } : undefined }
   );
   return response.data.data;
-};
+}
 
 /**
- * Get available lesson types for a specific student (Instructor)
- * @param studentId - Student ID
+ * Retrieves available lesson types for a specific student (instructor perspective).
+ *
+ * @param studentId - The student ID
  * @param classId - Optional class ID to filter by
  * @returns Available lesson types with prices
+ *
+ * @example
+ * ```typescript
+ * const lessonTypes = await getAvailableLessonTypesForStudent("student-123");
+ * ```
  */
-export const getAvailableLessonTypesForStudent = async (
+export async function getAvailableLessonTypesForStudent(
   studentId: string,
   classId?: string
-): Promise<AvailableLessonTypeFromApi[]> => {
-  const response = await apiClient.get<{ success: boolean; data: AvailableLessonTypeFromApi[] }>(
-    `/fahrschule/booking-requests/lesson-types-for-student`,
+): Promise<AvailableLessonTypeFromApi[]> {
+  const response = await apiClient.get<ApiResponse<AvailableLessonTypeFromApi[]>>(
+    `${routes.fahrschule.bookingRequests}/lesson-types-for-student`,
     { params: { student_id: studentId, ...(classId ? { class_id: classId } : {}) } }
   );
   return response.data.data;
-};
+}
 
 // ============================================
-// LESSON OFFERS (Instructor-initiated)
+// LESSON OFFERS (INSTRUCTOR-INITIATED)
 // ============================================
 
 /**
- * Create a lesson offer (Instructor)
- * @param data - Lesson offer data
+ * Creates a lesson offer from an instructor to a student.
+ * The student must accept the offer for the lesson to be scheduled.
+ *
+ * @param data - Offer details including student, time, and lesson type
  * @returns Created lesson offer
+ *
+ * @example
+ * ```typescript
+ * const offer = await createLessonOffer({
+ *   student_id: "student-123",
+ *   start_time: "2024-01-15T14:00:00Z",
+ *   end_time: "2024-01-15T15:30:00Z",
+ *   lesson_type: "NORMAL",
+ *   class_id: "class-456",
+ *   expires_at: "2024-01-14T23:59:59Z"
+ * });
+ * ```
  */
-export const createLessonOffer = async (
+export async function createLessonOffer(
   data: CreateLessonOfferInput
-): Promise<{ success: boolean; message: string; data: LessonOffer }> => {
-  const response = await apiClient.post<{ success: boolean; message: string; data: LessonOffer }>(
-    `/fahrschule/lesson-offers`,
+): Promise<ApiMutationResponse<LessonOffer>> {
+  const response = await apiClient.post<ApiMutationResponse<LessonOffer>>(
+    routes.fahrschule.lessonOffers,
     data
   );
   return response.data;
-};
+}
 
 /**
- * Get lesson offers for the authenticated student
- * @returns Lesson offers with count
+ * Retrieves lesson offers for the authenticated student.
+ *
+ * @returns Pending lesson offers
+ *
+ * @example
+ * ```typescript
+ * const offers = await getStudentLessonOffers();
+ *
+ * offers.data.forEach(offer => {
+ *   console.log(`Offer from ${offer.instructor.first_name}: ${offer.start_time}`);
+ * });
+ * ```
  */
-export const getStudentLessonOffers = async (): Promise<GetStudentLessonOffersResponse> => {
-  const response = await apiClient.get<GetStudentLessonOffersResponse>(`/fahrschule/lesson-offers`);
+export async function getStudentLessonOffers(): Promise<GetStudentLessonOffersResponse> {
+  const response = await apiClient.get<GetStudentLessonOffersResponse>(
+    routes.fahrschule.lessonOffers
+  );
   return response.data;
-};
+}
 
 /**
- * Get lesson offers count for the authenticated student
+ * Gets the count of pending lesson offers for the authenticated student.
+ * Useful for displaying notification badges.
+ *
  * @returns Count of pending offers
+ *
+ * @example
+ * ```typescript
+ * const { count } = await getStudentLessonOffersCount();
+ * setBadgeCount(count);
+ * ```
  */
-export const getStudentLessonOffersCount = async (): Promise<{ count: number }> => {
-  const response = await apiClient.get<{ success: boolean; data: { count: number } }>(
-    `/fahrschule/lesson-offers/count`
+export async function getStudentLessonOffersCount(): Promise<{ count: number }> {
+  const response = await apiClient.get<ApiResponse<{ count: number }>>(
+    `${routes.fahrschule.lessonOffers}/count`
   );
   return response.data.data;
-};
+}
 
 /**
- * Accept a lesson offer (Student)
- * @param offerId - Lesson offer ID
- * @returns Updated lesson offer
+ * Accepts a lesson offer (student action).
+ * Creates a scheduled lesson upon acceptance.
+ *
+ * @param offerId - The lesson offer ID
+ * @returns Updated lesson offer with ACCEPTED status
+ *
+ * @example
+ * ```typescript
+ * const result = await acceptLessonOffer("offer-123");
+ * console.log(result.message); // "Angebot angenommen"
+ * ```
  */
-export const acceptLessonOffer = async (
+export async function acceptLessonOffer(
   offerId: string
-): Promise<{ success: boolean; message: string; data: LessonOffer }> => {
-  const response = await apiClient.patch<{ success: boolean; message: string; data: LessonOffer }>(
-    `/fahrschule/lesson-offers/${offerId}/accept`
+): Promise<ApiMutationResponse<LessonOffer>> {
+  const response = await apiClient.patch<ApiMutationResponse<LessonOffer>>(
+    routes.fahrschule.lessonOfferAction(offerId, "accept")
   );
   return response.data;
-};
+}
 
 /**
- * Decline a lesson offer (Student)
- * @param offerId - Lesson offer ID
+ * Declines a lesson offer (student action).
+ * Optionally provide a reason for the instructor.
+ *
+ * @param offerId - The lesson offer ID
  * @param data - Optional decline reason
- * @returns Updated lesson offer
+ * @returns Updated lesson offer with DECLINED status
+ *
+ * @example
+ * ```typescript
+ * const result = await declineLessonOffer("offer-123", {
+ *   decline_reason: "SCHEDULE_CONFLICT",
+ *   decline_text: "I have an exam that day"
+ * });
+ * ```
  */
-export const declineLessonOffer = async (
+export async function declineLessonOffer(
   offerId: string,
   data?: DeclineLessonOfferInput
-): Promise<{ success: boolean; message: string; data: LessonOffer }> => {
-  const response = await apiClient.patch<{ success: boolean; message: string; data: LessonOffer }>(
-    `/fahrschule/lesson-offers/${offerId}/decline`,
-    data || {}
+): Promise<ApiMutationResponse<LessonOffer>> {
+  const response = await apiClient.patch<ApiMutationResponse<LessonOffer>>(
+    routes.fahrschule.lessonOfferAction(offerId, "decline"),
+    data ?? {}
   );
   return response.data;
-};
+}
 
 /**
- * Booking API endpoints object
+ * Retrieves lesson offers sent by the authenticated instructor.
+ *
+ * @param status - Optional status filter
+ * @returns Instructor's lesson offers with status counts
+ *
+ * @example
+ * ```typescript
+ * const offers = await getInstructorLessonOffers("PENDING");
+ *
+ * console.log(`${offers.counts.PENDING} awaiting response`);
+ * console.log(`${offers.counts.ACCEPTED} accepted`);
+ * ```
+ */
+export async function getInstructorLessonOffers(
+  status?: BookingRequestStatus
+): Promise<GetInstructorLessonOffersResponse> {
+  const response = await apiClient.get<GetInstructorLessonOffersResponse>(
+    `${routes.fahrschule.lessonOffers}/instructor`,
+    { params: status ? { status } : {} }
+  );
+  return response.data;
+}
+
+/**
+ * Withdraws a pending lesson offer (instructor action).
+ * Can only withdraw offers that haven't been accepted yet.
+ *
+ * @param offerId - The lesson offer ID
+ * @returns Updated lesson offer with WITHDRAWN status
+ *
+ * @example
+ * ```typescript
+ * const result = await withdrawLessonOffer("offer-123");
+ * console.log(result.message); // "Angebot zuruckgezogen"
+ * ```
+ */
+export async function withdrawLessonOffer(
+  offerId: string
+): Promise<ApiMutationResponse<LessonOffer>> {
+  const response = await apiClient.patch<ApiMutationResponse<LessonOffer>>(
+    routes.fahrschule.lessonOfferAction(offerId, "withdraw")
+  );
+  return response.data;
+}
+
+// ============================================
+// API OBJECT EXPORT
+// ============================================
+
+/**
+ * Booking API endpoints namespace.
+ * Provides organized access to all booking-related operations.
+ *
+ * @example
+ * ```typescript
+ * import { bookingApi } from "@/api";
+ *
+ * // Student operations
+ * const slots = await bookingApi.getAvailableSlots(...);
+ * const request = await bookingApi.createBookingRequest(...);
+ *
+ * // Instructor operations
+ * const requests = await bookingApi.getInstructorBookingRequests(...);
+ * await bookingApi.approveBookingRequest(...);
+ * ```
  */
 export const bookingApi = {
-  /**
-   * Get available time slots for an instructor
-   */
+  // Available slots
+  /** Get available time slots for an instructor */
   getAvailableSlots,
 
-  /**
-   * Create a booking request
-   */
+  // Student booking requests
+  /** Create a booking request */
   createBookingRequest,
-
-  /**
-   * Get student's booking requests
-   */
+  /** Get booking requests */
   getBookingRequests,
-
-  /**
-   * Cancel a booking request
-   */
+  /** Cancel a booking request */
   cancelBookingRequest,
 
-  /**
-   * Get student's lessons
-   */
+  // Student lessons
+  /** Get student's driving lessons */
   getStudentLessons,
-
-  /**
-   * Get a single lesson
-   */
+  /** Get student's theory lessons */
+  getStudentTheoryLessons,
+  /** Get theory lesson details */
+  getStudentTheoryLessonDetail,
+  /** Get single lesson details */
   getStudentLesson,
-
-  /**
-   * Request lesson cancellation
-   */
+  /** Request lesson cancellation */
   requestLessonCancellation,
 
-  // Instructor endpoints
-  /**
-   * Get instructor's booking requests
-   */
+  // Instructor booking requests
+  /** Get instructor's booking requests */
   getInstructorBookingRequests,
-
-  /**
-   * Get pending requests count
-   */
+  /** Get count of pending requests */
   getPendingRequestsCount,
-
-  /**
-   * Approve a booking request
-   */
+  /** Approve a booking request */
   approveBookingRequest,
-
-  /**
-   * Reject a booking request
-   */
+  /** Reject a booking request */
   rejectBookingRequest,
 
-  // Pricing endpoints
-  /**
-   * Calculate price for a lesson (student)
-   */
+  // Pricing
+  /** Calculate price (student) */
   calculatePrice,
-
-  /**
-   * Calculate price for a student's lesson (instructor)
-   */
+  /** Calculate price for student (instructor) */
   calculatePriceForStudent,
-
-  /**
-   * Get student booking info
-   */
+  /** Get student booking info */
   getStudentBookingInfo,
-
-  /**
-   * Get available lesson types (student)
-   */
+  /** Check student eligibility (instructor) */
+  getStudentBookingEligibility,
+  /** Get available lesson types (student) */
   getAvailableLessonTypes,
-
-  /**
-   * Get available lesson types for a specific student (instructor)
-   */
+  /** Get lesson types for student (instructor) */
   getAvailableLessonTypesForStudent,
 
-  // Lesson offer endpoints
-  /**
-   * Create a lesson offer (instructor)
-   */
+  // Lesson offers
+  /** Create a lesson offer (instructor) */
   createLessonOffer,
-
-  /**
-   * Get lesson offers (student)
-   */
+  /** Get lesson offers (student) */
   getStudentLessonOffers,
-
-  /**
-   * Get lesson offers count (student)
-   */
+  /** Get offer count (student) */
   getStudentLessonOffersCount,
-
-  /**
-   * Accept a lesson offer (student)
-   */
+  /** Accept an offer (student) */
   acceptLessonOffer,
-
-  /**
-   * Decline a lesson offer (student)
-   */
+  /** Decline an offer (student) */
   declineLessonOffer,
-};
+  /** Get sent offers (instructor) */
+  getInstructorLessonOffers,
+  /** Withdraw an offer (instructor) */
+  withdrawLessonOffer,
+} as const;

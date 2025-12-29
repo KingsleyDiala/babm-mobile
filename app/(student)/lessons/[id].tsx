@@ -3,7 +3,7 @@
  * Modern, refined UI showing all lesson information
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { View, Text, ScrollView, Pressable, Linking, Alert, RefreshControl } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,10 +31,10 @@ import {
   CreditCard,
   RotateCcw,
   BookOpen,
+  type LucideIcon,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { format, parseISO } from "date-fns";
-import { de } from "date-fns/locale";
 
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
@@ -49,12 +49,19 @@ import {
 } from "@/components/ui";
 import { CancellationModal } from "@/components/lessons";
 import { useStudentLessonDetail, useStudentLessons } from "@/hooks/useStudentLessons";
-import { getLessonTypeLabel } from "@/types/booking";
+import { getLocalizedLessonTypeLabel } from "@/types/booking";
 import { prefillBookingAtom } from "@/store";
 import type { LessonType } from "@/types/common";
+import { getDateLocale } from "@/utils/date";
 
-// Map lesson types to icons
-const lessonTypeIcons: Record<LessonType, typeof Car> = {
+// ============================================================================
+// Constants
+// ============================================================================
+
+/**
+ * Mapping of lesson types to their corresponding icons
+ */
+const LESSON_TYPE_ICONS: Readonly<Record<LessonType, LucideIcon>> = {
   NORMAL: Car,
   HIGHWAY: Route,
   OVERLAND: Map,
@@ -62,63 +69,67 @@ const lessonTypeIcons: Record<LessonType, typeof Car> = {
   SPECIAL: Sparkles,
   EXAM: ClipboardCheck,
   THEORY: BookOpen,
-};
+} as const;
 
-// Status configurations
-const statusConfig: Record<
-  string,
-  {
-    label: string;
-    variant: "info" | "success" | "error" | "warning" | "primary";
-    icon: typeof Calendar;
-    color: string;
-  }
-> = {
-  PLANNED: {
-    label: "Geplant",
-    variant: "info",
-    icon: Calendar,
-    color: "#3B82F6",
-  },
-  CONFIRMED: {
-    label: "Bestätigt",
-    variant: "success",
-    icon: CheckCircle,
-    color: "#10B981",
-  },
-  IN_PROGRESS: {
-    label: "Laufend",
-    variant: "primary",
-    icon: Clock,
-    color: "#8B5CF6",
-  },
-  COMPLETED: {
-    label: "Abgeschlossen",
-    variant: "success",
-    icon: CheckCircle,
-    color: "#10B981",
-  },
-  CANCELLED: {
-    label: "Storniert",
-    variant: "error",
-    icon: XCircle,
-    color: "#EF4444",
-  },
-  NO_SHOW: {
-    label: "Nicht erschienen",
-    variant: "warning",
-    icon: AlertTriangle,
-    color: "#F59E0B",
-  },
-};
+// ============================================================================
+// Types
+// ============================================================================
 
-// Default status for unknown values
-const defaultStatusInfo = {
-  label: "Unbekannt",
-  variant: "info" as const,
+type StatusKey = "PLANNED" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+type BadgeVariant = "info" | "success" | "error" | "warning" | "primary";
+
+interface StatusConfig {
+  readonly variant: BadgeVariant;
+  readonly icon: LucideIcon;
+  readonly color: string;
+}
+
+interface StatusInfo extends StatusConfig {
+  label: string;
+}
+
+// ============================================================================
+// Status Configuration
+// ============================================================================
+
+/**
+ * Status configuration with visual styling for each lesson status
+ */
+const STATUS_CONFIG_MAP: Readonly<Record<StatusKey, StatusConfig>> = {
+  PLANNED: { variant: "info", icon: Calendar, color: "#3B82F6" },
+  CONFIRMED: { variant: "success", icon: CheckCircle, color: "#10B981" },
+  IN_PROGRESS: { variant: "primary", icon: Clock, color: "#8B5CF6" },
+  COMPLETED: { variant: "success", icon: CheckCircle, color: "#10B981" },
+  CANCELLED: { variant: "error", icon: XCircle, color: "#EF4444" },
+  NO_SHOW: { variant: "warning", icon: AlertTriangle, color: "#F59E0B" },
+} as const;
+
+const DEFAULT_STATUS_CONFIG: StatusConfig = {
+  variant: "info",
   icon: Calendar,
   color: "#6B7280",
-};
+} as const;
+
+// ============================================================================
+// Utility Functions
+// ============================================================================
+
+/**
+ * Get status info with localized label
+ */
+function getStatusInfo(status: string, t: (key: string) => string): StatusInfo {
+  const config = STATUS_CONFIG_MAP[status as StatusKey] ?? DEFAULT_STATUS_CONFIG;
+  const label =
+    t(`student.lessons.detail.status.${status}`) || t("student.lessons.detail.status.unknown");
+  return { ...config, label };
+}
+
+/**
+ * Get the appropriate icon component for a lesson type
+ */
+function getLessonTypeIcon(type: LessonType): LucideIcon {
+  return LESSON_TYPE_ICONS[type] ?? Car;
+}
 
 export default function LessonDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -158,7 +169,7 @@ export default function LessonDetailScreen() {
     if (lesson?.instructor?.telephone) {
       Linking.openURL(`tel:${lesson.instructor.telephone}`);
     } else {
-      Alert.alert(t("common.error"), "Keine Telefonnummer verfügbar");
+      Alert.alert(t("common.error"), t("student.lessons.detail.errors.noPhone"));
     }
   };
 
@@ -167,7 +178,7 @@ export default function LessonDetailScreen() {
     if (lesson?.instructor?.email) {
       Linking.openURL(`mailto:${lesson.instructor.email}`);
     } else {
-      Alert.alert(t("common.error"), "Keine E-Mail-Adresse verfügbar");
+      Alert.alert(t("common.error"), t("student.lessons.detail.errors.noEmail"));
     }
   };
 
@@ -214,21 +225,40 @@ export default function LessonDetailScreen() {
     router.push("/(student)/booking" as never);
   }, [lesson, prefillBooking]);
 
-  // Determine states
-  const canCancel =
-    lesson && !lesson.is_past && lesson.status === "PLANNED" && !lesson.cancellation_request;
-  const hasPendingCancellation = lesson?.cancellation_request?.status === "PENDING";
-  const LessonIcon = lesson ? lessonTypeIcons[lesson.type] || Car : Car;
-  const statusInfo = lesson ? statusConfig[lesson.status] || defaultStatusInfo : defaultStatusInfo;
+  // Memoized computed values
+  const canCancel = useMemo(() => {
+    return lesson && !lesson.is_past && lesson.status === "PLANNED" && !lesson.cancellation_request;
+  }, [lesson]);
 
-  // Format dates
-  const formatFullDate = (dateStr: string) => {
-    return format(parseISO(dateStr), "EEEE, dd. MMMM yyyy", { locale: de });
-  };
+  const hasPendingCancellation = useMemo(() => {
+    return lesson?.cancellation_request?.status === "PENDING";
+  }, [lesson?.cancellation_request?.status]);
 
-  const formatTime = (dateStr: string) => {
-    return format(parseISO(dateStr), "HH:mm", { locale: de });
-  };
+  const LessonIcon = useMemo(() => {
+    return lesson ? getLessonTypeIcon(lesson.type) : Car;
+  }, [lesson]);
+
+  const statusInfo = useMemo(() => {
+    return lesson ? getStatusInfo(lesson.status, t) : getStatusInfo("PLANNED", t);
+  }, [lesson, t]);
+
+  // Get date locale for formatting
+  const dateLocale = useMemo(() => getDateLocale(), []);
+
+  // Memoized date formatting functions
+  const formatFullDate = useCallback(
+    (dateStr: string) => {
+      return format(parseISO(dateStr), "EEEE, dd. MMMM yyyy", { locale: dateLocale });
+    },
+    [dateLocale]
+  );
+
+  const formatTime = useCallback(
+    (dateStr: string) => {
+      return format(parseISO(dateStr), "HH:mm", { locale: dateLocale });
+    },
+    [dateLocale]
+  );
 
   // Loading skeleton
   if (isLoading) {
@@ -298,7 +328,7 @@ export default function LessonDetailScreen() {
           <EmptyState
             icon={<AlertCircle size={56} color={colors.textSecondary} />}
             title={t("common.error")}
-            description={error?.message || "Fahrstunde nicht gefunden"}
+            description={error?.message || t("student.lessons.detail.errors.notFound")}
             action={
               <Button title={t("common.retry")} onPress={() => refetch()} variant="outline" />
             }
@@ -319,7 +349,7 @@ export default function LessonDetailScreen() {
         >
           <ChevronLeft size={24} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>{getLessonTypeLabel(lesson.type)}</Text>
+        <Text style={styles.headerTitle}>{getLocalizedLessonTypeLabel(lesson.type, t)}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -339,7 +369,9 @@ export default function LessonDetailScreen() {
         {hasPendingCancellation && (
           <View style={styles.warningBanner}>
             <AlertTriangle size={20} color={colors.warning} />
-            <Text style={styles.warningText}>Stornierung ausstehend - Warten auf Genehmigung</Text>
+            <Text style={styles.warningText}>
+              {t("student.lessons.detail.cancellation.pendingWarning")}
+            </Text>
           </View>
         )}
 
@@ -351,7 +383,7 @@ export default function LessonDetailScreen() {
             </View>
             <View style={styles.heroInfo}>
               <View style={styles.heroTitleRow}>
-                <Text style={styles.heroTitle}>{getLessonTypeLabel(lesson.type)}</Text>
+                <Text style={styles.heroTitle}>{getLocalizedLessonTypeLabel(lesson.type, t)}</Text>
                 <Badge label={statusInfo.label} variant={statusInfo.variant} size="sm" />
               </View>
               <Text style={styles.heroDate}>{formatFullDate(lesson.start)}</Text>
@@ -367,22 +399,22 @@ export default function LessonDetailScreen() {
                 <Clock size={18} color={colors.primary} />
               </View>
               <Text style={styles.statValue}>{formatTime(lesson.start)}</Text>
-              <Text style={styles.statLabel}>Beginn</Text>
+              <Text style={styles.statLabel}>{t("student.lessons.detail.stats.start")}</Text>
             </View>
             <View style={styles.heroStat}>
               <View style={[styles.statIcon, { backgroundColor: `${colors.success}15` }]}>
                 <Timer size={18} color={colors.success} />
               </View>
               <Text style={styles.statValue}>{lesson.duration_minutes}</Text>
-              <Text style={styles.statLabel}>Minuten</Text>
+              <Text style={styles.statLabel}>{t("student.lessons.detail.stats.minutes")}</Text>
             </View>
             {lesson.price !== null && lesson.price !== undefined && (
               <View style={styles.heroStat}>
                 <View style={[styles.statIcon, { backgroundColor: `${colors.warning}15` }]}>
                   <Euro size={18} color={colors.warning} />
                 </View>
-                <Text style={styles.statValue}>{lesson.price.toFixed(0)}€</Text>
-                <Text style={styles.statLabel}>Preis</Text>
+                <Text style={styles.statValue}>{Number(lesson.price).toFixed(0)}€</Text>
+                <Text style={styles.statLabel}>{t("student.lessons.detail.stats.price")}</Text>
               </View>
             )}
           </View>
@@ -390,16 +422,16 @@ export default function LessonDetailScreen() {
 
         {/* Time & Location Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Zeit & Ort</Text>
+          <Text style={styles.cardTitle}>{t("student.lessons.detail.sections.timeLocation")}</Text>
 
           <View style={styles.infoRow}>
             <View style={[styles.infoIcon, { backgroundColor: `${colors.primary}15` }]}>
               <Clock size={18} color={colors.primary} />
             </View>
             <View style={styles.infoContent}>
-              <Text style={styles.infoLabel}>Uhrzeit</Text>
+              <Text style={styles.infoLabel}>{t("student.lessons.detail.sections.time")}</Text>
               <Text style={styles.infoValue}>
-                {formatTime(lesson.start)} - {formatTime(lesson.end)} Uhr
+                {formatTime(lesson.start)} - {formatTime(lesson.end)}
               </Text>
             </View>
           </View>
@@ -410,7 +442,9 @@ export default function LessonDetailScreen() {
                 <MapPin size={18} color={colors.warning} />
               </View>
               <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Abholort</Text>
+                <Text style={styles.infoLabel}>
+                  {t("student.lessons.detail.sections.pickupLocation")}
+                </Text>
                 <Text style={styles.infoValue}>{lesson.pickup_location}</Text>
               </View>
             </View>
@@ -420,7 +454,7 @@ export default function LessonDetailScreen() {
         {/* Instructor Card */}
         {lesson.instructor && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Fahrlehrer</Text>
+            <Text style={styles.cardTitle}>{t("student.lessons.detail.sections.instructor")}</Text>
 
             <View style={styles.instructorRow}>
               <Avatar
@@ -431,7 +465,9 @@ export default function LessonDetailScreen() {
                 <Text style={styles.instructorName}>
                   {lesson.instructor.first_name} {lesson.instructor.last_name}
                 </Text>
-                <Text style={styles.instructorRole}>Ihr Fahrlehrer</Text>
+                <Text style={styles.instructorRole}>
+                  {t("student.lessons.detail.sections.yourInstructor")}
+                </Text>
               </View>
             </View>
 
@@ -445,7 +481,9 @@ export default function LessonDetailScreen() {
                 onPress={handleCall}
               >
                 <Phone size={18} color="#FFFFFF" />
-                <Text style={styles.contactButtonTextLight}>Anrufen</Text>
+                <Text style={styles.contactButtonTextLight}>
+                  {t("student.lessons.detail.actions.call")}
+                </Text>
               </Pressable>
               <Pressable
                 style={({ pressed }) => [
@@ -456,7 +494,9 @@ export default function LessonDetailScreen() {
                 onPress={handleEmail}
               >
                 <Mail size={18} color={colors.primary} />
-                <Text style={[styles.contactButtonText, { color: colors.primary }]}>E-Mail</Text>
+                <Text style={[styles.contactButtonText, { color: colors.primary }]}>
+                  {t("student.lessons.detail.actions.email")}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -465,7 +505,7 @@ export default function LessonDetailScreen() {
         {/* Vehicle Card */}
         {lesson.vehicle && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Fahrzeug</Text>
+            <Text style={styles.cardTitle}>{t("student.lessons.detail.sections.vehicle")}</Text>
             <View style={styles.infoRow}>
               <View style={[styles.infoIcon, { backgroundColor: `${colors.textSecondary}15` }]}>
                 <Car size={18} color={colors.textSecondary} />
@@ -483,7 +523,9 @@ export default function LessonDetailScreen() {
         {/* Class Card */}
         {lesson.class && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Führerscheinklasse</Text>
+            <Text style={styles.cardTitle}>
+              {t("student.lessons.detail.sections.licenseClass")}
+            </Text>
             <View style={styles.infoRow}>
               <View style={[styles.infoIcon, { backgroundColor: `${colors.success}15` }]}>
                 <CreditCard size={18} color={colors.success} />
@@ -498,7 +540,7 @@ export default function LessonDetailScreen() {
         {/* Notes Card */}
         {lesson.notes && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Notizen</Text>
+            <Text style={styles.cardTitle}>{t("student.lessons.detail.sections.notes")}</Text>
             <View style={styles.infoRow}>
               <View style={[styles.infoIcon, { backgroundColor: `${colors.info}15` }]}>
                 <FileText size={18} color={colors.info} />
@@ -515,7 +557,7 @@ export default function LessonDetailScreen() {
           <View style={styles.infoCard}>
             <CheckCircle size={18} color={colors.success} />
             <Text style={styles.infoCardText}>
-              Kostenlose Stornierung bis 24 Stunden vor Beginn möglich
+              {t("student.lessons.detail.cancellation.freeCancellation")}
             </Text>
           </View>
         )}
@@ -524,7 +566,7 @@ export default function LessonDetailScreen() {
           <View style={[styles.infoCard, { backgroundColor: `${colors.warning}10` }]}>
             <AlertTriangle size={18} color={colors.warning} />
             <Text style={[styles.infoCardText, { color: colors.warning }]}>
-              Stornierung nur mit Genehmigung des Fahrlehrers möglich
+              {t("student.lessons.detail.cancellation.requiresApproval")}
             </Text>
           </View>
         )}
@@ -539,7 +581,9 @@ export default function LessonDetailScreen() {
             }}
           >
             <XCircle size={20} color={colors.error} />
-            <Text style={styles.cancelButtonText}>Fahrstunde stornieren</Text>
+            <Text style={styles.cancelButtonText}>
+              {t("student.lessons.detail.actions.cancelLesson")}
+            </Text>
           </Pressable>
         )}
 

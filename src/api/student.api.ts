@@ -64,10 +64,22 @@ export const getStudentInstructors = async (
 export const getStudentClasses = async (
   studentId: string
 ): Promise<Array<Class & { progress?: TrainingProgress }>> => {
-  const response = await apiClient.get<Array<Class & { progress?: TrainingProgress }>>(
-    `/fahrschule/students/${studentId}/classes`
-  );
-  return response.data;
+  const response = await apiClient.get<{
+    success: boolean;
+    data: {
+      studentId: string;
+      studentName: string;
+      classes: Array<Class & { training_progress?: TrainingProgress[] }>;
+      existing_licenses: unknown[];
+    };
+  }>(`/fahrschule/students/${studentId}/classes`);
+
+  // Transform backend format to expected format
+  // Backend returns training_progress as array, we need to extract the first one as progress
+  return response.data.data.classes.map((cls) => ({
+    ...cls,
+    progress: cls.training_progress?.[0],
+  }));
 };
 
 /**

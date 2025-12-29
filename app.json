@@ -11,7 +11,12 @@
     "splash": {
       "image": "./assets/images/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#003D82"
+      "backgroundColor": "#003D82",
+      "dark": {
+        "image": "./assets/images/splash.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#121212"
+      }
     },
     "ios": {
       "supportsTablet": true,
@@ -54,6 +59,12 @@
       "expo-localization",
       "expo-calendar",
       [
+        "expo-system-ui",
+        {
+          "userInterfaceStyle": "automatic"
+        }
+      ],
+      [
         "expo-local-authentication",
         {
           "faceIDPermission": "Zur schnellen Anmeldung mit Face ID"
@@ -79,7 +90,8 @@
           "iCloudContainerEnvironment": "Production"
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-web-browser"
     ],
     "extra": {
       "router": {

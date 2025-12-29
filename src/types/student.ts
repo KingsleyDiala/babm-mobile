@@ -147,7 +147,30 @@ export interface StudentComplianceDocument {
 }
 
 /**
- * Driving instructor (simplified for student context)
+ * Day enum values from database
+ */
+export type DayEnum =
+  | "MONDAY"
+  | "TUESDAY"
+  | "WEDNESDAY"
+  | "THURSDAY"
+  | "FRIDAY"
+  | "SATURDAY"
+  | "SUNDAY";
+
+/**
+ * Instructor availability slot
+ */
+export interface InstructorAvailability {
+  id: string;
+  day: DayEnum;
+  from_time: string;
+  till_time: string;
+  is_available: boolean;
+}
+
+/**
+ * Driving instructor (for student context - dashboard and detail views)
  */
 export interface StudentInstructor {
   id: string;
@@ -157,6 +180,16 @@ export interface StudentInstructor {
   telephone: string;
   image?: File;
   status: string;
+  /** License classes the instructor teaches (e.g., ["B", "BE", "B96"]) */
+  training_classes?: string[];
+  /** Bio/description text */
+  additional_info?: string | null;
+  /** When the instructor became active */
+  active_since?: string | null;
+  /** Classes assigned to instructor */
+  classes?: Array<{ id: string; name: string }>;
+  /** Weekly availability schedule */
+  availability?: InstructorAvailability[];
 }
 
 /**
@@ -281,6 +314,7 @@ export interface GetStudentLessonsResponse {
 export interface StudentLessonsQueryParams {
   status?: "upcoming" | "past" | "all";
   lesson_type?: string;
+  class_id?: string;
   page?: number;
   limit?: number;
 }

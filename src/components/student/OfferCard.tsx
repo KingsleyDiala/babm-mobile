@@ -3,7 +3,7 @@
  * Displays a lesson offer from an instructor with accept/decline actions
  */
 
-import { useRef } from "react";
+import { useMemo, useCallback } from "react";
 import { View, Text, Pressable, Animated } from "react-native";
 import { Clock, CheckCircle, XCircle, Calendar, Car, MapPin } from "lucide-react-native";
 import { format, parseISO } from "date-fns";
@@ -14,6 +14,12 @@ import { createThemedStyles, useStyles } from "@/styles";
 import { Avatar } from "@/components/ui";
 import { getLessonTypeLabel, type LessonOffer } from "@/types/booking";
 import { formatTimeRemaining, isExpiringSoon } from "@/utils/date-helpers";
+import { usePressAnimation, formatFullName } from "./shared";
+import { DetailItem } from "./DetailItem";
+
+// ============================================================================
+// Types
+// ============================================================================
 
 interface OfferCardProps {
   /** The lesson offer data */
@@ -27,6 +33,10 @@ interface OfferCardProps {
   /** Whether decline action is in progress */
   isDeclining: boolean;
 }
+
+// ============================================================================
+// Component
+// ============================================================================
 
 /**
  * Card component for displaying a lesson offer
@@ -42,26 +52,64 @@ export function OfferCard({
   const styles = useOfferCardStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const scaleAnim = useRef(new Animated.Value(1)).current;
 
-  const lessonDate = parseISO(offer.requested_start);
-  const lessonEndDate = parseISO(offer.requested_end);
-  const expiringSoon = isExpiringSoon(offer.expires_at);
+  // Use shared press animation hook
+  const { scaleAnim, handlePressIn, handlePressOut } = usePressAnimation();
+
+  // Memoize computed values
+  const lessonDate = useMemo(() => parseISO(offer.requested_start), [offer.requested_start]);
+  const lessonEndDate = useMemo(() => parseISO(offer.requested_end), [offer.requested_end]);
+  const expiringSoon = useMemo(() => isExpiringSoon(offer.expires_at), [offer.expires_at]);
   const isProcessing = isAccepting || isDeclining;
 
-  const handlePressIn = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 0.98,
-      useNativeDriver: true,
-    }).start();
-  };
+  // Memoize formatted strings
+  const formattedDate = useMemo(
+    () => format(lessonDate, "EEEE, d. MMMM", { locale: de }),
+    [lessonDate]
+  );
 
-  const handlePressOut = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      useNativeDriver: true,
-    }).start();
-  };
+  const formattedTimeRange = useMemo(
+    () => `${format(lessonDate, "HH:mm")} - ${format(lessonEndDate, "HH:mm")} Uhr`,
+    [lessonDate, lessonEndDate]
+  );
+
+  const instructorName = useMemo(
+    () => formatFullName(offer.instructor.first_name, offer.instructor.last_name),
+    [offer.instructor.first_name, offer.instructor.last_name]
+  );
+
+  const timeRemaining = useMemo(
+    () => formatTimeRemaining(offer.expires_at, t),
+    [offer.expires_at, t]
+  );
+
+  const formattedPrice = useMemo(
+    () =>
+      offer.price !== null && offer.price !== undefined
+        ? `${Number(offer.price).toFixed(2)} EUR`
+        : null,
+    [offer.price]
+  );
+
+  // Memoize icon colors for detail items
+  const iconColors = useMemo(
+    () => ({
+      calendar: { icon: colors.primary, bg: colors.primary + "15" },
+      clock: { icon: colors.info, bg: colors.info + "15" },
+      car: { icon: colors.success, bg: colors.success + "15" },
+      location: { icon: colors.error, bg: colors.error + "15" },
+    }),
+    [colors]
+  );
+
+  // Memoize callbacks
+  const handleAccept = useCallback(() => {
+    if (!isProcessing) onAccept();
+  }, [isProcessing, onAccept]);
+
+  const handleDecline = useCallback(() => {
+    if (!isProcessing) onDecline();
+  }, [isProcessing, onDecline]);
 
   return (
     <Animated.View style={[styles.card, { transform: [{ scale: scaleAnim }] }]}>
@@ -73,22 +121,16 @@ export function OfferCard({
         <View style={[styles.expiryBadge, expiringSoon && styles.expiryBadgeUrgent]}>
           <Clock size={12} color={expiringSoon ? colors.error : colors.textSecondary} />
           <Text style={[styles.expiryText, expiringSoon && styles.expiryTextUrgent]}>
-            {formatTimeRemaining(offer.expires_at, t)}
+            {timeRemaining}
           </Text>
         </View>
       </View>
 
       {/* Instructor Info */}
       <View style={styles.instructorRow}>
-        <Avatar
-          source={offer.instructor.image?.url}
-          name={`${offer.instructor.first_name} ${offer.instructor.last_name}`}
-          size="md"
-        />
+        <Avatar source={offer.instructor.image?.url} name={instructorName} size="md" />
         <View style={styles.instructorInfo}>
-          <Text style={styles.instructorName}>
-            {offer.instructor.first_name} {offer.instructor.last_name}
-          </Text>
+          <Text style={styles.instructorName}>{instructorName}</Text>
           <Text style={styles.instructorLabel}>{t("student.offers.yourInstructor")}</Text>
         </View>
       </View>
@@ -96,26 +138,26 @@ export function OfferCard({
       {/* Lesson Details */}
       <View style={styles.detailsGrid}>
         <DetailItem
-          icon={<Calendar size={14} color={colors.primary} />}
-          iconBg={colors.primary + "15"}
-          text={format(lessonDate, "EEEE, d. MMMM", { locale: de })}
+          icon={<Calendar size={14} color={iconColors.calendar.icon} />}
+          iconBg={iconColors.calendar.bg}
+          text={formattedDate}
         />
         <DetailItem
-          icon={<Clock size={14} color={colors.info} />}
-          iconBg={colors.info + "15"}
-          text={`${format(lessonDate, "HH:mm")} - ${format(lessonEndDate, "HH:mm")} Uhr`}
+          icon={<Clock size={14} color={iconColors.clock.icon} />}
+          iconBg={iconColors.clock.bg}
+          text={formattedTimeRange}
         />
         {offer.vehicle && (
           <DetailItem
-            icon={<Car size={14} color={colors.success} />}
-            iconBg={colors.success + "15"}
+            icon={<Car size={14} color={iconColors.car.icon} />}
+            iconBg={iconColors.car.bg}
             text={offer.vehicle.name}
           />
         )}
         {offer.pickup_location && (
           <DetailItem
-            icon={<MapPin size={14} color={colors.error} />}
-            iconBg={colors.error + "15"}
+            icon={<MapPin size={14} color={iconColors.location.icon} />}
+            iconBg={iconColors.location.bg}
             text={offer.pickup_location}
             numberOfLines={1}
           />
@@ -123,10 +165,10 @@ export function OfferCard({
       </View>
 
       {/* Price */}
-      {offer.price !== null && offer.price !== undefined && (
+      {formattedPrice && (
         <View style={styles.priceRow}>
           <Text style={styles.priceLabel}>{t("student.offers.price")}</Text>
-          <Text style={styles.priceValue}>{offer.price.toFixed(2)} EUR</Text>
+          <Text style={styles.priceValue}>{formattedPrice}</Text>
         </View>
       )}
 
@@ -142,7 +184,7 @@ export function OfferCard({
       <View style={styles.actionButtons}>
         <Pressable
           style={[styles.declineButton, isProcessing && styles.buttonDisabled]}
-          onPress={onDecline}
+          onPress={handleDecline}
           disabled={isProcessing}
           onPressIn={handlePressIn}
           onPressOut={handlePressOut}
@@ -154,7 +196,7 @@ export function OfferCard({
         </Pressable>
         <Pressable
           style={[styles.acceptButton, isProcessing && styles.buttonDisabled]}
-          onPress={onAccept}
+          onPress={handleAccept}
           disabled={isProcessing}
           onPressIn={handlePressIn}
           onPressOut={handlePressOut}
@@ -166,27 +208,6 @@ export function OfferCard({
         </Pressable>
       </View>
     </Animated.View>
-  );
-}
-
-// Sub-component for detail items
-interface DetailItemProps {
-  icon: React.ReactNode;
-  iconBg: string;
-  text: string;
-  numberOfLines?: number;
-}
-
-function DetailItem({ icon, iconBg, text, numberOfLines }: DetailItemProps) {
-  const styles = useOfferCardStyles();
-
-  return (
-    <View style={styles.detailItem}>
-      <View style={[styles.detailIcon, { backgroundColor: iconBg }]}>{icon}</View>
-      <Text style={styles.detailText} numberOfLines={numberOfLines}>
-        {text}
-      </Text>
-    </View>
   );
 }
 
@@ -268,24 +289,6 @@ const useOfferCardStyles = createThemedStyles((colors) => ({
     flexWrap: "wrap",
     gap: 10,
     marginBottom: 14,
-  },
-  detailItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    width: "48%",
-  },
-  detailIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  detailText: {
-    flex: 1,
-    fontSize: 13,
-    color: colors.text,
   },
   priceRow: {
     flexDirection: "row",
