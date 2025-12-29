@@ -1,41 +1,65 @@
 /**
  * Documents Screen
- * Display and manage student documents with status and actions
+ * Display student documents in two sections:
+ * 1. Contracts & Agreements - School-generated documents (sign)
+ * 2. Application Documents - Compliance documents (upload)
  */
 
 import { View, Text, Pressable, Animated, Alert } from "react-native";
 import { useRef, useEffect, useCallback, useState } from "react";
 import * as Haptics from "expo-haptics";
+import { cacheDirectory, downloadAsync } from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import { format, parseISO } from "date-fns";
+import { de, enUS } from "date-fns/locale";
 import {
-  CreditCard,
   FileText,
-  Home,
-  Heart,
-  Plus,
-  Eye,
-  Upload,
-  RefreshCw,
+  Shield,
+  Scale,
+  FileSignature,
+  ClipboardList,
+  Calendar,
+  Award,
+  Stethoscope,
+  Receipt,
+  File,
   CheckCircle,
   Clock,
   AlertCircle,
+  Eye,
+  FileCheck,
+  Archive,
+  Download,
+  Share2,
   ChevronRight,
+  PenLine,
 } from "lucide-react-native";
 
-import { useTranslation } from "@/i18n";
-import { ScreenContainer, ScreenHeader, IconBackground, BottomSheet } from "@/components/ui";
+import { useTranslation, getCurrentLocale } from "@/i18n";
+import {
+  ScreenContainer,
+  ScreenHeader,
+  IconBackground,
+  BottomSheet,
+  EmptyState,
+  PDFViewer,
+  SignatureCapture,
+} from "@/components/ui";
+import {
+  ComplianceDocumentCard,
+  ComplianceDocumentPlaceholder,
+  ComplianceDocumentUploadSheet,
+} from "@/components/student";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
-
-type DocumentStatus = "verified" | "pending" | "not_uploaded" | "rejected";
-
-interface Document {
-  id: string;
-  type: string;
-  title: string;
-  status: DocumentStatus;
-  uploadDate?: string;
-  iconColor: string;
-}
+import { useStudentDocuments, useSignDocument, useStudentComplianceDocuments } from "@/hooks";
+import type { StudentDocument, DocumentType, StudentDocumentStatus } from "@/types/document";
+import type {
+  ComplianceDocument,
+  ComplianceDocumentType,
+  CreateComplianceDocumentRequest,
+} from "@/types/compliance-document";
+import { COMPLIANCE_DOCUMENT_TYPES } from "@/types/compliance-document";
 
 /**
  * Document Card Skeleton
@@ -78,28 +102,82 @@ export default function DocumentsScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const locale = getCurrentLocale();
+  const dateLocale = locale === "de" ? de : enUS;
 
-  const [isLoading, setIsLoading] = useState(true);
   const [showActionSheet, setShowActionSheet] = useState(false);
-  const [selectedDocument, setSelectedDocument] = useState<Document | null>(null);
+  const [selectedDocument, setSelectedDocument] = useState<StudentDocument | null>(null);
+  const [showPDFViewer, setShowPDFViewer] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [loadingPdf, setLoadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const [showSignatureModal, setShowSignatureModal] = useState(false);
+
+  // Compliance document upload state
+  const [showUploadSheet, setShowUploadSheet] = useState(false);
+  const [selectedComplianceType, setSelectedComplianceType] =
+    useState<ComplianceDocumentType | null>(null);
+  const [isReupload, setIsReupload] = useState(false);
+  const [selectedComplianceDoc, setSelectedComplianceDoc] = useState<ComplianceDocument | null>(
+    null
+  );
+
+  // Fetch real documents
+  const { documents, documentsRequiringAction, isLoading, isFetching, refetch, getDocumentUrl } =
+    useStudentDocuments();
+
+  // Sign document hook
+  const {
+    sign: signDocumentFn,
+    isSigning,
+    isMinor,
+  } = useSignDocument({
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setShowSignatureModal(false);
+      setSelectedDocument(null);
+      // No alert needed - haptic feedback is sufficient
+    },
+    onError: (error) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        locale === "de" ? "Fehler" : "Error",
+        error.message || (locale === "de" ? "Signatur fehlgeschlagen" : "Signing failed")
+      );
+    },
+  });
+
+  // Compliance documents hook
+  const {
+    documents: complianceDocuments,
+    documentsByType: complianceByType,
+    isLoading: isLoadingCompliance,
+    isFetching: isFetchingCompliance,
+    refetch: refetchCompliance,
+    uploadDocument,
+    reuploadDocument,
+    isUploading,
+  } = useStudentComplianceDocuments();
 
   // Animation values for staggered entry
-  const cardAnimations = useRef<Animated.Value[]>(
-    Array.from({ length: 5 }, () => new Animated.Value(0))
-  ).current;
+  const cardAnimations = useRef<Animated.Value[]>([]).current;
 
-  // Simulate loading
+  // Update animations array when documents change
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 800);
-    return () => clearTimeout(timer);
-  }, []);
+    const needed = documents.length - cardAnimations.length;
+    if (needed > 0) {
+      for (let i = 0; i < needed; i++) {
+        cardAnimations.push(new Animated.Value(0));
+      }
+    }
+  }, [documents.length, cardAnimations]);
 
   // Trigger animations when loading completes
   useEffect(() => {
-    if (!isLoading) {
-      const animations = cardAnimations.map((anim, index) =>
+    if (!isLoading && documents.length > 0) {
+      const animations = cardAnimations.slice(0, documents.length).map((anim, index) =>
         Animated.timing(anim, {
           toValue: 1,
           duration: ANIMATION_DURATION.entrance,
@@ -111,96 +189,102 @@ export default function DocumentsScreen() {
 
       Animated.parallel(animations).start();
     }
-  }, [isLoading, cardAnimations]);
-
-  // Mock data for documents
-  const mockDocuments: Document[] = [
-    {
-      id: "1",
-      type: "learnerPermit",
-      title: t("student.profile.learnerPermit"),
-      status: "verified",
-      uploadDate: "15. Okt. 2023",
-      iconColor: "#14B8A6", // Teal
-    },
-    {
-      id: "2",
-      type: "idPassport",
-      title: t("student.profile.idPassport"),
-      status: "pending",
-      uploadDate: "3. Nov. 2023",
-      iconColor: colors.warning,
-    },
-    {
-      id: "3",
-      type: "proofOfAddress",
-      title: t("student.profile.proofOfAddress"),
-      status: "verified",
-      uploadDate: "20. Okt. 2023",
-      iconColor: colors.info,
-    },
-    {
-      id: "4",
-      type: "medicalCertificate",
-      title: t("student.profile.medicalCertificate"),
-      status: "not_uploaded",
-      uploadDate: undefined,
-      iconColor: colors.error,
-    },
-  ];
+  }, [isLoading, documents.length, cardAnimations]);
 
   // Get icon for each document type
-  const getDocumentIcon = (type: string, color: string) => {
+  const getDocumentIcon = useCallback((type: DocumentType, color: string) => {
     const iconSize = 22;
-    switch (type) {
-      case "learnerPermit":
-        return <CreditCard size={iconSize} color={color} />;
-      case "idPassport":
-        return <FileText size={iconSize} color={color} />;
-      case "proofOfAddress":
-        return <Home size={iconSize} color={color} />;
-      case "medicalCertificate":
-        return <Heart size={iconSize} color={color} />;
-      default:
-        return <FileText size={iconSize} color={color} />;
-    }
-  };
+    const iconMap: Record<DocumentType, React.ReactNode> = {
+      DATA_PROTECTION: <Shield size={iconSize} color={color} />,
+      CONSENT_FORM: <FileCheck size={iconSize} color={color} />,
+      TERMS_AND_CONDITIONS: <Scale size={iconSize} color={color} />,
+      TRAINING_CONTRACT: <FileSignature size={iconSize} color={color} />,
+      PROGRESS_CARD: <ClipboardList size={iconSize} color={color} />,
+      ATTENDANCE_RECORD: <Calendar size={iconSize} color={color} />,
+      CERTIFICATE: <Award size={iconSize} color={color} />,
+      EXAM_REGISTRATION: <FileText size={iconSize} color={color} />,
+      MEDICAL_CERTIFICATE: <Stethoscope size={iconSize} color={color} />,
+      INVOICE: <Receipt size={iconSize} color={color} />,
+      OTHER: <File size={iconSize} color={color} />,
+    };
+    return iconMap[type] || <FileText size={iconSize} color={color} />;
+  }, []);
+
+  // Get icon color based on document type
+  const getDocumentIconColor = useCallback(
+    (type: DocumentType): string => {
+      const colorMap: Record<DocumentType, string> = {
+        DATA_PROTECTION: colors.success,
+        CONSENT_FORM: colors.primary,
+        TERMS_AND_CONDITIONS: colors.warning,
+        TRAINING_CONTRACT: colors.info,
+        PROGRESS_CARD: "#14B8A6", // teal
+        ATTENDANCE_RECORD: colors.info,
+        CERTIFICATE: "#F59E0B", // amber
+        EXAM_REGISTRATION: colors.primary,
+        MEDICAL_CERTIFICATE: colors.error,
+        INVOICE: colors.textSecondary,
+        OTHER: colors.textSecondary,
+      };
+      return colorMap[type] || colors.primary;
+    },
+    [colors]
+  );
 
   // Get status badge config
-  const getStatusConfig = (status: DocumentStatus) => {
-    switch (status) {
-      case "verified":
-        return {
-          label: t("student.profile.verified"),
+  const getStatusConfig = useCallback(
+    (status: StudentDocumentStatus) => {
+      const statusConfigs: Record<
+        StudentDocumentStatus,
+        { label: string; color: string; icon: typeof CheckCircle }
+      > = {
+        DRAFT: {
+          label: t("documents.status.draft"),
+          color: colors.textSecondary,
+          icon: Clock,
+        },
+        GENERATED: {
+          label: t("documents.status.generated"),
+          color: colors.info,
+          icon: FileText,
+        },
+        SIGNED: {
+          label: t("documents.status.signed"),
           color: colors.success,
           icon: CheckCircle,
-        };
-      case "pending":
-        return {
-          label: t("student.profile.pending"),
-          color: colors.warning,
-          icon: Clock,
-        };
-      case "not_uploaded":
-        return {
-          label: t("student.profile.notUploaded"),
-          color: colors.error,
-          icon: AlertCircle,
-        };
-      case "rejected":
-        return {
-          label: "Abgelehnt",
-          color: colors.error,
-          icon: AlertCircle,
-        };
-      default:
-        return {
-          label: "-",
+        },
+        COMPLETED: {
+          label: t("documents.status.completed"),
+          color: colors.success,
+          icon: CheckCircle,
+        },
+        ARCHIVED: {
+          label: t("documents.status.archived"),
           color: colors.textSecondary,
+          icon: Archive,
+        },
+        EXPIRED: {
+          label: t("documents.status.expired"),
+          color: colors.error,
           icon: AlertCircle,
-        };
-    }
-  };
+        },
+      };
+      return statusConfigs[status] || statusConfigs.DRAFT;
+    },
+    [t, colors]
+  );
+
+  // Format document date
+  const formatDocumentDate = useCallback(
+    (dateStr: string) => {
+      try {
+        return format(parseISO(dateStr), "dd. MMM yyyy", { locale: dateLocale });
+      } catch {
+        return "";
+      }
+    },
+    [dateLocale]
+  );
 
   const getAnimStyle = (index: number) => {
     const anim = cardAnimations[index];
@@ -218,160 +302,566 @@ export default function DocumentsScreen() {
     };
   };
 
-  const handleDocumentPress = useCallback((doc: Document) => {
+  // Document card press handler
+  const handleDocumentPress = useCallback((doc: StudentDocument) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedDocument(doc);
     setShowActionSheet(true);
   }, []);
 
-  const handleView = useCallback(() => {
-    if (selectedDocument) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Alert.alert(t("student.profile.view"), `Dokument: ${selectedDocument.title}`);
-      setShowActionSheet(false);
-    }
-  }, [selectedDocument, t]);
-
-  const handleUpload = useCallback(() => {
-    if (selectedDocument) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Alert.alert(t("student.profile.upload"), "Dokument hochladen Funktion");
-      setShowActionSheet(false);
-    }
-  }, [selectedDocument, t]);
-
-  const handleReplace = useCallback(() => {
-    if (selectedDocument) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Alert.alert(t("student.profile.replace"), "Dokument ersetzen Funktion");
-      setShowActionSheet(false);
-    }
-  }, [selectedDocument, t]);
-
-  const handleAddNew = useCallback(() => {
+  // Close action sheet
+  const handleCloseSheet = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("student.profile.addNewDocument"), "Neues Dokument hinzufügen");
-  }, [t]);
+    setShowActionSheet(false);
+    // Delay clearing selected document for animation
+    setTimeout(() => setSelectedDocument(null), 300);
+  }, []);
+
+  // View document (opens PDF viewer)
+  const handleViewDocument = useCallback(async () => {
+    if (!selectedDocument) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setShowActionSheet(false);
+    setLoadingPdf(true);
+    setPdfError(null);
+    setShowPDFViewer(true);
+
+    try {
+      const url = await getDocumentUrl(selectedDocument.id);
+      setPdfUrl(url);
+    } catch (error) {
+      setPdfError(error instanceof Error ? error.message : t("documents.downloadFailed"));
+    } finally {
+      setLoadingPdf(false);
+    }
+  }, [selectedDocument, getDocumentUrl, t]);
+
+  // Download document handler - downloads and opens share sheet to save
+  const handleDownloadDocument = useCallback(async () => {
+    if (!selectedDocument) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setIsDownloading(true);
+
+    try {
+      // Get signed URL
+      const url = await getDocumentUrl(selectedDocument.id);
+
+      // Generate filename
+      const docName = selectedDocument.document_type_translated || selectedDocument.document_name;
+      const sanitizedName = docName.replace(/[^a-zA-Z0-9äöüÄÖÜß\s-]/g, "").replace(/\s+/g, "_");
+      const filename = `${sanitizedName}.pdf`;
+      const fileUri = `${cacheDirectory}${filename}`;
+
+      // Download file
+      const downloadResult = await downloadAsync(url, fileUri);
+
+      if (downloadResult.status !== 200) {
+        throw new Error(t("documents.downloadFailed"));
+      }
+
+      // Check if sharing is available
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (isAvailable) {
+        // Open share sheet so user can save to Files or share
+        await Sharing.shareAsync(fileUri, {
+          mimeType: "application/pdf",
+          dialogTitle: locale === "de" ? "Dokument speichern" : "Save Document",
+          UTI: "com.adobe.pdf",
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else {
+        Alert.alert(
+          locale === "de" ? "Nicht verfügbar" : "Not Available",
+          locale === "de"
+            ? "Teilen ist auf diesem Gerät nicht verfügbar"
+            : "Sharing is not available on this device"
+        );
+      }
+
+      setShowActionSheet(false);
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        locale === "de" ? "Fehler" : "Error",
+        error instanceof Error ? error.message : t("documents.downloadFailed")
+      );
+    } finally {
+      setIsDownloading(false);
+    }
+  }, [selectedDocument, getDocumentUrl, t, locale]);
+
+  // Share document handler
+  const handleShareDocument = useCallback(async () => {
+    if (!selectedDocument) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setIsSharing(true);
+
+    try {
+      // Get signed URL
+      const url = await getDocumentUrl(selectedDocument.id);
+
+      // Generate filename
+      const docName = selectedDocument.document_type_translated || selectedDocument.document_name;
+      const sanitizedName = docName.replace(/[^a-zA-Z0-9äöüÄÖÜß\s-]/g, "").replace(/\s+/g, "_");
+      const filename = `${sanitizedName}.pdf`;
+      const fileUri = `${cacheDirectory}${filename}`;
+
+      // Download file to temp
+      const downloadResult = await downloadAsync(url, fileUri);
+
+      if (downloadResult.status !== 200) {
+        throw new Error(t("documents.downloadFailed"));
+      }
+
+      // Check if sharing is available
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (isAvailable) {
+        await Sharing.shareAsync(fileUri, {
+          mimeType: "application/pdf",
+          dialogTitle: locale === "de" ? "Dokument teilen" : "Share Document",
+          UTI: "com.adobe.pdf",
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else {
+        Alert.alert(
+          locale === "de" ? "Nicht verfügbar" : "Not Available",
+          locale === "de"
+            ? "Teilen ist auf diesem Gerät nicht verfügbar"
+            : "Sharing is not available on this device"
+        );
+      }
+
+      setShowActionSheet(false);
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        locale === "de" ? "Fehler" : "Error",
+        error instanceof Error ? error.message : t("documents.downloadFailed")
+      );
+    } finally {
+      setIsSharing(false);
+    }
+  }, [selectedDocument, getDocumentUrl, t, locale]);
+
+  // Close PDF viewer
+  const handleClosePDFViewer = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowPDFViewer(false);
+    setPdfUrl(null);
+    setPdfError(null);
+  }, []);
+
+  // Retry loading PDF
+  const handleRetryPdf = useCallback(async () => {
+    if (!selectedDocument) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setLoadingPdf(true);
+    setPdfError(null);
+
+    try {
+      const url = await getDocumentUrl(selectedDocument.id);
+      setPdfUrl(url);
+    } catch (error) {
+      setPdfError(error instanceof Error ? error.message : t("documents.downloadFailed"));
+    } finally {
+      setLoadingPdf(false);
+    }
+  }, [selectedDocument, getDocumentUrl, t]);
+
+  // Open signature modal
+  const handleSignDocument = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setShowActionSheet(false);
+    // Small delay to allow bottom sheet to close
+    setTimeout(() => {
+      setShowSignatureModal(true);
+    }, 300);
+  }, []);
+
+  // Close signature modal
+  const handleCloseSignature = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowSignatureModal(false);
+  }, []);
+
+  // Handle signature confirmed
+  const handleSignatureConfirm = useCallback(
+    async (signatureBase64: string) => {
+      if (!selectedDocument) return;
+      await signDocumentFn(selectedDocument.id, signatureBase64, "student");
+    },
+    [selectedDocument, signDocumentFn]
+  );
+
+  // Get document title for display
+  const getDocumentTitle = useCallback((doc: StudentDocument | null) => {
+    if (!doc) return "";
+    return doc.document_type_translated || doc.document_name;
+  }, []);
+
+  // Handle opening upload sheet for new document
+  const handleOpenUploadSheet = useCallback((type: ComplianceDocumentType) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedComplianceType(type);
+    setIsReupload(false);
+    setSelectedComplianceDoc(null);
+    setShowUploadSheet(true);
+  }, []);
+
+  // Handle opening upload sheet for reupload
+  const handleOpenReuploadSheet = useCallback((doc: ComplianceDocument) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedComplianceType(doc.document_type);
+    setIsReupload(true);
+    setSelectedComplianceDoc(doc);
+    setShowUploadSheet(true);
+  }, []);
+
+  // Handle closing upload sheet
+  const handleCloseUploadSheet = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowUploadSheet(false);
+    setTimeout(() => {
+      setSelectedComplianceType(null);
+      setSelectedComplianceDoc(null);
+      setIsReupload(false);
+    }, 300);
+  }, []);
+
+  // Handle upload submission
+  const handleUploadSubmit = useCallback(
+    async (
+      file: { uri: string; name: string; type: string },
+      data: Omit<CreateComplianceDocumentRequest, "file_id">
+    ) => {
+      if (isReupload && selectedComplianceDoc) {
+        await reuploadDocument(selectedComplianceDoc.id, file, data);
+      } else {
+        await uploadDocument(file, data);
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setShowUploadSheet(false);
+      setSelectedComplianceType(null);
+      setSelectedComplianceDoc(null);
+      setIsReupload(false);
+    },
+    [isReupload, selectedComplianceDoc, uploadDocument, reuploadDocument]
+  );
+
+  // Combined refresh handler
+  const handleRefresh = useCallback(() => {
+    refetch();
+    refetchCompliance();
+  }, [refetch, refetchCompliance]);
+
+  // Show empty state only if both document lists are empty
+  const hasNoDocuments =
+    !isLoading &&
+    !isLoadingCompliance &&
+    documents.length === 0 &&
+    complianceDocuments.length === 0;
+
+  // Combined loading/fetching state
+  const isRefreshing = (isFetching && !isLoading) || (isFetchingCompliance && !isLoadingCompliance);
 
   return (
-    <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title={t("student.profile.documents")} />
+    <ScreenContainer scrollable edges={[]} refreshing={isRefreshing} onRefresh={handleRefresh}>
+      <ScreenHeader title={t("documents.title")} />
 
-      {/* Documents List */}
-      <View style={[styles.section, styles.firstSection]}>
-        <Text style={styles.sectionTitle}>Ihre Dokumente</Text>
-        <Text style={styles.sectionSubtitle}>
-          Laden Sie die erforderlichen Dokumente für Ihren Führerscheinantrag hoch
-        </Text>
+      {/* Empty State - when both document types are empty */}
+      {hasNoDocuments && (
+        <View style={styles.emptyContainer}>
+          <EmptyState
+            icon={<FileText size={48} color={colors.textSecondary} />}
+            title={t("documents.noDocuments")}
+            description={t("documents.noDocumentsDescription")}
+          />
+        </View>
+      )}
 
-        <View style={styles.documentList}>
-          {isLoading
-            ? Array.from({ length: 4 }).map((_, index) => <DocumentCardSkeleton key={index} />)
-            : mockDocuments.map((doc, index) => {
-                const statusConfig = getStatusConfig(doc.status);
-                const StatusIcon = statusConfig.icon;
+      {/* Contracts & Agreements Section */}
+      {(documents.length > 0 || isLoading) && (
+        <View style={[styles.section, styles.firstSection]}>
+          <Text style={styles.sectionTitle}>{t("documents.sections.contracts")}</Text>
+          <Text style={styles.sectionSubtitle}>{t("documents.sections.contractsDescription")}</Text>
 
-                return (
-                  <Animated.View key={doc.id} style={getAnimStyle(index)}>
-                    <Pressable style={styles.documentCard} onPress={() => handleDocumentPress(doc)}>
-                      <IconBackground size="medium" color={doc.iconColor} opacity={15}>
-                        {getDocumentIcon(doc.type, doc.iconColor)}
-                      </IconBackground>
+          {/* Pending Signature Section */}
+          {documentsRequiringAction.length > 0 && !isLoading && (
+            <View style={styles.pendingSection}>
+              <View style={styles.pendingHeader}>
+                <AlertCircle size={18} color={colors.warning} />
+                <Text style={styles.pendingTitle}>{t("documents.pendingSignature")}</Text>
+              </View>
+              <Text style={styles.pendingSubtitle}>
+                {t("documents.pendingSignatureDescription")}
+              </Text>
+            </View>
+          )}
 
-                      <View style={styles.documentInfo}>
-                        <Text style={styles.documentTitle}>{doc.title}</Text>
-                        <View style={styles.statusRow}>
-                          <View
-                            style={[
-                              styles.statusBadge,
-                              { backgroundColor: statusConfig.color + "15" },
-                            ]}
-                          >
-                            <StatusIcon size={12} color={statusConfig.color} />
-                            <Text style={[styles.statusText, { color: statusConfig.color }]}>
-                              {statusConfig.label}
-                            </Text>
+          <View style={styles.documentList}>
+            {isLoading
+              ? Array.from({ length: 4 }).map((_, index) => <DocumentCardSkeleton key={index} />)
+              : documents.map((doc, index) => {
+                  const statusConfig = getStatusConfig(doc.status);
+                  const StatusIcon = statusConfig.icon;
+                  const iconColor = getDocumentIconColor(doc.document_type);
+                  const needsSignature =
+                    doc.signature_required && doc.status !== "SIGNED" && doc.status !== "COMPLETED";
+
+                  return (
+                    <Animated.View key={doc.id} style={getAnimStyle(index)}>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.documentCard,
+                          needsSignature && styles.documentCardPending,
+                          pressed && styles.documentCardPressed,
+                        ]}
+                        onPress={() => handleDocumentPress(doc)}
+                      >
+                        <IconBackground size="medium" color={iconColor} opacity={15}>
+                          {getDocumentIcon(doc.document_type, iconColor)}
+                        </IconBackground>
+
+                        <View style={styles.documentInfo}>
+                          <Text style={styles.documentTitle} numberOfLines={2}>
+                            {doc.document_type_translated || doc.document_name}
+                          </Text>
+                          <View style={styles.statusRow}>
+                            <View
+                              style={[
+                                styles.statusBadge,
+                                { backgroundColor: statusConfig.color + "15" },
+                              ]}
+                            >
+                              <StatusIcon size={12} color={statusConfig.color} />
+                              <Text style={[styles.statusText, { color: statusConfig.color }]}>
+                                {statusConfig.label}
+                              </Text>
+                            </View>
+                            {doc.created_at && (
+                              <Text style={styles.uploadDate}>
+                                {formatDocumentDate(doc.created_at)}
+                              </Text>
+                            )}
                           </View>
-                          {doc.uploadDate && (
-                            <Text style={styles.uploadDate}>{doc.uploadDate}</Text>
+                          {needsSignature && (
+                            <View style={styles.signatureWarning}>
+                              <AlertCircle size={12} color={colors.warning} />
+                              <Text style={styles.signatureWarningText}>
+                                {t("documents.signatureRequired")}
+                              </Text>
+                            </View>
                           )}
                         </View>
-                      </View>
 
-                      <ChevronRight size={20} color={colors.textSecondary} />
-                    </Pressable>
-                  </Animated.View>
+                        <ChevronRight size={20} color={colors.textSecondary} />
+                      </Pressable>
+                    </Animated.View>
+                  );
+                })}
+          </View>
+        </View>
+      )}
+
+      {/* Application Documents Section */}
+      <View style={[styles.section, documents.length === 0 && !isLoading && styles.firstSection]}>
+        <Text style={styles.sectionTitle}>{t("compliance.sectionTitle")}</Text>
+        <Text style={styles.sectionSubtitle}>{t("compliance.sectionSubtitle")}</Text>
+
+        <View style={styles.complianceGrid}>
+          {isLoadingCompliance
+            ? // Skeleton placeholders while loading
+              Array.from({ length: 4 }).map((_, index) => (
+                <DocumentCardSkeleton key={`skeleton-${index}`} />
+              ))
+            : // Render document types with uploaded docs or placeholders
+              COMPLIANCE_DOCUMENT_TYPES.map((typeInfo, index) => {
+                const doc = complianceByType[typeInfo.type];
+
+                if (doc) {
+                  return (
+                    <ComplianceDocumentCard
+                      key={typeInfo.type}
+                      document={doc}
+                      onUpload={() => handleOpenReuploadSheet(doc)}
+                      animationDelay={index * STAGGER_DELAY}
+                    />
+                  );
+                }
+
+                return (
+                  <ComplianceDocumentPlaceholder
+                    key={typeInfo.type}
+                    documentType={typeInfo.type}
+                    onUpload={() => handleOpenUploadSheet(typeInfo.type)}
+                    animationDelay={index * STAGGER_DELAY}
+                  />
                 );
               })}
         </View>
       </View>
 
-      {/* Add New Document Button */}
-      {!isLoading && (
-        <Animated.View style={getAnimStyle(4)}>
-          <Pressable style={styles.addButton} onPress={handleAddNew}>
-            <IconBackground size="medium" color={colors.primary} opacity={15}>
-              <Plus size={22} color={colors.primary} />
-            </IconBackground>
-            <View style={styles.addButtonContent}>
-              <Text style={styles.addButtonTitle}>{t("student.profile.addNewDocument")}</Text>
-              <Text style={styles.addButtonSubtitle}>Weiteres Dokument hochladen</Text>
-            </View>
-            <ChevronRight size={20} color={colors.textSecondary} />
-          </Pressable>
-        </Animated.View>
-      )}
-
       {/* Document Action Sheet */}
       <BottomSheet
         visible={showActionSheet}
-        onClose={() => {
-          setShowActionSheet(false);
-          setSelectedDocument(null);
-        }}
+        onClose={handleCloseSheet}
+        title={getDocumentTitle(selectedDocument)}
         showHandle
       >
         <View style={styles.sheetContent}>
-          <Text style={styles.sheetTitle}>{selectedDocument?.title}</Text>
-          <Text style={styles.sheetSubtitle}>Aktionen für dieses Dokument</Text>
-
-          {selectedDocument?.status !== "not_uploaded" && (
-            <Pressable style={styles.sheetOption} onPress={handleView}>
-              <IconBackground size="medium" color={colors.primary} opacity={15}>
-                <Eye size={22} color={colors.primary} />
-              </IconBackground>
-              <View style={styles.sheetOptionContent}>
-                <Text style={styles.sheetOptionTitle}>Anzeigen</Text>
-                <Text style={styles.sheetOptionSubtitle}>Dokument in Vollansicht öffnen</Text>
-              </View>
-            </Pressable>
+          {/* Document Info */}
+          {selectedDocument?.created_at && (
+            <Text style={styles.sheetSubtitle}>
+              {t("documents.createdOn", {
+                date: formatDocumentDate(selectedDocument.created_at),
+              })}
+            </Text>
           )}
 
-          {selectedDocument?.status === "not_uploaded" && (
-            <Pressable style={styles.sheetOption} onPress={handleUpload}>
-              <IconBackground size="medium" color={colors.success} opacity={15}>
-                <Upload size={22} color={colors.success} />
-              </IconBackground>
-              <View style={styles.sheetOptionContent}>
-                <Text style={styles.sheetOptionTitle}>Hochladen</Text>
-                <Text style={styles.sheetOptionSubtitle}>Dokument von Ihrem Gerät hochladen</Text>
-              </View>
-            </Pressable>
-          )}
+          {/* View Document Option */}
+          <Pressable
+            style={({ pressed }) => [styles.sheetOption, pressed && styles.sheetOptionPressed]}
+            onPress={handleViewDocument}
+          >
+            <IconBackground size="medium" color={colors.primary} opacity={15}>
+              <Eye size={22} color={colors.primary} />
+            </IconBackground>
+            <View style={styles.sheetOptionContent}>
+              <Text style={styles.sheetOptionTitle}>{t("documents.viewDocument")}</Text>
+              <Text style={styles.sheetOptionSubtitle}>
+                {locale === "de" ? "Dokument in der App öffnen" : "Open document in app"}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={colors.textSecondary} />
+          </Pressable>
 
-          {selectedDocument?.status !== "not_uploaded" && (
-            <Pressable style={styles.sheetOption} onPress={handleReplace}>
-              <IconBackground size="medium" color={colors.warning} opacity={15}>
-                <RefreshCw size={22} color={colors.warning} />
-              </IconBackground>
-              <View style={styles.sheetOptionContent}>
-                <Text style={styles.sheetOptionTitle}>Ersetzen</Text>
-                <Text style={styles.sheetOptionSubtitle}>Durch ein neues Dokument ersetzen</Text>
-              </View>
-            </Pressable>
-          )}
+          {/* Download Document Option */}
+          <Pressable
+            style={({ pressed }) => [
+              styles.sheetOption,
+              (pressed || isDownloading) && styles.sheetOptionPressed,
+            ]}
+            onPress={handleDownloadDocument}
+            disabled={isDownloading || isSharing}
+          >
+            <IconBackground size="medium" color={colors.success} opacity={15}>
+              <Download size={22} color={colors.success} />
+            </IconBackground>
+            <View style={styles.sheetOptionContent}>
+              <Text style={styles.sheetOptionTitle}>
+                {isDownloading
+                  ? locale === "de"
+                    ? "Wird heruntergeladen..."
+                    : "Downloading..."
+                  : t("documents.downloadDocument")}
+              </Text>
+              <Text style={styles.sheetOptionSubtitle}>
+                {locale === "de" ? "PDF in Dateien speichern" : "Save PDF to Files"}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={colors.textSecondary} />
+          </Pressable>
+
+          {/* Share Document Option */}
+          <Pressable
+            style={({ pressed }) => [
+              styles.sheetOption,
+              (pressed || isSharing) && styles.sheetOptionPressed,
+            ]}
+            onPress={handleShareDocument}
+            disabled={isDownloading || isSharing}
+          >
+            <IconBackground size="medium" color={colors.info} opacity={15}>
+              <Share2 size={22} color={colors.info} />
+            </IconBackground>
+            <View style={styles.sheetOptionContent}>
+              <Text style={styles.sheetOptionTitle}>
+                {isSharing
+                  ? locale === "de"
+                    ? "Wird vorbereitet..."
+                    : "Preparing..."
+                  : locale === "de"
+                    ? "Teilen"
+                    : "Share"}
+              </Text>
+              <Text style={styles.sheetOptionSubtitle}>
+                {locale === "de" ? "Dokument mit anderen teilen" : "Share document with others"}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={colors.textSecondary} />
+          </Pressable>
+
+          {/* Sign Document Option - only show for unsigned documents that require signature */}
+          {selectedDocument?.signature_required &&
+            selectedDocument.status !== "SIGNED" &&
+            selectedDocument.status !== "COMPLETED" && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.sheetOption,
+                  styles.signOption,
+                  pressed && styles.sheetOptionPressed,
+                ]}
+                onPress={handleSignDocument}
+              >
+                <IconBackground size="medium" color={colors.warning} opacity={15}>
+                  <PenLine size={22} color={colors.warning} />
+                </IconBackground>
+                <View style={styles.sheetOptionContent}>
+                  <Text style={styles.sheetOptionTitle}>
+                    {locale === "de" ? "Dokument unterschreiben" : "Sign Document"}
+                  </Text>
+                  <Text style={styles.sheetOptionSubtitle}>
+                    {locale === "de" ? "Digital unterschreiben" : "Sign digitally"}
+                  </Text>
+                </View>
+                <ChevronRight size={20} color={colors.textSecondary} />
+              </Pressable>
+            )}
         </View>
       </BottomSheet>
+
+      {/* PDF Viewer Modal */}
+      <PDFViewer
+        visible={showPDFViewer}
+        onClose={handleClosePDFViewer}
+        title={getDocumentTitle(selectedDocument)}
+        url={pdfUrl}
+        isLoading={loadingPdf}
+        error={pdfError}
+        onRetry={handleRetryPdf}
+      />
+
+      {/* Signature Capture Modal */}
+      <SignatureCapture
+        visible={showSignatureModal}
+        onClose={handleCloseSignature}
+        onConfirm={handleSignatureConfirm}
+        isSubmitting={isSigning}
+        title={t("documents.signing.signatureTitle")}
+        subtitle={t("documents.signing.signatureSubtitle")}
+        isMinor={isMinor}
+        minorMessage={t("documents.signing.minorTitle")}
+        minorDescription={t("documents.signing.minorMessage")}
+        understoodButtonText={t("documents.signing.understood")}
+        signHereText={t("documents.signing.signHere")}
+        confirmButtonText={t("documents.signing.confirmSignature")}
+      />
+
+      {/* Compliance Document Upload Sheet */}
+      {selectedComplianceType && (
+        <ComplianceDocumentUploadSheet
+          visible={showUploadSheet}
+          onClose={handleCloseUploadSheet}
+          documentType={selectedComplianceType}
+          isReupload={isReupload}
+          onSubmit={handleUploadSubmit}
+          isSubmitting={isUploading}
+        />
+      )}
     </ScreenContainer>
   );
 }
@@ -395,7 +885,40 @@ const useScreenStyles = createThemedStyles((colors) => ({
     marginBottom: 16,
     lineHeight: 20,
   },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+    paddingTop: 100,
+  },
+  pendingSection: {
+    backgroundColor: colors.warning + "10",
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.warning,
+  },
+  pendingHeader: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 8,
+    marginBottom: 4,
+  },
+  pendingTitle: {
+    fontSize: 14,
+    fontWeight: "600" as const,
+    color: colors.warning,
+  },
+  pendingSubtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginLeft: 26,
+  },
   documentList: {
+    gap: 12,
+  },
+  complianceGrid: {
     gap: 12,
   },
   documentCard: {
@@ -409,6 +932,13 @@ const useScreenStyles = createThemedStyles((colors) => ({
     shadowOpacity: 0.08,
     shadowRadius: 6,
     elevation: 3,
+  },
+  documentCardPending: {
+    borderWidth: 1,
+    borderColor: colors.warning + "40",
+  },
+  documentCardPressed: {
+    opacity: 0.7,
   },
   documentInfo: {
     flex: 1,
@@ -441,46 +971,25 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 12,
     color: colors.textSecondary,
   },
-  addButton: {
+  signatureWarning: {
     flexDirection: "row" as const,
     alignItems: "center" as const,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderStyle: "dashed" as const,
+    gap: 4,
+    marginTop: 6,
   },
-  addButtonContent: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  addButtonTitle: {
-    fontSize: 16,
-    fontWeight: "600" as const,
-    color: colors.primary,
-  },
-  addButtonSubtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 2,
+  signatureWarningText: {
+    fontSize: 12,
+    color: colors.warning,
+    fontWeight: "500" as const,
   },
   // Bottom Sheet Styles
   sheetContent: {
-    paddingTop: 8,
-  },
-  sheetTitle: {
-    fontSize: 20,
-    fontWeight: "700" as const,
-    color: colors.text,
-    textAlign: "center" as const,
-    marginBottom: 8,
+    gap: 12,
   },
   sheetSubtitle: {
     fontSize: 14,
     color: colors.textSecondary,
-    textAlign: "center" as const,
-    marginBottom: 24,
+    marginBottom: 8,
   },
   sheetOption: {
     flexDirection: "row" as const,
@@ -488,7 +997,9 @@ const useScreenStyles = createThemedStyles((colors) => ({
     backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 16,
-    marginBottom: 12,
+  },
+  sheetOptionPressed: {
+    opacity: 0.7,
   },
   sheetOptionContent: {
     flex: 1,
@@ -503,6 +1014,11 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  signOption: {
+    borderWidth: 1,
+    borderColor: colors.warning + "40",
+    backgroundColor: colors.warning + "08",
   },
   // Skeleton Styles
   skeletonIcon: {
