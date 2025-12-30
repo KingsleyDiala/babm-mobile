@@ -11,8 +11,23 @@ export {
   type ApiError,
 } from "./client";
 export { tokenManager, type StoredUserData } from "./token-manager";
-export { instructorApi, getInstructorProfile, updateInstructorProfile } from "./instructor.api";
+export {
+  instructorApi,
+  getInstructorProfile,
+  updateInstructorProfile,
+  updateInstructorProfileImage,
+  getInstructorSuccessRate,
+  type ImagePickerFile,
+  type InstructorSuccessRateResponse,
+} from "./instructor.api";
 export { authApi, changePassword, logoutFromServer, logoutAllDevices } from "./auth.api";
+export {
+  sessionApi,
+  getActiveSessions,
+  revokeSession,
+  type ActiveSession,
+  type ActiveSessionsResponse,
+} from "./session.api";
 export {
   studentApi,
   getStudentProfile,
@@ -58,3 +73,32 @@ export {
   reuploadComplianceDocument,
   getComplianceDocumentFileUrl,
 } from "./compliance-document.api";
+export {
+  vehicleApi,
+  getInstructorVehicles,
+  getVehicleById,
+  getVehicleAppointments,
+  checkVehicleAvailability,
+  type VehicleWithAppointments,
+  type VehicleAppointment,
+  type VehicleAvailabilityResponse,
+  type VehicleAppointmentsParams,
+} from "./vehicle.api";
+export {
+  companySettingsApi,
+  getCompanySettings,
+  type CompanySettings,
+  type CompanySettingsFile,
+} from "./company-settings.api";
+export {
+  ratingApi,
+  getUnratedLesson,
+  createRating,
+  skipRating,
+  getInstructorRatingSummary,
+  ratingQueryKeys,
+  type UnratedLesson,
+  type CreateRatingInput,
+  type LessonRating,
+  type InstructorRatingSummary,
+} from "./rating.api";
