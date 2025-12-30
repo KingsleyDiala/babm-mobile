@@ -92,7 +92,7 @@ export interface CompanySettingsFile {
 Fetches the company settings.
 
 ```typescript
-import { getCompanySettings } from '@/api/company-settings.api';
+import { getCompanySettings } from "@/api/company-settings.api";
 
 const settings = await getCompanySettings();
 console.log(settings.company_name);
@@ -103,7 +103,7 @@ console.log(settings.company_name);
 Object-based API export:
 
 ```typescript
-import { companySettingsApi } from '@/api/company-settings.api';
+import { companySettingsApi } from "@/api/company-settings.api";
 
 const settings = await companySettingsApi.get();
 ```
@@ -113,13 +113,13 @@ const settings = await companySettingsApi.get();
 ### Display Company Logo
 
 ```tsx
-import { useQuery } from '@tanstack/react-query';
-import { Image } from 'react-native';
-import { companySettingsApi } from '@/api/company-settings.api';
+import { useQuery } from "@tanstack/react-query";
+import { Image } from "react-native";
+import { companySettingsApi } from "@/api/company-settings.api";
 
 export function CompanyLogo() {
   const { data: settings } = useQuery({
-    queryKey: ['company-settings'],
+    queryKey: ["company-settings"],
     queryFn: companySettingsApi.get,
     staleTime: 1000 * 60 * 60, // Cache for 1 hour
   });
@@ -141,13 +141,13 @@ export function CompanyLogo() {
 ### Display Contact Information
 
 ```tsx
-import { useQuery } from '@tanstack/react-query';
-import { View, Text, Linking, TouchableOpacity } from 'react-native';
-import { companySettingsApi } from '@/api/company-settings.api';
+import { useQuery } from "@tanstack/react-query";
+import { View, Text, Linking, TouchableOpacity } from "react-native";
+import { companySettingsApi } from "@/api/company-settings.api";
 
 export function ContactInfo() {
   const { data: settings, isLoading } = useQuery({
-    queryKey: ['company-settings'],
+    queryKey: ["company-settings"],
     queryFn: companySettingsApi.get,
   });
 
@@ -167,21 +167,23 @@ export function ContactInfo() {
 
   return (
     <View>
-      <Text style={{ fontWeight: 'bold' }}>{settings.company_name}</Text>
+      <Text style={{ fontWeight: "bold" }}>{settings.company_name}</Text>
 
       {settings.address && (
-        <Text>{settings.address}, {settings.postcode} {settings.city}</Text>
+        <Text>
+          {settings.address}, {settings.postcode} {settings.city}
+        </Text>
       )}
 
       {settings.company_phone_1 && (
         <TouchableOpacity onPress={handleCall}>
-          <Text style={{ color: 'blue' }}>{settings.company_phone_1}</Text>
+          <Text style={{ color: "blue" }}>{settings.company_phone_1}</Text>
         </TouchableOpacity>
       )}
 
       {settings.company_email && (
         <TouchableOpacity onPress={handleEmail}>
-          <Text style={{ color: 'blue' }}>{settings.company_email}</Text>
+          <Text style={{ color: "blue" }}>{settings.company_email}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -192,19 +194,19 @@ export function ContactInfo() {
 ### Apply Company Colors (Theming)
 
 ```tsx
-import { useQuery } from '@tanstack/react-query';
-import { companySettingsApi } from '@/api/company-settings.api';
+import { useQuery } from "@tanstack/react-query";
+import { companySettingsApi } from "@/api/company-settings.api";
 
 export function useCompanyColors() {
   const { data: settings } = useQuery({
-    queryKey: ['company-settings'],
+    queryKey: ["company-settings"],
     queryFn: companySettingsApi.get,
     staleTime: Infinity, // Cache indefinitely for colors
   });
 
   return {
-    primaryColor: settings?.primary_color || '#003D82',
-    secondaryColor: settings?.secondary_color || '#00A8CC',
+    primaryColor: settings?.primary_color || "#003D82",
+    secondaryColor: settings?.secondary_color || "#00A8CC",
   };
 }
 
@@ -223,13 +225,13 @@ function MyButton() {
 ### Social Media Links
 
 ```tsx
-import { Linking, TouchableOpacity } from 'react-native';
-import { Facebook, Instagram, Twitter, Linkedin, Youtube } from 'lucide-react-native';
-import { companySettingsApi } from '@/api/company-settings.api';
+import { Linking, TouchableOpacity } from "react-native";
+import { Facebook, Instagram, Twitter, Linkedin, Youtube } from "lucide-react-native";
+import { companySettingsApi } from "@/api/company-settings.api";
 
 export function SocialLinks() {
   const { data: settings } = useQuery({
-    queryKey: ['company-settings'],
+    queryKey: ["company-settings"],
     queryFn: companySettingsApi.get,
   });
 
@@ -239,15 +241,12 @@ export function SocialLinks() {
     { url: settings?.twitter_url, Icon: Twitter },
     { url: settings?.linkedin_url, Icon: Linkedin },
     { url: settings?.youtube_url, Icon: Youtube },
-  ].filter(item => item.url);
+  ].filter((item) => item.url);
 
   return (
-    <View style={{ flexDirection: 'row', gap: 12 }}>
+    <View style={{ flexDirection: "row", gap: 12 }}>
       {socialLinks.map(({ url, Icon }) => (
-        <TouchableOpacity
-          key={url}
-          onPress={() => Linking.openURL(url!)}
-        >
+        <TouchableOpacity key={url} onPress={() => Linking.openURL(url!)}>
           <Icon size={24} color="#666" />
         </TouchableOpacity>
       ))}
@@ -262,12 +261,12 @@ Create a reusable hook for company settings:
 
 ```typescript
 // src/hooks/useCompanySettings.ts
-import { useQuery } from '@tanstack/react-query';
-import { companySettingsApi, CompanySettings } from '@/api/company-settings.api';
+import { useQuery } from "@tanstack/react-query";
+import { companySettingsApi, CompanySettings } from "@/api/company-settings.api";
 
 export function useCompanySettings() {
   return useQuery<CompanySettings>({
-    queryKey: ['company-settings'],
+    queryKey: ["company-settings"],
     queryFn: companySettingsApi.get,
     staleTime: 1000 * 60 * 30, // 30 minutes
     gcTime: 1000 * 60 * 60, // 1 hour (formerly cacheTime)
@@ -291,37 +290,37 @@ GET /api/v1/fahrschule/company-settings
 
 Company settings change infrequently. Recommended cache settings:
 
-| Use Case | staleTime | gcTime |
-|----------|-----------|--------|
-| Logo/Branding | 1 hour | 24 hours |
-| Contact Info | 30 minutes | 1 hour |
-| Colors (theming) | Infinity | 24 hours |
+| Use Case         | staleTime  | gcTime   |
+| ---------------- | ---------- | -------- |
+| Logo/Branding    | 1 hour     | 24 hours |
+| Contact Info     | 30 minutes | 1 hour   |
+| Colors (theming) | Infinity   | 24 hours |
 
 ## Error Handling
 
 ```typescript
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from "@tanstack/react-query";
 
 const { data, error, isError, refetch } = useQuery({
-  queryKey: ['company-settings'],
+  queryKey: ["company-settings"],
   queryFn: companySettingsApi.get,
   retry: 2,
   retryDelay: 1000,
 });
 
 if (isError) {
-  console.error('Failed to load company settings:', error);
+  console.error("Failed to load company settings:", error);
   // Show fallback UI or retry button
 }
 ```
 
 ## Related Files
 
-| File | Description |
-|------|-------------|
-| `src/api/company-settings.api.ts` | API client and types |
-| `src/api/client.ts` | Base API client with auth |
-| `src/api/index.ts` | API exports |
+| File                              | Description               |
+| --------------------------------- | ------------------------- |
+| `src/api/company-settings.api.ts` | API client and types      |
+| `src/api/client.ts`               | Base API client with auth |
+| `src/api/index.ts`                | API exports               |
 
 ## Notes
 

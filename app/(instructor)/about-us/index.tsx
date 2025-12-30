@@ -17,6 +17,7 @@ import {
 import { useRef, useEffect, useCallback } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import * as StoreReview from "expo-store-review";
 import Constants from "expo-constants";
 import {
   Star,
@@ -45,7 +46,7 @@ const APP_CONFIG = {
 
 // Company information
 const COMPANY_INFO = {
-  name: "BA Fahrschule GmbH",
+  name: "BA Bildungsakademie GmbH",
   address: "Hauptstraße 123, 10115 Berlin",
   phone: "+49 30 1234 5678",
   email: "info@bafahrschule.de",
@@ -133,13 +134,22 @@ export default function AboutUsScreen() {
     await Linking.openURL(websiteUrl);
   }, []);
 
-  // Handle rate app
+  // Handle rate app - uses native in-app review when available, falls back to store
   const handleRateApp = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    // iOS App Store or Google Play Store URL
+
+    // Try native in-app review first (better UX, user stays in app)
+    const isAvailable = await StoreReview.isAvailableAsync();
+    if (isAvailable) {
+      await StoreReview.requestReview();
+      return;
+    }
+
+    // Fallback: Open app store directly
+    // Note: Update iOS App Store ID when app is published
     const storeUrl = Platform.select({
-      ios: "itms-apps://apps.apple.com/app/id123456789?action=write-review",
-      android: "market://details?id=com.bafahrschule.app",
+      ios: "itms-apps://apps.apple.com/app/id6740216290?action=write-review",
+      android: "market://details?id=com.bafahrschule.mobile",
     });
 
     if (storeUrl) {
@@ -147,10 +157,10 @@ export default function AboutUsScreen() {
       if (canOpen) {
         await Linking.openURL(storeUrl);
       } else {
-        // Fallback to web URLs
+        // Fallback to web URLs if native store scheme doesn't work
         const webUrl = Platform.select({
-          ios: "https://apps.apple.com/app/id123456789",
-          android: "https://play.google.com/store/apps/details?id=com.bafahrschule.app",
+          ios: "https://apps.apple.com/app/id6740216290",
+          android: "https://play.google.com/store/apps/details?id=com.bafahrschule.mobile",
         });
         if (webUrl) {
           await Linking.openURL(webUrl);
@@ -310,7 +320,7 @@ export default function AboutUsScreen() {
 
         {/* Footer */}
         <Animated.View style={[styles.footer, { opacity: footerAnim }]}>
-          <Text style={styles.copyright}>© 2024 BA Fahrschule GmbH</Text>
+          <Text style={styles.copyright}>© 2024 BA Bildungsakademie GmbH</Text>
           <Text style={styles.allRights}>{t("aboutUs.allRightsReserved")}</Text>
         </Animated.View>
       </ScrollView>

@@ -30,6 +30,7 @@ export { GradientBackground } from "./GradientBackground";
 // Interactive components
 export { QuickActionButton } from "./QuickActionButton";
 export { StarRating } from "./StarRating";
+export { StarRatingInput } from "./StarRatingInput";
 export { ToggleSwitch } from "./ToggleSwitch";
 
 // Profile components

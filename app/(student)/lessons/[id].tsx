@@ -23,6 +23,7 @@ import {
   Sparkles,
   ClipboardCheck,
   ChevronLeft,
+  ChevronRight,
   FileText,
   CheckCircle,
   XCircle,
@@ -31,6 +32,10 @@ import {
   CreditCard,
   RotateCcw,
   BookOpen,
+  MoreHorizontal,
+  MessageCircle,
+  CalendarPlus,
+  Star,
   type LucideIcon,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
@@ -46,9 +51,12 @@ import {
   Skeleton,
   SkeletonText,
   SkeletonBox,
+  BottomSheet,
 } from "@/components/ui";
 import { CancellationModal } from "@/components/lessons";
+import { LessonRatingSheet } from "@/components/student";
 import { useStudentLessonDetail, useStudentLessons } from "@/hooks/useStudentLessons";
+import { createRating, skipRating } from "@/api";
 import { getLocalizedLessonTypeLabel } from "@/types/booking";
 import { prefillBookingAtom } from "@/store";
 import type { LessonType } from "@/types/common";
@@ -131,6 +139,69 @@ function getLessonTypeIcon(type: LessonType): LucideIcon {
   return LESSON_TYPE_ICONS[type] ?? Car;
 }
 
+// ============================================================================
+// More Options Bottom Sheet Component
+// ============================================================================
+
+interface MoreOptionItem {
+  icon: LucideIcon;
+  label: string;
+  description: string;
+  onPress: () => void;
+  color: string;
+  danger?: boolean;
+}
+
+interface MoreOptionsSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  options: MoreOptionItem[];
+}
+
+function MoreOptionsSheet({ visible, onClose, options }: MoreOptionsSheetProps) {
+  const styles = useDetailStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  return (
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={t("student.lessons.detail.options.title")}
+      showCloseButton={false}
+      showHandle={true}
+    >
+      <View style={styles.optionsContainer}>
+        {options.map((option, index) => (
+          <Pressable
+            key={index}
+            style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              option.onPress();
+            }}
+          >
+            <View style={[styles.optionIconContainer, { backgroundColor: option.color + "15" }]}>
+              <option.icon size={22} color={option.color} />
+            </View>
+            <View style={styles.optionContent}>
+              <Text style={[styles.optionLabel, option.danger && { color: colors.error }]}>
+                {option.label}
+              </Text>
+              <Text style={styles.optionDescription}>{option.description}</Text>
+            </View>
+            <ChevronRight size={20} color={colors.textSecondary} />
+          </Pressable>
+        ))}
+      </View>
+    </BottomSheet>
+  );
+}
+
+// ============================================================================
+// Main Component
+// ============================================================================
+
 export default function LessonDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useStyles();
@@ -139,7 +210,11 @@ export default function LessonDetailScreen() {
   const insets = useSafeAreaInsets();
 
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [showRatingSheet, setShowRatingSheet] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
+  const [isSkippingRating, setIsSkippingRating] = useState(false);
 
   // Fetch lesson detail
   const { lesson, isLoading, error, refetch } = useStudentLessonDetail(id);
@@ -164,23 +239,82 @@ export default function LessonDetailScreen() {
     router.back();
   };
 
-  const handleCall = () => {
+  const handleCall = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (lesson?.instructor?.telephone) {
-      Linking.openURL(`tel:${lesson.instructor.telephone}`);
+      const instructorName = `${lesson.instructor.first_name} ${lesson.instructor.last_name}`;
+      const phone = lesson.instructor.telephone;
+      Alert.alert(
+        t("student.lessons.detail.contact.callTitle"),
+        t("student.lessons.detail.contact.callMessage", { name: instructorName }),
+        [
+          {
+            text: t("common.cancel"),
+            style: "cancel",
+          },
+          {
+            text: t("student.lessons.detail.contact.callConfirm"),
+            onPress: () => Linking.openURL(`tel:${phone}`),
+          },
+        ]
+      );
     } else {
       Alert.alert(t("common.error"), t("student.lessons.detail.errors.noPhone"));
     }
-  };
+  }, [lesson?.instructor, t]);
 
-  const handleEmail = () => {
+  const handleEmail = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (lesson?.instructor?.email) {
-      Linking.openURL(`mailto:${lesson.instructor.email}`);
+      const instructorName = `${lesson.instructor.first_name} ${lesson.instructor.last_name}`;
+      const email = lesson.instructor.email;
+      Alert.alert(
+        t("student.lessons.detail.contact.emailTitle"),
+        t("student.lessons.detail.contact.emailMessage", { name: instructorName }),
+        [
+          {
+            text: t("common.cancel"),
+            style: "cancel",
+          },
+          {
+            text: t("student.lessons.detail.contact.emailConfirm"),
+            onPress: () => Linking.openURL(`mailto:${email}`),
+          },
+        ]
+      );
     } else {
       Alert.alert(t("common.error"), t("student.lessons.detail.errors.noEmail"));
     }
-  };
+  }, [lesson?.instructor, t]);
+
+  // Handle open map - opens native maps app with pickup location
+  const handleOpenMap = useCallback(() => {
+    if (!lesson?.pickup_location) {
+      return;
+    }
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const address = encodeURIComponent(lesson.pickup_location);
+
+    // Platform-specific map URL
+    const Platform = require("react-native").Platform;
+    const mapUrl = Platform.select({
+      ios: `maps://maps.apple.com/?q=${address}`,
+      android: `geo:0,0?q=${address}`,
+      default: `https://www.google.com/maps/search/?api=1&query=${address}`,
+    });
+
+    Linking.canOpenURL(mapUrl).then((supported: boolean) => {
+      if (supported) {
+        Linking.openURL(mapUrl);
+      } else {
+        // Fallback to Google Maps web URL
+        Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${address}`).catch(() => {
+          Alert.alert(t("common.error"), t("student.lessons.detail.errors.mapError"));
+        });
+      }
+    });
+  }, [lesson?.pickup_location, t]);
 
   const handleCancelConfirm = (reason: string) => {
     if (!lesson) return;
@@ -225,6 +359,80 @@ export default function LessonDetailScreen() {
     router.push("/(student)/booking" as never);
   }, [lesson, prefillBooking]);
 
+  // Handle more button press
+  const handleMorePress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowMoreOptions(true);
+  }, []);
+
+  // Handle contact instructor
+  const handleContactInstructor = useCallback(() => {
+    if (!lesson?.instructor) return;
+    setShowMoreOptions(false);
+    // Show options for call or email
+    setTimeout(() => {
+      Alert.alert(
+        t("student.lessons.detail.options.contactInstructor"),
+        t("student.lessons.detail.options.contactInstructorDescription"),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("student.lessons.detail.actions.call"),
+            onPress: handleCall,
+          },
+          {
+            text: t("student.lessons.detail.actions.email"),
+            onPress: handleEmail,
+          },
+        ]
+      );
+    }, 300);
+  }, [lesson?.instructor, t, handleCall, handleEmail]);
+
+  // Handle rate lesson
+  const handleRateLesson = useCallback(() => {
+    setShowMoreOptions(false);
+    setTimeout(() => setShowRatingSheet(true), 300);
+  }, []);
+
+  // Handle submit rating
+  const handleSubmitRating = useCallback(
+    async (rating: number, feedback?: string) => {
+      if (!lesson) return;
+      setIsSubmittingRating(true);
+      try {
+        await createRating({
+          appointment_id: lesson.id,
+          rating,
+          feedback,
+        });
+        setShowRatingSheet(false);
+        Alert.alert(t("common.success"), t("rating.success"));
+        // Refetch to update any rating status
+        refetch();
+      } catch {
+        Alert.alert(t("common.error"), t("rating.error.submissionFailed"));
+      } finally {
+        setIsSubmittingRating(false);
+      }
+    },
+    [lesson, t, refetch]
+  );
+
+  // Handle skip rating
+  const handleSkipRating = useCallback(async () => {
+    if (!lesson) return;
+    setIsSkippingRating(true);
+    try {
+      await skipRating({ appointment_id: lesson.id });
+      setShowRatingSheet(false);
+    } catch {
+      setShowRatingSheet(false);
+    } finally {
+      setIsSkippingRating(false);
+    }
+  }, [lesson]);
+
   // Memoized computed values
   const canCancel = useMemo(() => {
     return lesson && !lesson.is_past && lesson.status === "PLANNED" && !lesson.cancellation_request;
@@ -233,6 +441,78 @@ export default function LessonDetailScreen() {
   const hasPendingCancellation = useMemo(() => {
     return lesson?.cancellation_request?.status === "PENDING";
   }, [lesson?.cancellation_request?.status]);
+
+  // Check if lesson can be rated (completed, has instructor, not yet rated)
+  const canRate = useMemo(() => {
+    return lesson?.status === "COMPLETED" && lesson?.instructor;
+  }, [lesson?.status, lesson?.instructor]);
+
+  // Memoized more options based on lesson state
+  const moreOptions = useMemo((): MoreOptionItem[] => {
+    const options: MoreOptionItem[] = [];
+
+    // Book Again - available for all lessons with an instructor
+    if (lesson?.instructor) {
+      options.push({
+        icon: CalendarPlus,
+        label: t("student.lessons.detail.options.bookAgain"),
+        description: t("student.lessons.detail.options.bookAgainDescription"),
+        onPress: () => {
+          setShowMoreOptions(false);
+          setTimeout(handleBookAgain, 300);
+        },
+        color: colors.primary,
+      });
+    }
+
+    // Contact Instructor - available when instructor exists
+    if (lesson?.instructor) {
+      options.push({
+        icon: MessageCircle,
+        label: t("student.lessons.detail.options.contactInstructor"),
+        description: t("student.lessons.detail.options.contactInstructorDescription"),
+        onPress: handleContactInstructor,
+        color: colors.info,
+      });
+    }
+
+    // Rate Lesson - available for completed lessons with instructor
+    if (canRate) {
+      options.push({
+        icon: Star,
+        label: t("student.lessons.detail.options.rateLesson"),
+        description: t("student.lessons.detail.options.rateLessonDescription"),
+        onPress: handleRateLesson,
+        color: colors.warning,
+      });
+    }
+
+    // Cancel Lesson - only for upcoming, planned lessons without pending cancellation
+    if (canCancel) {
+      options.push({
+        icon: XCircle,
+        label: t("student.lessons.detail.options.cancelLesson"),
+        description: t("student.lessons.detail.options.cancelLessonDescription"),
+        onPress: () => {
+          setShowMoreOptions(false);
+          setTimeout(() => setShowCancelModal(true), 300);
+        },
+        color: colors.error,
+        danger: true,
+      });
+    }
+
+    return options;
+  }, [
+    lesson,
+    canCancel,
+    canRate,
+    colors,
+    t,
+    handleBookAgain,
+    handleContactInstructor,
+    handleRateLesson,
+  ]);
 
   const LessonIcon = useMemo(() => {
     return lesson ? getLessonTypeIcon(lesson.type) : Car;
@@ -350,7 +630,16 @@ export default function LessonDetailScreen() {
           <ChevronLeft size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>{getLocalizedLessonTypeLabel(lesson.type, t)}</Text>
-        <View style={{ width: 40 }} />
+        {moreOptions.length > 0 ? (
+          <Pressable
+            style={({ pressed }) => [styles.moreButton, pressed && styles.moreButtonPressed]}
+            onPress={handleMorePress}
+          >
+            <MoreHorizontal size={20} color={colors.text} />
+          </Pressable>
+        ) : (
+          <View style={{ width: 40 }} />
+        )}
       </View>
 
       <ScrollView
@@ -362,6 +651,7 @@ export default function LessonDetailScreen() {
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
@@ -437,7 +727,10 @@ export default function LessonDetailScreen() {
           </View>
 
           {lesson.pickup_location && (
-            <View style={styles.infoRow}>
+            <Pressable
+              style={({ pressed }) => [styles.infoRow, pressed && styles.infoRowPressed]}
+              onPress={handleOpenMap}
+            >
               <View style={[styles.infoIcon, { backgroundColor: `${colors.warning}15` }]}>
                 <MapPin size={18} color={colors.warning} />
               </View>
@@ -446,8 +739,12 @@ export default function LessonDetailScreen() {
                   {t("student.lessons.detail.sections.pickupLocation")}
                 </Text>
                 <Text style={styles.infoValue}>{lesson.pickup_location}</Text>
+                <Text style={styles.mapHint}>{t("student.lessons.detail.tapToOpenMaps")}</Text>
               </View>
-            </View>
+              <View style={styles.mapButtonSmall}>
+                <Map size={16} color={colors.primary} />
+              </View>
+            </Pressable>
           )}
         </View>
 
@@ -458,6 +755,7 @@ export default function LessonDetailScreen() {
 
             <View style={styles.instructorRow}>
               <Avatar
+                source={lesson.instructor.image?.url}
                 name={`${lesson.instructor.first_name} ${lesson.instructor.last_name}`}
                 size="lg"
               />
@@ -552,20 +850,20 @@ export default function LessonDetailScreen() {
           </View>
         )}
 
-        {/* Cancellation Info */}
+        {/* Free Cancellation Info */}
         {lesson.can_cancel_free && canCancel && (
-          <View style={styles.infoCard}>
+          <View style={styles.cancelRequestCard}>
             <CheckCircle size={18} color={colors.success} />
-            <Text style={styles.infoCardText}>
+            <Text style={styles.cancelRequestCardText}>
               {t("student.lessons.detail.cancellation.freeCancellation")}
             </Text>
           </View>
         )}
 
         {!lesson.can_cancel_free && canCancel && (
-          <View style={[styles.infoCard, { backgroundColor: `${colors.warning}10` }]}>
+          <View style={[styles.cancelRequestCard, styles.cancelRequestCardWarning]}>
             <AlertTriangle size={18} color={colors.warning} />
-            <Text style={[styles.infoCardText, { color: colors.warning }]}>
+            <Text style={[styles.cancelRequestCardText, { color: colors.warning }]}>
               {t("student.lessons.detail.cancellation.requiresApproval")}
             </Text>
           </View>
@@ -573,18 +871,16 @@ export default function LessonDetailScreen() {
 
         {/* Cancel Button */}
         {canCancel && (
-          <Pressable
-            style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
+          <Button
+            title={t("student.lessons.detail.actions.cancelLesson")}
+            variant="outline"
+            color="danger"
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               setShowCancelModal(true);
             }}
-          >
-            <XCircle size={20} color={colors.error} />
-            <Text style={styles.cancelButtonText}>
-              {t("student.lessons.detail.actions.cancelLesson")}
-            </Text>
-          </Pressable>
+            style={styles.cancelButton}
+          />
         )}
 
         {/* Book Again Button - for past lessons */}
@@ -605,6 +901,13 @@ export default function LessonDetailScreen() {
         <View style={{ height: 40 }} />
       </ScrollView>
 
+      {/* More Options Bottom Sheet */}
+      <MoreOptionsSheet
+        visible={showMoreOptions}
+        onClose={() => setShowMoreOptions(false)}
+        options={moreOptions}
+      />
+
       {/* Cancellation Modal */}
       <CancellationModal
         visible={showCancelModal}
@@ -613,6 +916,35 @@ export default function LessonDetailScreen() {
         onConfirm={handleCancelConfirm}
         isLoading={isCancelling}
       />
+
+      {/* Rating Sheet */}
+      {lesson && lesson.instructor && (
+        <LessonRatingSheet
+          visible={showRatingSheet}
+          lesson={{
+            id: lesson.id,
+            type: lesson.type,
+            start: lesson.start,
+            end: lesson.end,
+            completed_at: lesson.end,
+            instructor: {
+              id: lesson.instructor.id,
+              first_name: lesson.instructor.first_name,
+              last_name: lesson.instructor.last_name,
+              email: lesson.instructor.email || "",
+              telephone: lesson.instructor.telephone || null,
+              image: lesson.instructor.image,
+            },
+            class: lesson.class,
+            skipped_count: 0,
+          }}
+          onSubmit={handleSubmitRating}
+          onSkip={handleSkipRating}
+          onClose={() => setShowRatingSheet(false)}
+          isSubmitting={isSubmittingRating}
+          isSkipping={isSkippingRating}
+        />
+      )}
     </View>
   );
 }
@@ -795,6 +1127,24 @@ const useDetailStyles = createThemedStyles((colors) => ({
     fontWeight: "500",
     color: colors.text,
   },
+  infoRowPressed: {
+    opacity: 0.7,
+    backgroundColor: colors.surface,
+  },
+  mapHint: {
+    fontSize: 11,
+    color: colors.primary,
+    marginTop: 2,
+  },
+  mapButtonSmall: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: `${colors.primary}15`,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
+  },
   instructorRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -850,38 +1200,30 @@ const useDetailStyles = createThemedStyles((colors) => ({
     color: colors.text,
     lineHeight: 20,
   },
-  infoCard: {
+  cancelRequestCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     backgroundColor: `${colors.success}10`,
-    borderRadius: 12,
-    padding: 14,
+    borderRadius: 14,
+    padding: 16,
     marginBottom: 12,
   },
-  infoCardText: {
+  cancelRequestCardWarning: {
+    backgroundColor: `${colors.warning}10`,
+  },
+  cancelRequestCardPressed: {
+    opacity: 0.7,
+  },
+  cancelRequestCardText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.success,
     fontWeight: "500",
   },
   cancelButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    backgroundColor: `${colors.error}10`,
-    borderRadius: 14,
-    paddingVertical: 16,
     marginTop: 4,
-  },
-  cancelButtonPressed: {
-    opacity: 0.8,
-  },
-  cancelButtonText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.error,
+    marginBottom: 12,
   },
   bookAgainButton: {
     flexDirection: "row",
@@ -901,5 +1243,59 @@ const useDetailStyles = createThemedStyles((colors) => ({
     fontSize: 15,
     fontWeight: "600",
     color: colors.primary,
+  },
+
+  // More Button Styles
+  moreButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  moreButtonPressed: {
+    opacity: 0.7,
+  },
+
+  // More Options Sheet Styles
+  optionsContainer: {
+    gap: 8,
+  },
+  optionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+    backgroundColor: colors.background,
+    borderRadius: 12,
+  },
+  optionItemPressed: {
+    opacity: 0.7,
+  },
+  optionIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  optionContent: {
+    flex: 1,
+    marginLeft: 14,
+  },
+  optionLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 2,
+  },
+  optionDescription: {
+    fontSize: 13,
+    color: colors.textSecondary,
   },
 }));

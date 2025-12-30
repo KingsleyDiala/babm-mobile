@@ -22,6 +22,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useComponentPresets } from "@/styles/componentPresets";
+import { useStyles } from "@/styles/useStyles";
 
 interface ScreenContainerProps {
   children: ReactNode;
@@ -71,6 +72,7 @@ export function ScreenContainer({
   keyboardBehavior,
 }: ScreenContainerProps) {
   const presets = useComponentPresets();
+  const { colors } = useStyles();
 
   const paddingValue = PADDING_MAP[padding];
 
@@ -84,7 +86,14 @@ export function ScreenContainer({
       contentContainerStyle={[scrollContentStyle, contentStyle]}
       showsVerticalScrollIndicator={showScrollIndicator}
       refreshControl={
-        onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        ) : undefined
       }
     >
       {children}

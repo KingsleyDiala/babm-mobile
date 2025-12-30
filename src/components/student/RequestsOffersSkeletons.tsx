@@ -81,12 +81,67 @@ export function OfferCardSkeleton() {
   );
 }
 
+/**
+ * Skeleton placeholder for a reschedule card
+ */
+export function RescheduleCardSkeleton() {
+  const styles = useSkeletonStyles();
+
+  return (
+    <View style={styles.rescheduleCard}>
+      {/* Header row */}
+      <View style={styles.row}>
+        <SkeletonBox width={130} height={24} borderRadius={12} />
+        <SkeletonBox width={60} height={20} borderRadius={10} />
+      </View>
+
+      {/* Instructor row */}
+      <View style={styles.instructorRow}>
+        <Skeleton circle height={44} />
+        <View style={styles.instructorInfo}>
+          <SkeletonText width={120} height={16} style={styles.smallText} />
+          <SkeletonText width={80} height={12} />
+        </View>
+      </View>
+
+      {/* Time comparison blocks */}
+      <View style={styles.timeComparisonRow}>
+        <View style={styles.timeBlock}>
+          <SkeletonText width={60} height={10} style={styles.smallText} />
+          <SkeletonText width={80} height={14} style={styles.smallText} />
+          <SkeletonText width={70} height={12} />
+        </View>
+        <SkeletonBox width={32} height={32} borderRadius={16} />
+        <View style={styles.timeBlock}>
+          <SkeletonText width={60} height={10} style={styles.smallText} />
+          <SkeletonText width={80} height={14} style={styles.smallText} />
+          <SkeletonText width={70} height={12} />
+        </View>
+      </View>
+
+      {/* Action buttons */}
+      <View style={styles.actionsRow}>
+        <SkeletonBox width="48%" height={44} borderRadius={12} />
+        <SkeletonBox width="48%" height={44} borderRadius={12} />
+      </View>
+    </View>
+  );
+}
+
 const useSkeletonStyles = createThemedStyles((colors) => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
+    padding: 16,
+    marginBottom: 12,
+  },
+  rescheduleCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.warning + "40",
     padding: 16,
     marginBottom: 12,
   },
@@ -135,6 +190,18 @@ const useSkeletonStyles = createThemedStyles((colors) => ({
     flexDirection: "row",
     gap: 12,
   },
+  timeComparisonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 16,
+  },
+  timeBlock: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 12,
+  },
 }));
 
-export default { RequestCardSkeleton, OfferCardSkeleton };
+export default { RequestCardSkeleton, OfferCardSkeleton, RescheduleCardSkeleton };

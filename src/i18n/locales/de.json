@@ -50,6 +50,10 @@
     "pleaseSignFirst": "Bitte zuerst unterschreiben",
     "tooManyRequests": "Zu viele Anfragen",
     "day": "Tag",
+    "enabled": "Aktiviert",
+    "disabled": "Deaktiviert",
+    "continue": "Weiter",
+    "share": "Teilen",
     "days": {
       "monday": "Montag",
       "tuesday": "Dienstag",
@@ -380,7 +384,28 @@
         "errors": {
           "noPhone": "Keine Telefonnummer verfügbar",
           "noEmail": "Keine E-Mail-Adresse verfügbar",
-          "notFound": "Fahrstunde nicht gefunden"
+          "notFound": "Fahrstunde nicht gefunden",
+          "mapError": "Karten-App konnte nicht geöffnet werden"
+        },
+        "tapToOpenMaps": "Tippen um in Karten zu öffnen",
+        "contact": {
+          "callTitle": "Fahrlehrer anrufen",
+          "callMessage": "Möchten Sie {{name}} jetzt anrufen?",
+          "callConfirm": "Anrufen",
+          "emailTitle": "E-Mail senden",
+          "emailMessage": "Möchten Sie eine E-Mail an {{name}} senden?",
+          "emailConfirm": "E-Mail senden"
+        },
+        "options": {
+          "title": "Optionen",
+          "bookAgain": "Erneut buchen",
+          "bookAgainDescription": "Diese Fahrstunde mit dem gleichen Fahrlehrer neu buchen",
+          "contactInstructor": "Fahrlehrer kontaktieren",
+          "contactInstructorDescription": "Anrufen oder E-Mail an Ihren Fahrlehrer senden",
+          "rateLesson": "Fahrstunde bewerten",
+          "rateLessonDescription": "Teilen Sie Ihr Feedback zu dieser Fahrstunde",
+          "cancelLesson": "Fahrstunde stornieren",
+          "cancelLessonDescription": "Diese Fahrstunde absagen"
         }
       }
     },
@@ -430,11 +455,28 @@
       "title": "Anfragen & Angebote",
       "subtitle": "Anfragen und Terminangebote verwalten",
       "tabs": {
-        "requests": "Meine Anfragen",
-        "offers": "Angebote"
+        "requests": "Anfragen",
+        "offers": "Angebote",
+        "reschedules": "Änderungen"
       },
       "requestsEmpty": "Keine Anfragen",
-      "offersEmpty": "Keine Angebote"
+      "offersEmpty": "Keine Angebote",
+      "reschedulesEmpty": "Keine Terminänderungen"
+    },
+    "reschedule": {
+      "requestTitle": "Terminänderung",
+      "originalTime": "Ursprünglich",
+      "proposedTime": "Neu vorgeschlagen",
+      "instructorNotes": "Anmerkung",
+      "approve": "Bestätigen",
+      "reject": "Ablehnen",
+      "approveConfirmTitle": "Terminänderung bestätigen",
+      "approveConfirmMessage": "Möchten Sie den neuen Termin am {{date}} um {{time}} Uhr bestätigen?",
+      "rejectConfirmTitle": "Terminänderung ablehnen",
+      "rejectConfirmMessage": "Möchten Sie die Terminänderung ablehnen? Der ursprüngliche Termin bleibt bestehen.",
+      "approveSuccessMessage": "Terminänderung bestätigt! Ihr Termin wurde aktualisiert.",
+      "infoBanner": "Ihr Fahrlehrer möchte Termine verschieben. Bitte bestätigen oder lehnen Sie innerhalb von 24 Stunden ab.",
+      "noReschedulesDesc": "Hier erscheinen Terminänderungsanfragen Ihrer Fahrlehrer."
     },
     "theory": {
       "title": "Theorieunterricht",
@@ -595,6 +637,9 @@
       "addNewDocument": "Neues Dokument hinzufügen",
 
       "notificationSettings": "Benachrichtigungseinstellungen",
+      "pushNotifications": "Push-Benachrichtigungen",
+      "enablePushNotifications": "Push-Benachrichtigungen aktivieren",
+      "enablePushNotificationsDesc": "Erhalten Sie Benachrichtigungen auf Ihrem Gerät",
       "lessonReminders": "Unterrichtserinnerungen",
       "upcomingLessons": "Bevorstehende Lektionen",
       "upcomingLessonsDesc": "Erhalten Sie 24 Stunden vor Ihrer geplanten Lektion eine Benachrichtigung",
@@ -608,6 +653,7 @@
       "messages": "Nachrichten",
       "instructorMessages": "Fahrlehrer-Nachrichten",
       "instructorMessagesDesc": "Direktnachrichten von Ihrem Fahrlehrer",
+      "platformSection": "Plattform",
       "platformUpdates": "Plattform-Updates",
       "platformUpdatesDesc": "Wichtige Ankündigungen und Systemaktualisierungen",
       "progressUpdates": "Fortschrittsaktualisierungen",
@@ -620,6 +666,18 @@
       "specialOffersDesc": "Rabatte, Aktionen und exklusive Angebote",
       "newsletter": "Newsletter",
       "newsletterDesc": "Tipps, Anleitungen und Updates zur Fahrsicherheit",
+
+      "notificationChannels": "Benachrichtigungskanäle",
+      "emailNotifications": "E-Mail-Benachrichtigungen",
+      "enableEmailNotifications": "E-Mail-Benachrichtigungen aktivieren",
+      "enableEmailNotificationsDesc": "Benachrichtigungen per E-Mail erhalten",
+      "smsNotifications": "SMS-Benachrichtigungen",
+      "enableSmsNotifications": "SMS-Benachrichtigungen aktivieren",
+      "enableSmsNotificationsDesc": "Benachrichtigungen per SMS erhalten",
+      "smsComingSoon": "Demnächst verfügbar",
+      "channelPush": "Push",
+      "channelEmail": "E-Mail",
+      "channelSms": "SMS",
 
       "changePassword": "Passwort ändern",
       "currentPassword": "Aktuelles Passwort",
@@ -645,6 +703,91 @@
       "darkMode": "Dunkler Modus",
       "emailNow": "Jetzt E-Mail senden",
       "callNow": "Jetzt anrufen"
+    },
+    "help": {
+      "contactUs": "Kontaktieren Sie uns",
+      "chooseContactMethod": "Wählen Sie Ihre bevorzugte Kontaktmethode",
+      "call": "Anrufen",
+      "businessHours": "Mo-Fr 9-18 Uhr",
+      "email": "E-Mail",
+      "available247": "24/7 erreichbar",
+      "liveChat": "Live-Chat",
+      "instantHelp": "Sofortige Hilfe",
+      "faqTitle": "Häufig gestellte Fragen",
+      "legal": "Rechtliches",
+      "privacyPolicy": "Datenschutzerklärung",
+      "privacyDesc": "Erfahren Sie, wie wir Ihre Daten schützen",
+      "terms": "AGB",
+      "termsDesc": "Allgemeine Geschäftsbedingungen",
+      "appName": "BA Fahrschule",
+      "version": "Version {{version}}",
+      "chatOpening": "Der Live-Chat wird geöffnet...",
+      "privacyOpening": "Datenschutzerklärung wird geöffnet...",
+      "termsOpening": "Allgemeine Geschäftsbedingungen werden geöffnet...",
+      "callError": "Anruf konnte nicht gestartet werden",
+      "emailError": "E-Mail konnte nicht geöffnet werden",
+      "faq": {
+        "bookLesson": {
+          "question": "Wie kann ich eine Fahrstunde buchen?",
+          "answer": "Öffnen Sie den Tab \"Buchung\" in der unteren Navigation. Wählen Sie Ihren bevorzugten Fahrlehrer, ein verfügbares Datum und eine Uhrzeit aus. Wählen Sie die gewünschte Fahrstundenart (z.B. Übungsfahrt, Autobahnfahrt) und bestätigen Sie Ihre Buchung. Sie erhalten sofort eine Bestätigung in der App und per E-Mail."
+        },
+        "cancelLesson": {
+          "question": "Wie storniere ich eine Fahrstunde?",
+          "answer": "Gehen Sie zu \"Fahrstunden\" und wählen Sie die Stunde aus, die Sie stornieren möchten. Tippen Sie auf \"Stornieren\". Kostenlose Stornierung ist bis 24 Stunden vor dem Termin möglich. Bei kurzfristigeren Stornierungen können Gebühren anfallen. Nach erfolgreicher Stornierung werden Sie und Ihr Fahrlehrer benachrichtigt."
+        },
+        "rescheduleLesson": {
+          "question": "Kann ich eine Fahrstunde verschieben?",
+          "answer": "Ja, Sie können eine Umbuchungsanfrage über die Fahrstundendetails senden. Ihr Fahrlehrer muss die Umbuchung genehmigen. Alternativ können Sie die bestehende Stunde stornieren und eine neue buchen. Beachten Sie die Stornierungsfristen, um zusätzliche Kosten zu vermeiden."
+        },
+        "paymentMethods": {
+          "question": "Welche Zahlungsmethoden werden akzeptiert?",
+          "answer": "Wir akzeptieren SEPA-Lastschrift, Kreditkarten (Visa, Mastercard, American Express), Banküberweisung und in einigen Filialen Barzahlung. Sie können Ihre bevorzugte Zahlungsmethode unter \"Mehr\" > \"Zahlungsmethoden\" einrichten und verwalten."
+        },
+        "invoices": {
+          "question": "Wo finde ich meine Rechnungen?",
+          "answer": "Alle Rechnungen sind unter \"Mehr\" > \"Zahlungsmethoden\" > \"Rechnungsverlauf\" einsehbar. Sie können Rechnungen als PDF herunterladen oder per E-Mail anfordern. Offene Rechnungen werden im Dashboard angezeigt und können direkt bezahlt werden."
+        },
+        "contactInstructor": {
+          "question": "Wie kontaktiere ich meinen Fahrlehrer?",
+          "answer": "Öffnen Sie Ihr Profil oder gehen Sie zu \"Mehr\" > \"Mein Fahrlehrer\". Dort finden Sie die Kontaktdaten Ihres Fahrlehrers mit Optionen zum Anrufen oder Nachricht senden. Sie können auch über die Fahrstundendetails direkt Kontakt aufnehmen."
+        },
+        "changeInstructor": {
+          "question": "Kann ich meinen Fahrlehrer wechseln?",
+          "answer": "Ja, wenden Sie sich an unseren Support oder sprechen Sie mit Ihrer Fahrschule. Ein Fahrlehrer-Wechsel kann verschiedene Gründe haben und wird diskret behandelt. Nach dem Wechsel werden Ihre bisherigen Fortschritte und Fahrstunden an den neuen Fahrlehrer übertragen."
+        },
+        "uploadDocuments": {
+          "question": "Wie lade ich erforderliche Dokumente hoch?",
+          "answer": "Gehen Sie zu \"Mehr\" > \"Dokumente\". Tippen Sie auf das gewünschte Dokument (Personalausweis, Sehtest, Erste-Hilfe-Bescheinigung etc.). Fotografieren Sie das Dokument oder wählen Sie ein vorhandenes Bild. Die Dokumente werden geprüft und der Status wird in der App angezeigt."
+        },
+        "theoryLessons": {
+          "question": "Wie funktionieren Theoriestunden?",
+          "answer": "Theoriestunden finden laut Stundenplan in der Fahrschule statt. Unter \"Theorie\" sehen Sie alle verfügbaren Termine und Themen. Melden Sie sich für Stunden an, die Sie besuchen möchten. Ihre Anwesenheit wird automatisch erfasst und in Ihrem Fortschritt angezeigt."
+        },
+        "trackProgress": {
+          "question": "Wie verfolge ich meinen Ausbildungsfortschritt?",
+          "answer": "Unter \"Fortschritt\" sehen Sie Ihren gesamten Ausbildungsstand: absolvierte Fahrstunden, besuchte Theoriestunden, hochgeladene Dokumente und Prüfungsbereitschaft. Die Übersicht zeigt, welche Anforderungen noch erfüllt werden müssen, bevor Sie zur Prüfung antreten können."
+        },
+        "examPreparation": {
+          "question": "Wie bereite ich mich auf die Prüfung vor?",
+          "answer": "Ihr Fahrlehrer wird Sie zur Prüfung anmelden, wenn Sie ausreichend Fahrstunden absolviert haben und prüfungsreif sind. Üben Sie mit offiziellen Prüfungsfragen-Apps für die Theorieprüfung. Die praktische Prüfung wird von Ihrem Fahrlehrer begleitet. Alle Prüfungstermine werden in der App angezeigt."
+        },
+        "licenseClasses": {
+          "question": "Welche Führerscheinklassen kann ich machen?",
+          "answer": "Die verfügbaren Klassen hängen von Ihrer Fahrschule ab. Üblich sind: Klasse B (PKW), BE (PKW mit Anhänger), A1/A2/A (Motorrad), AM (Moped). Unter \"Mehr\" > \"Meine Ausbildung\" sehen Sie Ihre angemeldeten Klassen und deren Anforderungen."
+        },
+        "notifications": {
+          "question": "Wie stelle ich Benachrichtigungen ein?",
+          "answer": "Gehen Sie zu \"Mehr\" > \"Benachrichtigungen\". Sie können Push-Benachrichtigungen, E-Mail- und SMS-Benachrichtigungen individuell für verschiedene Ereignisse ein- oder ausschalten: Fahrstunden-Erinnerungen, Buchungsbestätigungen, Terminänderungen und Neuigkeiten der Fahrschule."
+        },
+        "missedLesson": {
+          "question": "Was passiert bei einer verpassten Fahrstunde?",
+          "answer": "Wenn Sie eine Fahrstunde ohne rechtzeitige Stornierung verpassen, wird diese normalerweise berechnet. Kontaktieren Sie schnellstmöglich Ihren Fahrlehrer oder die Fahrschule, um die Situation zu klären. Bei Krankheit kann ein ärztliches Attest erforderlich sein."
+        },
+        "technicalIssues": {
+          "question": "An wen wende ich mich bei technischen Problemen?",
+          "answer": "Bei App-Problemen nutzen Sie den Live-Chat oder senden Sie eine E-Mail an unseren Support. Beschreiben Sie das Problem möglichst genau und fügen Sie Screenshots bei. Bei dringenden Buchungsproblemen rufen Sie direkt die Fahrschule an. Aktuelle Störungen werden in der App angezeigt."
+        }
+      }
     }
   },
   "instructor": {
@@ -734,6 +877,11 @@
       "address": "Adresse",
       "instructorLicense": "Fahrlehrerlizenz",
       "classes": "Klassen",
+      "assignedClasses": "Zugewiesene Klassen",
+      "noClassesAssigned": "Keine Klassen zugewiesen",
+      "noClassesDescription": "Sie haben derzeit keine Klassen zugewiesen.",
+      "classActive": "Aktiv",
+      "classInactive": "Inaktiv",
       "experience": "Erfahrung",
       "certifiedSince": "Zertifiziert seit",
       "statistics": "Statistiken",
@@ -747,6 +895,8 @@
       "firstAid": "Erste Hilfe",
       "totalLessons": "Gesamte\nLektionen",
       "totalStudents": "Gesamte\nSchüler",
+      "branch": "Filiale",
+      "activeSince": "Aktiv seit",
       "assignedVehicle": "Zugewiesenes Fahrzeug",
       "active": "Aktiv",
       "maintenance": "Wartung",
@@ -755,6 +905,9 @@
       "model": "Modell",
       "noVehicleAssigned": "Kein Fahrzeug zugewiesen",
       "noVehicleDescription": "Sie haben derzeit kein Fahrzeug zugewiesen.",
+      "galleryPermissionMessage": "Bitte erlauben Sie den Zugriff auf Ihre Fotogalerie, um ein Profilbild auszuwählen.",
+      "imageTooLarge": "Das Bild ist zu groß. Maximale Größe beträgt 5MB.",
+      "imageUploadFailed": "Profilbild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.",
       "licensePlate": "Kennzeichen",
       "fuel": "Kraftstoff",
       "workSchedule": "Arbeitsplan",
@@ -776,6 +929,7 @@
       "addLesson": "Termin hinzufügen",
       "manageSchedule": "Verwalten Sie Ihre Fahrstunden",
       "all": "Alle",
+      "ongoing": "Läuft",
       "upcoming": "Bevorstehend",
       "completed": "Abgeschlossen",
       "cancelled": "Storniert",
@@ -989,13 +1143,32 @@
       "subtitle": "Buchungen und Terminangebote verwalten",
       "tabs": {
         "requests": "Anfragen",
-        "offers": "Meine Angebote"
+        "offers": "Angebote",
+        "changes": "Änderungen"
       }
+    },
+    "reschedules": {
+      "noReschedules": "Keine Terminänderungen",
+      "change": "Änderung",
+      "changesPlural": "Änderungen",
+      "emptyStates": {
+        "pending": "Sie haben keine ausstehenden Terminänderungen.",
+        "approved": "Noch keine Terminänderungen wurden genehmigt.",
+        "rejected": "Noch keine Terminänderungen wurden abgelehnt.",
+        "expired": "Noch keine Terminänderungen sind abgelaufen."
+      },
+      "withdrawTitle": "Terminänderung zurückziehen",
+      "withdrawConfirm": "Möchten Sie diese Terminänderung wirklich zurückziehen?",
+      "withdraw": "Zurückziehen",
+      "originalTime": "Ursprünglich",
+      "newTime": "Neu"
     },
     "offers": {
       "myOffers": "Meine Angebote",
       "myOffersSubtitle": "Ihre gesendeten Terminangebote",
       "noOffers": "Keine Angebote",
+      "offer": "Angebot",
+      "offersPlural": "Angebote",
       "createNewOffer": "Neues Angebot erstellen",
       "status": {
         "pending": "Ausstehend",
@@ -1008,6 +1181,68 @@
         "approved": "Noch keine Angebote wurden angenommen.",
         "rejected": "Noch keine Angebote wurden abgelehnt.",
         "expired": "Noch keine Angebote sind abgelaufen."
+      }
+    },
+    "vehicles": {
+      "title": "Fahrzeuge",
+      "subtitle": "Zugewiesene Fahrzeuge verwalten",
+      "myVehicles": "Meine Fahrzeuge",
+      "noVehicles": "Keine Fahrzeuge",
+      "noVehiclesDesc": "Sie haben derzeit keine Fahrzeuge zugewiesen.",
+      "vehicleDetails": "Fahrzeugdetails",
+      "checkAvailability": "Verfügbarkeit prüfen",
+      "available": "Verfügbar",
+      "unavailable": "Nicht verfügbar",
+      "conflict": "Konflikt",
+      "conflictWith": "Konflikt mit bestehendem Termin",
+      "upcomingAppointments": "Anstehende Termine",
+      "noAppointments": "Keine Termine",
+      "noAppointmentsDesc": "Keine anstehenden Termine für dieses Fahrzeug.",
+      "selectDate": "Datum auswählen",
+      "selectTime": "Zeit auswählen",
+      "startTime": "Startzeit",
+      "endTime": "Endzeit",
+      "check": "Prüfen",
+      "checking": "Wird geprüft...",
+      "vehicleInfo": "Fahrzeuginformationen",
+      "make": "Marke",
+      "model": "Modell",
+      "year": "Baujahr",
+      "color": "Farbe",
+      "licensePlate": "Kennzeichen",
+      "fuelType": "Kraftstoffart",
+      "transmission": "Getriebe",
+      "mileage": "Kilometerstand",
+      "lastService": "Letzte Wartung",
+      "nextService": "Nächste Wartung",
+      "assignedInstructors": "Zugewiesene Fahrlehrer",
+      "assignedClasses": "Zugewiesene Klassen",
+      "status": {
+        "ACTIVE": "Aktiv",
+        "IN_MAINTENANCE": "In Wartung",
+        "ARCHIVED": "Archiviert"
+      },
+      "fuelTypes": {
+        "PETROL": "Benzin",
+        "DIESEL": "Diesel",
+        "ELECTRIC": "Elektrisch",
+        "HYBRID": "Hybrid",
+        "petrol": "Benzin",
+        "diesel": "Diesel",
+        "electric": "Elektrisch",
+        "hybrid": "Hybrid",
+        "Benzin": "Benzin",
+        "Diesel": "Diesel",
+        "Elektrisch": "Elektrisch",
+        "Hybrid": "Hybrid"
+      },
+      "transmissionTypes": {
+        "MANUAL": "Schaltgetriebe",
+        "AUTOMATIC": "Automatik",
+        "manual": "Schaltgetriebe",
+        "automatic": "Automatik",
+        "Schaltung": "Schaltgetriebe",
+        "Automatik": "Automatik"
       }
     },
     "studentRequests": {
@@ -1467,6 +1702,12 @@
     "cancel": "Absagen",
     "contact": "Kontakt",
     "markAsComplete": "Als abgeschlossen markieren",
+    "startLesson": "Fahrstunde starten",
+    "starting": "Wird gestartet...",
+    "startingSoon": "Startet in Kürze",
+    "complete": "Abschließen",
+    "noShow": "Nicht erschienen",
+    "noShowDescription": "Als nicht erschienen markieren",
     "futureLesson": "Zukünftige Fahrstunde",
     "getSignature": "Unterschrift erhalten",
     "cancelTitle": "Fahrstunde absagen",
@@ -1485,6 +1726,39 @@
     "rescheduleDescription": "Termin verschieben",
     "contactDescription": "Schüler kontaktieren",
     "cancelDescription": "Termin absagen",
+    "profile": "Profil",
+    "date": "Datum",
+    "startTime": "Beginn",
+    "endTime": "Ende",
+    "notes": "Notizen",
+    "studentNotes": "Schülernotizen",
+    "instructorNotes": "Fahrlehrer-Notizen",
+    "studentContact": "Schülerkontakt",
+    "paymentInfo": "Zahlungsinformationen",
+    "price": "Preis",
+    "units": "Einheiten",
+    "paymentStatus": "Zahlungsstatus",
+    "paid": "Bezahlt",
+    "unpaid": "Unbezahlt",
+    "class": "Klasse",
+    "tapToOpenMaps": "Tippen um in Karten zu öffnen",
+    "openInMaps": "In Karten öffnen",
+    "statusPlanned": "Geplant",
+    "statusInProgress": "Fahrstunde läuft",
+    "statusCompleted": "Abgeschlossen",
+    "statusCancelled": "Abgesagt",
+    "statusNoShow": "Nicht erschienen",
+    "start": "Start",
+    "minutes": "Minuten",
+    "timeLocation": "Zeit & Ort",
+    "time": "Uhrzeit",
+    "callStudent": "Schüler anrufen",
+    "callStudentConfirm": "Möchten Sie {{name}} jetzt anrufen?",
+    "callError": "Anruf konnte nicht gestartet werden",
+    "emailError": "E-Mail konnte nicht geöffnet werden",
+    "mapError": "Karten-App konnte nicht geöffnet werden",
+    "noLocationTitle": "Kein Abholort",
+    "noLocationMessage": "Für diese Fahrstunde wurde kein Abholort angegeben.",
     "signature": {
       "signHere": "Hier unterschreiben",
       "studentSignature": "Unterschrift des Schülers",
@@ -1514,6 +1788,16 @@
       "removeFromCalendar": "Der Termin wird aus dem Kalender entfernt",
       "warning": "Diese Aktion kann nicht rückgängig gemacht werden. Bitte stellen Sie sicher, dass Sie den Schüler informiert haben.",
       "swipeToCancel": "Zum Absagen wischen"
+    },
+    "noShowSheet": {
+      "title": "Nicht erschienen",
+      "confirmMessage": "{{name}} als nicht erschienen markieren?",
+      "whatHappensNext": "Was passiert danach?",
+      "lessonMarkedMissed": "Die Fahrstunde wird als verpasst markiert",
+      "feeCharged": "Eine Gebühr kann berechnet werden (je nach Einstellung)",
+      "studentNotified": "Der Schüler wird benachrichtigt",
+      "warning": "Diese Aktion kann nicht rückgängig gemacht werden. Verwenden Sie diese Option nur, wenn der Schüler tatsächlich nicht erschienen ist.",
+      "swipeToConfirm": "Zum Bestätigen wischen"
     },
     "rescheduleSheet": {
       "title": "Termin verschieben",
@@ -1568,6 +1852,7 @@
   },
   "security": {
     "title": "Sicherheit & Passwort",
+    "subtitle": "Passwort und Sicherheitseinstellungen verwalten",
     "passwordSection": "Passwort",
     "changePassword": "Passwort ändern",
     "changePasswordDesc": "Aktualisieren Sie Ihr Kontopasswort",
@@ -1589,13 +1874,94 @@
     "twoFactor": {
       "title": "Zwei-Faktor-Authentifizierung",
       "description": "Fügen Sie eine zusätzliche Sicherheitsebene hinzu",
-      "comingSoon": "Die Zwei-Faktor-Authentifizierung wird bald verfügbar sein"
+      "enabled": "Aktiviert",
+      "enabledDescription": "Ihr Konto ist mit der Zwei-Faktor-Authentifizierung geschützt",
+      "methodTotp": "Authenticator-App",
+      "setupTitle": "2FA einrichten",
+      "setupDescription": "Schützen Sie Ihr Konto mit einem zusätzlichen Sicherheitscode aus einer Authenticator-App",
+      "benefit1": "Schützt vor unbefugtem Zugriff",
+      "benefit2": "Sichert Ihr Konto auch bei kompromittiertem Passwort",
+      "benefit3": "Einfach und schnell bei jeder Anmeldung",
+      "appSuggestion": "Wir empfehlen Google Authenticator oder Microsoft Authenticator",
+      "getStarted": "Jetzt einrichten",
+      "scanQrCode": "QR-Code scannen",
+      "scanQrDescription": "Scannen Sie diesen QR-Code mit Ihrer Authenticator-App",
+      "manualEntry": "Manueller Schlüssel",
+      "verifyCode": "Code verifizieren",
+      "verifyDescription": "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein",
+      "verify": "Verifizieren",
+      "enterValidCode": "Bitte geben Sie einen gültigen 6-stelligen Code ein",
+      "invalidCode": "Ungültiger Code. Bitte versuchen Sie es erneut.",
+      "fillAllFields": "Bitte füllen Sie alle Felder aus",
+      "setupComplete": "Einrichtung abgeschlossen!",
+      "backupCodesDescription": "Speichern Sie diese Backup-Codes an einem sicheren Ort. Sie können diese verwenden, wenn Sie keinen Zugang zu Ihrer Authenticator-App haben.",
+      "backupCodesWarning": "Wichtig: Speichern Sie diese Codes sicher ab! Sie werden nur einmal angezeigt.",
+      "backupCodes": "Backup-Codes",
+      "backupCodesSection": "Backup-Codes",
+      "viewBackupCodes": "Backup-Codes anzeigen",
+      "remainingCodes": "{{count}} Codes verbleibend",
+      "regenerateCodes": "Codes neu generieren",
+      "regenerateDescription": "Bestehende Codes werden ungültig",
+      "regenerate": "Neu generieren",
+      "regenerateModalDescription": "Geben Sie Ihren aktuellen Authenticator-Code ein, um neue Backup-Codes zu generieren. Alle bisherigen Codes werden ungültig.",
+      "codesRegenerated": "Neue Codes generiert!",
+      "codesRegeneratedDescription": "Ihre alten Backup-Codes wurden deaktiviert. Speichern Sie diese neuen Codes sicher ab.",
+      "backupCodesViewDescription": "Verwenden Sie diese Codes, wenn Sie keinen Zugang zu Ihrer Authenticator-App haben.",
+      "yourCodes": "Ihre Codes",
+      "noCodesAvailable": "Keine Codes verfügbar",
+      "noCodesDescription": "Generieren Sie neue Backup-Codes, um den Zugang zu Ihrem Konto zu sichern.",
+      "howToUse": "Wie verwende ich einen Backup-Code?",
+      "howToUseDescription": "Bei der Anmeldung mit 2FA können Sie statt des Authenticator-Codes einen Backup-Code eingeben. Jeder Code kann nur einmal verwendet werden.",
+      "dangerZone": "Gefahrenzone",
+      "disable": "2FA deaktivieren",
+      "disableDescription": "Entfernt die zusätzliche Sicherheitsebene",
+      "disableModalDescription": "Um die Zwei-Faktor-Authentifizierung zu deaktivieren, geben Sie Ihr Passwort und den aktuellen Authenticator-Code ein.",
+      "disabled": "2FA deaktiviert",
+      "disabledMessage": "Die Zwei-Faktor-Authentifizierung wurde deaktiviert. Ihr Konto ist jetzt nur noch mit Ihrem Passwort geschützt.",
+      "keepAppWarning": "Löschen Sie Ihre Authenticator-App nicht! Sie benötigen sie für die Anmeldung.",
+      "enterCode": "Code eingeben",
+      "verificationRequired": "Verifizierung erforderlich",
+      "enterAuthenticatorCode": "Geben Sie den Code aus Ihrer Authenticator-App ein",
+      "enterEmailCode": "Geben Sie den Code aus Ihrer E-Mail ein",
+      "enterBackupCode": "Geben Sie einen Backup-Code ein",
+      "authenticatorApp": "App",
+      "emailCode": "E-Mail",
+      "backupCode": "Backup",
+      "sendingCode": "Code wird gesendet...",
+      "codeSentTo": "Code gesendet an {{email}}",
+      "resendIn": "Erneut senden in {{seconds}}s",
+      "resend": "Erneut senden",
+      "resendCode": "Code erneut senden",
+      "authenticatorHelp": "Öffnen Sie Ihre Authenticator-App und geben Sie den angezeigten Code ein",
+      "emailHelp": "Überprüfen Sie Ihren Posteingang auf den Bestätigungscode",
+      "backupHelp": "Geben Sie einen Ihrer gespeicherten Backup-Codes ein",
+      "verificationFailed": "Verifizierung fehlgeschlagen"
     },
     "sessions": {
       "title": "Aktive Sitzungen",
       "activeSessions": "Aktive Sitzungen",
       "activeSessionsDesc": "Ihre aktiven Sitzungen anzeigen und verwalten",
       "comingSoon": "Die Sitzungsverwaltung wird bald verfügbar sein",
+      "currentSession": "Aktuelle Sitzung",
+      "otherDevices": "Andere Geräte",
+      "noOtherSessions": "Keine anderen aktiven Sitzungen",
+      "noOtherSessionsDesc": "Sie sind nur auf diesem Gerät angemeldet.",
+      "current": "Aktuell",
+      "revoke": "Beenden",
+      "revokeTitle": "Sitzung beenden?",
+      "revokeMessage": "Das Gerät wird abgemeldet und muss sich erneut anmelden.",
+      "revokeSuccess": "Sitzung beendet",
+      "revokeError": "Sitzung konnte nicht beendet werden",
+      "suspiciousTip": "Sitzung nicht erkannt?",
+      "suspiciousTipDesc": "Beenden Sie verdächtige Sitzungen sofort und ändern Sie Ihr Passwort.",
+      "device": "Gerät",
+      "browser": "Browser",
+      "os": "Betriebssystem",
+      "location": "Standort",
+      "lastActive": "Letzte Aktivität",
+      "unknownDevice": "Unbekanntes Gerät",
+      "unknownBrowser": "Unbekannt",
+      "unknownLocation": "Unbekannter Standort",
       "logoutAll": "Von allen Geräten abmelden",
       "logoutAllDesc": "Von allen Geräten außer diesem abmelden",
       "logoutAllTitle": "Von allen Geräten abmelden?",
@@ -1754,6 +2120,28 @@
       "complete": "{{count}} von {{total}} vollständig",
       "allComplete": "Alle Dokumente vollständig!",
       "actionRequired": "Handlung erforderlich"
+    }
+  },
+  "rating": {
+    "title": "Wie war deine Fahrstunde?",
+    "rateLabel": "Tippe auf die Sterne zum Bewerten",
+    "submit": "Bewertung abgeben",
+    "later": "Später",
+    "minChars": "mind. {{count}} Zeichen",
+    "charCount": "{{current}}/{{max}}",
+    "lessonWith": "mit {{name}}",
+    "feedback": {
+      "lowRatingLabel": "Was war das Problem?",
+      "lowRatingPlaceholder": "Bitte beschreibe, was nicht gut gelaufen ist...",
+      "mediumRatingLabel": "Was könnten wir verbessern?",
+      "mediumRatingPlaceholder": "Teile uns deine Verbesserungsvorschläge mit (optional)...",
+      "highRatingLabel": "Was hat dir besonders gefallen?",
+      "highRatingPlaceholder": "Erzähl uns, was toll war (optional)..."
+    },
+    "success": "Vielen Dank für deine Bewertung!",
+    "error": {
+      "submissionFailed": "Bewertung konnte nicht gesendet werden",
+      "feedbackRequired": "Bitte teile uns mit, was nicht gut gelaufen ist"
     }
   }
 }

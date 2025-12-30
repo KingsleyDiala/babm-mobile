@@ -13,6 +13,7 @@
  * 8. NetworkSyncHandler - Offline mutation sync
  * 9. PushNotificationInitializer - Push notification registration
  * 10. BiometricGate - Biometric lock screen overlay
+ * 11. LessonRatingGate - Lesson rating prompt for students
  */
 
 import { useEffect, useState, useRef, useCallback, useMemo, type ReactNode, type JSX } from "react";
@@ -43,6 +44,7 @@ import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useBiometricAuth } from "@/hooks/useBiometricAuth";
 import { BiometricLockScreen } from "@/components/BiometricLockScreen";
+import { LessonRatingGate } from "@/components/student";
 import { tokenManager } from "@/api";
 import { useAtomValue } from "jotai";
 import { languagePreferenceAtom } from "@/store";
@@ -409,7 +411,9 @@ export default function RootLayout(): JSX.Element {
                   <NetworkSyncHandler>
                     <PushNotificationInitializer>
                       <BiometricGate>
-                        <NavigationStack />
+                        <LessonRatingGate>
+                          <NavigationStack />
+                        </LessonRatingGate>
                       </BiometricGate>
                     </PushNotificationInitializer>
                   </NetworkSyncHandler>

@@ -749,6 +749,7 @@ export default function AvailabilityScreen() {
               refreshing={false}
               onRefresh={handleRefresh}
               tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
         >

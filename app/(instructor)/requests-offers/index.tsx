@@ -1,11 +1,12 @@
 /**
  * Instructor Requests & Offers Screen
- * Combined screen with two top-level tabs:
+ * Combined screen with three top-level tabs:
  * - Requests: Incoming booking requests from students
  * - My Offers: Lesson offers sent by the instructor to students
+ * - Changes: Reschedule requests sent to students
  *
  * Each tab has sub-tabs for status filtering: Pending | Approved | Rejected | Expired
- * Supports deep linking via ?tab=requests or ?tab=offers query param
+ * Supports deep linking via ?tab=requests, ?tab=offers, or ?tab=changes query param
  */
 
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
@@ -34,6 +35,7 @@ import {
   Archive,
   Calendar,
   X,
+  RefreshCw,
 } from "lucide-react-native";
 import { format, parseISO, isSameDay, addDays, startOfDay, isPast } from "date-fns";
 import { de } from "date-fns/locale";
@@ -45,6 +47,7 @@ import { EmptyState, Skeleton, SkeletonText, SkeletonBox, Avatar } from "@/compo
 import { RequestCard, ApprovalModal } from "@/components/instructor";
 import { useInstructorRequests } from "@/hooks/useInstructorRequests";
 import { useInstructorLessonOffers } from "@/hooks/useInstructorLessonOffers";
+import { useInstructorRescheduleRequests } from "@/hooks/useInstructorRescheduleRequests";
 import { useInstructorProfile } from "@/hooks/useInstructorProfile";
 import type {
   InstructorBookingRequest,
@@ -52,6 +55,7 @@ import type {
   RejectBookingRequestInput,
   InstructorLessonOffer,
 } from "@/types/booking";
+import type { RescheduleRequest } from "@/api/booking.api";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -63,7 +67,8 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 // ============================================================================
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const TOP_TAB_WIDTH = (SCREEN_WIDTH - 48) / 2;
+const TOP_TAB_COUNT = 3;
+const TOP_TAB_WIDTH = (SCREEN_WIDTH - 48) / TOP_TAB_COUNT;
 const DATE_RANGE_DAYS = 14;
 const STATUS_TAB_COUNT = 4;
 
@@ -88,7 +93,7 @@ const TAB_SWITCH_ANIMATION = {
 // Types
 // ============================================================================
 
-type TopTabType = "requests" | "offers";
+type TopTabType = "requests" | "offers" | "changes";
 type StatusTabType = "pending" | "approved" | "rejected" | "expired";
 
 interface StatusTabConfig {
@@ -467,6 +472,322 @@ function OffersContent({
   );
 }
 
+/**
+ * Changes (reschedule requests) content component
+ */
+interface ChangesContentProps {
+  reschedules: RescheduleRequest[];
+  contentAnim: Animated.Value;
+  activeStatusTab: StatusTabType;
+  onWithdraw: (id: string) => Promise<void>;
+  isWithdrawing: boolean;
+}
+
+function ChangesContent({
+  reschedules,
+  contentAnim,
+  activeStatusTab,
+  onWithdraw,
+  isWithdrawing,
+}: ChangesContentProps) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  const handleWithdraw = useCallback(
+    (reschedule: RescheduleRequest) => {
+      Alert.alert(
+        t("instructor.reschedules.withdrawTitle"),
+        t("instructor.reschedules.withdrawConfirm"),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.confirm"),
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await onWithdraw(reschedule.id);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              } catch {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              }
+            },
+          },
+        ]
+      );
+    },
+    [onWithdraw, t]
+  );
+
+  if (reschedules.length === 0) {
+    return (
+      <View style={styles.emptyContainer}>
+        <EmptyState
+          icon={<RefreshCw size={48} color={colors.textSecondary} />}
+          title={t("instructor.reschedules.noReschedules")}
+          description={t(`instructor.reschedules.emptyStates.${activeStatusTab}`)}
+          asCard={false}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      {reschedules.map((reschedule, index) => (
+        <Animated.View
+          key={reschedule.id}
+          style={{
+            opacity: contentAnim,
+            transform: [
+              {
+                translateY: contentAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [20 + index * 5, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <RescheduleCard
+            reschedule={reschedule}
+            onWithdraw={() => handleWithdraw(reschedule)}
+            isWithdrawing={isWithdrawing}
+          />
+        </Animated.View>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Reschedule card component for instructor view
+ */
+interface RescheduleCardProps {
+  reschedule: RescheduleRequest;
+  onWithdraw: () => void;
+  isWithdrawing: boolean;
+}
+
+function RescheduleCard({ reschedule, onWithdraw, isWithdrawing }: RescheduleCardProps) {
+  const styles = useRescheduleCardStyles();
+  const { colors, iconSizes } = useStyles();
+  const { t } = useTranslation();
+
+  const isExpired = reschedule.expires_at && isPast(parseISO(reschedule.expires_at));
+  const studentName = reschedule.student
+    ? `${reschedule.student.first_name} ${reschedule.student.last_name}`
+    : t("common.unknownStudent");
+
+  const originalDate = format(parseISO(reschedule.original_start), "EEEE, d. MMMM", { locale: de });
+  const originalTime = `${format(parseISO(reschedule.original_start), "HH:mm")} - ${format(parseISO(reschedule.original_end), "HH:mm")}`;
+  const newDate = format(parseISO(reschedule.requested_start), "EEEE, d. MMMM", { locale: de });
+  const newTime = `${format(parseISO(reschedule.requested_start), "HH:mm")} - ${format(parseISO(reschedule.requested_end), "HH:mm")}`;
+
+  const getStatusInfo = () => {
+    if (isExpired) {
+      return { label: t("common.expired"), color: colors.warning };
+    }
+    switch (reschedule.status) {
+      case "APPROVED":
+        return { label: t("common.approved"), color: colors.success };
+      case "REJECTED":
+        return { label: t("common.rejected"), color: colors.error };
+      default:
+        return { label: t("common.pending"), color: colors.primary };
+    }
+  };
+
+  const statusInfo = getStatusInfo();
+
+  return (
+    <View style={styles.card}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.studentInfo}>
+          <Avatar name={studentName} source={reschedule.student?.image?.url} size="md" />
+          <View style={styles.studentDetails}>
+            <Text style={styles.studentName}>{studentName}</Text>
+            {reschedule.class && <Text style={styles.classText}>{reschedule.class.name}</Text>}
+          </View>
+        </View>
+        <View style={[styles.statusBadge, { backgroundColor: `${statusInfo.color}15` }]}>
+          <Text style={[styles.statusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
+        </View>
+      </View>
+
+      {/* Time Change */}
+      <View style={styles.timeChangeContainer}>
+        <View style={styles.timeBlock}>
+          <Text style={styles.timeLabel}>{t("instructor.reschedules.originalTime")}</Text>
+          <Text style={styles.dateText}>{originalDate}</Text>
+          <Text style={styles.timeText}>{originalTime}</Text>
+        </View>
+        <View style={styles.arrowContainer}>
+          <RefreshCw size={iconSizes.sm} color={colors.primary} />
+        </View>
+        <View style={styles.timeBlock}>
+          <Text style={styles.timeLabel}>{t("instructor.reschedules.newTime")}</Text>
+          <Text style={[styles.dateText, { color: colors.primary }]}>{newDate}</Text>
+          <Text style={[styles.timeText, { color: colors.primary }]}>{newTime}</Text>
+        </View>
+      </View>
+
+      {/* Notes */}
+      {reschedule.notes && (
+        <View style={styles.notesContainer}>
+          <Text style={styles.notesText}>{reschedule.notes}</Text>
+        </View>
+      )}
+
+      {/* Withdraw Button (only for pending) */}
+      {reschedule.status === "PENDING" && !isExpired && (
+        <Pressable
+          style={({ pressed }) => [styles.withdrawButton, pressed && styles.buttonPressed]}
+          onPress={onWithdraw}
+          disabled={isWithdrawing}
+        >
+          <X size={16} color={colors.error} />
+          <Text style={styles.withdrawText}>{t("instructor.reschedules.withdraw")}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const useRescheduleCardStyles = createThemedStyles((colors) => ({
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  studentInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
+  studentDetails: {
+    flex: 1,
+  },
+  studentName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  classText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  timeChangeContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  timeBlock: {
+    flex: 1,
+  },
+  timeLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    marginBottom: 4,
+  },
+  dateText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  timeText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  arrowContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: `${colors.primary}15`,
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 8,
+  },
+  notesContainer: {
+    backgroundColor: colors.background,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  notesText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    fontStyle: "italic",
+  },
+  withdrawButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: `${colors.error}10`,
+    borderWidth: 1,
+    borderColor: `${colors.error}30`,
+  },
+  withdrawText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.error,
+  },
+  buttonPressed: {
+    opacity: 0.7,
+  },
+}));
+
+/**
+ * Reschedule card skeleton
+ */
+function RescheduleCardSkeleton() {
+  const styles = useRescheduleCardStyles();
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <View style={styles.studentInfo}>
+          <SkeletonBox width={40} height={40} borderRadius={20} />
+          <View style={styles.studentDetails}>
+            <SkeletonText width={120} height={16} />
+            <SkeletonText width={80} height={12} style={{ marginTop: 4 }} />
+          </View>
+        </View>
+        <SkeletonBox width={70} height={24} borderRadius={12} />
+      </View>
+      <SkeletonBox width="100%" height={80} borderRadius={12} />
+    </View>
+  );
+}
+
 // ============================================================================
 // Main Screen Component
 // ============================================================================
@@ -478,7 +799,12 @@ export default function RequestsOffersScreen() {
 
   // Deep link params
   const params = useLocalSearchParams<{ tab?: string }>();
-  const initialTab = (params.tab === "offers" ? "offers" : "requests") as TopTabType;
+  const getInitialTab = (): TopTabType => {
+    if (params.tab === "offers") return "offers";
+    if (params.tab === "changes") return "changes";
+    return "requests";
+  };
+  const initialTab = getInitialTab();
 
   // State
   const [activeTopTab, setActiveTopTab] = useState<TopTabType>(initialTab);
@@ -520,9 +846,18 @@ export default function RequestsOffersScreen() {
     refetch: refetchOffers,
   } = useInstructorLessonOffers();
 
+  const {
+    requests: rescheduleRequests,
+    pendingCount: reschedulePendingCount,
+    isLoading: isLoadingReschedules,
+    refetch: refetchReschedules,
+    withdraw: withdrawReschedule,
+    isWithdrawing,
+  } = useInstructorRescheduleRequests();
+
   const { profile: instructorProfile } = useInstructorProfile();
 
-  const isLoading = isLoadingRequests || isLoadingOffers;
+  const isLoading = isLoadingRequests || isLoadingOffers || isLoadingReschedules;
 
   // Calculate offer counts with expiration handling
   const expiredOfferCount = useMemo(
@@ -570,6 +905,37 @@ export default function RequestsOffersScreen() {
     [pendingRequests]
   );
 
+  // Get offers count for a specific date (all statuses)
+  const getOfferCountForDate = useCallback(
+    (date: Date): number => {
+      return offers.filter((offer: InstructorLessonOffer) =>
+        isSameDay(parseISO(offer.requested_start), date)
+      ).length;
+    },
+    [offers]
+  );
+
+  // Get reschedule changes count for a specific date (new time)
+  const getChangeCountForDate = useCallback(
+    (date: Date): number => {
+      return rescheduleRequests.filter((request: RescheduleRequest) =>
+        isSameDay(parseISO(request.requested_start), date)
+      ).length;
+    },
+    [rescheduleRequests]
+  );
+
+  // Unified count function based on active tab
+  const getItemCountForDate = useCallback(
+    (date: Date): number => {
+      if (activeTopTab === "requests") return getRequestCountForDate(date);
+      if (activeTopTab === "offers") return getOfferCountForDate(date);
+      if (activeTopTab === "changes") return getChangeCountForDate(date);
+      return 0;
+    },
+    [activeTopTab, getRequestCountForDate, getOfferCountForDate, getChangeCountForDate]
+  );
+
   // Filter requests by status and selected date
   const currentRequests = useMemo(() => {
     let baseRequests: typeof pendingRequests;
@@ -604,25 +970,90 @@ export default function RequestsOffersScreen() {
     selectedDate,
   ]);
 
-  // Filter offers by status
+  // Filter offers by status and selected date
   const currentOffers = useMemo(() => {
     return offers.filter((offer: InstructorLessonOffer) => {
       const isExpired = isOfferExpired(offer);
 
+      // First check status match
+      let statusMatch = false;
       switch (activeStatusTab) {
         case "pending":
-          return offer.status === "PENDING" && !isExpired;
+          statusMatch = offer.status === "PENDING" && !isExpired;
+          break;
         case "approved":
-          return offer.status === "APPROVED";
+          statusMatch = offer.status === "APPROVED";
+          break;
         case "rejected":
-          return offer.status === "REJECTED";
+          statusMatch = offer.status === "REJECTED";
+          break;
         case "expired":
-          return offer.status === "PENDING" && isExpired;
-        default:
-          return false;
+          statusMatch = offer.status === "PENDING" && isExpired;
+          break;
       }
+
+      if (!statusMatch) return false;
+
+      // Then apply date filter if selected
+      if (selectedDate) {
+        return isSameDay(parseISO(offer.requested_start), selectedDate);
+      }
+
+      return true;
     });
-  }, [offers, activeStatusTab]);
+  }, [offers, activeStatusTab, selectedDate]);
+
+  // Filter reschedule requests by status and selected date
+  const currentReschedules = useMemo(() => {
+    return rescheduleRequests.filter((request: RescheduleRequest) => {
+      const isExpired = request.expires_at ? isPast(parseISO(request.expires_at)) : false;
+
+      // First check status match
+      let statusMatch = false;
+      switch (activeStatusTab) {
+        case "pending":
+          statusMatch = request.status === "PENDING" && !isExpired;
+          break;
+        case "approved":
+          statusMatch = request.status === "APPROVED";
+          break;
+        case "rejected":
+          statusMatch = request.status === "REJECTED";
+          break;
+        case "expired":
+          statusMatch = request.status === "PENDING" && isExpired;
+          break;
+      }
+
+      if (!statusMatch) return false;
+
+      // Then apply date filter if selected (filter by requested new time)
+      if (selectedDate) {
+        return isSameDay(parseISO(request.requested_start), selectedDate);
+      }
+
+      return true;
+    });
+  }, [rescheduleRequests, activeStatusTab, selectedDate]);
+
+  // Calculate reschedule counts by status
+  const rescheduleCounts = useMemo(() => {
+    const pending = rescheduleRequests.filter(
+      (r: RescheduleRequest) =>
+        r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
+    ).length;
+    const approved = rescheduleRequests.filter(
+      (r: RescheduleRequest) => r.status === "APPROVED"
+    ).length;
+    const rejected = rescheduleRequests.filter(
+      (r: RescheduleRequest) => r.status === "REJECTED"
+    ).length;
+    const expired = rescheduleRequests.filter(
+      (r: RescheduleRequest) =>
+        r.status === "PENDING" && r.expires_at && isPast(parseISO(r.expires_at))
+    ).length;
+    return { pending, approved, rejected, expired };
+  }, [rescheduleRequests]);
 
   // Status tabs configuration
   const statusTabs = useMemo((): StatusTabConfig[] => {
@@ -632,6 +1063,14 @@ export default function RequestsOffersScreen() {
         { key: "approved", icon: CheckCircle, count: approvedRequests.length },
         { key: "rejected", icon: XCircle, count: rejectedRequests.length },
         { key: "expired", icon: Archive, count: expiredRequests.length },
+      ];
+    }
+    if (activeTopTab === "changes") {
+      return [
+        { key: "pending", icon: Clock, count: rescheduleCounts.pending },
+        { key: "approved", icon: CheckCircle, count: rescheduleCounts.approved },
+        { key: "rejected", icon: XCircle, count: rescheduleCounts.rejected },
+        { key: "expired", icon: Archive, count: rescheduleCounts.expired },
       ];
     }
     return [
@@ -650,6 +1089,7 @@ export default function RequestsOffersScreen() {
     offerCounts.approved,
     offerCounts.rejected,
     expiredOfferCount,
+    rescheduleCounts,
   ]);
 
   // Status tab width calculation
@@ -732,8 +1172,9 @@ export default function RequestsOffersScreen() {
 
   // Animate top tab indicator
   useEffect(() => {
+    const tabIndex = activeTopTab === "requests" ? 0 : activeTopTab === "offers" ? 1 : 2;
     Animated.spring(topTabIndicatorAnim, {
-      toValue: activeTopTab === "requests" ? 0 : 1,
+      toValue: tabIndex,
       tension: 300,
       friction: 30,
       useNativeDriver: true,
@@ -757,11 +1198,11 @@ export default function RequestsOffersScreen() {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
-      await Promise.all([refetchRequests(), refetchOffers()]);
+      await Promise.all([refetchRequests(), refetchOffers(), refetchReschedules()]);
     } finally {
       setRefreshing(false);
     }
-  }, [refetchRequests, refetchOffers]);
+  }, [refetchRequests, refetchOffers, refetchReschedules]);
 
   const handleBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -858,8 +1299,8 @@ export default function RequestsOffersScreen() {
   const topTabIndicatorTranslateX = useMemo(
     () =>
       topTabIndicatorAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0, TOP_TAB_WIDTH],
+        inputRange: [0, 1, 2],
+        outputRange: [0, TOP_TAB_WIDTH, TOP_TAB_WIDTH * 2],
       }),
     [topTabIndicatorAnim]
   );
@@ -942,96 +1383,122 @@ export default function RequestsOffersScreen() {
             label={t("instructor.requestsOffers.tabs.offers")}
             onPress={() => handleTopTabPress("offers")}
           />
+          <TopTabButton
+            tab="changes"
+            activeTab={activeTopTab}
+            count={reschedulePendingCount}
+            icon={RefreshCw}
+            label={t("instructor.requestsOffers.tabs.changes")}
+            onPress={() => handleTopTabPress("changes")}
+          />
         </View>
       </Animated.View>
 
-      {/* Date Filter (only for requests tab) */}
-      {activeTopTab === "requests" && (
-        <Animated.View style={[styles.dateFilterSection, { opacity: headerAnim }]}>
-          <View style={styles.dateFilterHeader}>
-            <View style={styles.dateFilterLabelRow}>
-              <Calendar size={16} color={colors.textSecondary} />
-              <Text style={styles.dateFilterLabel}>{t("instructor.requests.filterByDate")}</Text>
-            </View>
-            <Animated.View
-              style={clearButtonAnimatedStyles}
-              pointerEvents={selectedDate ? "auto" : "none"}
-            >
-              <Pressable style={styles.clearDateButton} onPress={clearDateFilter}>
-                <X size={14} color={colors.textSecondary} />
-                <Text style={styles.clearDateText}>{t("common.all")}</Text>
-              </Pressable>
-            </Animated.View>
+      {/* Date Filter (for all tabs) */}
+      <Animated.View style={[styles.dateFilterSection, { opacity: headerAnim }]}>
+        <View style={styles.dateFilterHeader}>
+          <View style={styles.dateFilterLabelRow}>
+            <Calendar size={16} color={colors.textSecondary} />
+            <Text style={styles.dateFilterLabel}>{t("instructor.requests.filterByDate")}</Text>
           </View>
-          <ScrollView
-            ref={dateScrollRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.dateSliderContent}
-          >
-            {dateRange.map((date, index) => {
-              const isSelected = selectedDate ? isSameDay(selectedDate, date) : false;
-              const isTodayDate = isToday(date);
-              const requestCount = getRequestCountForDate(date);
-              const hasRequests = requestCount > 0;
-
-              return (
-                <Pressable
-                  key={index}
-                  style={[
-                    styles.dateItem,
-                    isSelected && styles.dateItemSelected,
-                    isTodayDate && !isSelected && styles.dateItemToday,
-                  ]}
-                  onPress={() => handleDateSelect(date)}
-                >
-                  <Text
-                    style={[
-                      styles.dateDayName,
-                      isSelected && styles.dateTextSelected,
-                      isTodayDate && !isSelected && styles.dateTodayText,
-                    ]}
-                  >
-                    {isTodayDate ? t("common.today") : getDayShort(date)}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.dateNumber,
-                      isSelected && styles.dateTextSelected,
-                      isTodayDate && !isSelected && styles.dateTodayText,
-                    ]}
-                  >
-                    {date.getDate()}
-                  </Text>
-                  {hasRequests && (
-                    <View
-                      style={[styles.dateRequestDot, isSelected && styles.dateRequestDotSelected]}
-                    />
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
           <Animated.View
-            style={[styles.selectedDateBanner, selectedDateBannerStyles]}
+            style={clearButtonAnimatedStyles}
             pointerEvents={selectedDate ? "auto" : "none"}
           >
-            {selectedDate && (
-              <>
-                <Text style={styles.selectedDateText}>
-                  {format(selectedDate, "EEEE, d. MMMM", { locale: de })}
-                </Text>
-                <Text style={styles.selectedDateCount}>
-                  {currentRequests.length}{" "}
-                  {currentRequests.length === 1
-                    ? t("instructor.requests.request")
-                    : t("instructor.requests.requestsPlural")}
-                </Text>
-              </>
-            )}
+            <Pressable style={styles.clearDateButton} onPress={clearDateFilter}>
+              <X size={14} color={colors.textSecondary} />
+              <Text style={styles.clearDateText}>{t("common.all")}</Text>
+            </Pressable>
           </Animated.View>
+        </View>
+        <ScrollView
+          ref={dateScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.dateSliderContent}
+        >
+          {dateRange.map((date, index) => {
+            const isSelected = selectedDate ? isSameDay(selectedDate, date) : false;
+            const isTodayDate = isToday(date);
+            const itemCount = getItemCountForDate(date);
+            const hasItems = itemCount > 0;
+
+            return (
+              <Pressable
+                key={index}
+                style={[
+                  styles.dateItem,
+                  isSelected && styles.dateItemSelected,
+                  isTodayDate && !isSelected && styles.dateItemToday,
+                ]}
+                onPress={() => handleDateSelect(date)}
+              >
+                <Text
+                  style={[
+                    styles.dateDayName,
+                    isSelected && styles.dateTextSelected,
+                    isTodayDate && !isSelected && styles.dateTodayText,
+                  ]}
+                >
+                  {isTodayDate ? t("common.today") : getDayShort(date)}
+                </Text>
+                <Text
+                  style={[
+                    styles.dateNumber,
+                    isSelected && styles.dateTextSelected,
+                    isTodayDate && !isSelected && styles.dateTodayText,
+                  ]}
+                >
+                  {date.getDate()}
+                </Text>
+                {hasItems && (
+                  <View
+                    style={[styles.dateRequestDot, isSelected && styles.dateRequestDotSelected]}
+                  />
+                )}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <Animated.View
+          style={[styles.selectedDateBanner, selectedDateBannerStyles]}
+          pointerEvents={selectedDate ? "auto" : "none"}
+        >
+          {selectedDate && (
+            <>
+              <Text style={styles.selectedDateText}>
+                {format(selectedDate, "EEEE, d. MMMM", { locale: de })}
+              </Text>
+              <Text style={styles.selectedDateCount}>
+                {activeTopTab === "requests" && (
+                  <>
+                    {currentRequests.length}{" "}
+                    {currentRequests.length === 1
+                      ? t("instructor.requests.request")
+                      : t("instructor.requests.requestsPlural")}
+                  </>
+                )}
+                {activeTopTab === "offers" && (
+                  <>
+                    {currentOffers.length}{" "}
+                    {currentOffers.length === 1
+                      ? t("instructor.offers.offer")
+                      : t("instructor.offers.offersPlural")}
+                  </>
+                )}
+                {activeTopTab === "changes" && (
+                  <>
+                    {currentReschedules.length}{" "}
+                    {currentReschedules.length === 1
+                      ? t("instructor.reschedules.change")
+                      : t("instructor.reschedules.changesPlural")}
+                  </>
+                )}
+              </Text>
+            </>
+          )}
         </Animated.View>
-      )}
+      </Animated.View>
 
       {/* Status Tabs (Pending | Approved | Rejected | Expired) */}
       <Animated.View style={[styles.statusTabsContainer, { opacity: statusTabsAnim }]}>
@@ -1083,6 +1550,7 @@ export default function RequestsOffersScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
         >
@@ -1092,10 +1560,15 @@ export default function RequestsOffersScreen() {
                 <RequestCardSkeleton />
                 <RequestCardSkeleton />
               </>
-            ) : (
+            ) : activeTopTab === "offers" ? (
               <>
                 <OfferCardSkeleton />
                 <OfferCardSkeleton />
+              </>
+            ) : (
+              <>
+                <RescheduleCardSkeleton />
+                <RescheduleCardSkeleton />
               </>
             )
           ) : activeTopTab === "requests" ? (
@@ -1105,12 +1578,20 @@ export default function RequestsOffersScreen() {
               activeStatusTab={activeStatusTab}
               onPress={handleRequestPress}
             />
-          ) : (
+          ) : activeTopTab === "offers" ? (
             <OffersContent
               offers={currentOffers}
               contentAnim={contentAnim}
               activeStatusTab={activeStatusTab}
               onCreateOffer={handleCreateOffer}
+            />
+          ) : (
+            <ChangesContent
+              reschedules={currentReschedules}
+              contentAnim={contentAnim}
+              activeStatusTab={activeStatusTab}
+              onWithdraw={withdrawReschedule}
+              isWithdrawing={isWithdrawing}
             />
           )}
         </ScrollView>

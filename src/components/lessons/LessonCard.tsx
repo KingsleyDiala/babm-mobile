@@ -1,9 +1,10 @@
 /**
  * LessonCard Component
  * Displays a student lesson card with lesson details
+ * Includes ongoing lesson indicator when lesson is currently in progress
  */
 
-import { useMemo } from "react";
+import { useMemo, useRef, useEffect } from "react";
 import { View, Text, Pressable, Animated, ViewStyle, StyleSheet } from "react-native";
 import { Calendar, Clock, MapPin, Car } from "lucide-react-native";
 import { format } from "date-fns";
@@ -14,12 +15,16 @@ import { Badge } from "@/components/ui";
 import { useTranslation } from "@/i18n";
 import { getLessonTypeLabel } from "@/types/booking";
 import type { StudentLesson } from "@/types/booking";
+import { isLessonOngoing } from "@/utils/date-helpers";
 import {
   usePressAnimation,
   getInitials,
   formatFullName,
   getStatusBadgeVariant,
 } from "../student/shared";
+
+// Ongoing indicator color
+const ONGOING_COLOR = "#3498DB";
 
 // ============================================================================
 // Types
@@ -43,7 +48,10 @@ interface LessonCardProps {
 /**
  * Get translated status label for a lesson status
  */
-function getStatusLabel(status: string, t: (key: string) => string): string {
+function getStatusLabel(status: string, t: (key: string) => string, isOngoing?: boolean): string {
+  if (isOngoing) {
+    return t("lessonStatus.inProgress");
+  }
   const labels: Record<string, string> = {
     PLANNED: t("status.planned"),
     COMPLETED: t("status.completed"),
@@ -65,6 +73,38 @@ export function LessonCard({ lesson, onPress, style, testID }: LessonCardProps) 
   const { scaleAnim, handlePressIn, handlePressOut } = usePressAnimation({
     pressedScale: 0.97,
   });
+
+  // Pulse animation for ongoing lessons
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  // Check if lesson is currently ongoing
+  const lessonIsOngoing = useMemo(
+    () => isLessonOngoing(lesson.start, lesson.end),
+    [lesson.start, lesson.end]
+  );
+
+  // Pulse animation effect for ongoing lessons
+  useEffect(() => {
+    if (lessonIsOngoing) {
+      const pulse = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 0.5,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      pulse.start();
+      return () => pulse.stop();
+    }
+    return undefined;
+  }, [lessonIsOngoing, pulseAnim]);
 
   // Memoize date parsing
   const startDate = useMemo(() => new Date(lesson.start), [lesson.start]);
@@ -98,24 +138,48 @@ export function LessonCard({ lesson, onPress, style, testID }: LessonCardProps) 
     [lesson.instructor]
   );
 
-  // Memoize status info
-  const statusVariant = useMemo(() => getStatusBadgeVariant(lesson.status), [lesson.status]);
+  // Memoize status info - show "ongoing" variant if lesson is in progress
+  const statusVariant = useMemo(
+    () => (lessonIsOngoing ? "info" : getStatusBadgeVariant(lesson.status)),
+    [lesson.status, lessonIsOngoing]
+  );
 
-  const statusLabel = useMemo(() => getStatusLabel(lesson.status, t), [lesson.status, t]);
+  const statusLabel = useMemo(
+    () => getStatusLabel(lesson.status, t, lessonIsOngoing),
+    [lesson.status, t, lessonIsOngoing]
+  );
 
   const content = (
     <Animated.View
       style={[
         styles.container,
-        { backgroundColor: colors.card, borderColor: colors.border },
+        {
+          backgroundColor: colors.card,
+          borderColor: lessonIsOngoing ? ONGOING_COLOR : colors.border,
+        },
+        lessonIsOngoing && { borderWidth: 2 },
         { transform: [{ scale: scaleAnim }] },
         style,
       ]}
     >
-      {/* Header: Type Badge + Status Badge */}
+      {/* Ongoing indicator strip */}
+      {lessonIsOngoing && (
+        <Animated.View style={[styles.ongoingIndicator, { opacity: pulseAnim }]} />
+      )}
+
+      {/* Header: Type Badge + Status Badge (or Ongoing Badge) */}
       <View style={styles.header}>
         <Badge label={getLessonTypeLabel(lesson.type)} variant="primary" size="sm" />
-        <Badge label={statusLabel} variant={statusVariant} size="sm" />
+        <View style={styles.statusBadgesRow}>
+          {lessonIsOngoing ? (
+            <View style={styles.ongoingBadge}>
+              <Animated.View style={[styles.ongoingDot, { opacity: pulseAnim }]} />
+              <Text style={styles.ongoingBadgeText}>{t("lessonStatus.inProgress")}</Text>
+            </View>
+          ) : (
+            <Badge label={statusLabel} variant={statusVariant} size="sm" />
+          )}
+        </View>
       </View>
 
       {/* Cancellation Pending Indicator */}
@@ -212,12 +276,46 @@ const styles = StyleSheet.create({
     padding: spacing[4],
     gap: spacing[3],
     ...shadows.base,
+    overflow: "hidden",
+  },
+  ongoingIndicator: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
+    backgroundColor: "#3498DB",
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: spacing[1],
+  },
+  statusBadgesRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[1],
+  },
+  ongoingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: "#3498DB20",
+  },
+  ongoingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#3498DB",
+  },
+  ongoingBadgeText: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: "#3498DB",
   },
   cancellationBanner: {
     paddingVertical: spacing[2],

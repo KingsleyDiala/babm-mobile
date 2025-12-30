@@ -911,6 +911,7 @@ export default function BookingScreen() {
                   refreshing={instructorsLoading && instructors.length > 0}
                   onRefresh={refetchInstructors}
                   tintColor={colors.primary}
+                  colors={[colors.primary]}
                 />
               }
             >

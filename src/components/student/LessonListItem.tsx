@@ -1,13 +1,19 @@
 /**
  * LessonListItem Component
  * List item for upcoming lessons with date, time, duration, and status
+ * Includes ongoing lesson indicator when lesson is currently in progress
  */
 
-import { View, Text, TouchableOpacity, ViewStyle, StyleSheet } from "react-native";
+import { useRef, useEffect, useMemo } from "react";
+import { View, Text, TouchableOpacity, ViewStyle, StyleSheet, Animated } from "react-native";
 import { Calendar, Clock } from "lucide-react-native";
 import { useTranslation } from "@/i18n";
 import { Badge } from "@/components/ui";
 import { useStyles } from "@/styles";
+import { isLessonOngoing } from "@/utils/date-helpers";
+
+// Ongoing indicator color
+const ONGOING_COLOR = "#3498DB";
 
 type LessonStatus = "planned" | "important" | "confirmed" | "pending";
 
@@ -24,6 +30,10 @@ interface UpcomingLessonData {
   duration: string;
   /** Lesson status */
   status: LessonStatus;
+  /** ISO start time for ongoing detection */
+  startTime?: string;
+  /** ISO end time for ongoing detection */
+  endTime?: string;
 }
 
 interface LessonListItemProps {
@@ -48,6 +58,39 @@ export function LessonListItem({ lesson, onPress, style, testID }: LessonListIte
   const { colors, spacing, borderRadius, fontSize, fontWeight, iconSizes } = useStyles();
   const { t } = useTranslation();
 
+  // Auto-detect ongoing from start/end times
+  const isOngoing = useMemo(() => {
+    if (lesson.startTime && lesson.endTime) {
+      return isLessonOngoing(lesson.startTime, lesson.endTime);
+    }
+    return false;
+  }, [lesson.startTime, lesson.endTime]);
+
+  // Pulse animation for ongoing lessons
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (isOngoing) {
+      const pulse = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 0.5,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      pulse.start();
+      return () => pulse.stop();
+    }
+    return undefined;
+  }, [isOngoing, pulseAnim]);
+
   // Use i18n for status labels
   const statusLabelMap: Record<LessonStatus, string> = {
     planned: t("student.dashboard.planned"),
@@ -59,10 +102,31 @@ export function LessonListItem({ lesson, onPress, style, testID }: LessonListIte
   const styles = StyleSheet.create({
     container: {
       borderRadius: borderRadius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
+      borderWidth: isOngoing ? 2 : 1,
+      borderColor: isOngoing ? ONGOING_COLOR : colors.border,
       padding: spacing[4],
       backgroundColor: colors.card,
+      overflow: "hidden",
+    },
+    ongoingBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 4,
+      backgroundColor: ONGOING_COLOR + "20",
+    },
+    ongoingDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: ONGOING_COLOR,
+    },
+    ongoingBadgeText: {
+      fontSize: fontSize.xs,
+      fontWeight: fontWeight.semibold,
+      color: ONGOING_COLOR,
     },
     header: {
       flexDirection: "row",
@@ -95,16 +159,23 @@ export function LessonListItem({ lesson, onPress, style, testID }: LessonListIte
 
   const content = (
     <View style={[styles.container, style]} testID={testID}>
-      {/* Header: Title + Status */}
+      {/* Header: Title + Status/Ongoing Badge */}
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={1}>
           {lesson.title}
         </Text>
-        <Badge
-          label={statusLabelMap[lesson.status]}
-          variant={statusVariantMap[lesson.status]}
-          size="sm"
-        />
+        {isOngoing ? (
+          <View style={styles.ongoingBadge}>
+            <Animated.View style={[styles.ongoingDot, { opacity: pulseAnim }]} />
+            <Text style={styles.ongoingBadgeText}>{t("lessonStatus.inProgress")}</Text>
+          </View>
+        ) : (
+          <Badge
+            label={statusLabelMap[lesson.status]}
+            variant={statusVariantMap[lesson.status]}
+            size="sm"
+          />
+        )}
       </View>
 
       {/* Details Row */}

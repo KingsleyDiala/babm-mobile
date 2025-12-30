@@ -19,6 +19,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   InputAccessoryView,
+  Linking,
+  Alert,
 } from "react-native";
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
 import { useLocalSearchParams, router } from "expo-router";
@@ -35,7 +37,6 @@ import {
   Map,
   CheckCircle,
   MoreHorizontal,
-  Image as ImageIcon,
   AlertTriangle,
   ChevronRight,
   MessageCircle,
@@ -43,6 +44,11 @@ import {
   Pen,
   RotateCcw,
   X,
+  Phone,
+  Mail,
+  Euro,
+  CreditCard,
+  User,
 } from "lucide-react-native";
 import Svg, { Path, G } from "react-native-svg";
 import { useQuery } from "@tanstack/react-query";
@@ -601,57 +607,125 @@ function LessonCompletionSheet({
   );
 }
 
-// More Options Bottom Sheet
+// More Options Bottom Sheet - Status-aware options
+interface MoreOptionsSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  onReschedule: () => void;
+  onCancel: () => void;
+  onContact: () => void;
+  onNoShow: () => void;
+  lessonStatus: string;
+  isFuture: boolean;
+}
+
 function MoreOptionsSheet({
   visible,
   onClose,
   onReschedule,
   onCancel,
   onContact,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onReschedule: () => void;
-  onCancel: () => void;
-  onContact: () => void;
-}) {
+  onNoShow,
+  lessonStatus,
+  isFuture,
+}: MoreOptionsSheetProps) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  const options = [
-    {
-      icon: CalendarClock,
-      label: t("lessonDetail.reschedule"),
-      description: t("lessonDetail.rescheduleDescription"),
-      onPress: () => {
-        onClose();
-        setTimeout(onReschedule, 300);
-      },
-      color: colors.primary,
-    },
-    {
-      icon: MessageCircle,
-      label: t("lessonDetail.contact"),
-      description: t("lessonDetail.contactDescription"),
-      onPress: () => {
-        onClose();
-        setTimeout(onContact, 300);
-      },
-      color: colors.info,
-    },
-    {
-      icon: XCircle,
-      label: t("lessonDetail.cancel"),
-      description: t("lessonDetail.cancelDescription"),
-      onPress: () => {
-        onClose();
-        setTimeout(onCancel, 300);
-      },
-      color: colors.error,
-      danger: true,
-    },
-  ];
+  // Build options based on lesson status
+  const options = useMemo(() => {
+    const result: Array<{
+      icon: typeof CalendarClock;
+      label: string;
+      description: string;
+      onPress: () => void;
+      color: string;
+      danger?: boolean;
+    }> = [];
+
+    // PLANNED status - future lessons can be rescheduled or cancelled
+    if (lessonStatus === "PLANNED") {
+      // Reschedule - only for future lessons
+      if (isFuture) {
+        result.push({
+          icon: CalendarClock,
+          label: t("lessonDetail.reschedule"),
+          description: t("lessonDetail.rescheduleDescription"),
+          onPress: () => {
+            onClose();
+            setTimeout(onReschedule, 300);
+          },
+          color: colors.primary,
+        });
+      }
+
+      // Contact student - always available
+      result.push({
+        icon: MessageCircle,
+        label: t("lessonDetail.contact"),
+        description: t("lessonDetail.contactDescription"),
+        onPress: () => {
+          onClose();
+          setTimeout(onContact, 300);
+        },
+        color: colors.info,
+      });
+
+      // Cancel - only for planned lessons
+      result.push({
+        icon: XCircle,
+        label: t("lessonDetail.cancel"),
+        description: t("lessonDetail.cancelDescription"),
+        onPress: () => {
+          onClose();
+          setTimeout(onCancel, 300);
+        },
+        color: colors.error,
+        danger: true,
+      });
+    }
+    // IN_PROGRESS status - can contact or mark as no-show
+    else if (lessonStatus === "IN_PROGRESS") {
+      result.push({
+        icon: MessageCircle,
+        label: t("lessonDetail.contact"),
+        description: t("lessonDetail.contactDescription"),
+        onPress: () => {
+          onClose();
+          setTimeout(onContact, 300);
+        },
+        color: colors.info,
+      });
+
+      result.push({
+        icon: AlertTriangle,
+        label: t("lessonDetail.noShow"),
+        description: t("lessonDetail.noShowDescription"),
+        onPress: () => {
+          onClose();
+          setTimeout(onNoShow, 300);
+        },
+        color: colors.warning,
+        danger: true,
+      });
+    }
+    // COMPLETED, CANCELLED, NO_SHOW - only contact available
+    else {
+      result.push({
+        icon: MessageCircle,
+        label: t("lessonDetail.contact"),
+        description: t("lessonDetail.contactDescription"),
+        onPress: () => {
+          onClose();
+          setTimeout(onContact, 300);
+        },
+        color: colors.info,
+      });
+    }
+
+    return result;
+  }, [lessonStatus, isFuture, colors, t, onClose, onReschedule, onCancel, onContact, onNoShow]);
 
   return (
     <BottomSheet
@@ -760,6 +834,93 @@ function CancelLessonSheet({
         <View style={styles.swipeActionContainerLarge}>
           <SwipeToAction
             label={t("lessonDetail.cancelSheet.swipeToCancel")}
+            onComplete={handleSwipeComplete}
+            variant="danger"
+            isLoading={isLoading}
+          />
+        </View>
+
+        {/* Cancel Button */}
+        <Pressable style={styles.secondaryButtonLarge} onPress={onClose}>
+          <Text style={styles.secondaryButtonText}>{t("common.cancel")}</Text>
+        </Pressable>
+      </View>
+    </BottomSheet>
+  );
+}
+
+// No-Show Bottom Sheet
+function NoShowSheet({
+  visible,
+  onClose,
+  onConfirm,
+  studentName,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  studentName: string;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleSwipeComplete = async () => {
+    setIsLoading(true);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    setIsLoading(false);
+    onConfirm();
+    onClose();
+  };
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} showCloseButton={false} showHandle={true}>
+      <View style={styles.actionSheetContentTall}>
+        {/* Warning Icon */}
+        <View style={styles.actionSheetIconLarge}>
+          <AlertTriangle size={44} color={colors.warning} />
+        </View>
+
+        {/* Title */}
+        <Text style={styles.actionSheetTitleLarge}>{t("lessonDetail.noShowSheet.title")}</Text>
+
+        {/* Description */}
+        <Text style={styles.actionSheetDescriptionLarge}>
+          {t("lessonDetail.noShowSheet.confirmMessage", { name: studentName })}
+        </Text>
+
+        {/* Info Box */}
+        <View style={styles.infoBox}>
+          <Text style={styles.infoBoxTitle}>{t("lessonDetail.noShowSheet.whatHappensNext")}</Text>
+          <View style={styles.infoBoxItem}>
+            <View style={styles.infoBoxDot} />
+            <Text style={styles.infoBoxText}>
+              {t("lessonDetail.noShowSheet.lessonMarkedMissed")}
+            </Text>
+          </View>
+          <View style={styles.infoBoxItem}>
+            <View style={styles.infoBoxDot} />
+            <Text style={styles.infoBoxText}>{t("lessonDetail.noShowSheet.studentNotified")}</Text>
+          </View>
+          <View style={styles.infoBoxItem}>
+            <View style={styles.infoBoxDot} />
+            <Text style={styles.infoBoxText}>{t("lessonDetail.noShowSheet.feeCharged")}</Text>
+          </View>
+        </View>
+
+        {/* Warning Box */}
+        <View style={[styles.warningBoxLarge, { backgroundColor: colors.warning + "15" }]}>
+          <AlertTriangle size={20} color={colors.warning} />
+          <Text style={[styles.warningTextLarge, { color: colors.warning }]}>
+            {t("lessonDetail.noShowSheet.warning")}
+          </Text>
+        </View>
+
+        {/* Swipe to Confirm */}
+        <View style={styles.swipeActionContainerLarge}>
+          <SwipeToAction
+            label={t("lessonDetail.noShowSheet.swipeToConfirm")}
             onComplete={handleSwipeComplete}
             variant="danger"
             isLoading={isLoading}
@@ -974,12 +1135,34 @@ function LessonDetailSkeleton() {
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScreenHeader title="" />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Student Header Skeleton */}
-        <View style={styles.studentHeader}>
-          <Skeleton circle height={64} />
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <SkeletonText width={140} height={18} style={{ marginBottom: 8 }} />
-            <SkeletonBox width={100} height={24} borderRadius={8} />
+        {/* Student Hero Skeleton */}
+        <View style={styles.studentHero}>
+          <Skeleton circle height={80} />
+          <SkeletonText width={160} height={22} />
+          <SkeletonBox width={100} height={32} borderRadius={16} />
+        </View>
+
+        {/* Quick Actions Skeleton */}
+        <View style={styles.quickActionsRow}>
+          {[1, 2, 3].map((i) => (
+            <View key={i} style={{ alignItems: "center", gap: 6 }}>
+              <SkeletonBox width={48} height={48} borderRadius={24} />
+              <SkeletonText width={40} height={12} />
+            </View>
+          ))}
+        </View>
+
+        {/* Lesson Summary Skeleton */}
+        <View style={styles.lessonSummaryCard}>
+          <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+            <SkeletonBox width={140} height={36} borderRadius={10} />
+            <SkeletonBox width={60} height={32} borderRadius={8} />
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <SkeletonBox width={16} height={16} borderRadius={4} />
+            <SkeletonText width={80} height={14} />
+            <SkeletonBox width={16} height={16} borderRadius={4} />
+            <SkeletonText width={100} height={14} />
           </View>
         </View>
 
@@ -1069,6 +1252,7 @@ export default function LessonDetailScreen() {
   const [showCancelSheet, setShowCancelSheet] = useState(false);
   const [showRescheduleSheet, setShowRescheduleSheet] = useState(false);
   const [showCompletionSheet, setShowCompletionSheet] = useState(false);
+  const [showNoShowSheet, setShowNoShowSheet] = useState(false);
 
   // Animation values
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -1086,6 +1270,17 @@ export default function LessonDetailScreen() {
     const now = new Date();
     const isFuture = startDate > now;
 
+    // Can start lesson: 15 minutes before scheduled start time and status is PLANNED
+    const minutesUntilStart = differenceInMinutes(startDate, now);
+    const canStart =
+      lesson.status === "PLANNED" && minutesUntilStart <= 15 && minutesUntilStart >= -30;
+
+    // Status flags
+    const isInProgress = lesson.status === "IN_PROGRESS";
+    const isCompleted = lesson.status === "COMPLETED";
+    const isCancelled = lesson.status === "CANCELLED";
+    const isNoShow = lesson.status === "NO_SHOW";
+
     const studentName = lesson.student
       ? `${lesson.student.first_name} ${lesson.student.last_name}`
       : t("lessonDetail.unknownStudent");
@@ -1095,17 +1290,38 @@ export default function LessonDetailScreen() {
       studentName,
       studentImage: lesson.student?.image?.url || null,
       studentPhone: lesson.student?.telephone || "",
+      studentEmail: lesson.student?.email || "",
+      studentId: lesson.student_id,
       type: lesson.type.toLowerCase(),
       typeLabel: getLessonTypeLabel(lesson.type),
       date: format(startDate, "EEEE, dd. MMMM yyyy", { locale: de }),
+      shortDate: format(startDate, "dd.MM.yyyy", { locale: de }),
       time: `${format(startDate, "HH:mm")} - ${format(endDate, "HH:mm")} Uhr`,
+      startTime: format(startDate, "HH:mm"),
+      endTime: format(endDate, "HH:mm"),
       duration: formatDuration(durationMinutes),
+      durationMinutes,
       pickupLocation: lesson.pickup_location || t("lessonDetail.noLocation"),
+      hasPickupLocation: !!lesson.pickup_location,
       vehicle: lesson.vehicle?.name || t("lessonDetail.noVehicle"),
       licensePlate: lesson.vehicle?.license_plate || "-",
-      notes: lesson.notes || lesson.instructor_notes || t("lessonDetail.noNotes"),
+      hasVehicle: !!lesson.vehicle,
+      className: lesson.class?.name || "-",
+      hasClass: !!lesson.class,
+      notes: lesson.notes || "",
+      instructorNotes: lesson.instructor_notes || "",
+      hasNotes: !!(lesson.notes || lesson.instructor_notes),
+      price: lesson.price,
+      units: lesson.units,
+      isPaid: lesson.is_paid,
       status: lesson.status,
       isFuture,
+      canStart,
+      isInProgress,
+      isCompleted,
+      isCancelled,
+      isNoShow,
+      minutesUntilStart,
     };
   }, [lesson, t]);
 
@@ -1149,10 +1365,49 @@ export default function LessonDetailScreen() {
     setShowMoreOptions(true);
   }, []);
 
-  // Handle contact
+  // Handle call student
+  const handleCallStudent = useCallback(() => {
+    if (lessonDisplay?.studentPhone) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      const phoneNumber = lessonDisplay.studentPhone.replace(/\s/g, "");
+      Alert.alert(
+        t("lessonDetail.callStudent"),
+        t("lessonDetail.callStudentConfirm", { name: lessonDisplay.studentName }),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.call"),
+            onPress: () => {
+              Linking.openURL(`tel:${phoneNumber}`).catch(() => {
+                Alert.alert(t("common.error"), t("lessonDetail.callError"));
+              });
+            },
+          },
+        ]
+      );
+    }
+  }, [lessonDisplay?.studentPhone, lessonDisplay?.studentName, t]);
+
+  // Handle email student
+  const handleEmailStudent = useCallback(() => {
+    if (lessonDisplay?.studentEmail) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Linking.openURL(`mailto:${lessonDisplay.studentEmail}`).catch(() => {
+        Alert.alert(t("common.error"), t("lessonDetail.emailError"));
+      });
+    }
+  }, [lessonDisplay?.studentEmail, t]);
+
+  // Handle contact - navigate to student profile
   const handleContact = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
+    if (lesson?.student_id) {
+      router.push({
+        pathname: "/(instructor)/(tabs)/students/[id]",
+        params: { id: lesson.student_id },
+      });
+    }
+  }, [lesson?.student_id]);
 
   // Handle cancel confirm
   const handleCancelConfirm = useCallback(() => {
@@ -1164,6 +1419,13 @@ export default function LessonDetailScreen() {
   const handleRescheduleConfirm = useCallback((_date: Date, _time: string) => {
     // TODO: API call to reschedule with _date and _time
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    router.back();
+  }, []);
+
+  // Handle no-show confirm
+  const handleNoShowConfirm = useCallback(() => {
+    // TODO: API call to mark lesson as no-show
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     router.back();
   }, []);
 
@@ -1183,10 +1445,34 @@ export default function LessonDetailScreen() {
     []
   );
 
-  // Handle view map
+  // Handle view map - opens native maps app with pickup location
   const handleViewMap = useCallback(() => {
+    if (!lessonDisplay?.hasPickupLocation) {
+      Alert.alert(t("lessonDetail.noLocationTitle"), t("lessonDetail.noLocationMessage"));
+      return;
+    }
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
+    const address = encodeURIComponent(lessonDisplay.pickupLocation);
+
+    // Platform-specific map URL
+    const mapUrl = Platform.select({
+      ios: `maps://maps.apple.com/?q=${address}`,
+      android: `geo:0,0?q=${address}`,
+      default: `https://www.google.com/maps/search/?api=1&query=${address}`,
+    });
+
+    Linking.canOpenURL(mapUrl).then((supported) => {
+      if (supported) {
+        Linking.openURL(mapUrl);
+      } else {
+        // Fallback to Google Maps web URL
+        Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${address}`).catch(() => {
+          Alert.alert(t("common.error"), t("lessonDetail.mapError"));
+        });
+      }
+    });
+  }, [lessonDisplay, t]);
 
   // Loading state
   if (isLoading) {
@@ -1223,26 +1509,117 @@ export default function LessonDetailScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Student Header */}
+        {/* Student Hero Section */}
         <Animated.View
           style={[
-            styles.studentHeader,
+            styles.studentHero,
             {
               opacity: headerAnim,
               transform: [{ translateY: headerTranslate }],
             },
           ]}
         >
-          <Avatar source={lessonDisplay.studentImage} name={lessonDisplay.studentName} size="lg" />
-          <View style={styles.studentHeaderInfo}>
-            <Text style={styles.studentName} numberOfLines={2}>
+          <Pressable onPress={handleContact} style={styles.avatarContainer}>
+            <Avatar
+              source={lessonDisplay.studentImage}
+              name={lessonDisplay.studentName}
+              size="xl"
+            />
+          </Pressable>
+          <Pressable onPress={handleContact}>
+            <Text style={styles.studentNameCentered} numberOfLines={2}>
               {lessonDisplay.studentName}
             </Text>
-            <View style={[styles.lessonTypeBadge, { backgroundColor: typeColor.bg }]}>
-              <Text style={[styles.lessonTypeText, { color: typeColor.text }]}>
+          </Pressable>
+          {/* Status Badge */}
+          <View
+            style={[
+              styles.statusBadgeLarge,
+              lessonDisplay.isCompleted && styles.statusBadgeCompleted,
+              lessonDisplay.isCancelled && styles.statusBadgeCancelled,
+              lessonDisplay.isNoShow && styles.statusBadgeNoShow,
+              lessonDisplay.isInProgress && styles.statusBadgeInProgress,
+              lessonDisplay.status === "PLANNED" && styles.statusBadgePlanned,
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusBadgeTextLarge,
+                (lessonDisplay.isCompleted ||
+                  lessonDisplay.isCancelled ||
+                  lessonDisplay.isNoShow ||
+                  lessonDisplay.isInProgress) &&
+                  styles.statusBadgeTextLight,
+              ]}
+            >
+              {lessonDisplay.isCompleted && t("lessonDetail.statusCompleted")}
+              {lessonDisplay.isCancelled && t("lessonDetail.statusCancelled")}
+              {lessonDisplay.isNoShow && t("lessonDetail.statusNoShow")}
+              {lessonDisplay.isInProgress && t("lessonDetail.statusInProgress")}
+              {lessonDisplay.status === "PLANNED" && t("lessonDetail.statusPlanned")}
+            </Text>
+          </View>
+        </Animated.View>
+
+        {/* Quick Contact Actions */}
+        <Animated.View style={[styles.quickActionsRow, { opacity: headerAnim }]}>
+          {lessonDisplay.studentPhone && (
+            <Pressable
+              style={({ pressed }) => [styles.quickActionButton, pressed && { opacity: 0.7 }]}
+              onPress={handleCallStudent}
+            >
+              <View style={[styles.quickActionIcon, { backgroundColor: colors.success + "15" }]}>
+                <Phone size={20} color={colors.success} />
+              </View>
+              <Text style={styles.quickActionLabel}>{t("common.call")}</Text>
+            </Pressable>
+          )}
+          {lessonDisplay.studentEmail && (
+            <Pressable
+              style={({ pressed }) => [styles.quickActionButton, pressed && { opacity: 0.7 }]}
+              onPress={handleEmailStudent}
+            >
+              <View style={[styles.quickActionIcon, { backgroundColor: colors.primary + "15" }]}>
+                <Mail size={20} color={colors.primary} />
+              </View>
+              <Text style={styles.quickActionLabel}>{t("common.email")}</Text>
+            </Pressable>
+          )}
+          <Pressable
+            style={({ pressed }) => [styles.quickActionButton, pressed && { opacity: 0.7 }]}
+            onPress={handleContact}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: colors.info + "15" }]}>
+              <User size={20} color={colors.info} />
+            </View>
+            <Text style={styles.quickActionLabel}>{t("lessonDetail.profile")}</Text>
+          </Pressable>
+        </Animated.View>
+
+        {/* Lesson Summary Card */}
+        <Animated.View style={[styles.lessonSummaryCard, { opacity: headerAnim }]}>
+          <View style={styles.lessonSummaryRow}>
+            <View style={[styles.lessonTypeBadgeLarge, { backgroundColor: typeColor.bg }]}>
+              <Text style={[styles.lessonTypeBadgeText, { color: typeColor.text }]}>
                 {lessonDisplay.typeLabel}
               </Text>
             </View>
+            {lessonDisplay.hasClass && lessonDisplay.className !== "-" && (
+              <View style={[styles.classBadge, { backgroundColor: colors.info + "15" }]}>
+                <Text style={[styles.classBadgeText, { color: colors.info }]}>
+                  {t("lessonDetail.class")} {lessonDisplay.className}
+                </Text>
+              </View>
+            )}
+          </View>
+          <View style={styles.lessonSummaryDateRow}>
+            <Calendar size={16} color={colors.textSecondary} />
+            <Text style={styles.lessonSummaryDate}>{lessonDisplay.shortDate}</Text>
+            <View style={styles.lessonSummaryDot} />
+            <Clock size={16} color={colors.textSecondary} />
+            <Text style={styles.lessonSummaryTime}>
+              {lessonDisplay.startTime} - {lessonDisplay.endTime}
+            </Text>
           </View>
         </Animated.View>
 
@@ -1293,41 +1670,99 @@ export default function LessonDetailScreen() {
               <Text style={styles.infoLabel}>{t("lessonDetail.vehicle")}</Text>
               <Text style={styles.infoValue}>
                 {lessonDisplay.vehicle}
-                {"\n"}
-                {t("lessonDetail.licensePlate")}: {lessonDisplay.licensePlate}
+                {lessonDisplay.licensePlate !== "-" && `  •  ${lessonDisplay.licensePlate}`}
               </Text>
             </View>
           </View>
 
-          {/* Special Notes */}
-          <View style={styles.infoRow}>
-            <View style={styles.infoIconContainer}>
-              <FileText size={18} color={colors.primary} />
+          {/* Price & Payment */}
+          {typeof lessonDisplay.price === "number" && (
+            <View style={styles.infoRow}>
+              <View style={styles.infoIconContainer}>
+                <Euro size={18} color={colors.primary} />
+              </View>
+              <View style={styles.infoContent}>
+                <Text style={styles.infoLabel}>{t("lessonDetail.price")}</Text>
+                <View style={styles.priceRow}>
+                  <Text style={styles.infoValue}>{lessonDisplay.price.toFixed(2)} €</Text>
+                  <View
+                    style={[
+                      styles.paymentBadge,
+                      lessonDisplay.isPaid ? styles.paymentBadgePaid : styles.paymentBadgeUnpaid,
+                    ]}
+                  >
+                    <CreditCard
+                      size={12}
+                      color={lessonDisplay.isPaid ? colors.success : colors.warning}
+                    />
+                    <Text
+                      style={[
+                        styles.paymentBadgeText,
+                        { color: lessonDisplay.isPaid ? colors.success : colors.warning },
+                      ]}
+                    >
+                      {lessonDisplay.isPaid ? t("lessonDetail.paid") : t("lessonDetail.unpaid")}
+                    </Text>
+                  </View>
+                </View>
+              </View>
             </View>
-            <View style={styles.infoContent}>
-              <Text style={styles.infoLabel}>{t("lessonDetail.specialNotes")}</Text>
-              <Text style={styles.infoValueMultiline}>{lessonDisplay.notes}</Text>
+          )}
+
+          {/* Notes */}
+          {lessonDisplay.hasNotes && (
+            <View style={styles.infoRow}>
+              <View style={styles.infoIconContainer}>
+                <FileText size={18} color={colors.primary} />
+              </View>
+              <View style={styles.infoContent}>
+                <Text style={styles.infoLabel}>{t("lessonDetail.specialNotes")}</Text>
+                {lessonDisplay.notes && (
+                  <Text style={styles.infoValueMultiline}>{lessonDisplay.notes}</Text>
+                )}
+                {lessonDisplay.instructorNotes && (
+                  <Text style={[styles.infoValueMultiline, { marginTop: 4 }]}>
+                    {t("lessonDetail.instructorNotes")}: {lessonDisplay.instructorNotes}
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
+          )}
         </Animated.View>
 
-        {/* Planned Route Card */}
-        <Animated.View style={[styles.routeCard, { opacity: routeCardAnim }]}>
-          <Text style={styles.cardTitle}>{t("lessonDetail.plannedRoute")}</Text>
+        {/* Pickup Location / Route Card */}
+        {lessonDisplay.hasPickupLocation && (
+          <Animated.View style={[styles.routeCard, { opacity: routeCardAnim }]}>
+            <Text style={styles.cardTitle}>{t("lessonDetail.pickupLocation")}</Text>
 
-          {/* Map Placeholder */}
-          <View style={styles.mapPlaceholder}>
-            <ImageIcon size={48} color={colors.textSecondary} />
-          </View>
-
-          {/* Route Info */}
-          <View style={styles.routeInfo}>
-            <Pressable style={styles.viewMapButton} onPress={handleViewMap}>
-              <Map size={16} color={colors.primary} />
-              <Text style={styles.viewMapText}>{t("lessonDetail.viewMap")}</Text>
+            {/* Map Placeholder - Clickable */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.mapPlaceholder,
+                pressed && styles.mapPlaceholderPressed,
+              ]}
+              onPress={handleViewMap}
+            >
+              <MapPin size={32} color={colors.primary} />
+              <Text style={styles.mapPlaceholderText} numberOfLines={2}>
+                {lessonDisplay.pickupLocation}
+              </Text>
+              <Text style={styles.mapPlaceholderHint}>{t("lessonDetail.tapToOpenMaps")}</Text>
             </Pressable>
-          </View>
-        </Animated.View>
+
+            {/* Open in Maps Button */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.viewMapButton,
+                pressed && styles.viewMapButtonPressed,
+              ]}
+              onPress={handleViewMap}
+            >
+              <Map size={18} color="#FFFFFF" />
+              <Text style={styles.viewMapButtonText}>{t("lessonDetail.openInMaps")}</Text>
+            </Pressable>
+          </Animated.View>
+        )}
       </ScrollView>
 
       {/* Bottom Action - Button that opens completion flow */}
@@ -1356,6 +1791,9 @@ export default function LessonDetailScreen() {
         onReschedule={() => setShowRescheduleSheet(true)}
         onCancel={() => setShowCancelSheet(true)}
         onContact={handleContact}
+        onNoShow={() => setShowNoShowSheet(true)}
+        lessonStatus={lessonDisplay.status}
+        isFuture={lessonDisplay.isFuture}
       />
 
       {/* Cancel Lesson Sheet */}
@@ -1380,6 +1818,14 @@ export default function LessonDetailScreen() {
         visible={showCompletionSheet}
         onClose={() => setShowCompletionSheet(false)}
         onComplete={handleComplete}
+        studentName={lessonDisplay.studentName}
+      />
+
+      {/* No-Show Sheet */}
+      <NoShowSheet
+        visible={showNoShowSheet}
+        onClose={() => setShowNoShowSheet(false)}
+        onConfirm={handleNoShowConfirm}
         studentName={lessonDisplay.studentName}
       />
     </SafeAreaView>
@@ -1419,31 +1865,165 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.textSecondary,
   },
 
-  // Student Header
-  studentHeader: {
-    flexDirection: "row",
+  // Student Hero Section
+  studentHero: {
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingTop: 8,
+    paddingBottom: 16,
     gap: 12,
   },
-  studentHeaderInfo: {
-    flex: 1,
-    gap: 8,
+  avatarContainer: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  studentName: {
-    fontSize: 17,
-    fontWeight: "600",
+  studentNameCentered: {
+    fontSize: 20,
+    fontWeight: "700",
     color: colors.text,
+    textAlign: "center",
   },
-  lessonTypeBadge: {
-    alignSelf: "flex-start",
+
+  // Status Badge (Large for hero)
+  statusBadgeLarge: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+  },
+  statusBadgePlanned: {
+    backgroundColor: colors.info + "20",
+  },
+  statusBadgeInProgress: {
+    backgroundColor: colors.primary,
+  },
+  statusBadgeCompleted: {
+    backgroundColor: colors.success,
+  },
+  statusBadgeCancelled: {
+    backgroundColor: colors.error,
+  },
+  statusBadgeNoShow: {
+    backgroundColor: colors.warning,
+  },
+  statusBadgeTextLarge: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.info,
+  },
+  statusBadgeTextLight: {
+    color: "#FFFFFF",
+  },
+
+  // Lesson Summary Card
+  lessonSummaryCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  lessonSummaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  lessonTypeBadgeLarge: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  lessonTypeBadgeText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  classBadge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
   },
-  lessonTypeText: {
+  classBadgeText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  lessonSummaryDateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  lessonSummaryDate: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.text,
+  },
+  lessonSummaryDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.textSecondary,
+  },
+  lessonSummaryTime: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.text,
+  },
+
+  // Quick Actions Row
+  quickActionsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 24,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  quickActionButton: {
+    alignItems: "center",
+    gap: 6,
+  },
+  quickActionIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickActionLabel: {
     fontSize: 12,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+
+  // Price Row
+  priceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  paymentBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  paymentBadgePaid: {
+    backgroundColor: colors.success + "15",
+  },
+  paymentBadgeUnpaid: {
+    backgroundColor: colors.warning + "15",
+  },
+  paymentBadgeText: {
+    fontSize: 11,
     fontWeight: "600",
   },
 
@@ -1516,42 +2096,48 @@ const useScreenStyles = createThemedStyles((colors) => ({
     elevation: 3,
   },
   mapPlaceholder: {
-    height: 160,
-    backgroundColor: colors.background,
+    height: 140,
+    backgroundColor: colors.primary + "08",
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.primary + "20",
+    borderStyle: "dashed",
+    gap: 8,
+    paddingHorizontal: 16,
   },
-  routeInfo: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+  mapPlaceholderPressed: {
+    backgroundColor: colors.primary + "15",
   },
-  routeDistanceBadge: {
-    backgroundColor: colors.background,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  routeDistanceText: {
-    fontSize: 13,
-    fontWeight: "500",
+  mapPlaceholderText: {
+    fontSize: 15,
+    fontWeight: "600",
     color: colors.text,
+    textAlign: "center",
+  },
+  mapPlaceholderHint: {
+    fontSize: 12,
+    color: colors.textSecondary,
   },
   viewMapButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: colors.background,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: 12,
   },
-  viewMapText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.primary,
+  viewMapButtonPressed: {
+    opacity: 0.8,
+  },
+  viewMapButtonText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 
   // Bottom Action

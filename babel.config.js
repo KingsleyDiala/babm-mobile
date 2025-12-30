@@ -19,6 +19,7 @@ module.exports = function (api) {
             "@/theme": "./src/theme",
             "@/styles": "./src/styles",
             "@/i18n": "./src/i18n",
+            "@assets": "./assets",
           },
         },
       ],

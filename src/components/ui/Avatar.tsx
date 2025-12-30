@@ -2,9 +2,10 @@
  * Avatar Component
  * User avatar with image or initials fallback
  * Supports loading state with skeleton animation
+ * Handles image loading errors gracefully
  */
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { View, Text, Image, ViewStyle, Animated } from "react-native";
 import { User } from "lucide-react-native";
 import { useStyles } from "@/styles";
@@ -23,12 +24,20 @@ interface AvatarProps {
 
 export function Avatar({ source, name, size = "base", style, testID, isLoading }: AvatarProps) {
   const { colors, avatarSizes, palette } = useStyles();
+  const [imageError, setImageError] = useState(false);
+  const [imageLoading, setImageLoading] = useState(!!source);
+
+  // Reset error state when source changes
+  useEffect(() => {
+    setImageError(false);
+    setImageLoading(!!source);
+  }, [source]);
 
   // Skeleton shimmer animation
   const shimmerAnim = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
-    if (!isLoading) return;
+    if (!isLoading && !imageLoading) return;
 
     const animation = Animated.loop(
       Animated.sequence([
@@ -46,7 +55,7 @@ export function Avatar({ source, name, size = "base", style, testID, isLoading }
     );
     animation.start();
     return () => animation.stop();
-  }, [isLoading, shimmerAnim]);
+  }, [isLoading, imageLoading, shimmerAnim]);
 
   const avatarSize = avatarSizes[size];
   const fontSize = avatarSize * 0.4;
@@ -93,17 +102,33 @@ export function Avatar({ source, name, size = "base", style, testID, isLoading }
     );
   }
 
-  // If we have a valid image source
-  if (source) {
+  // If we have a valid image source and no error
+  if (source && !imageError) {
     return (
       <View
         style={[baseContainerStyle, { backgroundColor: colors.primary }, containerStyle, style]}
         testID={testID}
       >
+        {imageLoading && (
+          <Animated.View
+            style={{
+              position: "absolute",
+              width: "100%",
+              height: "100%",
+              backgroundColor: colors.border,
+              opacity: shimmerAnim,
+            }}
+          />
+        )}
         <Image
           source={{ uri: source }}
           style={{ width: "100%", height: "100%" }}
           resizeMode="cover"
+          onLoad={() => setImageLoading(false)}
+          onError={() => {
+            setImageError(true);
+            setImageLoading(false);
+          }}
         />
       </View>
     );

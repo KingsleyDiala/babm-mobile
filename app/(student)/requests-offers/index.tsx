@@ -1,8 +1,9 @@
 /**
  * Student Requests & Offers Screen
- * Combined screen with two tabs:
+ * Combined screen with three tabs:
  * - My Requests: Booking requests the student made to instructors
  * - Offers: Lesson offers from instructors that the student can accept/decline
+ * - Reschedules: Reschedule requests from instructors that need student approval
  */
 
 import { useState, useCallback, useRef, useEffect } from "react";
@@ -21,7 +22,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
-import { ArrowLeft, CalendarX, Send, Gift } from "lucide-react-native";
+import { ArrowLeft, CalendarX, Send, Gift, RefreshCw } from "lucide-react-native";
 import { format, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
 import * as Haptics from "expo-haptics";
@@ -32,12 +33,16 @@ import { EmptyState, SkeletonBox } from "@/components/ui";
 import {
   StudentRequestCard,
   OfferCard,
+  RescheduleCard,
   RequestCardSkeleton,
   OfferCardSkeleton,
+  RescheduleCardSkeleton,
 } from "@/components/student";
 import { useStudentRequests } from "@/hooks/useStudentRequests";
 import { useStudentLessonOffers } from "@/hooks/useStudentLessonOffers";
+import { useStudentRescheduleRequests } from "@/hooks/useStudentRescheduleRequests";
 import type { BookingRequest, LessonOffer } from "@/types/booking";
+import type { RescheduleRequest } from "@/api/booking.api";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -45,9 +50,10 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const TAB_WIDTH = (SCREEN_WIDTH - 48) / 2;
+const TAB_COUNT = 3;
+const TAB_WIDTH = (SCREEN_WIDTH - 48) / TAB_COUNT;
 
-type TabType = "requests" | "offers";
+type TabType = "requests" | "offers" | "reschedules";
 
 // Animation configuration for tab switching
 const TAB_SWITCH_ANIMATION = {
@@ -71,13 +77,22 @@ export default function RequestsOffersScreen() {
   // Get initial tab from deep link query params
   const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>();
 
+  // Helper to get initial tab
+  const getInitialTab = (): TabType => {
+    if (initialTab === "offers") return "offers";
+    if (initialTab === "reschedules") return "reschedules";
+    return "requests";
+  };
+
   // State - initialize from query param if present
-  const [activeTab, setActiveTab] = useState<TabType>(
-    initialTab === "offers" ? "offers" : "requests"
-  );
+  const [activeTab, setActiveTab] = useState<TabType>(getInitialTab());
   const [refreshing, setRefreshing] = useState(false);
   const [processingOfferId, setProcessingOfferId] = useState<string | null>(null);
   const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
+  const [processingRescheduleId, setProcessingRescheduleId] = useState<string | null>(null);
+  const [processingRescheduleAction, setProcessingRescheduleAction] = useState<
+    "approve" | "reject" | null
+  >(null);
 
   // Animation values
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -101,17 +116,23 @@ export default function RequestsOffersScreen() {
     decline: declineOffer,
   } = useStudentLessonOffers();
 
-  const isLoading = isLoadingRequests || isLoadingOffers;
-  const totalCount = requests.length + offers.length;
+  const {
+    requests: rescheduleRequests,
+    isLoading: isLoadingReschedules,
+    refetch: refetchReschedules,
+    approve: approveReschedule,
+    reject: rejectReschedule,
+  } = useStudentRescheduleRequests();
+
+  const isLoading = isLoadingRequests || isLoadingOffers || isLoadingReschedules;
+  const totalCount = requests.length + offers.length + rescheduleRequests.length;
 
   // Handle deep link tab parameter changes (when screen is already mounted)
   useEffect(() => {
-    if (initialTab === "offers" && activeTab !== "offers") {
+    const newTab = getInitialTab();
+    if (newTab !== activeTab) {
       LayoutAnimation.configureNext(TAB_SWITCH_ANIMATION);
-      setActiveTab("offers");
-    } else if (initialTab === "requests" && activeTab !== "requests") {
-      LayoutAnimation.configureNext(TAB_SWITCH_ANIMATION);
-      setActiveTab("requests");
+      setActiveTab(newTab);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTab]);
@@ -131,10 +152,11 @@ export default function RequestsOffersScreen() {
     ).start();
   }, [headerAnim, tabsAnim, contentAnim]);
 
-  // Tab indicator animation
+  // Tab indicator animation (0, 1, or 2 for three tabs)
   useEffect(() => {
+    const tabIndex = activeTab === "requests" ? 0 : activeTab === "offers" ? 1 : 2;
     Animated.spring(tabIndicatorAnim, {
-      toValue: activeTab === "requests" ? 0 : 1,
+      toValue: tabIndex,
       tension: 300,
       friction: 30,
       useNativeDriver: true,
@@ -146,11 +168,11 @@ export default function RequestsOffersScreen() {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
-      await Promise.all([refetchRequests(), refetchOffers()]);
+      await Promise.all([refetchRequests(), refetchOffers(), refetchReschedules()]);
     } finally {
       setRefreshing(false);
     }
-  }, [refetchRequests, refetchOffers]);
+  }, [refetchRequests, refetchOffers, refetchReschedules]);
 
   const handleBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -264,6 +286,77 @@ export default function RequestsOffersScreen() {
     [declineOffer, t]
   );
 
+  const handleApproveReschedule = useCallback(
+    async (request: RescheduleRequest) => {
+      Alert.alert(
+        t("student.reschedule.approveConfirmTitle"),
+        t("student.reschedule.approveConfirmMessage", {
+          date: format(parseISO(request.requested_start), "EEEE, d. MMMM", { locale: de }),
+          time: format(parseISO(request.requested_start), "HH:mm"),
+        }),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("student.reschedule.approve"),
+            onPress: async () => {
+              setProcessingRescheduleId(request.id);
+              setProcessingRescheduleAction("approve");
+              try {
+                await approveReschedule(request.id);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                Alert.alert(t("common.success"), t("student.reschedule.approveSuccessMessage"));
+              } catch (err) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                Alert.alert(
+                  t("common.error"),
+                  err instanceof Error ? err.message : t("common.error")
+                );
+              } finally {
+                setProcessingRescheduleId(null);
+                setProcessingRescheduleAction(null);
+              }
+            },
+          },
+        ]
+      );
+    },
+    [approveReschedule, t]
+  );
+
+  const handleRejectReschedule = useCallback(
+    async (request: RescheduleRequest) => {
+      Alert.alert(
+        t("student.reschedule.rejectConfirmTitle"),
+        t("student.reschedule.rejectConfirmMessage"),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("student.reschedule.reject"),
+            style: "destructive",
+            onPress: async () => {
+              setProcessingRescheduleId(request.id);
+              setProcessingRescheduleAction("reject");
+              try {
+                await rejectReschedule(request.id);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              } catch (err) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                Alert.alert(
+                  t("common.error"),
+                  err instanceof Error ? err.message : t("common.error")
+                );
+              } finally {
+                setProcessingRescheduleId(null);
+                setProcessingRescheduleAction(null);
+              }
+            },
+          },
+        ]
+      );
+    },
+    [rejectReschedule, t]
+  );
+
   const handleBookNow = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push("/booking" as never);
@@ -281,6 +374,7 @@ export default function RequestsOffersScreen() {
           <View style={styles.headerRight} />
         </View>
         <View style={styles.tabsContainerSkeleton}>
+          <SkeletonBox width={TAB_WIDTH} height={44} borderRadius={12} />
           <SkeletonBox width={TAB_WIDTH} height={44} borderRadius={12} />
           <SkeletonBox width={TAB_WIDTH} height={44} borderRadius={12} />
         </View>
@@ -327,8 +421,8 @@ export default function RequestsOffersScreen() {
                 transform: [
                   {
                     translateX: tabIndicatorAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0, TAB_WIDTH],
+                      inputRange: [0, 1, 2],
+                      outputRange: [0, TAB_WIDTH, TAB_WIDTH * 2],
                     }),
                   },
                 ],
@@ -351,6 +445,14 @@ export default function RequestsOffersScreen() {
             label={t("student.requestsOffers.tabs.offers")}
             onPress={() => handleTabPress("offers")}
           />
+          <TabButton
+            tab="reschedules"
+            activeTab={activeTab}
+            count={rescheduleRequests.length}
+            icon={RefreshCw}
+            label={t("student.requestsOffers.tabs.reschedules")}
+            onPress={() => handleTabPress("reschedules")}
+          />
         </View>
       </Animated.View>
 
@@ -364,6 +466,7 @@ export default function RequestsOffersScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
         >
@@ -376,7 +479,7 @@ export default function RequestsOffersScreen() {
               onCancel={handleCancelRequest}
               onBookNow={handleBookNow}
             />
-          ) : (
+          ) : activeTab === "offers" ? (
             <OffersContent
               offers={offers}
               contentAnim={contentAnim}
@@ -384,6 +487,15 @@ export default function RequestsOffersScreen() {
               processingAction={processingAction}
               onAccept={handleAcceptOffer}
               onDecline={handleDeclineOffer}
+            />
+          ) : (
+            <ReschedulesContent
+              requests={rescheduleRequests}
+              contentAnim={contentAnim}
+              processingId={processingRescheduleId}
+              processingAction={processingRescheduleAction}
+              onApprove={handleApproveReschedule}
+              onReject={handleRejectReschedule}
             />
           )}
         </ScrollView>
@@ -421,7 +533,12 @@ function TabButton({ tab, activeTab, count, icon: Icon, label, onPress }: TabBut
 }
 
 function RefreshingSkeleton({ tab }: { tab: TabType }) {
-  const Skeleton = tab === "requests" ? RequestCardSkeleton : OfferCardSkeleton;
+  const Skeleton =
+    tab === "requests"
+      ? RequestCardSkeleton
+      : tab === "offers"
+        ? OfferCardSkeleton
+        : RescheduleCardSkeleton;
   return (
     <>
       <Skeleton />
@@ -550,6 +667,76 @@ function OffersContent({
             onDecline={() => onDecline(offer)}
             isAccepting={processingOfferId === offer.id && processingAction === "accept"}
             isDeclining={processingOfferId === offer.id && processingAction === "decline"}
+          />
+        </Animated.View>
+      ))}
+    </>
+  );
+}
+
+interface ReschedulesContentProps {
+  requests: RescheduleRequest[];
+  contentAnim: Animated.Value;
+  processingId: string | null;
+  processingAction: "approve" | "reject" | null;
+  onApprove: (request: RescheduleRequest) => void;
+  onReject: (request: RescheduleRequest) => void;
+}
+
+function ReschedulesContent({
+  requests,
+  contentAnim,
+  processingId,
+  processingAction,
+  onApprove,
+  onReject,
+}: ReschedulesContentProps) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  if (requests.length === 0) {
+    return (
+      <View style={styles.emptyContainer}>
+        <EmptyState
+          icon={<RefreshCw size={48} color={colors.textSecondary} />}
+          title={t("student.requestsOffers.reschedulesEmpty")}
+          description={t("student.reschedule.noReschedulesDesc")}
+          asCard={false}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <View style={styles.infoBanner}>
+        <RefreshCw size={18} color={colors.warning} />
+        <Text style={[styles.infoBannerText, { color: colors.warning }]}>
+          {t("student.reschedule.infoBanner")}
+        </Text>
+      </View>
+      {requests.map((request, index) => (
+        <Animated.View
+          key={request.id}
+          style={{
+            opacity: contentAnim,
+            transform: [
+              {
+                translateY: contentAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [20 + index * 10, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <RescheduleCard
+            request={request}
+            onApprove={() => onApprove(request)}
+            onReject={() => onReject(request)}
+            isApproving={processingId === request.id && processingAction === "approve"}
+            isRejecting={processingId === request.id && processingAction === "reject"}
           />
         </Animated.View>
       ))}

@@ -1,9 +1,9 @@
 /**
- * CancellationModal Component
- * Modal for requesting lesson cancellation
+ * CancellationSheet Component
+ * Bottom sheet for requesting lesson cancellation
  */
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { View, Text, TextInput } from "react-native";
 import {
   AlertTriangle,
@@ -19,8 +19,8 @@ import {
   BookOpen,
 } from "lucide-react-native";
 
-import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { SwipeToAction } from "@/components/ui/SwipeToAction";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { formatDateShort, formatTimeRange } from "@/utils/date";
 import { getLessonTypeLabel } from "@/types/booking";
@@ -46,15 +46,17 @@ const lessonTypeIcons: Record<LessonType, typeof Car> = {
   THEORY: BookOpen,
 };
 
-const useCancellationModalStyles = createThemedStyles((colors) => ({
+const useCancellationSheetStyles = createThemedStyles((colors) => ({
   content: {
     gap: spacing[4],
   },
   lessonSummary: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     borderRadius: borderRadius.md,
     padding: spacing[4],
     gap: spacing[3],
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   lessonRow: {
     flexDirection: "row",
@@ -98,7 +100,9 @@ const useCancellationModalStyles = createThemedStyles((colors) => ({
     gap: spacing[3],
     padding: spacing[4],
     borderRadius: borderRadius.md,
-    backgroundColor: `${colors.warning}15`,
+    backgroundColor: "#FEF3C7", // Warm yellow background for better contrast
+    borderWidth: 1,
+    borderColor: "#F59E0B",
   },
   warningIconContainer: {
     paddingTop: 2,
@@ -109,7 +113,8 @@ const useCancellationModalStyles = createThemedStyles((colors) => ({
   warningText: {
     fontSize: 14,
     lineHeight: 20,
-    color: colors.warning,
+    color: "#92400E", // Dark amber for better contrast on yellow background
+    fontWeight: "500",
   },
   reasonSection: {
     gap: spacing[2],
@@ -123,7 +128,7 @@ const useCancellationModalStyles = createThemedStyles((colors) => ({
     color: colors.error,
   },
   textInputContainer: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     borderRadius: borderRadius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -135,13 +140,8 @@ const useCancellationModalStyles = createThemedStyles((colors) => ({
     color: colors.text,
     textAlignVertical: "top",
   },
-  footer: {
-    flexDirection: "row",
-    gap: spacing[3],
-    paddingTop: spacing[2],
-  },
-  button: {
-    flex: 1,
+  swipeContainer: {
+    marginTop: spacing[2],
   },
 }));
 
@@ -153,8 +153,15 @@ export function CancellationModal({
   isLoading = false,
 }: CancellationModalProps) {
   const { colors, iconSizes } = useStyles();
-  const styles = useCancellationModalStyles();
+  const styles = useCancellationSheetStyles();
   const [reason, setReason] = useState("");
+
+  // Reset reason when sheet closes
+  useEffect(() => {
+    if (!visible) {
+      setReason("");
+    }
+  }, [visible]);
 
   const handleConfirm = () => {
     if (reason.trim()) {
@@ -162,24 +169,20 @@ export function CancellationModal({
     }
   };
 
-  const handleClose = () => {
-    setReason("");
-    onClose();
-  };
-
   if (!lesson) return null;
 
   const LessonIcon = lessonTypeIcons[lesson.type] || Car;
   const isLateCancellation = !lesson.can_cancel_free;
-  const confirmButtonText = isLateCancellation ? "Stornierung anfragen" : "Stornieren";
+  const swipeLabel = isLateCancellation ? "Zum Anfragen wischen" : "Zum Stornieren wischen";
+  const disabledLabel = "Bitte Grund eingeben";
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      onClose={handleClose}
+      onClose={onClose}
       title="Fahrstunde stornieren"
-      size="md"
-      closeOnBackdrop={!isLoading}
+      showHandle
+      showCloseButton
     >
       <View style={styles.content}>
         {/* Lesson Summary */}
@@ -246,32 +249,28 @@ export function CancellationModal({
               maxLength={500}
               editable={!isLoading}
               textAlignVertical="top"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
+              keyboardType="default"
             />
           </View>
         </View>
 
-        {/* Footer Buttons */}
-        <View style={styles.footer}>
-          <Button
-            title="Abbrechen"
-            variant="outline"
-            color="primary"
-            onPress={handleClose}
-            disabled={isLoading}
-            style={styles.button}
-          />
-          <Button
-            title={confirmButtonText}
-            variant="solid"
-            color="danger"
-            onPress={handleConfirm}
-            disabled={!reason.trim() || isLoading}
-            loading={isLoading}
-            style={styles.button}
+        {/* Swipe to Cancel */}
+        <View style={styles.swipeContainer}>
+          <SwipeToAction
+            label={swipeLabel}
+            successLabel="Storniert!"
+            onComplete={handleConfirm}
+            variant="danger"
+            isLoading={isLoading}
+            disabled={!reason.trim()}
+            disabledLabel={disabledLabel}
           />
         </View>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 

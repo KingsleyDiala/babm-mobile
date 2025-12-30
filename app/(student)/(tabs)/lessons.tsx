@@ -50,6 +50,8 @@ interface LessonCardData {
   location: string;
   status: "planned" | "important" | "confirmed" | "pending" | "completed" | "cancelled";
   indicatorColor?: string;
+  startTime?: string;
+  endTime?: string;
 }
 
 export default function StudentLessonsScreen() {
@@ -125,6 +127,8 @@ export default function StudentLessonsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await refetch();
+      // Success haptic on refresh complete
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } finally {
       setRefreshing(false);
     }
@@ -172,6 +176,12 @@ export default function StudentLessonsScreen() {
   const handleNewBooking = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push("/(student)/booking" as never);
+  }, []);
+
+  // Navigate to profile screen
+  const handleAvatarPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/(student)/profile/personal-info" as never);
   }, []);
 
   // Map API lesson status to card status
@@ -253,6 +263,8 @@ export default function StudentLessonsScreen() {
         location: lesson.pickup_location || t("student.lessons.noLocation"),
         status: mapStatus(lesson.status, lesson.is_past),
         indicatorColor: getIndicatorColor(lesson.status, lesson.is_past),
+        startTime: lesson.start,
+        endTime: lesson.end,
       };
     },
     [
@@ -355,9 +367,9 @@ export default function StudentLessonsScreen() {
           <Text style={styles.title}>{t("student.lessons.title")}</Text>
           <Text style={styles.subtitle}>{t("student.lessons.subtitle")}</Text>
         </View>
-        <View style={styles.avatarContainer}>
+        <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
           <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
-        </View>
+        </Pressable>
       </Animated.View>
 
       {/* Tabs */}
@@ -411,10 +423,45 @@ export default function StudentLessonsScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
         >
-          {currentLessons.length === 0 ? (
+          {refreshing ? (
+            // Show skeleton cards during refresh
+            [1, 2, 3].map((i) => (
+              <View key={i} style={styles.lessonCardSkeleton}>
+                <View style={{ flexDirection: "row" }}>
+                  <SkeletonBox width={4} height={180} borderRadius={0} />
+                  <View style={{ flex: 1, padding: 16 }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        marginBottom: 12,
+                      }}
+                    >
+                      <SkeletonText width={60} height={14} />
+                      <SkeletonText width={80} height={14} />
+                    </View>
+                    <SkeletonText width={160} height={20} style={{ marginBottom: 12 }} />
+                    <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
+                      <SkeletonBox width={100} height={24} borderRadius={12} />
+                      <SkeletonBox width={60} height={24} borderRadius={12} />
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
+                      <Skeleton circle height={36} />
+                      <View style={{ marginLeft: 12 }}>
+                        <SkeletonText width={100} height={14} style={{ marginBottom: 4 }} />
+                        <SkeletonText width={60} height={12} />
+                      </View>
+                    </View>
+                    <SkeletonText width="80%" height={14} />
+                  </View>
+                </View>
+              </View>
+            ))
+          ) : currentLessons.length === 0 ? (
             <View style={styles.emptyContainer}>
               <EmptyState
                 icon={<BookOpen size={48} color={colors.textSecondary} />}

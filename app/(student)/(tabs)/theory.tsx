@@ -179,6 +179,12 @@ export default function StudentTheoryScreen() {
     router.push(`/(student)/theory-lesson/${lessonId}` as never);
   };
 
+  // Navigate to profile screen
+  const handleAvatarPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/(student)/profile/personal-info" as never);
+  }, []);
+
   // Map attendance status to card status
   const mapStatus = useCallback(
     (
@@ -366,9 +372,9 @@ export default function StudentTheoryScreen() {
           <Text style={styles.title}>{t("student.theory.title")}</Text>
           <Text style={styles.subtitle}>{t("student.theory.subtitle")}</Text>
         </View>
-        <View style={styles.avatarContainer}>
+        <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
           <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
-        </View>
+        </Pressable>
       </Animated.View>
 
       {/* Progress Card - Uses required hours from TrainingProgress */}
@@ -475,6 +481,7 @@ export default function StudentTheoryScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
         >

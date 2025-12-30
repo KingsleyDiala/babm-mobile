@@ -1,6 +1,6 @@
 /**
  * Instructor Settings Screen
- * Comprehensive settings with sections for account, notifications, app, and privacy
+ * Comprehensive settings with sections for account, notifications, app, and calendar sync
  */
 
 import {
@@ -17,7 +17,6 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
-  User,
   Shield,
   Mail,
   Bell,
@@ -25,9 +24,6 @@ import {
   Calendar,
   Globe,
   Palette,
-  Share2,
-  FileText,
-  Lock,
   ChevronRight,
   Check,
   CalendarSync,
@@ -115,13 +111,6 @@ export default function SettingsScreen() {
   // Account settings items
   const accountItems = [
     {
-      icon: User,
-      label: t("settings.profileInfo"),
-      subtitle: t("settings.profileInfoDesc"),
-      onPress: () => router.push("/(instructor)/profile"),
-      iconColor: colors.primary,
-    },
-    {
       icon: Shield,
       label: t("settings.securityPassword"),
       subtitle: t("settings.securityPasswordDesc"),
@@ -180,31 +169,6 @@ export default function SettingsScreen() {
       subtitle: getThemeDisplayText(),
       onPress: () => setShowThemeSheet(true),
       iconColor: colors.error,
-    },
-  ];
-
-  // Privacy items
-  const privacyItems = [
-    {
-      icon: Share2,
-      label: t("settings.dataSharing"),
-      subtitle: t("settings.dataSharingDesc"),
-      onPress: () => {}, // TODO: Implement data sharing settings
-      iconColor: colors.error,
-    },
-    {
-      icon: FileText,
-      label: t("settings.termsConditions"),
-      subtitle: t("settings.termsConditionsDesc"),
-      onPress: () => {}, // TODO: Open terms
-      iconColor: colors.textSecondary,
-    },
-    {
-      icon: Lock,
-      label: t("settings.privacyPolicy"),
-      subtitle: t("settings.privacyPolicyDesc"),
-      onPress: () => {}, // TODO: Open privacy policy
-      iconColor: colors.primaryNavy,
     },
   ];
 
@@ -352,16 +316,6 @@ export default function SettingsScreen() {
                   )}
                 </Pressable>
               </>
-            )}
-          </View>
-        </View>
-
-        {/* Privacy */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("settings.privacy")}</Text>
-          <View style={styles.card}>
-            {privacyItems.map((item, index) =>
-              renderNavigationItem(item, index === privacyItems.length - 1)
             )}
           </View>
         </View>

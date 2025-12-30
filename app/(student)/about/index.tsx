@@ -6,14 +6,13 @@
 import { useCallback, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, Linking, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { FileText, Shield, Scale, ExternalLink, Smartphone, LucideIcon } from "lucide-react-native";
 import Constants from "expo-constants";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
-import { IconBackground } from "@/components/ui";
+import { IconBackground, ScreenHeader } from "@/components/ui";
 
 // Constants
 const DEFAULT_VERSION = "1.0.0";
@@ -99,12 +98,7 @@ export default function AboutScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <Stack.Screen
-        options={{
-          title: t("more.aboutUs.title"),
-          headerBackTitle: t("common.back"),
-        }}
-      />
+      <ScreenHeader title={t("more.aboutUs.title")} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* App Info Card */}
@@ -114,7 +108,7 @@ export default function AboutScreen() {
               <Smartphone size={32} color={colors.primary} />
             </View>
           </View>
-          <Text style={styles.appName}>Fahrschule</Text>
+          <Text style={styles.appName}>BA Fahrschule</Text>
           <Text style={styles.appTagline}>{t("aboutUs.tagline")}</Text>
 
           <View style={styles.versionContainer}>
@@ -161,10 +155,8 @@ export default function AboutScreen() {
 
         {/* Company Info */}
         <View style={styles.companyInfo}>
-          <Text style={styles.companyName}>Fahrschule GmbH</Text>
-          <Text style={styles.companyDetails}>
-            {t("aboutUs.allRightsReserved")} {CURRENT_YEAR}
-          </Text>
+          <Text style={styles.companyName}>© {CURRENT_YEAR} BA Bildungsakademie GmbH</Text>
+          <Text style={styles.companyDetails}>{t("aboutUs.allRightsReserved")}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

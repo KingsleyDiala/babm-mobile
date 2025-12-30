@@ -78,6 +78,8 @@ interface TransformedLesson {
   time: string;
   duration: string;
   status: "planned" | "important";
+  startTime?: string;
+  endTime?: string;
 }
 
 interface TransformedNextLesson {
@@ -193,6 +195,8 @@ export default function StudentDashboard() {
         time: `${formatLessonTime(lesson).split(" - ")[0]} Uhr`,
         duration: `${lesson.duration_minutes} Min.`,
         status: lesson.status === "PLANNED" ? ("planned" as const) : ("important" as const),
+        startTime: lesson.start,
+        endTime: lesson.end,
       })),
     [apiUpcomingLessons, formatLessonDate, formatLessonTime, getLessonTypeLabel]
   );
@@ -282,6 +286,11 @@ export default function StudentDashboard() {
     router.push("/(student)/(tabs)/lessons" as never);
   }, []);
 
+  const handleAvatarPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/(student)/profile/personal-info" as never);
+  }, []);
+
   // ============================================================================
   // Loading State
   // ============================================================================
@@ -313,6 +322,7 @@ export default function StudentDashboard() {
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
@@ -322,10 +332,10 @@ export default function StudentDashboard() {
             <Text style={styles.title}>{t("student.dashboard.title")}</Text>
             <Text style={styles.subtitle}>{getCurrentDate()}</Text>
           </View>
-          <View style={styles.avatarContainer}>
+          <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
             <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
             <View style={styles.onlineIndicator} />
-          </View>
+          </Pressable>
         </Animated.View>
 
         {/* Document Alert Banner */}

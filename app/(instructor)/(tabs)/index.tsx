@@ -686,7 +686,14 @@ export default function InstructorHomeScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
         {/* Header */}
         <Animated.View style={[styles.header, getEntryAnimatedStyle(headerEntryAnim)]}>
@@ -842,7 +849,7 @@ export default function InstructorHomeScreen() {
           {/* Pending Requests */}
           <Pressable
             style={styles.statCard}
-            onPress={debounce(() => navigateWithHaptic("/(instructor)/requests"))}
+            onPress={debounce(() => navigateWithHaptic("/(instructor)/requests-offers"))}
           >
             <View style={[styles.statCardIcon, { backgroundColor: colors.error + "15" }]}>
               <MessageSquare size={20} color={colors.error} />
@@ -979,7 +986,7 @@ export default function InstructorHomeScreen() {
         >
           <Pressable
             style={styles.quickActionCardSmall}
-            onPress={debounce(() => navigateWithHaptic("/(instructor)/requests"))}
+            onPress={debounce(() => navigateWithHaptic("/(instructor)/requests-offers"))}
           >
             <View style={[styles.quickActionIconSmall, { backgroundColor: colors.error }]}>
               <Bell size={22} color="#FFFFFF" />

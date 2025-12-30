@@ -5,7 +5,7 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { View, Text, ScrollView, Animated, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Animated, RefreshControl, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
@@ -93,6 +93,12 @@ export default function StudentProgressScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push("/booking" as never);
   };
+
+  // Navigate to profile screen
+  const handleAvatarPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/(student)/profile/personal-info" as never);
+  }, []);
 
   // Mock data - replace with actual API data
   const overallProgress = 60;
@@ -241,6 +247,7 @@ export default function StudentProgressScreen() {
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
@@ -250,9 +257,9 @@ export default function StudentProgressScreen() {
             <Text style={styles.title}>{t("student.progress.title")}</Text>
             <Text style={styles.subtitle}>{t("student.progress.subtitle")}</Text>
           </View>
-          <View style={styles.avatarContainer}>
+          <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
             <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
-          </View>
+          </Pressable>
         </Animated.View>
 
         {/* Overall Progress Card */}

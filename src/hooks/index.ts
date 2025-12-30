@@ -117,6 +117,11 @@ export {
 
 // Notification hooks
 export { useNotifications, notificationQueryKeys } from "./useNotifications";
+export {
+  useNotificationPreferences,
+  notificationPreferenceKeys,
+  type UseNotificationPreferencesReturn,
+} from "./useNotificationPreferences";
 
 // Calendar sync hook
 export { useCalendarSync, type UseCalendarSyncReturn } from "./useCalendarSync";
@@ -124,10 +129,21 @@ export { useCalendarSync, type UseCalendarSyncReturn } from "./useCalendarSync";
 // Biometric authentication hook
 export { useBiometricAuth, type UseBiometricAuthReturn } from "./useBiometricAuth";
 
+// Session management hook
+export {
+  useActiveSessions,
+  sessionQueryKeys,
+  type UseActiveSessionsReturn,
+} from "./useActiveSessions";
+
 // Lesson offer hooks (instructor creates, student accepts/declines)
 export { useCreateLessonOffer } from "./useCreateLessonOffer";
 export { useStudentLessonOffers, useStudentLessonOffersCount } from "./useStudentLessonOffers";
 export { useInstructorLessonOffers } from "./useInstructorLessonOffers";
+export {
+  useInstructorRescheduleRequests,
+  useInstructorRescheduleRequestsCount,
+} from "./useInstructorRescheduleRequests";
 export {
   useStudentEligibilityForInstructor,
   studentEligibilityQueryKeys,
@@ -157,3 +173,28 @@ export {
   useStudentRequestMutations,
   studentRequestQueryKeys,
 } from "./useInstructorStudentRequests";
+
+// Vehicle hooks
+export {
+  useInstructorVehicles,
+  useVehicleDetail,
+  useVehicleAvailability,
+  vehicleQueryKeys,
+  type UseInstructorVehiclesOptions,
+  type UseInstructorVehiclesResult,
+  type UseVehicleDetailOptions,
+  type UseVehicleDetailResult,
+  type UseVehicleAvailabilityOptions,
+  type UseVehicleAvailabilityResult,
+} from "./useInstructorVehicles";
+
+// Two-Factor Authentication hook
+export {
+  useTwoFactor,
+  twoFactorQueryKeys,
+  type TwoFactorSetupState,
+  type UseTwoFactorReturn,
+} from "./useTwoFactor";
+
+// Lesson rating hook
+export { useLessonRating, type UseLessonRatingReturn } from "./useLessonRating";

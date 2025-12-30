@@ -177,11 +177,15 @@ class Logger {
       if (error instanceof Error) {
         errorContext = { error: error.message, stack: error.stack };
       } else if (error !== null && error !== undefined) {
-        errorContext = { error };
+        errorContext = { error: String(error) };
       }
+      // Skip logging if only message with no meaningful error context
       const allContext = { ...errorContext, ...options?.context };
       const formatted = this.formatMessage(message, allContext);
-      console.error(`[ERROR] ${formatted}`);
+      // Only log if we have something meaningful
+      if (Object.keys(allContext).length > 0 || message) {
+        console.error(`[ERROR] ${formatted}`);
+      }
 
       // TODO: In production, send to error tracking service (Sentry, etc.)
       // if (!this.isDevelopment) {

@@ -214,7 +214,8 @@ const createApiClient = (): AxiosInstance => {
             logger.debug("Token refresh successful");
             return tokens.accessToken;
           } catch (refreshError) {
-            logger.error("Token refresh failed", refreshError);
+            const errorToLog = refreshError ?? new Error("Unknown refresh error");
+            logger.error("Token refresh failed", errorToLog);
             processQueue(refreshError as Error, null);
             // Clear tokens on refresh failure
             await tokenManager.clearAll();

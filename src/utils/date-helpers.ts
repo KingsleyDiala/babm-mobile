@@ -3,7 +3,7 @@
  * Common date formatting and calculation functions
  */
 
-import { differenceInHours, differenceInMinutes, parseISO } from "date-fns";
+import { differenceInHours, differenceInMinutes, parseISO, isWithinInterval } from "date-fns";
 
 type TranslationFn = (key: string, options?: Record<string, string | number>) => string;
 
@@ -43,4 +43,29 @@ export function formatTimeRemaining(expiresAt: string, t: TranslationFn): string
  */
 export function isExpiringSoon(expiresAt: string, thresholdHours = 2): boolean {
   return differenceInHours(parseISO(expiresAt), new Date()) < thresholdHours;
+}
+
+/**
+ * Check if a lesson/appointment is currently ongoing
+ * @param start - ISO date string of lesson start time
+ * @param end - ISO date string of lesson end time
+ * @returns true if current time is within the lesson's start and end time
+ */
+export function isLessonOngoing(start: string, end: string): boolean {
+  const now = new Date();
+  const startDate = parseISO(start);
+  const endDate = parseISO(end);
+
+  return isWithinInterval(now, { start: startDate, end: endDate });
+}
+
+/**
+ * Check if a lesson/appointment is currently ongoing (with Date objects)
+ * @param start - Start date of lesson
+ * @param end - End date of lesson
+ * @returns true if current time is within the lesson's start and end time
+ */
+export function isLessonOngoingDates(start: Date, end: Date): boolean {
+  const now = new Date();
+  return isWithinInterval(now, { start, end });
 }

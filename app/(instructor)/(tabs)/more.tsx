@@ -15,6 +15,7 @@ import {
   ChevronRight,
   AlertTriangle,
   Bell,
+  Car,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
@@ -205,6 +206,14 @@ export default function MoreScreen() {
           iconBgColor: colors.warning,
           badge: pendingCount > 0 ? pendingCount : undefined,
         },
+        {
+          icon: Car,
+          label: t("instructor.vehicles.title"),
+          subtitle: t("instructor.vehicles.subtitle"),
+          onPress: () => router.push("/(instructor)/vehicles"),
+          iconColor: colors.info,
+          iconBgColor: colors.info,
+        },
       ],
     },
     {
@@ -253,6 +262,7 @@ export default function MoreScreen() {
             refreshing={refreshing || isRefetching}
             onRefresh={onRefresh}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >

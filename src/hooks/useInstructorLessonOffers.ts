@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useMemo, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { getInstructorLessonOffers, withdrawLessonOffer } from "@/api/booking.api";
 import {
   instructorLessonOfferQueryKeys,
@@ -69,6 +69,9 @@ export interface UseInstructorLessonOffersReturn {
 /** Stale time for queries (30 seconds) */
 const STALE_TIME = 30_000;
 
+/** Garbage collection time (5 minutes) - keep data in cache for quick access */
+const GC_TIME = 5 * 60 * 1000;
+
 /** Default counts */
 const DEFAULT_COUNTS: OfferStatusCounts = {
   pending: 0,
@@ -96,11 +99,15 @@ export function useInstructorLessonOffers(
   const [withdrawingOfferId, setWithdrawingOfferId] = useState<string | null>(null);
 
   // Fetch lesson offers
+  // Uses keepPreviousData to show existing data while refetching in background
   const offersQuery = useQuery({
     queryKey: instructorLessonOfferQueryKeys.list(status),
     queryFn: () => getInstructorLessonOffers(status),
     enabled,
     staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+    placeholderData: keepPreviousData,
+    refetchOnMount: "always",
   });
 
   // Withdraw mutation

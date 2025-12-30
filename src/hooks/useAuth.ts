@@ -24,6 +24,7 @@ import {
 import { tokenManager, logoutFromServer } from "@/api";
 import { removePushTokenFromBackend } from "@/services/push-notification";
 import { calendarSyncService } from "@/services/calendar-sync";
+import { notificationPreferencesStorage } from "@/services/notification-preferences-storage";
 import { logger } from "@/utils/logger";
 import type { UserType, AccountRole } from "@/types";
 
@@ -157,6 +158,8 @@ export function useAuth(): UseAuthReturn {
       });
       // Clear calendar sync in-memory state (user settings are preserved for re-login)
       calendarSyncService.clearStateOnLogout();
+      // Clear notification preferences from local storage (so next user doesn't see previous settings)
+      await notificationPreferencesStorage.clear();
       // Call API to clear server session
       await logoutFromServer();
       // Clear tokens from secure storage
@@ -169,6 +172,7 @@ export function useAuth(): UseAuthReturn {
     } catch (err) {
       logger.error("Logout error", err);
       // Still clear state even if token/API clear fails
+      await notificationPreferencesStorage.clear();
       clearAuthAction();
       router.replace("/(auth)/login");
     }

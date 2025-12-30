@@ -59,6 +59,7 @@ const useButtonStyles = createThemedStyles(() => ({
     gap: 8,
   },
   text: {
+    flex: 1,
     textAlign: "center",
   },
   fullWidth: {

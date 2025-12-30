@@ -2,10 +2,15 @@
  * useStudentTheoryLessons Hook
  * Fetches student's theory lessons from the TrainingCourse/Lesson system
  * These are different from driving lessons (TrainingAppointment)
+ *
+ * Performance optimization:
+ * - Fetches ALL lessons once and caches aggressively (5min stale, 15min gc)
+ * - Class filtering is done client-side for instant switching
+ * - Uses keepPreviousData for smooth transitions
  */
 
 import { useCallback, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { format, parseISO, isToday, isTomorrow, isThisWeek } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
@@ -17,7 +22,7 @@ import { getCurrentLocale } from "@/i18n";
 interface UseStudentTheoryLessonsOptions {
   /** Filter by status (upcoming, past, all) */
   status?: "upcoming" | "past" | "all";
-  /** Filter by class ID */
+  /** Filter by class ID (client-side filtering for instant switching) */
   classId?: string;
   /** Page number */
   page?: number;
@@ -28,13 +33,13 @@ interface UseStudentTheoryLessonsOptions {
 }
 
 interface UseStudentTheoryLessonsResult {
-  /** All theory lessons */
+  /** All theory lessons (filtered by classId if provided) */
   lessons: StudentTheoryLesson[];
   /** Upcoming lessons only */
   upcomingLessons: StudentTheoryLesson[];
   /** Past lessons only */
   pastLessons: StudentTheoryLesson[];
-  /** Total count */
+  /** Total count (filtered) */
   total: number;
   /** Upcoming count */
   upcomingCount: number;
@@ -42,9 +47,9 @@ interface UseStudentTheoryLessonsResult {
   pastCount: number;
   /** Completed (attended) count */
   completedCount: number;
-  /** Whether loading */
+  /** Whether loading initial data */
   isLoading: boolean;
-  /** Whether fetching */
+  /** Whether fetching (including background refetch) */
   isFetching: boolean;
   /** Error if any */
   error: Error | null;
@@ -60,9 +65,16 @@ interface UseStudentTheoryLessonsResult {
   getAttendanceStatusColor: (status: string) => string;
 }
 
+// Cache times for theory lessons (don't change frequently)
+const STALE_TIME = 1000 * 60 * 5; // 5 minutes - data considered fresh
+const GC_TIME = 1000 * 60 * 15; // 15 minutes - keep in cache after becoming unused
+
 /**
  * Hook to fetch and manage student theory lessons
  * Uses useAuth to get student ID automatically
+ *
+ * Optimization: Fetches ALL lessons once, then filters client-side by classId.
+ * This makes class switching instant without additional API calls.
  */
 export function useStudentTheoryLessons(
   options: UseStudentTheoryLessonsOptions = {}
@@ -72,24 +84,35 @@ export function useStudentTheoryLessons(
   const dateLocale = locale === "de" ? de : enUS;
 
   const studentId = user?.entityId || "";
-  const { status = "all", classId, page = 1, limit = 50, enabled = true } = options;
+  const { status = "all", classId, page = 1, limit = 100, enabled = true } = options;
 
-  // Fetch theory lessons
+  // Fetch ALL theory lessons (without classId filter) for client-side filtering
+  // This allows instant class switching without new API calls
   const query = useQuery({
-    queryKey: bookingQueryKeys.studentTheoryLessons(studentId, status, classId),
+    // Query key doesn't include classId - we fetch all and filter client-side
+    queryKey: bookingQueryKeys.studentTheoryLessons(studentId, status),
     queryFn: () =>
       bookingApi.getStudentTheoryLessons(studentId, {
         status,
-        class_id: classId,
+        // Don't pass class_id - we want ALL lessons for client-side filtering
         page,
         limit,
       }),
     enabled: enabled && !!studentId,
-    staleTime: 1000 * 60 * 2, // 2 minutes
+    staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+    // Keep showing previous data while refetching for smooth UX
+    placeholderData: keepPreviousData,
   });
 
-  // Memoized lesson lists
-  const lessons = useMemo(() => query.data?.data || [], [query.data?.data]);
+  // Raw lessons from API (unfiltered)
+  const allLessons = useMemo(() => query.data?.data || [], [query.data?.data]);
+
+  // Apply client-side class filter for instant switching
+  const lessons = useMemo(() => {
+    if (!classId) return allLessons;
+    return allLessons.filter((lesson) => lesson.class?.id === classId);
+  }, [allLessons, classId]);
 
   // Upcoming lessons: soonest first (ascending by date)
   const upcomingLessons = useMemo(
@@ -106,6 +129,12 @@ export function useStudentTheoryLessons(
       lessons
         .filter((lesson) => lesson.is_past)
         .sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime()),
+    [lessons]
+  );
+
+  // Calculate completed count from filtered lessons
+  const completedCount = useMemo(
+    () => lessons.filter((lesson) => lesson.attendance_status === "PRESENT").length,
     [lessons]
   );
 
@@ -173,10 +202,11 @@ export function useStudentTheoryLessons(
     lessons,
     upcomingLessons,
     pastLessons,
-    total: query.data?.total || 0,
-    upcomingCount: query.data?.upcoming_count || 0,
-    pastCount: query.data?.past_count || 0,
-    completedCount: query.data?.completed_count || 0,
+    // Use locally computed counts from filtered lessons for accurate numbers
+    total: lessons.length,
+    upcomingCount: upcomingLessons.length,
+    pastCount: pastLessons.length,
+    completedCount,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     error: query.error as Error | null,

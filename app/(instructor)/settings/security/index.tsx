@@ -4,7 +4,16 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { View, Text, ScrollView, Pressable, Switch, Animated, Alert } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  Switch,
+  Animated,
+  Alert,
+  ActivityIndicator,
+} from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -22,16 +31,20 @@ import {
 import { useTranslation } from "@/i18n";
 import { ScreenHeader, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
+import { useAuth, useTwoFactor } from "@/hooks";
 import { logoutAllDevices } from "@/api";
 
 export default function SecurityScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const { logout } = useAuth();
+
+  // 2FA hook
+  const { status: twoFactorStatus, isLoading: is2FALoading } = useTwoFactor();
 
   // Toggle states
   const [biometricEnabled, setBiometricEnabled] = useState(false);
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
 
@@ -89,20 +102,16 @@ export default function SecurityScreen() {
     [t]
   );
 
-  const handleTwoFactorToggle = useCallback(
-    (value: boolean) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      if (value) {
-        // TODO: Navigate to 2FA setup
-        Alert.alert(t("security.twoFactor.title"), t("security.twoFactor.comingSoon"), [
-          { text: t("common.ok") },
-        ]);
-      } else {
-        setTwoFactorEnabled(false);
-      }
-    },
-    [t]
-  );
+  const handleTwoFactorPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (twoFactorStatus?.enabled) {
+      // Navigate to 2FA management
+      router.push("/(instructor)/settings/security/two-factor");
+    } else {
+      // Navigate to 2FA setup
+      router.push("/(instructor)/settings/security/two-factor/setup");
+    }
+  }, [twoFactorStatus]);
 
   const handleLogoutAllDevices = useCallback(() => {
     Alert.alert(t("security.sessions.logoutAllTitle"), t("security.sessions.logoutAllMessage"), [
@@ -114,19 +123,19 @@ export default function SecurityScreen() {
           setIsLoggingOutAll(true);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           try {
+            // First revoke all sessions on the server
             await logoutAllDevices();
-            // This will log out current device too, so redirect to login
-            router.replace("/(auth)/login");
+            // Then properly clear local state (tokens, auth state, push tokens, etc.)
+            await logout();
           } catch {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             Alert.alert(t("common.error"), t("security.sessions.logoutError"));
-          } finally {
             setIsLoggingOutAll(false);
           }
         },
       },
     ]);
-  }, [t]);
+  }, [t, logout]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -191,21 +200,31 @@ export default function SecurityScreen() {
               <View style={styles.divider} />
 
               {/* Two-Factor Auth */}
-              <View style={styles.menuRow}>
+              <Pressable style={styles.menuRow} onPress={handleTwoFactorPress}>
                 <IconBackground size="medium" color={colors.warning} opacity={15}>
                   <Shield size={20} color={colors.warning} />
                 </IconBackground>
                 <View style={styles.menuContent}>
                   <Text style={styles.menuLabel}>{t("security.twoFactor.title")}</Text>
-                  <Text style={styles.menuSubtitle}>{t("security.twoFactor.description")}</Text>
+                  <Text style={styles.menuSubtitle}>
+                    {twoFactorStatus?.enabled
+                      ? t("security.twoFactor.enabled")
+                      : t("security.twoFactor.description")}
+                  </Text>
                 </View>
-                <Switch
-                  value={twoFactorEnabled}
-                  onValueChange={handleTwoFactorToggle}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
+                {is2FALoading ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <>
+                    {twoFactorStatus?.enabled && (
+                      <View style={styles.enabledBadge}>
+                        <Text style={styles.enabledBadgeText}>{t("common.enabled")}</Text>
+                      </View>
+                    )}
+                    <ChevronRight size={20} color={colors.textSecondary} />
+                  </>
+                )}
+              </Pressable>
             </View>
           </View>
 
@@ -218,9 +237,7 @@ export default function SecurityScreen() {
                 style={styles.menuRow}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  Alert.alert(t("security.sessions.title"), t("security.sessions.comingSoon"), [
-                    { text: t("common.ok") },
-                  ]);
+                  router.push("/(instructor)/settings/security/sessions");
                 }}
               >
                 <IconBackground size="medium" color={colors.info} opacity={15}>
@@ -347,5 +364,17 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 13,
     color: colors.textSecondary,
     lineHeight: 20,
+  },
+  enabledBadge: {
+    backgroundColor: `${colors.success}20`,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginRight: 8,
+  },
+  enabledBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.success,
   },
 }));

@@ -948,3 +948,22 @@ export const instructorLessonOfferQueryKeys = {
   all: ["instructorLessonOffers"] as const,
   list: (status?: string) => [...instructorLessonOfferQueryKeys.all, "list", status] as const,
 };
+
+/**
+ * React Query keys for student reschedule requests
+ */
+export const rescheduleQueryKeys = {
+  all: ["rescheduleRequests"] as const,
+  list: () => [...rescheduleQueryKeys.all, "list"] as const,
+  count: () => [...rescheduleQueryKeys.all, "count"] as const,
+  detail: (id: string) => [...rescheduleQueryKeys.all, "detail", id] as const,
+};
+
+/**
+ * React Query keys for instructor reschedule requests
+ */
+export const instructorRescheduleQueryKeys = {
+  all: ["instructorRescheduleRequests"] as const,
+  list: (status?: string) => [...instructorRescheduleQueryKeys.all, "list", status] as const,
+  count: () => [...instructorRescheduleQueryKeys.all, "count"] as const,
+};

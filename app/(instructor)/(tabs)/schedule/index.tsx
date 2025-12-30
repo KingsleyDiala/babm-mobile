@@ -37,6 +37,7 @@ import {
 import { parseISO, isSameDay, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 
 import { useTranslation } from "@/i18n";
+import { isLessonOngoing } from "@/utils/date-helpers";
 import { useInstructorProfile, useInstructorLessons } from "@/hooks";
 import { Avatar } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
@@ -51,7 +52,7 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 // Filter types
-type LessonFilter = "all" | "upcoming" | "completed" | "cancelled";
+type LessonFilter = "all" | "ongoing" | "upcoming" | "completed" | "cancelled";
 
 // Selection mode for calendar
 type SelectionMode = "single" | "range";
@@ -105,6 +106,7 @@ const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
   COMPLETED: { bg: "#2ECC7120", text: "#2ECC71" },
   CANCELLED: { bg: "#E74C3C20", text: "#E74C3C" },
   NO_SHOW: { bg: "#95A5A620", text: "#95A5A6" },
+  ONGOING: { bg: "#3498DB20", text: "#3498DB" }, // Blue for ongoing
 };
 
 // Status labels in German
@@ -115,6 +117,7 @@ const STATUS_LABELS: Record<string, string> = {
   COMPLETED: "Abgeschlossen",
   CANCELLED: "Storniert",
   NO_SHOW: "Nicht erschienen",
+  ONGOING: "Läuft",
 };
 
 // Lesson type colors (keys match API type values)
@@ -679,6 +682,9 @@ function CalendarView({
   );
 }
 
+// Ongoing indicator colors
+const ONGOING_INDICATOR_COLOR = "#3498DB"; // Blue color for ongoing
+
 // Lesson Card Component - Uses real API data
 function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: number }) {
   const styles = useScreenStyles();
@@ -687,6 +693,10 @@ function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: n
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const translateYAnim = useRef(new Animated.Value(20)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  // Check if lesson is currently ongoing
+  const lessonIsOngoing = isLessonOngoing(lesson.start, lesson.end);
 
   useEffect(() => {
     Animated.parallel([
@@ -706,6 +716,29 @@ function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: n
       }),
     ]).start();
   }, [fadeAnim, translateYAnim, index]);
+
+  // Pulse animation for ongoing lessons
+  useEffect(() => {
+    if (lessonIsOngoing) {
+      const pulse = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 0.5,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      pulse.start();
+      return () => pulse.stop();
+    }
+    return undefined;
+  }, [lessonIsOngoing, pulseAnim]);
 
   // Get student name
   const studentName = lesson.student
@@ -731,10 +764,11 @@ function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: n
   );
   const duration = `${durationMinutes} min`;
 
-  // Get status and type
-  const status = mapApiStatus(lesson.status);
+  // Get status and type - override status display if ongoing
+  const apiStatus = mapApiStatus(lesson.status);
+  const displayStatus = lessonIsOngoing ? "ONGOING" : apiStatus;
   const type = lesson.type.toUpperCase();
-  const statusColor = STATUS_COLORS[status] || { bg: "#95A5A620", text: "#95A5A6" };
+  const statusColor = STATUS_COLORS[displayStatus] || { bg: "#95A5A620", text: "#95A5A6" };
   const typeColor = LESSON_TYPE_COLORS[type] || { bg: colors.primary, text: "#FFFFFF" };
   const typeLabel = LESSON_TYPE_LABELS[type] || lesson.type;
 
@@ -745,12 +779,20 @@ function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: n
     <Animated.View
       style={[
         styles.lessonCard,
+        lessonIsOngoing && {
+          borderWidth: 2,
+          borderColor: ONGOING_INDICATOR_COLOR,
+        },
         {
           opacity: fadeAnim,
           transform: [{ translateY: translateYAnim }],
         },
       ]}
     >
+      {/* Ongoing indicator strip */}
+      {lessonIsOngoing && (
+        <Animated.View style={[styles.ongoingIndicator, { opacity: pulseAnim }]} />
+      )}
       <Pressable
         style={styles.lessonCardContent}
         onPress={() => {
@@ -763,16 +805,33 @@ function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: n
         <View style={styles.lessonInfo}>
           <View style={styles.lessonHeader}>
             <Text style={styles.lessonStudentName}>{studentName}</Text>
-            <View style={[styles.lessonStatusBadge, { backgroundColor: statusColor.bg }]}>
-              <Text style={[styles.lessonStatusText, { color: statusColor.text }]}>
-                {STATUS_LABELS[status] || lesson.status}
-              </Text>
+            <View style={styles.statusBadgesRow}>
+              {lessonIsOngoing ? (
+                <View style={[styles.ongoingBadge]}>
+                  <Animated.View style={[styles.ongoingDot, { opacity: pulseAnim }]} />
+                  <Text style={styles.ongoingBadgeText}>{STATUS_LABELS.ONGOING}</Text>
+                </View>
+              ) : (
+                <View style={[styles.lessonStatusBadge, { backgroundColor: statusColor.bg }]}>
+                  <Text style={[styles.lessonStatusText, { color: statusColor.text }]}>
+                    {STATUS_LABELS[displayStatus] || lesson.status}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
 
           <View style={styles.lessonTimeRow}>
-            <Clock size={14} color={colors.textSecondary} />
-            <Text style={styles.lessonTimeText}>
+            <Clock
+              size={14}
+              color={lessonIsOngoing ? ONGOING_INDICATOR_COLOR : colors.textSecondary}
+            />
+            <Text
+              style={[
+                styles.lessonTimeText,
+                lessonIsOngoing && { color: ONGOING_INDICATOR_COLOR, fontWeight: "600" },
+              ]}
+            >
               {startTime} - {endTime} • {duration}
             </Text>
           </View>
@@ -802,7 +861,7 @@ export default function ScheduleScreen() {
     mode: "single",
     dates: [], // No date selected by default - shows all lessons
   });
-  const [activeFilter, setActiveFilter] = useState<LessonFilter>("all");
+  const [activeFilter, setActiveFilter] = useState<LessonFilter>("upcoming");
   const [showMonthPicker, setShowMonthPicker] = useState(false);
 
   // Fetch lessons for a wide date range (3 months before and after current month)
@@ -882,11 +941,19 @@ export default function ScheduleScreen() {
       // First filter by selected date(s)
       if (!isLessonInSelectedDates(lesson)) return false;
 
+      // Check if lesson is ongoing
+      const lessonIsOngoing = isLessonOngoing(lesson.start, lesson.end);
+
       // Then filter by status
       const status = lesson.status.toUpperCase();
       if (activeFilter === "all") return true;
-      if (activeFilter === "upcoming")
-        return status === "CONFIRMED" || status === "PENDING" || status === "PLANNED";
+      if (activeFilter === "ongoing") return lessonIsOngoing;
+      if (activeFilter === "upcoming") {
+        // Include ongoing lessons in upcoming as well, plus confirmed/pending/planned
+        return (
+          lessonIsOngoing || status === "CONFIRMED" || status === "PENDING" || status === "PLANNED"
+        );
+      }
       if (activeFilter === "completed") return status === "COMPLETED";
       if (activeFilter === "cancelled") return status === "CANCELLED";
       return true;
@@ -896,11 +963,16 @@ export default function ScheduleScreen() {
   // Count lessons per filter for badges (based on selected date range)
   const filterCounts = useMemo(() => {
     const lessonsInDateRange = lessons.filter(isLessonInSelectedDates);
+    const ongoingCount = lessonsInDateRange.filter((l) => isLessonOngoing(l.start, l.end)).length;
     return {
       all: lessonsInDateRange.length,
+      ongoing: ongoingCount,
       upcoming: lessonsInDateRange.filter((l) => {
         const status = l.status.toUpperCase();
-        return status === "CONFIRMED" || status === "PENDING" || status === "PLANNED";
+        const lessonIsOngoing = isLessonOngoing(l.start, l.end);
+        return (
+          lessonIsOngoing || status === "CONFIRMED" || status === "PENDING" || status === "PLANNED"
+        );
       }).length,
       completed: lessonsInDateRange.filter((l) => l.status.toUpperCase() === "COMPLETED").length,
       cancelled: lessonsInDateRange.filter((l) => l.status.toUpperCase() === "CANCELLED").length,
@@ -1045,6 +1117,7 @@ export default function ScheduleScreen() {
 
   const filters: { key: LessonFilter; label: string }[] = [
     { key: "all", label: t("instructor.schedule.all") },
+    { key: "ongoing", label: t("instructor.schedule.ongoing") },
     { key: "upcoming", label: t("instructor.schedule.upcoming") },
     { key: "completed", label: t("instructor.schedule.completed") },
     { key: "cancelled", label: t("instructor.schedule.cancelled") },
@@ -1085,7 +1158,14 @@ export default function ScheduleScreen() {
               <Text style={styles.headerTitle}>{t("instructor.schedule.title")}</Text>
               <Text style={styles.headerSubtitle}>{t("instructor.schedule.manageSchedule")}</Text>
             </View>
-            <Avatar source={profile?.image?.url} name={fullName} size="lg" />
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push("/(instructor)/profile");
+              }}
+            >
+              <Avatar source={profile?.image?.url} name={fullName} size="lg" />
+            </Pressable>
           </View>
         </Animated.View>
 
@@ -1597,6 +1677,14 @@ const useScreenStyles = createThemedStyles((colors) => ({
     elevation: 2,
     overflow: "hidden",
   },
+  ongoingIndicator: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
+    backgroundColor: "#3498DB",
+  },
   lessonCardContent: {
     flexDirection: "row",
     padding: 16,
@@ -1618,11 +1706,36 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.text,
     flex: 1,
   },
+  statusBadgesRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  ongoingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    backgroundColor: "#3498DB20",
+  },
+  ongoingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#3498DB",
+  },
+  ongoingBadgeText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#3498DB",
+  },
   lessonStatusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
-    marginLeft: 8,
+    marginLeft: 0,
   },
   lessonStatusText: {
     fontSize: 11,

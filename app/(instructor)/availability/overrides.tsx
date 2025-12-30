@@ -386,6 +386,7 @@ export default function OverridesScreen() {
             refreshing={isRefetching}
             onRefresh={handleRefresh}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >

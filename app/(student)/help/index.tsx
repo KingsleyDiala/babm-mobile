@@ -1,9 +1,10 @@
 /**
  * Help & Support Screen
  * FAQs, contact options, and support resources
+ * Fully localized with translation keys
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -90,6 +91,25 @@ function FAQItem({ faq, isExpanded, onToggle }: FAQItemProps) {
   );
 }
 
+// FAQ keys for translation
+const FAQ_KEYS = [
+  "bookLesson",
+  "cancelLesson",
+  "rescheduleLesson",
+  "paymentMethods",
+  "invoices",
+  "contactInstructor",
+  "changeInstructor",
+  "uploadDocuments",
+  "theoryLessons",
+  "trackProgress",
+  "examPreparation",
+  "licenseClasses",
+  "notifications",
+  "missedLesson",
+  "technicalIssues",
+] as const;
+
 export default function HelpScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
@@ -133,39 +153,16 @@ export default function HelpScreen() {
     };
   };
 
-  // FAQ data
-  const faqs: FAQ[] = [
-    {
-      id: "1",
-      question: "Wie kann ich eine Fahrstunde buchen?",
-      answer:
-        'Gehen Sie zum Tab "Buchung" und wählen Sie Ihren gewünschten Fahrlehrer, Datum und Uhrzeit aus. Bestätigen Sie Ihre Buchung und Sie erhalten eine Bestätigung per E-Mail.',
-    },
-    {
-      id: "2",
-      question: "Wie kann ich eine Fahrstunde stornieren?",
-      answer:
-        'Fahrstunden können bis zu 24 Stunden vor dem geplanten Termin kostenlos storniert werden. Gehen Sie zu "Meine Fahrstunden" und tippen Sie auf die Stunde, die Sie stornieren möchten.',
-    },
-    {
-      id: "3",
-      question: "Welche Zahlungsmethoden werden akzeptiert?",
-      answer:
-        'Wir akzeptieren Kreditkarten (Visa, Mastercard), SEPA-Lastschrift und Banküberweisung. Sie können Ihre bevorzugte Zahlungsmethode unter "Zahlungsmethoden" verwalten.',
-    },
-    {
-      id: "4",
-      question: "Wie kann ich meinen Fahrlehrer kontaktieren?",
-      answer:
-        "Sie können Ihren Fahrlehrer direkt über die App anrufen oder eine Nachricht senden. Gehen Sie zu Ihrem Profil und tippen Sie auf die Kontaktoptionen.",
-    },
-    {
-      id: "5",
-      question: "Wie lade ich meine Dokumente hoch?",
-      answer:
-        'Gehen Sie zu "Mehr" > "Dokumente" und tippen Sie auf das Dokument, das Sie hochladen möchten. Wählen Sie ein Foto aus Ihrer Galerie oder machen Sie ein neues Foto.',
-    },
-  ];
+  // Generate localized FAQ data from translation keys
+  const faqs: FAQ[] = useMemo(
+    () =>
+      FAQ_KEYS.map((key, index) => ({
+        id: String(index + 1),
+        question: t(`student.help.faq.${key}.question`),
+        answer: t(`student.help.faq.${key}.answer`),
+      })),
+    [t]
+  );
 
   const handleToggleFaq = useCallback((faqId: string) => {
     setExpandedFaq((prev) => (prev === faqId ? null : faqId));
@@ -173,57 +170,48 @@ export default function HelpScreen() {
 
   const handleCall = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(
-      t("student.profile.callConfirmTitle") || "Anrufen",
-      t("student.profile.callConfirmMessage") || "Möchten Sie unseren Support anrufen?",
-      [
-        { text: t("common.cancel") || "Abbrechen", style: "cancel" },
-        {
-          text: t("student.profile.callNow") || "Jetzt anrufen",
-          onPress: () => {
-            Linking.openURL("tel:+4930123456789").catch(() => {
-              Alert.alert("Fehler", "Anruf konnte nicht gestartet werden");
-            });
-          },
+    Alert.alert(t("student.profile.callConfirmTitle"), t("student.profile.callConfirmMessage"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("student.profile.callNow"),
+        onPress: () => {
+          Linking.openURL("tel:+4930123456789").catch(() => {
+            Alert.alert(t("common.error"), t("student.help.callError"));
+          });
         },
-      ]
-    );
+      },
+    ]);
   }, [t]);
 
   const handleEmail = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(
-      t("student.profile.emailConfirmTitle") || "E-Mail senden",
-      t("student.profile.emailConfirmMessage") ||
-        "Möchten Sie eine E-Mail an unseren Support senden?",
-      [
-        { text: t("common.cancel") || "Abbrechen", style: "cancel" },
-        {
-          text: t("student.profile.emailNow") || "E-Mail öffnen",
-          onPress: () => {
-            Linking.openURL("mailto:support@fahrschule.de").catch(() => {
-              Alert.alert("Fehler", "E-Mail konnte nicht geöffnet werden");
-            });
-          },
+    Alert.alert(t("student.profile.emailConfirmTitle"), t("student.profile.emailConfirmMessage"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("student.profile.emailNow"),
+        onPress: () => {
+          Linking.openURL("mailto:support@fahrschule.de").catch(() => {
+            Alert.alert(t("common.error"), t("student.help.emailError"));
+          });
         },
-      ]
-    );
+      },
+    ]);
   }, [t]);
 
   const handleChat = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert("Live-Chat", "Der Live-Chat wird geöffnet...");
-  }, []);
+    Alert.alert(t("student.help.liveChat"), t("student.help.chatOpening"));
+  }, [t]);
 
   const handlePrivacy = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert("Datenschutz", "Datenschutzerklärung wird geöffnet...");
-  }, []);
+    Alert.alert(t("student.help.privacyPolicy"), t("student.help.privacyOpening"));
+  }, [t]);
 
   const handleTerms = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert("AGB", "Allgemeine Geschäftsbedingungen werden geöffnet...");
-  }, []);
+    Alert.alert(t("student.help.terms"), t("student.help.termsOpening"));
+  }, [t]);
 
   return (
     <ScreenContainer scrollable edges={[]}>
@@ -231,8 +219,8 @@ export default function HelpScreen() {
 
       {/* Contact Options Section */}
       <Animated.View style={[styles.section, styles.firstSection, getAnimStyle(0)]}>
-        <Text style={styles.sectionTitle}>Kontaktieren Sie uns</Text>
-        <Text style={styles.sectionSubtitle}>Wählen Sie Ihre bevorzugte Kontaktmethode</Text>
+        <Text style={styles.sectionTitle}>{t("student.help.contactUs")}</Text>
+        <Text style={styles.sectionSubtitle}>{t("student.help.chooseContactMethod")}</Text>
 
         <View style={styles.contactGrid}>
           <Pressable
@@ -242,8 +230,8 @@ export default function HelpScreen() {
             <IconBackground size="large" color={colors.success} opacity={15}>
               <Phone size={24} color={colors.success} />
             </IconBackground>
-            <Text style={styles.contactTitle}>Anrufen</Text>
-            <Text style={styles.contactSubtitle}>Mo-Fr 9-18 Uhr</Text>
+            <Text style={styles.contactTitle}>{t("student.help.call")}</Text>
+            <Text style={styles.contactSubtitle}>{t("student.help.businessHours")}</Text>
           </Pressable>
 
           <Pressable
@@ -253,8 +241,8 @@ export default function HelpScreen() {
             <IconBackground size="large" color={colors.warning} opacity={15}>
               <Mail size={24} color={colors.warning} />
             </IconBackground>
-            <Text style={styles.contactTitle}>E-Mail</Text>
-            <Text style={styles.contactSubtitle}>24/7 erreichbar</Text>
+            <Text style={styles.contactTitle}>{t("student.help.email")}</Text>
+            <Text style={styles.contactSubtitle}>{t("student.help.available247")}</Text>
           </Pressable>
 
           <Pressable
@@ -264,8 +252,8 @@ export default function HelpScreen() {
             <IconBackground size="large" color={colors.primary} opacity={15}>
               <MessageCircle size={24} color={colors.primary} />
             </IconBackground>
-            <Text style={styles.contactTitle}>Live-Chat</Text>
-            <Text style={styles.contactSubtitle}>Sofortige Hilfe</Text>
+            <Text style={styles.contactTitle}>{t("student.help.liveChat")}</Text>
+            <Text style={styles.contactSubtitle}>{t("student.help.instantHelp")}</Text>
           </Pressable>
         </View>
       </Animated.View>
@@ -276,7 +264,7 @@ export default function HelpScreen() {
           <IconBackground size="small" color={colors.info} opacity={15}>
             <HelpCircle size={18} color={colors.info} />
           </IconBackground>
-          <Text style={styles.sectionTitleInline}>Häufig gestellte Fragen</Text>
+          <Text style={styles.sectionTitleInline}>{t("student.help.faqTitle")}</Text>
         </View>
 
         <View style={styles.faqCard}>
@@ -295,7 +283,7 @@ export default function HelpScreen() {
 
       {/* Legal Section */}
       <Animated.View style={[styles.section, getAnimStyle(2)]}>
-        <Text style={styles.sectionTitle}>Rechtliches</Text>
+        <Text style={styles.sectionTitle}>{t("student.help.legal")}</Text>
 
         <View style={styles.legalCard}>
           <Pressable
@@ -306,8 +294,8 @@ export default function HelpScreen() {
               <Shield size={18} color={colors.primary} />
             </IconBackground>
             <View style={styles.legalContent}>
-              <Text style={styles.legalTitle}>Datenschutzerklärung</Text>
-              <Text style={styles.legalSubtitle}>Erfahren Sie, wie wir Ihre Daten schützen</Text>
+              <Text style={styles.legalTitle}>{t("student.help.privacyPolicy")}</Text>
+              <Text style={styles.legalSubtitle}>{t("student.help.privacyDesc")}</Text>
             </View>
             <ExternalLink size={18} color={colors.textSecondary} />
           </Pressable>
@@ -322,8 +310,8 @@ export default function HelpScreen() {
               <FileText size={18} color={colors.warning} />
             </IconBackground>
             <View style={styles.legalContent}>
-              <Text style={styles.legalTitle}>AGB</Text>
-              <Text style={styles.legalSubtitle}>Allgemeine Geschäftsbedingungen</Text>
+              <Text style={styles.legalTitle}>{t("student.help.terms")}</Text>
+              <Text style={styles.legalSubtitle}>{t("student.help.termsDesc")}</Text>
             </View>
             <ExternalLink size={18} color={colors.textSecondary} />
           </Pressable>
@@ -332,8 +320,8 @@ export default function HelpScreen() {
 
       {/* App Version */}
       <Animated.View style={[styles.versionContainer, getAnimStyle(3)]}>
-        <Text style={styles.versionText}>BABM Fahrschule App</Text>
-        <Text style={styles.versionNumber}>Version 1.0.0</Text>
+        <Text style={styles.versionText}>{t("student.help.appName")}</Text>
+        <Text style={styles.versionNumber}>{t("student.help.version", { version: "1.0.0" })}</Text>
       </Animated.View>
     </ScreenContainer>
   );

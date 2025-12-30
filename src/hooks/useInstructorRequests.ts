@@ -3,7 +3,7 @@
  * Manages instructor booking requests with TanStack Query
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useAuth } from "./useAuth";
 import { dashboardQueryKeys } from "./useInstructorDashboard";
@@ -42,6 +42,7 @@ export function useInstructorRequests(options: UseInstructorRequestsOptions = {}
   const instructorId = user?.entityId || "";
 
   // Fetch booking requests
+  // Uses keepPreviousData to show existing data while refetching in background
   const {
     data: requestsData,
     isLoading,
@@ -53,7 +54,10 @@ export function useInstructorRequests(options: UseInstructorRequestsOptions = {}
     queryKey: instructorRequestsKeys.list(instructorId, options.status),
     queryFn: () => getInstructorBookingRequests(instructorId, { status: options.status }),
     enabled: !!instructorId && options.enabled !== false,
-    staleTime: 30000, // 30 seconds
+    staleTime: 30_000, // 30 seconds - data considered fresh
+    gcTime: 5 * 60 * 1000, // 5 minutes - keep in cache for quick access
+    placeholderData: keepPreviousData, // Show existing data while fetching new
+    refetchOnMount: "always", // Always check for updates on mount
   });
 
   // Fetch pending count
@@ -61,7 +65,9 @@ export function useInstructorRequests(options: UseInstructorRequestsOptions = {}
     queryKey: instructorRequestsKeys.pendingCount(instructorId),
     queryFn: getPendingRequestsCount,
     enabled: !!instructorId && options.enabled !== false,
-    staleTime: 30000,
+    staleTime: 30_000,
+    gcTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
 
   // Approve mutation

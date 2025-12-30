@@ -347,6 +347,7 @@ export default function TheoryLessonDetailScreen() {
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >

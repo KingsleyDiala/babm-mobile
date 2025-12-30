@@ -3,7 +3,16 @@
  * Organized with clear section headers for better UX
  */
 
-import { View, Text, Pressable, Animated, ScrollView, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  Animated,
+  ScrollView,
+  RefreshControl,
+  Platform,
+  Linking,
+} from "react-native";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -23,6 +32,7 @@ import {
   Star,
   Send,
   Info,
+  Shield,
 } from "lucide-react-native";
 import * as StoreReview from "expo-store-review";
 import Constants from "expo-constants";
@@ -447,12 +457,38 @@ export default function StudentMoreScreen() {
     [setThemeModeContext]
   );
 
-  // Handle rate app
+  // Handle rate app - uses native in-app review when available, falls back to store
   const handleRateApp = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    // Try native in-app review first (better UX, user stays in app)
     const isAvailable = await StoreReview.isAvailableAsync();
     if (isAvailable) {
       await StoreReview.requestReview();
+      return;
+    }
+
+    // Fallback: Open app store directly
+    // Note: Update iOS App Store ID when app is published
+    const storeUrl = Platform.select({
+      ios: "itms-apps://apps.apple.com/app/id6740216290?action=write-review",
+      android: "market://details?id=com.bafahrschule.mobile",
+    });
+
+    if (storeUrl) {
+      const canOpen = await Linking.canOpenURL(storeUrl);
+      if (canOpen) {
+        await Linking.openURL(storeUrl);
+      } else {
+        // Fallback to web URLs if native store scheme doesn't work
+        const webUrl = Platform.select({
+          ios: "https://apps.apple.com/app/id6740216290",
+          android: "https://play.google.com/store/apps/details?id=com.bafahrschule.mobile",
+        });
+        if (webUrl) {
+          await Linking.openURL(webUrl);
+        }
+      }
     }
   }, []);
 
@@ -500,6 +536,13 @@ export default function StudentMoreScreen() {
       subtitle: t("more.paymentMethods.subtitle"),
       onPress: () => router.push("/(student)/profile/payment-methods"),
       iconColor: colors.success,
+    },
+    {
+      icon: Shield,
+      label: t("security.title"),
+      subtitle: t("security.subtitle"),
+      onPress: () => router.push("/(student)/profile/security"),
+      iconColor: colors.info,
     },
   ];
 
@@ -612,6 +655,7 @@ export default function StudentMoreScreen() {
             refreshing={refreshing || isRefetching}
             onRefresh={onRefresh}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >

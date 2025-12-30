@@ -125,7 +125,26 @@ export default function LoginScreen() {
           userType === "student" ? "STUDENT" : userType === "instructor" ? "INSTRUCTOR" : undefined,
       });
 
-      const { account } = response.data.data;
+      const responseData = response.data.data;
+      const { account } = responseData;
+
+      // Check if 2FA is required
+      if (responseData.two_factor_required && responseData.partialToken) {
+        // Navigate to 2FA verification screen
+        const detectedUserType = account.entity_type === "STUDENT" ? "student" : "instructor";
+        router.push({
+          pathname: "/(auth)/two-factor-verify",
+          params: {
+            partialToken: responseData.partialToken,
+            email: account.email,
+            entityType: account.entity_type,
+            entityId: account.entity_id,
+            accountId: account.id,
+            userType: detectedUserType,
+          },
+        });
+        return;
+      }
 
       // Block admin/staff accounts - they should use the web app
       const allowedTypes = ["STUDENT", "INSTRUCTOR"];
@@ -141,7 +160,7 @@ export default function LoginScreen() {
       // The backend currently sets them as cookies which won't work for mobile
       // TODO: Backend needs to detect mobile client and return tokens in body
       // For now, we'll check if tokens are in the response
-      const tokens = response.data.data.tokens;
+      const tokens = responseData.tokens;
       if (tokens?.accessToken && tokens?.refreshToken) {
         await tokenManager.setTokens(tokens.accessToken, tokens.refreshToken);
       }

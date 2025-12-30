@@ -824,6 +824,329 @@ export async function withdrawLessonOffer(
 }
 
 // ============================================
+// RESCHEDULE REQUESTS (STUDENT)
+// ============================================
+
+/**
+ * Reschedule request data from the API
+ */
+export interface RescheduleRequest {
+  id: string;
+  status: string;
+  student_id: string;
+  instructor_id: string;
+  requested_start: string;
+  requested_end: string;
+  original_start: string;
+  original_end: string;
+  original_appointment_id: string;
+  expires_at: string;
+  is_reschedule: boolean;
+  lesson_type: string;
+  notes?: string;
+  created_at: string;
+  updated_at?: string;
+  student?: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    telephone?: string;
+    image?: { url: string } | null;
+  };
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    image?: { url: string } | null;
+  };
+  class: {
+    id: string;
+    name: string;
+  };
+  product?: {
+    id: string;
+    name: string;
+  } | null;
+  vehicle?: {
+    id: string;
+    name: string;
+  } | null;
+  original_appointment?: {
+    id: string;
+    type: string;
+    start: string;
+    end: string;
+    status: string;
+  } | null;
+}
+
+/**
+ * Response for student reschedule requests
+ */
+export interface GetRescheduleRequestsResponse {
+  success: boolean;
+  data: RescheduleRequest[];
+  count: number;
+}
+
+/**
+ * Retrieves pending reschedule requests for the authenticated student.
+ * These are requests from instructors to change lesson times.
+ *
+ * @returns Pending reschedule requests
+ *
+ * @example
+ * ```typescript
+ * const requests = await getStudentRescheduleRequests();
+ *
+ * requests.data.forEach(request => {
+ *   console.log(`${request.instructor.first_name} wants to reschedule your lesson`);
+ *   console.log(`From: ${request.original_start} → To: ${request.requested_start}`);
+ * });
+ * ```
+ */
+export async function getStudentRescheduleRequests(): Promise<GetRescheduleRequestsResponse> {
+  const response = await apiClient.get<GetRescheduleRequestsResponse>(
+    `${routes.fahrschule.bookingRequests}/reschedule-requests`
+  );
+  return response.data;
+}
+
+/**
+ * Gets the count of pending reschedule requests for the authenticated student.
+ * Useful for displaying notification badges.
+ *
+ * @returns Count of pending reschedule requests
+ *
+ * @example
+ * ```typescript
+ * const { count } = await getStudentRescheduleRequestsCount();
+ * setBadgeCount(count);
+ * ```
+ */
+export async function getStudentRescheduleRequestsCount(): Promise<{ count: number }> {
+  const response = await apiClient.get<ApiResponse<{ count: number }>>(
+    `${routes.fahrschule.bookingRequests}/reschedule-requests/count`
+  );
+  return response.data.data;
+}
+
+/**
+ * Approves a reschedule request (student action).
+ * Updates the original appointment with the new time.
+ *
+ * @param requestId - The reschedule request ID
+ * @returns Updated reschedule request and appointment
+ *
+ * @example
+ * ```typescript
+ * const result = await approveRescheduleRequest("request-123");
+ * console.log(result.message); // "Verschiebung bestätigt"
+ * ```
+ */
+export async function approveRescheduleRequest(
+  requestId: string
+): Promise<ApiMutationResponse<RescheduleRequest>> {
+  const response = await apiClient.patch<ApiMutationResponse<RescheduleRequest>>(
+    `${routes.fahrschule.bookingRequests}/${requestId}/approve-reschedule`
+  );
+  return response.data;
+}
+
+/**
+ * Rejects a reschedule request (student action).
+ * The original appointment time remains unchanged.
+ *
+ * @param requestId - The reschedule request ID
+ * @param reason - Optional rejection reason
+ * @returns Updated reschedule request
+ *
+ * @example
+ * ```typescript
+ * const result = await rejectRescheduleRequest("request-123", "I can't make the new time");
+ * console.log(result.message); // "Verschiebung abgelehnt"
+ * ```
+ */
+export async function rejectRescheduleRequest(
+  requestId: string,
+  reason?: string
+): Promise<ApiMutationResponse<RescheduleRequest>> {
+  const response = await apiClient.patch<ApiMutationResponse<RescheduleRequest>>(
+    `${routes.fahrschule.bookingRequests}/${requestId}/reject-reschedule`,
+    reason ? { rejection_reason: reason } : {}
+  );
+  return response.data;
+}
+
+// ============================================
+// STUDENT-INITIATED RESCHEDULE REQUESTS
+// ============================================
+
+/**
+ * Input for creating a student reschedule request
+ */
+export interface CreateStudentRescheduleRequestInput {
+  /** The appointment ID to reschedule */
+  appointment_id: string;
+  /** Proposed new start time in ISO format */
+  proposed_start: string;
+  /** Proposed new end time in ISO format */
+  proposed_end: string;
+  /** Optional notes explaining the reschedule request */
+  notes?: string;
+}
+
+/**
+ * Creates a student-initiated reschedule request.
+ * The instructor must approve for the reschedule to take effect.
+ *
+ * @param studentId - The student's ID
+ * @param data - The reschedule request data
+ * @returns Created reschedule request
+ *
+ * @example
+ * ```typescript
+ * const result = await createStudentRescheduleRequest("student-123", {
+ *   appointment_id: "apt-456",
+ *   proposed_start: "2024-01-20T14:00:00Z",
+ *   proposed_end: "2024-01-20T15:30:00Z",
+ *   notes: "I have a doctor's appointment at the original time"
+ * });
+ * console.log(result.message); // "Verschiebungsanfrage erstellt"
+ * ```
+ */
+export async function createStudentRescheduleRequest(
+  studentId: string,
+  data: CreateStudentRescheduleRequestInput
+): Promise<ApiMutationResponse<RescheduleRequest>> {
+  const response = await apiClient.post<ApiMutationResponse<RescheduleRequest>>(
+    `${routes.fahrschule.bookingRequests}/student-reschedule`,
+    { ...data, student_id: studentId }
+  );
+  return response.data;
+}
+
+/**
+ * Withdraws a student-initiated reschedule request.
+ * Can only withdraw requests that are still pending.
+ *
+ * @param requestId - The reschedule request ID
+ * @returns Updated reschedule request
+ *
+ * @example
+ * ```typescript
+ * const result = await withdrawStudentRescheduleRequest("request-123");
+ * console.log(result.message); // "Verschiebungsanfrage zurückgezogen"
+ * ```
+ */
+export async function withdrawStudentRescheduleRequest(
+  requestId: string
+): Promise<ApiMutationResponse<RescheduleRequest>> {
+  const response = await apiClient.patch<ApiMutationResponse<RescheduleRequest>>(
+    `${routes.fahrschule.bookingRequests}/${requestId}/withdraw-student-reschedule`
+  );
+  return response.data;
+}
+
+// ============================================
+// INSTRUCTOR RESCHEDULE REQUESTS (INSTRUCTOR PERSPECTIVE)
+// ============================================
+
+/**
+ * Response for instructor reschedule requests
+ */
+export interface GetInstructorRescheduleRequestsResponse {
+  success: boolean;
+  data: RescheduleRequest[];
+  count: number;
+}
+
+/**
+ * Retrieves reschedule requests created by the authenticated instructor.
+ * Shows the status of reschedule requests sent to students.
+ *
+ * @param status - Optional filter: "PENDING", "APPROVED", "REJECTED", or "all"
+ * @returns List of reschedule requests and count
+ *
+ * @example
+ * ```typescript
+ * const { data: requests, count } = await getInstructorRescheduleRequests();
+ * requests.forEach(request => {
+ *   console.log(`${request.student.first_name}: ${request.status}`);
+ * });
+ * ```
+ */
+export async function getInstructorRescheduleRequests(
+  status?: "PENDING" | "APPROVED" | "REJECTED" | "all"
+): Promise<GetInstructorRescheduleRequestsResponse> {
+  const response = await apiClient.get<GetInstructorRescheduleRequestsResponse>(
+    `${routes.fahrschule.bookingRequests}/instructor-reschedule-requests`,
+    { params: status ? { status } : undefined }
+  );
+  return response.data;
+}
+
+/**
+ * Gets the count of pending reschedule requests for the instructor.
+ *
+ * @returns Count of pending reschedule requests
+ *
+ * @example
+ * ```typescript
+ * const { count } = await getInstructorRescheduleRequestsCount();
+ * console.log(`${count} pending reschedule requests`);
+ * ```
+ */
+export async function getInstructorRescheduleRequestsCount(): Promise<{ count: number }> {
+  const response = await apiClient.get<{ success: boolean; data: { count: number } }>(
+    `${routes.fahrschule.bookingRequests}/instructor-reschedule-requests/count`
+  );
+  return response.data.data;
+}
+
+/**
+ * Cancels a driving appointment directly (student action).
+ * Uses the new appointment cancellation route with fee handling.
+ *
+ * @param appointmentId - The appointment ID to cancel
+ * @param reason - Optional cancellation reason
+ * @returns Cancel result with fee info if applicable
+ *
+ * @example
+ * ```typescript
+ * const result = await cancelAppointmentStudent("apt-123", "Emergency situation");
+ * if (result.isLateCancellation) {
+ *   console.log(`Late cancellation fee: ${result.feePercent}%`);
+ * }
+ * ```
+ */
+export async function cancelAppointmentStudent(
+  appointmentId: string,
+  reason?: string
+): Promise<{
+  success: boolean;
+  message: string;
+  appointment: unknown;
+  isLateCancellation?: boolean;
+  feePercent?: number;
+  refundAmount?: string;
+}> {
+  const response = await apiClient.delete<{
+    success: boolean;
+    message: string;
+    appointment: unknown;
+    isLateCancellation?: boolean;
+    feePercent?: number;
+    refundAmount?: string;
+  }>(`/fahrschule/appointments/${appointmentId}/cancel`, {
+    data: { reason, role: "STUDENT" },
+  });
+  return response.data;
+}
+
+// ============================================
 // API OBJECT EXPORT
 // ============================================
 
@@ -908,4 +1231,28 @@ export const bookingApi = {
   getInstructorLessonOffers,
   /** Withdraw an offer (instructor) */
   withdrawLessonOffer,
+
+  // Reschedule requests (instructor-initiated, student responds)
+  /** Get pending reschedule requests (student) */
+  getStudentRescheduleRequests,
+  /** Get reschedule request count (student) */
+  getStudentRescheduleRequestsCount,
+  /** Approve a reschedule request (student) */
+  approveRescheduleRequest,
+  /** Reject a reschedule request (student) */
+  rejectRescheduleRequest,
+
+  // Student-initiated reschedule requests
+  /** Create a reschedule request (student) */
+  createStudentRescheduleRequest,
+  /** Withdraw a reschedule request (student) */
+  withdrawStudentRescheduleRequest,
+  /** Cancel appointment directly (student) */
+  cancelAppointmentStudent,
+
+  // Instructor reschedule requests (instructor perspective)
+  /** Get reschedule requests created by instructor */
+  getInstructorRescheduleRequests,
+  /** Get pending reschedule request count for instructor */
+  getInstructorRescheduleRequestsCount,
 } as const;

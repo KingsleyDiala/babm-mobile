@@ -50,6 +50,10 @@
     "pleaseSignFirst": "Please sign first",
     "tooManyRequests": "Too Many Requests",
     "day": "Day",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "continue": "Continue",
+    "share": "Share",
     "days": {
       "monday": "Monday",
       "tuesday": "Tuesday",
@@ -376,7 +380,28 @@
         "errors": {
           "noPhone": "No phone number available",
           "noEmail": "No email address available",
-          "notFound": "Lesson not found"
+          "notFound": "Lesson not found",
+          "mapError": "Could not open Maps app"
+        },
+        "tapToOpenMaps": "Tap to open in Maps",
+        "contact": {
+          "callTitle": "Call Instructor",
+          "callMessage": "Would you like to call {{name}} now?",
+          "callConfirm": "Call",
+          "emailTitle": "Send Email",
+          "emailMessage": "Would you like to send an email to {{name}}?",
+          "emailConfirm": "Send Email"
+        },
+        "options": {
+          "title": "Options",
+          "bookAgain": "Book Again",
+          "bookAgainDescription": "Book this lesson again with the same instructor",
+          "contactInstructor": "Contact Instructor",
+          "contactInstructorDescription": "Call or email your instructor",
+          "rateLesson": "Rate Lesson",
+          "rateLessonDescription": "Share your feedback about this lesson",
+          "cancelLesson": "Cancel Lesson",
+          "cancelLessonDescription": "Cancel this lesson"
         }
       }
     },
@@ -524,11 +549,28 @@
       "title": "Requests & Offers",
       "subtitle": "Manage requests and lesson offers",
       "tabs": {
-        "requests": "My Requests",
-        "offers": "Offers"
+        "requests": "Requests",
+        "offers": "Offers",
+        "reschedules": "Changes"
       },
       "requestsEmpty": "No Requests",
-      "offersEmpty": "No Offers"
+      "offersEmpty": "No Offers",
+      "reschedulesEmpty": "No Schedule Changes"
+    },
+    "reschedule": {
+      "requestTitle": "Schedule Change",
+      "originalTime": "Original",
+      "proposedTime": "Proposed",
+      "instructorNotes": "Note",
+      "approve": "Approve",
+      "reject": "Decline",
+      "approveConfirmTitle": "Confirm Schedule Change",
+      "approveConfirmMessage": "Do you want to confirm the new appointment on {{date}} at {{time}}?",
+      "rejectConfirmTitle": "Decline Schedule Change",
+      "rejectConfirmMessage": "Do you want to decline this schedule change? The original appointment will be kept.",
+      "approveSuccessMessage": "Schedule change confirmed! Your appointment has been updated.",
+      "infoBanner": "Your instructor wants to reschedule appointments. Please respond within 24 hours.",
+      "noReschedulesDesc": "Reschedule requests from your instructors will appear here."
     },
     "documents": {
       "alertTitle": "{{count}} Document(s) Require Signature",
@@ -592,6 +634,9 @@
       "addNewDocument": "Add New Document",
 
       "notificationSettings": "Notification Settings",
+      "pushNotifications": "Push Notifications",
+      "enablePushNotifications": "Enable Push Notifications",
+      "enablePushNotificationsDesc": "Receive notifications on your device",
       "lessonReminders": "Lesson Reminders",
       "upcomingLessons": "Upcoming Lessons",
       "upcomingLessonsDesc": "Get notified 24 hours before your scheduled lesson",
@@ -605,6 +650,7 @@
       "messages": "Messages",
       "instructorMessages": "Instructor Messages",
       "instructorMessagesDesc": "Direct messages from your instructor",
+      "platformSection": "Platform",
       "platformUpdates": "Platform Updates",
       "platformUpdatesDesc": "Important announcements and system updates",
       "progressUpdates": "Progress Updates",
@@ -617,6 +663,18 @@
       "specialOffersDesc": "Discounts, promotions and exclusive offers",
       "newsletter": "Newsletter",
       "newsletterDesc": "Tips, guides and driving safety updates",
+
+      "notificationChannels": "Notification Channels",
+      "emailNotifications": "Email Notifications",
+      "enableEmailNotifications": "Enable Email Notifications",
+      "enableEmailNotificationsDesc": "Receive notifications via email",
+      "smsNotifications": "SMS Notifications",
+      "enableSmsNotifications": "Enable SMS Notifications",
+      "enableSmsNotificationsDesc": "Receive notifications via SMS",
+      "smsComingSoon": "Coming soon",
+      "channelPush": "Push",
+      "channelEmail": "Email",
+      "channelSms": "SMS",
 
       "changePassword": "Change Password",
       "currentPassword": "Current Password",
@@ -640,6 +698,91 @@
       "darkMode": "Dark Mode",
       "emailNow": "Email Now",
       "callNow": "Call Now"
+    },
+    "help": {
+      "contactUs": "Contact Us",
+      "chooseContactMethod": "Choose your preferred contact method",
+      "call": "Call",
+      "businessHours": "Mon-Fri 9am-6pm",
+      "email": "Email",
+      "available247": "Available 24/7",
+      "liveChat": "Live Chat",
+      "instantHelp": "Instant help",
+      "faqTitle": "Frequently Asked Questions",
+      "legal": "Legal",
+      "privacyPolicy": "Privacy Policy",
+      "privacyDesc": "Learn how we protect your data",
+      "terms": "Terms & Conditions",
+      "termsDesc": "General terms and conditions",
+      "appName": "BA Fahrschule",
+      "version": "Version {{version}}",
+      "chatOpening": "Opening live chat...",
+      "privacyOpening": "Opening privacy policy...",
+      "termsOpening": "Opening terms and conditions...",
+      "callError": "Could not start the call",
+      "emailError": "Could not open email",
+      "faq": {
+        "bookLesson": {
+          "question": "How can I book a driving lesson?",
+          "answer": "Open the \"Booking\" tab in the bottom navigation. Select your preferred instructor, an available date and time. Choose the desired lesson type (e.g., practice drive, highway drive) and confirm your booking. You will receive an instant confirmation in the app and via email."
+        },
+        "cancelLesson": {
+          "question": "How do I cancel a driving lesson?",
+          "answer": "Go to \"Lessons\" and select the lesson you want to cancel. Tap \"Cancel\". Free cancellation is available up to 24 hours before the appointment. Late cancellations may incur fees. After successful cancellation, you and your instructor will be notified."
+        },
+        "rescheduleLesson": {
+          "question": "Can I reschedule a driving lesson?",
+          "answer": "Yes, you can send a reschedule request through the lesson details. Your instructor must approve the change. Alternatively, you can cancel the existing lesson and book a new one. Please observe the cancellation deadlines to avoid additional costs."
+        },
+        "paymentMethods": {
+          "question": "What payment methods are accepted?",
+          "answer": "We accept SEPA direct debit, credit cards (Visa, Mastercard, American Express), bank transfer, and cash payment at some locations. You can set up and manage your preferred payment method under \"More\" > \"Payment Methods\"."
+        },
+        "invoices": {
+          "question": "Where can I find my invoices?",
+          "answer": "All invoices are available under \"More\" > \"Payment Methods\" > \"Invoice History\". You can download invoices as PDF or request them via email. Outstanding invoices are displayed on the dashboard and can be paid directly."
+        },
+        "contactInstructor": {
+          "question": "How do I contact my instructor?",
+          "answer": "Open your profile or go to \"More\" > \"My Instructor\". There you'll find your instructor's contact details with options to call or send a message. You can also contact them directly through the lesson details."
+        },
+        "changeInstructor": {
+          "question": "Can I change my instructor?",
+          "answer": "Yes, please contact our support or speak with your driving school. Instructor changes can have various reasons and are handled discreetly. After the change, your existing progress and lessons will be transferred to the new instructor."
+        },
+        "uploadDocuments": {
+          "question": "How do I upload required documents?",
+          "answer": "Go to \"More\" > \"Documents\". Tap on the desired document (ID, eye test, first aid certificate, etc.). Photograph the document or select an existing image. Documents will be reviewed and the status will be shown in the app."
+        },
+        "theoryLessons": {
+          "question": "How do theory lessons work?",
+          "answer": "Theory lessons take place at the driving school according to the schedule. Under \"Theory\" you can see all available dates and topics. Sign up for lessons you want to attend. Your attendance is automatically recorded and shown in your progress."
+        },
+        "trackProgress": {
+          "question": "How do I track my training progress?",
+          "answer": "Under \"Progress\" you can see your complete training status: completed driving lessons, attended theory lessons, uploaded documents, and exam readiness. The overview shows which requirements still need to be met before you can take the exam."
+        },
+        "examPreparation": {
+          "question": "How do I prepare for the exam?",
+          "answer": "Your instructor will register you for the exam once you've completed enough driving lessons and are ready. Practice with official exam question apps for the theory test. The practical exam is accompanied by your instructor. All exam dates are displayed in the app."
+        },
+        "licenseClasses": {
+          "question": "What license classes can I get?",
+          "answer": "Available classes depend on your driving school. Common ones are: Class B (car), BE (car with trailer), A1/A2/A (motorcycle), AM (moped). Under \"More\" > \"My Training\" you can see your registered classes and their requirements."
+        },
+        "notifications": {
+          "question": "How do I set up notifications?",
+          "answer": "Go to \"More\" > \"Notifications\". You can individually enable or disable push notifications, email, and SMS notifications for different events: lesson reminders, booking confirmations, schedule changes, and driving school news."
+        },
+        "missedLesson": {
+          "question": "What happens if I miss a driving lesson?",
+          "answer": "If you miss a lesson without timely cancellation, you will usually be charged. Contact your instructor or driving school as soon as possible to clarify the situation. In case of illness, a medical certificate may be required."
+        },
+        "technicalIssues": {
+          "question": "Who do I contact for technical problems?",
+          "answer": "For app problems, use the live chat or send an email to our support. Describe the problem as precisely as possible and include screenshots. For urgent booking issues, call the driving school directly. Current disruptions are displayed in the app."
+        }
+      }
     }
   },
   "instructor": {
@@ -729,6 +872,11 @@
       "address": "Address",
       "instructorLicense": "Instructor License",
       "classes": "Classes",
+      "assignedClasses": "Assigned Classes",
+      "noClassesAssigned": "No classes assigned",
+      "noClassesDescription": "You currently have no classes assigned.",
+      "classActive": "Active",
+      "classInactive": "Inactive",
       "experience": "Experience",
       "certifiedSince": "Certified Since",
       "statistics": "Statistics",
@@ -742,6 +890,8 @@
       "firstAid": "First Aid",
       "totalLessons": "Total\nLessons",
       "totalStudents": "Total\nStudents",
+      "branch": "Branch",
+      "activeSince": "Active Since",
       "assignedVehicle": "Assigned Vehicle",
       "active": "Active",
       "maintenance": "Maintenance",
@@ -750,6 +900,9 @@
       "model": "Model",
       "noVehicleAssigned": "No Vehicle Assigned",
       "noVehicleDescription": "You currently have no vehicle assigned.",
+      "galleryPermissionMessage": "Please allow access to your photo gallery to select a profile picture.",
+      "imageTooLarge": "The image is too large. Maximum size is 5MB.",
+      "imageUploadFailed": "Failed to upload profile picture. Please try again.",
       "licensePlate": "License Plate",
       "fuel": "Fuel",
       "workSchedule": "Work Schedule",
@@ -771,6 +924,7 @@
       "addLesson": "Add Appointment",
       "manageSchedule": "Manage your schedule",
       "all": "All",
+      "ongoing": "Ongoing",
       "upcoming": "Upcoming",
       "completed": "Completed",
       "cancelled": "Cancelled",
@@ -984,13 +1138,32 @@
       "subtitle": "Manage bookings and lesson offers",
       "tabs": {
         "requests": "Requests",
-        "offers": "My Offers"
+        "offers": "Offers",
+        "changes": "Changes"
       }
+    },
+    "reschedules": {
+      "noReschedules": "No Schedule Changes",
+      "change": "change",
+      "changesPlural": "changes",
+      "emptyStates": {
+        "pending": "You have no pending schedule changes.",
+        "approved": "No schedule changes have been approved yet.",
+        "rejected": "No schedule changes have been rejected yet.",
+        "expired": "No schedule changes have expired yet."
+      },
+      "withdrawTitle": "Withdraw Schedule Change",
+      "withdrawConfirm": "Are you sure you want to withdraw this schedule change?",
+      "withdraw": "Withdraw",
+      "originalTime": "Original",
+      "newTime": "New"
     },
     "offers": {
       "myOffers": "My Offers",
       "myOffersSubtitle": "Your sent lesson offers",
       "noOffers": "No Offers",
+      "offer": "offer",
+      "offersPlural": "offers",
       "createNewOffer": "Create New Offer",
       "status": {
         "pending": "Pending",
@@ -1003,6 +1176,68 @@
         "approved": "No offers have been accepted yet.",
         "rejected": "No offers have been declined yet.",
         "expired": "No offers have expired yet."
+      }
+    },
+    "vehicles": {
+      "title": "Vehicles",
+      "subtitle": "Manage assigned vehicles",
+      "myVehicles": "My Vehicles",
+      "noVehicles": "No Vehicles",
+      "noVehiclesDesc": "You currently have no vehicles assigned.",
+      "vehicleDetails": "Vehicle Details",
+      "checkAvailability": "Check Availability",
+      "available": "Available",
+      "unavailable": "Unavailable",
+      "conflict": "Conflict",
+      "conflictWith": "Conflict with existing appointment",
+      "upcomingAppointments": "Upcoming Appointments",
+      "noAppointments": "No Appointments",
+      "noAppointmentsDesc": "No upcoming appointments for this vehicle.",
+      "selectDate": "Select Date",
+      "selectTime": "Select Time",
+      "startTime": "Start Time",
+      "endTime": "End Time",
+      "check": "Check",
+      "checking": "Checking...",
+      "vehicleInfo": "Vehicle Information",
+      "make": "Make",
+      "model": "Model",
+      "year": "Year",
+      "color": "Color",
+      "licensePlate": "License Plate",
+      "fuelType": "Fuel Type",
+      "transmission": "Transmission",
+      "mileage": "Mileage",
+      "lastService": "Last Service",
+      "nextService": "Next Service",
+      "assignedInstructors": "Assigned Instructors",
+      "assignedClasses": "Assigned Classes",
+      "status": {
+        "ACTIVE": "Active",
+        "IN_MAINTENANCE": "In Maintenance",
+        "ARCHIVED": "Archived"
+      },
+      "fuelTypes": {
+        "PETROL": "Petrol",
+        "DIESEL": "Diesel",
+        "ELECTRIC": "Electric",
+        "HYBRID": "Hybrid",
+        "petrol": "Petrol",
+        "diesel": "Diesel",
+        "electric": "Electric",
+        "hybrid": "Hybrid",
+        "Benzin": "Petrol",
+        "Diesel": "Diesel",
+        "Elektrisch": "Electric",
+        "Hybrid": "Hybrid"
+      },
+      "transmissionTypes": {
+        "MANUAL": "Manual",
+        "AUTOMATIC": "Automatic",
+        "manual": "Manual",
+        "automatic": "Automatic",
+        "Schaltung": "Manual",
+        "Automatik": "Automatic"
       }
     },
     "studentRequests": {
@@ -1451,6 +1686,12 @@
     "cancel": "Cancel",
     "contact": "Contact",
     "markAsComplete": "Mark as Complete",
+    "startLesson": "Start Lesson",
+    "starting": "Starting...",
+    "startingSoon": "Starting Soon",
+    "complete": "Complete",
+    "noShow": "No Show",
+    "noShowDescription": "Mark as no-show",
     "futureLesson": "Future Lesson",
     "getSignature": "Get Signature",
     "cancelTitle": "Cancel Lesson",
@@ -1469,6 +1710,39 @@
     "rescheduleDescription": "Change appointment",
     "contactDescription": "Contact student",
     "cancelDescription": "Cancel appointment",
+    "profile": "Profile",
+    "date": "Date",
+    "startTime": "Start",
+    "endTime": "End",
+    "notes": "Notes",
+    "studentNotes": "Student Notes",
+    "instructorNotes": "Instructor Notes",
+    "studentContact": "Student Contact",
+    "paymentInfo": "Payment Information",
+    "price": "Price",
+    "units": "Units",
+    "paymentStatus": "Payment Status",
+    "paid": "Paid",
+    "unpaid": "Unpaid",
+    "class": "Class",
+    "tapToOpenMaps": "Tap to open in Maps",
+    "openInMaps": "Open in Maps",
+    "statusPlanned": "Planned",
+    "statusInProgress": "Lesson in Progress",
+    "statusCompleted": "Completed",
+    "statusCancelled": "Cancelled",
+    "statusNoShow": "No Show",
+    "start": "Start",
+    "minutes": "Minutes",
+    "timeLocation": "Time & Location",
+    "time": "Time",
+    "callStudent": "Call Student",
+    "callStudentConfirm": "Would you like to call {{name}} now?",
+    "callError": "Could not start call",
+    "emailError": "Could not open email",
+    "mapError": "Could not open Maps app",
+    "noLocationTitle": "No Pickup Location",
+    "noLocationMessage": "No pickup location has been specified for this lesson.",
     "signature": {
       "signHere": "Sign here",
       "studentSignature": "Student's Signature",
@@ -1498,6 +1772,16 @@
       "removeFromCalendar": "The appointment will be removed from the calendar",
       "warning": "This action cannot be undone. Please make sure you have informed the student.",
       "swipeToCancel": "Swipe to Cancel"
+    },
+    "noShowSheet": {
+      "title": "Mark No-Show",
+      "confirmMessage": "Mark {{name}} as no-show?",
+      "whatHappensNext": "What happens next?",
+      "lessonMarkedMissed": "The lesson will be marked as missed",
+      "feeCharged": "A fee may be charged (depending on settings)",
+      "studentNotified": "The student will be notified",
+      "warning": "This action cannot be undone. Only use this option if the student actually did not show up.",
+      "swipeToConfirm": "Swipe to Confirm"
     },
     "rescheduleSheet": {
       "title": "Reschedule Appointment",
@@ -1562,6 +1846,7 @@
   },
   "security": {
     "title": "Security & Password",
+    "subtitle": "Manage password and security settings",
     "passwordSection": "Password",
     "changePassword": "Change Password",
     "changePasswordDesc": "Update your account password",
@@ -1583,13 +1868,94 @@
     "twoFactor": {
       "title": "Two-Factor Authentication",
       "description": "Add an extra layer of security",
-      "comingSoon": "Two-factor authentication will be available soon"
+      "enabled": "Enabled",
+      "enabledDescription": "Your account is protected with two-factor authentication",
+      "methodTotp": "Authenticator App",
+      "setupTitle": "Set up 2FA",
+      "setupDescription": "Protect your account with an additional security code from an authenticator app",
+      "benefit1": "Protects against unauthorized access",
+      "benefit2": "Keeps your account secure even if your password is compromised",
+      "benefit3": "Quick and easy at every login",
+      "appSuggestion": "We recommend Google Authenticator or Microsoft Authenticator",
+      "getStarted": "Get Started",
+      "scanQrCode": "Scan QR Code",
+      "scanQrDescription": "Scan this QR code with your authenticator app",
+      "manualEntry": "Manual Entry Key",
+      "verifyCode": "Verify Code",
+      "verifyDescription": "Enter the 6-digit code from your authenticator app",
+      "verify": "Verify",
+      "enterValidCode": "Please enter a valid 6-digit code",
+      "invalidCode": "Invalid code. Please try again.",
+      "fillAllFields": "Please fill in all fields",
+      "setupComplete": "Setup Complete!",
+      "backupCodesDescription": "Save these backup codes in a secure place. You can use them if you lose access to your authenticator app.",
+      "backupCodesWarning": "Important: Save these codes securely! They will only be shown once.",
+      "backupCodes": "Backup Codes",
+      "backupCodesSection": "Backup Codes",
+      "viewBackupCodes": "View Backup Codes",
+      "remainingCodes": "{{count}} codes remaining",
+      "regenerateCodes": "Regenerate Codes",
+      "regenerateDescription": "Existing codes will be invalidated",
+      "regenerate": "Regenerate",
+      "regenerateModalDescription": "Enter your current authenticator code to generate new backup codes. All previous codes will be invalidated.",
+      "codesRegenerated": "New Codes Generated!",
+      "codesRegeneratedDescription": "Your old backup codes have been deactivated. Please save these new codes securely.",
+      "backupCodesViewDescription": "Use these codes if you lose access to your authenticator app.",
+      "yourCodes": "Your Codes",
+      "noCodesAvailable": "No Codes Available",
+      "noCodesDescription": "Generate new backup codes to secure access to your account.",
+      "howToUse": "How do I use a backup code?",
+      "howToUseDescription": "When logging in with 2FA, you can enter a backup code instead of the authenticator code. Each code can only be used once.",
+      "dangerZone": "Danger Zone",
+      "disable": "Disable 2FA",
+      "disableDescription": "Removes the extra layer of security",
+      "disableModalDescription": "To disable two-factor authentication, enter your password and current authenticator code.",
+      "disabled": "2FA Disabled",
+      "disabledMessage": "Two-factor authentication has been disabled. Your account is now only protected by your password.",
+      "keepAppWarning": "Don't delete your authenticator app! You need it to log in.",
+      "enterCode": "Enter code",
+      "verificationRequired": "Verification Required",
+      "enterAuthenticatorCode": "Enter the code from your authenticator app",
+      "enterEmailCode": "Enter the code from your email",
+      "enterBackupCode": "Enter a backup code",
+      "authenticatorApp": "App",
+      "emailCode": "Email",
+      "backupCode": "Backup",
+      "sendingCode": "Sending code...",
+      "codeSentTo": "Code sent to {{email}}",
+      "resendIn": "Resend in {{seconds}}s",
+      "resend": "Resend",
+      "resendCode": "Resend Code",
+      "authenticatorHelp": "Open your authenticator app and enter the displayed code",
+      "emailHelp": "Check your inbox for the verification code",
+      "backupHelp": "Enter one of your saved backup codes",
+      "verificationFailed": "Verification failed"
     },
     "sessions": {
       "title": "Active Sessions",
       "activeSessions": "Active Sessions",
       "activeSessionsDesc": "View and manage your active sessions",
       "comingSoon": "Session management will be available soon",
+      "currentSession": "Current Session",
+      "otherDevices": "Other Devices",
+      "noOtherSessions": "No other active sessions",
+      "noOtherSessionsDesc": "You are only logged in on this device.",
+      "current": "Current",
+      "revoke": "End",
+      "revokeTitle": "End Session?",
+      "revokeMessage": "The device will be logged out and will need to sign in again.",
+      "revokeSuccess": "Session ended",
+      "revokeError": "Failed to end session",
+      "suspiciousTip": "Don't recognize a session?",
+      "suspiciousTipDesc": "End suspicious sessions immediately and change your password.",
+      "device": "Device",
+      "browser": "Browser",
+      "os": "Operating System",
+      "location": "Location",
+      "lastActive": "Last Active",
+      "unknownDevice": "Unknown Device",
+      "unknownBrowser": "Unknown",
+      "unknownLocation": "Unknown Location",
       "logoutAll": "Log Out All Devices",
       "logoutAllDesc": "Sign out from all devices except this one",
       "logoutAllTitle": "Log Out All Devices?",
@@ -1748,6 +2114,28 @@
       "complete": "{{count}} of {{total}} complete",
       "allComplete": "All documents complete!",
       "actionRequired": "Action required"
+    }
+  },
+  "rating": {
+    "title": "How was your lesson?",
+    "rateLabel": "Tap stars to rate",
+    "submit": "Submit Rating",
+    "later": "Later",
+    "minChars": "min. {{count}} characters",
+    "charCount": "{{current}}/{{max}}",
+    "lessonWith": "with {{name}}",
+    "feedback": {
+      "lowRatingLabel": "What was the problem?",
+      "lowRatingPlaceholder": "Please describe what went wrong...",
+      "mediumRatingLabel": "What could be improved?",
+      "mediumRatingPlaceholder": "Share your suggestions (optional)...",
+      "highRatingLabel": "What did you love?",
+      "highRatingPlaceholder": "Tell us what was great (optional)..."
+    },
+    "success": "Thank you for your rating!",
+    "error": {
+      "submissionFailed": "Failed to submit rating",
+      "feedbackRequired": "Please tell us what went wrong"
     }
   }
 }

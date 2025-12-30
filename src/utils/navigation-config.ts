@@ -115,6 +115,7 @@ export const instructorScreens: StackScreenConfig[] = [
   { name: "add-student" },
   { name: "availability" },
   { name: "notifications" },
+  { name: "vehicles" },
 ];
 
 /**

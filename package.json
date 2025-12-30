@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
-    "prestart": "./scripts/update-ip.sh",
     "start": "expo start --port 4000",
-    "android": "./scripts/update-ip.sh && expo start --android --port 4000",
-    "ios": "./scripts/update-ip.sh && expo start --ios --port 4000",
+    "android": "expo start --android --port 4000",
+    "ios": "expo start --ios --port 4000",
+    "start:local": "./scripts/update-ip.sh && expo start --port 4000",
     "web": "expo start --web --port 4000",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
@@ -78,7 +78,9 @@
     "react-native-screens": "~4.16.0",
     "react-native-signature-canvas": "^5.0.1",
     "react-native-svg": "^15.12.1",
-    "react-native-webview": "^13.16.0",
+    "react-native-svg-transformer": "^1.5.2",
+    "react-native-view-shot": "^4.0.3",
+    "react-native-webview": "^13.15.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {
