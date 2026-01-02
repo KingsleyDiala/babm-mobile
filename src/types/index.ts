@@ -104,3 +104,19 @@ export {
   getComplianceStatusColor,
   getComplianceStatusIcon,
 } from "./compliance-document";
+
+// Export license application types
+export {
+  // Status types
+  type ApplicationStatus,
+  type ExamType,
+  // Eligibility check types
+  type EligibilityCheck,
+  type ExamEligibilityChecks,
+  type ExamEligibilityResult,
+  // Expired applications & reapply
+  type ExpiredApplication,
+  type ReapplyEligibility,
+  // Query keys
+  licenseApplicationQueryKeys,
+} from "./license-application";

@@ -198,3 +198,13 @@ export {
 
 // Lesson rating hook
 export { useLessonRating, type UseLessonRatingReturn } from "./useLessonRating";
+
+// Exam eligibility hooks (license application status check)
+export {
+  useExamEligibility,
+  useCanBookTheoryExam,
+  useCanBookPracticalExam,
+  examEligibilityQueryKeys,
+  type UseExamEligibilityOptions,
+  type UseExamEligibilityReturn,
+} from "./useExamEligibility";

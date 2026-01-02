@@ -294,7 +294,27 @@
       "documentsRequired": "Documents Required",
       "signDocumentsFirst": "You must sign the required documents before you can book lessons.",
       "goToDocuments": "View Documents",
-      "checkingEligibility": "Checking eligibility..."
+      "checkingEligibility": "Checking eligibility...",
+      "examEligibility": {
+        "title": "Exam Eligibility",
+        "checking": "Checking exam eligibility...",
+        "canBook": "You can book this exam",
+        "cannotBook": "Cannot Book Exam",
+        "blockedReasons": "Reasons for Blocking",
+        "applicationExpired": "License Application Expired",
+        "applicationExpiredDesc": "The license application for class {{className}} has expired. You need to submit a new application before you can take the exam.",
+        "reapplyNow": "Reapply Now",
+        "contactSchool": "Contact your driving school for assistance.",
+        "checks": {
+          "age": "Age Requirement",
+          "compliance": "Compliance Documents",
+          "prerequisite": "Prerequisites",
+          "duplicate": "Duplicate Booking",
+          "application": "License Application",
+          "trainingProgress": "Training Progress",
+          "documentSignature": "Document Signature"
+        }
+      }
     },
     "lessons": {
       "title": "Practical Lessons",

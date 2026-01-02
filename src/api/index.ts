@@ -102,3 +102,9 @@ export {
   type LessonRating,
   type InstructorRatingSummary,
 } from "./rating.api";
+export {
+  licenseApplicationApi,
+  checkExamEligibility,
+  getExpiredApplications,
+  checkReapplyEligibility,
+} from "./license-application.api";

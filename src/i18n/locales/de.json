@@ -296,7 +296,27 @@
       "documentsRequired": "Dokumente erforderlich",
       "signDocumentsFirst": "Sie müssen die erforderlichen Dokumente unterschreiben, bevor Sie Fahrstunden buchen können.",
       "goToDocuments": "Zu den Dokumenten",
-      "checkingEligibility": "Berechtigung wird geprüft..."
+      "checkingEligibility": "Berechtigung wird geprüft...",
+      "examEligibility": {
+        "title": "Prüfungsberechtigung",
+        "checking": "Prüfungsberechtigung wird geprüft...",
+        "canBook": "Sie können diese Prüfung buchen",
+        "cannotBook": "Prüfung kann nicht gebucht werden",
+        "blockedReasons": "Gründe für die Blockierung",
+        "applicationExpired": "Führerscheinantrag abgelaufen",
+        "applicationExpiredDesc": "Der Führerscheinantrag für Klasse {{className}} ist abgelaufen. Sie müssen einen neuen Antrag stellen, bevor Sie zur Prüfung antreten können.",
+        "reapplyNow": "Jetzt neu beantragen",
+        "contactSchool": "Kontaktieren Sie Ihre Fahrschule für Unterstützung.",
+        "checks": {
+          "age": "Altersanforderung",
+          "compliance": "Pflichtdokumente",
+          "prerequisite": "Voraussetzungen",
+          "duplicate": "Doppelte Buchung",
+          "application": "Führerscheinantrag",
+          "trainingProgress": "Ausbildungsfortschritt",
+          "documentSignature": "Dokumentenunterschrift"
+        }
+      }
     },
     "lessons": {
       "title": "Praxisfahrstunden",

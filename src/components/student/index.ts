@@ -28,3 +28,6 @@ export { ComplianceDocumentUploadSheet } from "./ComplianceDocumentUploadSheet";
 // Rating components
 export { LessonRatingSheet } from "./LessonRatingSheet";
 export { LessonRatingGate } from "./LessonRatingGate";
+
+// Exam eligibility components
+export { ExamEligibilityBlockedCard } from "./ExamEligibilityBlockedCard";
