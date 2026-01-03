@@ -1075,7 +1075,21 @@
         "createAnother": "Weiteres Angebot erstellen",
         "documentsRequired": "Dokumente nicht unterschrieben",
         "studentRestricted": "Schüler eingeschränkt",
-        "cannotCreateOffer": "Diesem Schüler können derzeit keine Fahrstundenangebote gesendet werden."
+        "cannotCreateOffer": "Diesem Schüler können derzeit keine Fahrstundenangebote gesendet werden.",
+        "checkingEligibility": "Berechtigung wird geprüft...",
+        "eligibilityCheckFailed": "Berechtigungsprüfung fehlgeschlagen"
+      },
+      "eligibility": {
+        "title": "Buchung nicht möglich",
+        "cannotBook": "Dieser Schüler kann derzeit nicht gebucht werden",
+        "accountInactive": "Das Schülerkonto ist nicht aktiv",
+        "bookingRestricted": "Buchungen sind für diesen Schüler eingeschränkt",
+        "noClassAssigned": "Dem Schüler wurde keine Klasse zugewiesen",
+        "noPriceList": "Dem Schüler wurde keine Preisliste zugewiesen",
+        "creditLimitExceeded": "Kreditlimit überschritten. Bitte das Konto aufladen.",
+        "noInstructorsAssigned": "Dem Schüler wurden keine Fahrlehrer zugewiesen",
+        "documentsUnsigned": "Erforderliche Dokumente müssen unterschrieben werden",
+        "understood": "Verstanden"
       }
     },
     "requests": {

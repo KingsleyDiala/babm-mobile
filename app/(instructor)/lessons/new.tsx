@@ -52,8 +52,9 @@ import type {
   SelectedProduct,
   BlockReason,
 } from "@/types/booking";
-import { bookingApi } from "@/api/booking.api";
+import { bookingApi, getStudentBookingEligibility } from "@/api/booking.api";
 import { getErrorMessage } from "@/api/client";
+import { checkStudentEligibility, getPrimaryEligibilityReason } from "@/utils/student-eligibility";
 import { LessonDatePicker } from "@/components/booking/LessonDatePicker";
 
 // Icons for lesson types
@@ -164,6 +165,18 @@ interface ClassOption {
   name: string;
   description?: string;
   category?: string;
+}
+
+/** Extended student type with eligibility fields (may be present at runtime from API) */
+interface StudentForLocalCheck {
+  deleted_at?: string | null;
+  archived_at?: string | null;
+  booking_restricted?: boolean;
+  restriction_reason?: string | null;
+  price_list_id?: string | null;
+  price_list?: { id: string } | null;
+  balance?: number;
+  credit_limit?: number | null;
 }
 
 /** Student type from hook */
@@ -612,6 +625,9 @@ export default function NewLessonScreen() {
     }
   }, [lessonTypesLoading, practiceLessonTypes, selectedProduct, toSelectedProduct]);
 
+  // Student eligibility check state
+  const [checkingStudentId, setCheckingStudentId] = useState<string | null>(null);
+
   // Sheet states
   const [showStudentSheet, setShowStudentSheet] = useState(false);
   const [showClassSheet, setShowClassSheet] = useState(false);
@@ -670,6 +686,110 @@ export default function NewLessonScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.back();
   }, []);
+
+  // Handle student selection with eligibility check
+  const handleStudentSelect = useCallback(
+    async (student: (typeof students)[0]) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      // Start loading
+      setCheckingStudentId(student.id);
+
+      try {
+        // Build student option for both local check and final selection
+        const classes = student.classes || [];
+        const studentOption: StudentOption = {
+          id: student.id,
+          first_name: student.first_name,
+          last_name: student.last_name,
+          email: student.email || "",
+          image: student.image,
+          class_id: student.class_id,
+          classes: classes,
+          branch: student.branch,
+        };
+
+        // 1. Local eligibility check (fast, no API call)
+        // Some fields may not be available from instructor students endpoint
+        // Cast to any to access fields that exist at runtime but not in type
+        const studentData = student as StudentForLocalCheck;
+        const localResult = checkStudentEligibility({
+          id: student.id,
+          deleted_at: studentData.deleted_at,
+          archived_at: studentData.archived_at,
+          booking_restricted: studentData.booking_restricted,
+          restriction_reason: studentData.restriction_reason,
+          classes: classes,
+          class_id: student.class_id,
+          price_list_id: studentData.price_list_id,
+          price_list: studentData.price_list,
+          balance: studentData.balance,
+          credit_limit: studentData.credit_limit,
+        });
+
+        if (!localResult.canSelect) {
+          // Show error with local issue
+          const reason = getPrimaryEligibilityReason(localResult, t);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          Alert.alert(
+            t("instructor.lessons.eligibility.title"),
+            reason || t("instructor.lessons.eligibility.cannotBook"),
+            [{ text: t("instructor.lessons.eligibility.understood"), style: "default" }]
+          );
+          setCheckingStudentId(null);
+          return;
+        }
+
+        // 2. API eligibility check (documents, server-side restrictions)
+        const eligibilityResult = await getStudentBookingEligibility(student.id);
+
+        if (!eligibilityResult.can_book) {
+          // Show error from API
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          Alert.alert(
+            t("instructor.lessons.eligibility.title"),
+            eligibilityResult.cannot_book_reason || t("instructor.lessons.eligibility.cannotBook"),
+            [{ text: t("instructor.lessons.eligibility.understood"), style: "default" }]
+          );
+          setCheckingStudentId(null);
+          return;
+        }
+
+        // All checks passed - select the student
+        setSelectedStudent(studentOption);
+
+        // Reset class selection when student changes
+        // Auto-select if single class, otherwise clear
+        const singleClass = classes[0];
+        if (classes.length === 1 && singleClass) {
+          setSelectedClass(singleClass);
+        } else {
+          setSelectedClass(null);
+        }
+
+        // Reset lesson type selection when student changes
+        setSelectedProduct(null);
+
+        // Update pickup location with student's branch address
+        const defaultLocation = getDefaultPickupLocation(studentOption);
+        if (defaultLocation) {
+          setPickupLocation(defaultLocation);
+        }
+
+        // Close the sheet
+        setShowStudentSheet(false);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (error) {
+        // Handle API error
+        const errorMessage = getErrorMessage(error);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        Alert.alert(t("common.error"), errorMessage, [{ text: t("common.ok"), style: "default" }]);
+      } finally {
+        setCheckingStudentId(null);
+      }
+    },
+    [t, getDefaultPickupLocation]
+  );
 
   // Handle text input focus - scroll the input to the top of the visible area
   const scrollToInput = useCallback((inputRef: React.RefObject<View | null>) => {
@@ -1267,63 +1387,41 @@ export default function NewLessonScreen() {
                 </Text>
               </View>
             ) : (
-              students.map((student) => (
-                <Pressable
-                  key={student.id}
-                  style={[
-                    styles.sheetOption,
-                    selectedStudent?.id === student.id && styles.sheetOptionActive,
-                  ]}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    const classes = student.classes || [];
-                    const studentOption: StudentOption = {
-                      id: student.id,
-                      first_name: student.first_name,
-                      last_name: student.last_name,
-                      email: student.email || "",
-                      image: student.image,
-                      class_id: student.class_id,
-                      classes: classes,
-                      branch: student.branch,
-                    };
-                    setSelectedStudent(studentOption);
-                    // Reset class selection when student changes
-                    // Auto-select if single class, otherwise clear
-                    const singleClass = classes[0];
-                    if (classes.length === 1 && singleClass) {
-                      setSelectedClass(singleClass);
-                    } else {
-                      setSelectedClass(null);
-                    }
-                    // Reset lesson type selection when student changes
-                    setSelectedProduct(null);
-                    // Update pickup location with student's branch address
-                    const defaultLocation = getDefaultPickupLocation(studentOption);
-                    if (defaultLocation) {
-                      setPickupLocation(defaultLocation);
-                    }
-                    setShowStudentSheet(false);
-                  }}
-                >
-                  <Avatar
-                    source={student.image?.url || null}
-                    name={`${student.first_name} ${student.last_name}`}
-                    size="md"
-                  />
-                  <View style={styles.sheetOptionInfo}>
-                    <Text style={styles.sheetOptionTitle}>
-                      {student.first_name} {student.last_name}
-                    </Text>
-                    <Text style={styles.sheetOptionSubtitle}>{student.email}</Text>
-                  </View>
-                  {selectedStudent?.id === student.id && (
-                    <View style={styles.checkmark}>
-                      <Text style={styles.checkmarkText}>✓</Text>
+              students.map((student) => {
+                const isChecking = checkingStudentId === student.id;
+                const isSelected = selectedStudent?.id === student.id;
+                return (
+                  <Pressable
+                    key={student.id}
+                    style={[
+                      styles.sheetOption,
+                      isSelected && styles.sheetOptionActive,
+                      isChecking && styles.sheetOptionChecking,
+                    ]}
+                    onPress={() => handleStudentSelect(student)}
+                    disabled={checkingStudentId !== null}
+                  >
+                    <Avatar
+                      source={student.image?.url || null}
+                      name={`${student.first_name} ${student.last_name}`}
+                      size="md"
+                    />
+                    <View style={styles.sheetOptionInfo}>
+                      <Text style={styles.sheetOptionTitle}>
+                        {student.first_name} {student.last_name}
+                      </Text>
+                      <Text style={styles.sheetOptionSubtitle}>{student.email}</Text>
                     </View>
-                  )}
-                </Pressable>
-              ))
+                    {isChecking ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : isSelected ? (
+                      <View style={styles.checkmark}>
+                        <Text style={styles.checkmarkText}>✓</Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })
             )}
           </View>
         </ScrollView>
@@ -1956,6 +2054,9 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   sheetOptionActive: {
     backgroundColor: colors.primary + "10",
+  },
+  sheetOptionChecking: {
+    opacity: 0.7,
   },
   sheetOptionInfo: {
     flex: 1,

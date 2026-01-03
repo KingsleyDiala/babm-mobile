@@ -1070,7 +1070,21 @@
         "createAnother": "Create Another Offer",
         "documentsRequired": "Documents Not Signed",
         "studentRestricted": "Student Restricted",
-        "cannotCreateOffer": "This student cannot receive lesson offers at this time."
+        "cannotCreateOffer": "This student cannot receive lesson offers at this time.",
+        "checkingEligibility": "Checking eligibility...",
+        "eligibilityCheckFailed": "Eligibility check failed"
+      },
+      "eligibility": {
+        "title": "Booking Not Available",
+        "cannotBook": "This student cannot be booked at this time",
+        "accountInactive": "Student account is not active",
+        "bookingRestricted": "Bookings are restricted for this student",
+        "noClassAssigned": "No class assigned to student",
+        "noPriceList": "No price list assigned to student",
+        "creditLimitExceeded": "Credit limit exceeded. Please top up the account.",
+        "noInstructorsAssigned": "No instructors assigned to student",
+        "documentsUnsigned": "Required documents must be signed",
+        "understood": "Understood"
       }
     },
     "requests": {
