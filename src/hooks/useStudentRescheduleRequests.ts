@@ -9,7 +9,7 @@
  */
 
 import { useCallback, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
   getStudentRescheduleRequests,
   getStudentRescheduleRequestsCount,
@@ -49,8 +49,11 @@ interface UseStudentRescheduleRequestsResult {
   isRejecting: boolean;
 }
 
-/** Stale time for queries (30 seconds) */
-const STALE_TIME = 30_000;
+/** Stale time for queries (2 minutes - data is fresh, no refetch needed) */
+const STALE_TIME = 2 * 60 * 1000;
+
+/** Garbage collection time (10 minutes - keep in cache for quick navigation) */
+const GC_TIME = 10 * 60 * 1000;
 
 /**
  * Hook for fetching and managing student reschedule requests
@@ -73,11 +76,14 @@ export function useStudentRescheduleRequests(
   const queryClient = useQueryClient();
 
   // Fetch reschedule requests list
+  // Uses stale-while-revalidate: show cached data immediately, refetch in background
   const requestsQuery = useQuery({
     queryKey: rescheduleQueryKeys.list(),
     queryFn: getStudentRescheduleRequests,
     enabled,
     staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+    placeholderData: keepPreviousData,
   });
 
   // Fetch count separately for efficient badge updates
@@ -89,6 +95,7 @@ export function useStudentRescheduleRequests(
     },
     enabled,
     staleTime: STALE_TIME,
+    gcTime: GC_TIME,
     placeholderData: 0,
   });
 
@@ -167,7 +174,8 @@ export function useStudentRescheduleRequestsCount(enabled = true): {
       return response.count;
     },
     enabled,
-    staleTime: 30000,
+    staleTime: STALE_TIME,
+    gcTime: GC_TIME,
     placeholderData: 0,
   });
 

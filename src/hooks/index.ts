@@ -151,6 +151,18 @@ export {
   type UseStudentEligibilityForInstructorReturn,
 } from "./useStudentEligibilityForInstructor";
 
+// Admin-initiated appointment request hooks
+export {
+  useInstructorAdminRequests,
+  type UseInstructorAdminRequestsOptions,
+  type UseInstructorAdminRequestsReturn,
+} from "./useInstructorAdminRequests";
+export {
+  useStudentAdminRequests,
+  type UseStudentAdminRequestsOptions,
+  type UseStudentAdminRequestsReturn,
+} from "./useStudentAdminRequests";
+
 // Document hooks
 export { useStudentDocuments, useStudentDocumentStatus } from "./useStudentDocuments";
 export {
@@ -208,3 +220,6 @@ export {
   type UseExamEligibilityOptions,
   type UseExamEligibilityReturn,
 } from "./useExamEligibility";
+
+// Invoice hooks
+export { useStudentInvoices, useStudentInvoiceCounts } from "./useStudentInvoices";

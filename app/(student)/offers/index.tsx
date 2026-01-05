@@ -210,7 +210,7 @@ function OfferCard({
       </View>
 
       {/* Price */}
-      {offer.price && (
+      {offer.price !== null && offer.price !== undefined && (
         <View style={styles.priceRow}>
           <Text style={styles.priceLabel}>{t("student.offers.price")}</Text>
           <Text style={styles.priceValue}>{Number(offer.price).toFixed(2)} EUR</Text>

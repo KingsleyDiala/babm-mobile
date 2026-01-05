@@ -54,6 +54,9 @@
     "disabled": "Disabled",
     "continue": "Continue",
     "share": "Share",
+    "pending": "Pending",
+    "approve": "Approve",
+    "reject": "Decline",
     "days": {
       "monday": "Monday",
       "tuesday": "Tuesday",
@@ -571,11 +574,51 @@
       "tabs": {
         "requests": "Requests",
         "offers": "Offers",
-        "reschedules": "Changes"
+        "reschedules": "Changes",
+        "admin": "School"
       },
-      "requestsEmpty": "No Requests",
-      "offersEmpty": "No Offers",
-      "reschedulesEmpty": "No Schedule Changes"
+      "requestsEmpty": "No pending requests",
+      "offersEmpty": "No pending offers",
+      "reschedulesEmpty": "No pending schedule changes",
+      "filterByDate": "Filter by date",
+      "item": "item",
+      "items": "items",
+      "noApprovedRequests": "No approved requests",
+      "noApprovedRequestsDesc": "Approved requests will appear here.",
+      "noRejectedRequests": "No rejected requests",
+      "noRejectedRequestsDesc": "Rejected requests will appear here.",
+      "noExpiredRequests": "No expired requests",
+      "noExpiredRequestsDesc": "Expired requests will appear here.",
+      "noApprovedOffers": "No accepted offers",
+      "noApprovedOffersDesc": "Accepted offers will appear here.",
+      "noRejectedOffers": "No declined offers",
+      "noRejectedOffersDesc": "Declined offers will appear here.",
+      "noExpiredOffers": "No expired offers",
+      "noExpiredOffersDesc": "Expired offers will appear here.",
+      "noApprovedReschedules": "No approved schedule changes",
+      "noApprovedReschedulesDesc": "Approved schedule changes will appear here.",
+      "noRejectedReschedules": "No rejected schedule changes",
+      "noRejectedReschedulesDesc": "Rejected schedule changes will appear here.",
+      "noExpiredReschedules": "No expired schedule changes",
+      "noExpiredReschedulesDesc": "Expired schedule changes will appear here."
+    },
+    "adminRequests": {
+      "emptyTitle": "No Appointment Requests",
+      "emptyDescription": "Appointment requests created by your driving school that need your approval will appear here.",
+      "infoBanner": "Your driving school has created appointments for you. Please review and confirm them.",
+      "adminCreated": "School Request",
+      "pending": "Pending",
+      "approve": "Approve",
+      "reject": "Decline",
+      "approveConfirmTitle": "Confirm Appointment",
+      "approveConfirmMessage": "Do you want to confirm the appointment on {{date}} at {{time}}?",
+      "rejectConfirmTitle": "Decline Appointment",
+      "rejectConfirmMessage": "Are you sure you want to decline this appointment?",
+      "approveSuccessMessage": "Appointment confirmed successfully!",
+      "instructorApproval": "Instructor Approval",
+      "yourApproval": "Your Approval",
+      "waitingForInstructor": "Waiting for instructor confirmation",
+      "price": "Price"
     },
     "reschedule": {
       "requestTitle": "Schedule Change",
@@ -1173,7 +1216,8 @@
       "tabs": {
         "requests": "Requests",
         "offers": "Offers",
-        "changes": "Changes"
+        "changes": "Changes",
+        "admin": "School"
       }
     },
     "reschedules": {
@@ -1210,6 +1254,35 @@
         "approved": "No offers have been accepted yet.",
         "rejected": "No offers have been declined yet.",
         "expired": "No offers have expired yet."
+      }
+    },
+    "adminRequests": {
+      "emptyTitle": "No Appointment Requests",
+      "emptyDescription": "Appointment requests created by the driving school that need your approval will appear here.",
+      "infoBanner": "The driving school has created appointments that need your confirmation.",
+      "adminCreated": "School Request",
+      "pending": "Pending",
+      "approve": "Approve",
+      "reject": "Decline",
+      "approveTitle": "Confirm Appointment",
+      "approveConfirm": "Do you want to confirm this appointment?",
+      "approveConfirmTitle": "Confirm Appointment",
+      "approveConfirmMessage": "Do you want to confirm the appointment on {{date}} at {{time}}?",
+      "rejectTitle": "Decline Appointment",
+      "rejectConfirm": "Are you sure you want to decline this appointment?",
+      "rejectConfirmTitle": "Decline Appointment",
+      "rejectConfirmMessage": "Are you sure you want to decline this appointment?",
+      "approveSuccessMessage": "Appointment confirmed successfully!",
+      "studentApproval": "Student Approval",
+      "yourApproval": "Your Approval",
+      "instructorApproval": "Instructor Approval",
+      "waitingForStudent": "Waiting for student confirmation",
+      "noRequests": "No Requests",
+      "emptyStates": {
+        "pending": "No pending appointment requests from the school.",
+        "approved": "No approved appointment requests.",
+        "rejected": "No declined appointment requests.",
+        "expired": "No expired appointment requests."
       }
     },
     "vehicles": {
@@ -1575,6 +1648,10 @@
     },
     "documents": {
       "subtitle": "License application, permits"
+    },
+    "invoices": {
+      "title": "Invoices",
+      "subtitle": "View all invoices"
     },
     "paymentMethods": {
       "title": "Payment Methods",
@@ -2170,6 +2247,51 @@
     "error": {
       "submissionFailed": "Failed to submit rating",
       "feedbackRequired": "Please tell us what went wrong"
+    }
+  },
+  "invoices": {
+    "title": "Invoices",
+    "subtitle": "View all invoices and payments",
+    "noInvoices": "No invoices",
+    "noInvoicesDescription": "Your invoices will appear here once they have been created.",
+    "allInvoices": "All Invoices",
+    "overdueAlert": "Overdue Invoices",
+    "overdueAlertDescription": "Please settle your outstanding invoices.",
+    "summary": {
+      "total": "Total",
+      "unpaid": "Unpaid",
+      "overdue": "Overdue"
+    },
+    "status": {
+      "draft": "Draft",
+      "sent": "Sent",
+      "paid": "Paid",
+      "overdue": "Overdue",
+      "void": "Void",
+      "cancelled": "Cancelled",
+      "partiallyPaid": "Partially Paid"
+    },
+    "type": {
+      "registration": "Registration Fee",
+      "advancePayment": "Advance Payment",
+      "service": "Service Invoice",
+      "creditNote": "Credit Note",
+      "statement": "Statement"
+    },
+    "dueDate": "Due on {{date}}",
+    "paidOn": "Paid on {{date}}",
+    "issuedOn": "Issued on {{date}}",
+    "downloadPdf": "Download PDF",
+    "downloading": "Downloading...",
+    "downloadSuccess": "Invoice downloaded",
+    "downloadFailed": "Download failed",
+    "shareFailed": "Sharing failed",
+    "loadingPdf": "Loading PDF...",
+    "filter": {
+      "all": "All",
+      "unpaid": "Unpaid",
+      "paid": "Paid",
+      "overdue": "Overdue"
     }
   }
 }

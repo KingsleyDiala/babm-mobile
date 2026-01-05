@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useAuth } from "./useAuth";
 import {
   getAvailableStudents,
@@ -137,8 +137,11 @@ interface UseStudentRequestMutationsResult {
 // Constants
 // ============================================================
 
-/** Stale time for queries (30 seconds) */
-const STALE_TIME = 30_000;
+/** Stale time for queries (2 minutes - data is fresh, no refetch needed) */
+const STALE_TIME = 2 * 60 * 1000;
+
+/** Garbage collection time (10 minutes - keep in cache for quick navigation) */
+const GC_TIME = 10 * 60 * 1000;
 
 /** Default counts */
 const DEFAULT_STATUS_COUNTS: Record<StudentInstructorRequestStatus, number> = {
@@ -168,6 +171,8 @@ export function useAvailableStudents(
     queryFn: () => getAvailableStudents(instructorId, search),
     enabled: enabled && !!instructorId,
     staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+    placeholderData: keepPreviousData,
   });
 
   const students = useMemo(() => query.data ?? [], [query.data]);
@@ -200,6 +205,8 @@ export function useIncomingStudentRequests(
     queryFn: () => getIncomingStudentRequests(instructorId, status),
     enabled: enabled && !!instructorId,
     staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+    placeholderData: keepPreviousData,
   });
 
   const requests = useMemo(() => query.data?.data ?? [], [query.data]);
@@ -236,6 +243,8 @@ export function useOutgoingStudentRequests(
     queryFn: () => getOutgoingStudentRequests(instructorId, status),
     enabled: enabled && !!instructorId,
     staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+    placeholderData: keepPreviousData,
   });
 
   const requests = useMemo(() => query.data?.data ?? [], [query.data]);
@@ -269,6 +278,7 @@ export function useStudentRequestCounts(enabled = true): UseStudentRequestCounts
     queryFn: () => getStudentRequestCounts(instructorId),
     enabled: enabled && !!instructorId,
     staleTime: STALE_TIME,
+    gcTime: GC_TIME,
   });
 
   const counts = query.data ?? null;

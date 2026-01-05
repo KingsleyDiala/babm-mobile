@@ -967,3 +967,23 @@ export const instructorRescheduleQueryKeys = {
   list: (status?: string) => [...instructorRescheduleQueryKeys.all, "list", status] as const,
   count: () => [...instructorRescheduleQueryKeys.all, "count"] as const,
 };
+
+/**
+ * React Query keys for admin-initiated appointment requests (instructor view)
+ */
+export const instructorAdminRequestQueryKeys = {
+  all: ["instructorAdminRequests"] as const,
+  list: () => [...instructorAdminRequestQueryKeys.all, "list"] as const,
+  count: () => [...instructorAdminRequestQueryKeys.all, "count"] as const,
+  detail: (id: string) => [...instructorAdminRequestQueryKeys.all, "detail", id] as const,
+};
+
+/**
+ * React Query keys for admin-initiated appointment requests (student view)
+ */
+export const studentAdminRequestQueryKeys = {
+  all: ["studentAdminRequests"] as const,
+  list: () => [...studentAdminRequestQueryKeys.all, "list"] as const,
+  count: () => [...studentAdminRequestQueryKeys.all, "count"] as const,
+  detail: (id: string) => [...studentAdminRequestQueryKeys.all, "detail", id] as const,
+};

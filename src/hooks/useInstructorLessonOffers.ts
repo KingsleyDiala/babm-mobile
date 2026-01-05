@@ -66,11 +66,11 @@ export interface UseInstructorLessonOffersReturn {
 // Constants
 // ============================================================
 
-/** Stale time for queries (30 seconds) */
-const STALE_TIME = 30_000;
+/** Stale time for queries (2 minutes - data is fresh, no refetch needed) */
+const STALE_TIME = 2 * 60 * 1000;
 
-/** Garbage collection time (5 minutes) - keep data in cache for quick access */
-const GC_TIME = 5 * 60 * 1000;
+/** Garbage collection time (10 minutes - keep in cache for quick navigation) */
+const GC_TIME = 10 * 60 * 1000;
 
 /** Default counts */
 const DEFAULT_COUNTS: OfferStatusCounts = {
@@ -99,7 +99,7 @@ export function useInstructorLessonOffers(
   const [withdrawingOfferId, setWithdrawingOfferId] = useState<string | null>(null);
 
   // Fetch lesson offers
-  // Uses keepPreviousData to show existing data while refetching in background
+  // Uses stale-while-revalidate: show cached data immediately, refetch in background
   const offersQuery = useQuery({
     queryKey: instructorLessonOfferQueryKeys.list(status),
     queryFn: () => getInstructorLessonOffers(status),
@@ -107,7 +107,6 @@ export function useInstructorLessonOffers(
     staleTime: STALE_TIME,
     gcTime: GC_TIME,
     placeholderData: keepPreviousData,
-    refetchOnMount: "always",
   });
 
   // Withdraw mutation

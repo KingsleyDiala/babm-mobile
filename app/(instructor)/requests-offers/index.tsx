@@ -36,6 +36,7 @@ import {
   Calendar,
   X,
   RefreshCw,
+  ShieldCheck,
 } from "lucide-react-native";
 import { format, parseISO, isSameDay, addDays, startOfDay, isPast } from "date-fns";
 import { de } from "date-fns/locale";
@@ -48,6 +49,7 @@ import { RequestCard, ApprovalModal } from "@/components/instructor";
 import { useInstructorRequests } from "@/hooks/useInstructorRequests";
 import { useInstructorLessonOffers } from "@/hooks/useInstructorLessonOffers";
 import { useInstructorRescheduleRequests } from "@/hooks/useInstructorRescheduleRequests";
+import { useInstructorAdminRequests } from "@/hooks/useInstructorAdminRequests";
 import { useInstructorProfile } from "@/hooks/useInstructorProfile";
 import type {
   InstructorBookingRequest,
@@ -55,7 +57,7 @@ import type {
   RejectBookingRequestInput,
   InstructorLessonOffer,
 } from "@/types/booking";
-import type { RescheduleRequest } from "@/api/booking.api";
+import type { RescheduleRequest, AdminRequest } from "@/api/booking.api";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -116,6 +118,8 @@ interface RequestsContentProps {
   contentAnim: Animated.Value;
   activeStatusTab: StatusTabType;
   onPress: (request: InstructorBookingRequest) => void;
+  /** If true, skip empty state (admin requests will be shown separately) */
+  hasAdminRequests?: boolean;
 }
 
 interface OffersContentProps {
@@ -305,7 +309,7 @@ function OfferCard({ offer }: OfferCardProps) {
           </Text>
         </View>
         {offer.price !== undefined && offer.price !== null && (
-          <Text style={styles.offerPrice}>{Number(offer.price).toFixed(2)} </Text>
+          <Text style={styles.offerPrice}>{Number(offer.price).toFixed(2)} €</Text>
         )}
       </View>
 
@@ -371,12 +375,14 @@ function RequestsContent({
   contentAnim,
   activeStatusTab,
   onPress,
+  hasAdminRequests = false,
 }: RequestsContentProps) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  if (requests.length === 0) {
+  // Show empty state only if no student requests AND no admin requests
+  if (requests.length === 0 && !hasAdminRequests) {
     return (
       <View style={styles.emptyContainer}>
         <EmptyState
@@ -387,6 +393,11 @@ function RequestsContent({
         />
       </View>
     );
+  }
+
+  // If no student requests but has admin requests, just return null (admin content will show)
+  if (requests.length === 0) {
+    return null;
   }
 
   return (
@@ -789,6 +800,386 @@ function RescheduleCardSkeleton() {
 }
 
 // ============================================================================
+// Admin Request Components
+// ============================================================================
+
+/**
+ * Admin request card component
+ */
+interface AdminRequestCardProps {
+  request: AdminRequest;
+  onApprove: () => void;
+  onReject: () => void;
+  isProcessing: boolean;
+}
+
+function AdminRequestCard({ request, onApprove, onReject, isProcessing }: AdminRequestCardProps) {
+  const styles = useAdminCardStyles();
+  const { colors, iconSizes } = useStyles();
+  const { t } = useTranslation();
+
+  const isExpired = request.expires_at && isPast(parseISO(request.expires_at));
+  const studentName = `${request.student.first_name} ${request.student.last_name}`;
+
+  const dateStr = format(parseISO(request.requested_start), "EEEE, d. MMMM", { locale: de });
+  const timeStr = `${format(parseISO(request.requested_start), "HH:mm")} - ${format(parseISO(request.requested_end), "HH:mm")}`;
+
+  const getStatusInfo = () => {
+    if (isExpired) {
+      return { label: t("common.expired"), color: colors.warning };
+    }
+    switch (request.status) {
+      case "APPROVED":
+        return { label: t("common.approved"), color: colors.success };
+      case "REJECTED":
+        return { label: t("common.rejected"), color: colors.error };
+      default:
+        return { label: t("common.pending"), color: colors.primary };
+    }
+  };
+
+  const statusInfo = getStatusInfo();
+
+  // Check if waiting for student approval
+  const waitingForStudent =
+    request.requires_student_approval &&
+    request.instructor_approved_at &&
+    !request.student_approved_at &&
+    request.status === "PENDING";
+
+  return (
+    <View style={styles.card}>
+      {/* Header with admin badge */}
+      <View style={styles.header}>
+        <View style={styles.adminBadge}>
+          <ShieldCheck size={14} color={colors.primary} />
+          <Text style={styles.adminBadgeText}>{t("instructor.adminRequests.adminCreated")}</Text>
+        </View>
+        <View style={[styles.statusBadge, { backgroundColor: `${statusInfo.color}15` }]}>
+          <Text style={[styles.statusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
+        </View>
+      </View>
+
+      {/* Student info */}
+      <View style={styles.studentInfo}>
+        <Avatar name={studentName} source={request.student.image?.url} size="md" />
+        <View style={styles.studentDetails}>
+          <Text style={styles.studentName}>{studentName}</Text>
+          {request.class && <Text style={styles.classText}>{request.class.name}</Text>}
+        </View>
+      </View>
+
+      {/* Date and time */}
+      <View style={styles.detailRow}>
+        <Calendar size={iconSizes.sm} color={colors.textSecondary} />
+        <Text style={styles.detailText}>{dateStr}</Text>
+      </View>
+      <View style={styles.detailRow}>
+        <Clock size={iconSizes.sm} color={colors.textSecondary} />
+        <Text style={styles.detailText}>{timeStr}</Text>
+      </View>
+
+      {/* Price */}
+      {request.price !== null && request.price !== undefined && (
+        <Text style={styles.priceText}>{Number(request.price).toFixed(2)} EUR</Text>
+      )}
+
+      {/* Waiting for student notice */}
+      {waitingForStudent && (
+        <View style={styles.waitingNotice}>
+          <Text style={styles.waitingText}>{t("instructor.adminRequests.waitingForStudent")}</Text>
+        </View>
+      )}
+
+      {/* Action buttons (only for pending and not yet approved by instructor) */}
+      {request.status === "PENDING" && !isExpired && !request.instructor_approved_at && (
+        <View style={styles.buttonRow}>
+          <Pressable
+            style={({ pressed }) => [styles.rejectButton, pressed && styles.buttonPressed]}
+            onPress={onReject}
+            disabled={isProcessing}
+          >
+            <XCircle size={16} color={colors.error} />
+            <Text style={styles.rejectText}>{t("common.reject")}</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.approveButton, pressed && styles.buttonPressed]}
+            onPress={onApprove}
+            disabled={isProcessing}
+          >
+            <CheckCircle size={16} color="#FFFFFF" />
+            <Text style={styles.approveText}>{t("common.approve")}</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const useAdminCardStyles = createThemedStyles((colors) => ({
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  adminBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: `${colors.primary}15`,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  adminBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.primary,
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  studentInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 16,
+  },
+  studentDetails: {
+    flex: 1,
+  },
+  studentName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  classText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  detailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+  },
+  detailText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  priceText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.text,
+    marginTop: 8,
+  },
+  waitingNotice: {
+    backgroundColor: `${colors.warning}15`,
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 12,
+  },
+  waitingText: {
+    fontSize: 13,
+    color: colors.warning,
+    textAlign: "center",
+  },
+  buttonRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 16,
+  },
+  rejectButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: `${colors.error}10`,
+    borderWidth: 1,
+    borderColor: `${colors.error}30`,
+  },
+  rejectText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.error,
+  },
+  approveButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: colors.success,
+  },
+  approveText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  buttonPressed: {
+    opacity: 0.7,
+  },
+}));
+
+/**
+ * Admin request card skeleton
+ */
+function AdminCardSkeleton() {
+  const styles = useAdminCardStyles();
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <SkeletonBox width={100} height={24} borderRadius={12} />
+        <SkeletonBox width={70} height={24} borderRadius={12} />
+      </View>
+      <View style={styles.studentInfo}>
+        <SkeletonBox width={40} height={40} borderRadius={20} />
+        <View style={styles.studentDetails}>
+          <SkeletonText width={120} height={16} />
+          <SkeletonText width={80} height={12} style={{ marginTop: 4 }} />
+        </View>
+      </View>
+      <SkeletonText width="70%" height={14} />
+      <SkeletonText width="50%" height={14} style={{ marginTop: 8 }} />
+    </View>
+  );
+}
+
+/**
+ * Admin content component
+ */
+interface AdminContentProps {
+  requests: AdminRequest[];
+  contentAnim: Animated.Value;
+  activeStatusTab: StatusTabType;
+  onApprove: (id: string) => Promise<void>;
+  onReject: (id: string, reason?: string) => Promise<void>;
+  isProcessing: boolean;
+  processingId: string | null;
+  /** If true, skip empty state (student requests will be shown separately) */
+  hasStudentRequests?: boolean;
+}
+
+function AdminContent({
+  requests,
+  contentAnim,
+  activeStatusTab: _activeStatusTab,
+  onApprove,
+  onReject,
+  isProcessing,
+  processingId,
+  hasStudentRequests: _hasStudentRequests = false,
+}: AdminContentProps) {
+  // Note: styles and colors are available via useScreenStyles/useStyles if needed
+  // activeStatusTab and hasStudentRequests are passed for API consistency but not used
+  // since this component returns null when empty (parent handles empty states)
+  const { t } = useTranslation();
+
+  const handleApprove = useCallback(
+    (request: AdminRequest) => {
+      Alert.alert(
+        t("instructor.adminRequests.approveTitle"),
+        t("instructor.adminRequests.approveConfirm"),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.approve"),
+            onPress: async () => {
+              try {
+                await onApprove(request.id);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              } catch {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              }
+            },
+          },
+        ]
+      );
+    },
+    [onApprove, t]
+  );
+
+  const handleReject = useCallback(
+    (request: AdminRequest) => {
+      Alert.alert(
+        t("instructor.adminRequests.rejectTitle"),
+        t("instructor.adminRequests.rejectConfirm"),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.reject"),
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await onReject(request.id);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              } catch {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              }
+            },
+          },
+        ]
+      );
+    },
+    [onReject, t]
+  );
+
+  // If no admin requests, return null - RequestsContent handles the combined empty state
+  if (requests.length === 0) {
+    return null;
+  }
+
+  return (
+    <>
+      {requests.map((request, index) => (
+        <Animated.View
+          key={request.id}
+          style={{
+            opacity: contentAnim,
+            transform: [
+              {
+                translateY: contentAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [20 + index * 5, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <AdminRequestCard
+            request={request}
+            onApprove={() => handleApprove(request)}
+            onReject={() => handleReject(request)}
+            isProcessing={isProcessing && processingId === request.id}
+          />
+        </Animated.View>
+      ))}
+    </>
+  );
+}
+
+// ============================================================================
 // Main Screen Component
 // ============================================================================
 
@@ -855,9 +1246,22 @@ export default function RequestsOffersScreen() {
     isWithdrawing,
   } = useInstructorRescheduleRequests();
 
+  const {
+    requests: adminRequests,
+    count: adminRequestsCount,
+    isLoading: isLoadingAdminRequests,
+    refetch: refetchAdminRequests,
+    approve: approveAdminRequest,
+    reject: rejectAdminRequest,
+    isApproving: isApprovingAdmin,
+    isRejecting: isRejectingAdmin,
+    processingRequestId: processingAdminRequestId,
+  } = useInstructorAdminRequests();
+
   const { profile: instructorProfile } = useInstructorProfile();
 
-  const isLoading = isLoadingRequests || isLoadingOffers || isLoadingReschedules;
+  const isLoading =
+    isLoadingRequests || isLoadingOffers || isLoadingReschedules || isLoadingAdminRequests;
 
   // Calculate offer counts with expiration handling
   const expiredOfferCount = useMemo(
@@ -925,15 +1329,34 @@ export default function RequestsOffersScreen() {
     [rescheduleRequests]
   );
 
+  // Get admin requests count for a specific date
+  const getAdminCountForDate = useCallback(
+    (date: Date): number => {
+      return adminRequests.filter((request: AdminRequest) =>
+        isSameDay(parseISO(request.requested_start), date)
+      ).length;
+    },
+    [adminRequests]
+  );
+
   // Unified count function based on active tab
   const getItemCountForDate = useCallback(
     (date: Date): number => {
-      if (activeTopTab === "requests") return getRequestCountForDate(date);
+      if (activeTopTab === "requests") {
+        // Include both student requests and admin/school requests
+        return getRequestCountForDate(date) + getAdminCountForDate(date);
+      }
       if (activeTopTab === "offers") return getOfferCountForDate(date);
       if (activeTopTab === "changes") return getChangeCountForDate(date);
       return 0;
     },
-    [activeTopTab, getRequestCountForDate, getOfferCountForDate, getChangeCountForDate]
+    [
+      activeTopTab,
+      getRequestCountForDate,
+      getOfferCountForDate,
+      getChangeCountForDate,
+      getAdminCountForDate,
+    ]
   );
 
   // Filter requests by status and selected date
@@ -1055,14 +1478,66 @@ export default function RequestsOffersScreen() {
     return { pending, approved, rejected, expired };
   }, [rescheduleRequests]);
 
+  // Filter admin requests by status and selected date
+  const currentAdminRequests = useMemo(() => {
+    return adminRequests.filter((request: AdminRequest) => {
+      const isExpired = request.expires_at ? isPast(parseISO(request.expires_at)) : false;
+
+      // First check status match
+      let statusMatch = false;
+      switch (activeStatusTab) {
+        case "pending":
+          statusMatch = request.status === "PENDING" && !isExpired;
+          break;
+        case "approved":
+          statusMatch = request.status === "APPROVED";
+          break;
+        case "rejected":
+          statusMatch = request.status === "REJECTED";
+          break;
+        case "expired":
+          statusMatch = request.status === "PENDING" && isExpired;
+          break;
+      }
+
+      if (!statusMatch) return false;
+
+      // Then apply date filter if selected
+      if (selectedDate) {
+        return isSameDay(parseISO(request.requested_start), selectedDate);
+      }
+
+      return true;
+    });
+  }, [adminRequests, activeStatusTab, selectedDate]);
+
+  // Calculate admin request counts by status
+  const adminCounts = useMemo(() => {
+    const pending = adminRequests.filter(
+      (r: AdminRequest) =>
+        r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
+    ).length;
+    const approved = adminRequests.filter((r: AdminRequest) => r.status === "APPROVED").length;
+    const rejected = adminRequests.filter((r: AdminRequest) => r.status === "REJECTED").length;
+    const expired = adminRequests.filter(
+      (r: AdminRequest) => r.status === "PENDING" && r.expires_at && isPast(parseISO(r.expires_at))
+    ).length;
+    return { pending, approved, rejected, expired };
+  }, [adminRequests]);
+
   // Status tabs configuration
   const statusTabs = useMemo((): StatusTabConfig[] => {
     if (activeTopTab === "requests") {
+      // Include both student requests and admin/school requests counts
       return [
-        { key: "pending", icon: Clock, count: pendingRequests.length },
-        { key: "approved", icon: CheckCircle, count: approvedRequests.length },
-        { key: "rejected", icon: XCircle, count: rejectedRequests.length },
-        { key: "expired", icon: Archive, count: expiredRequests.length },
+        { key: "pending", icon: Clock, count: pendingRequests.length + adminCounts.pending },
+        {
+          key: "approved",
+          icon: CheckCircle,
+          count: approvedRequests.length + adminCounts.approved,
+        },
+        { key: "rejected", icon: XCircle, count: rejectedRequests.length + adminCounts.rejected },
+        { key: "expired", icon: Archive, count: expiredRequests.length + adminCounts.expired },
       ];
     }
     if (activeTopTab === "changes") {
@@ -1090,6 +1565,7 @@ export default function RequestsOffersScreen() {
     offerCounts.rejected,
     expiredOfferCount,
     rescheduleCounts,
+    adminCounts,
   ]);
 
   // Status tab width calculation
@@ -1198,11 +1674,16 @@ export default function RequestsOffersScreen() {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
-      await Promise.all([refetchRequests(), refetchOffers(), refetchReschedules()]);
+      await Promise.all([
+        refetchRequests(),
+        refetchOffers(),
+        refetchReschedules(),
+        refetchAdminRequests(),
+      ]);
     } finally {
       setRefreshing(false);
     }
-  }, [refetchRequests, refetchOffers, refetchReschedules]);
+  }, [refetchRequests, refetchOffers, refetchReschedules, refetchAdminRequests]);
 
   const handleBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1299,8 +1780,8 @@ export default function RequestsOffersScreen() {
   const topTabIndicatorTranslateX = useMemo(
     () =>
       topTabIndicatorAnim.interpolate({
-        inputRange: [0, 1, 2],
-        outputRange: [0, TOP_TAB_WIDTH, TOP_TAB_WIDTH * 2],
+        inputRange: [0, 1, 2, 3],
+        outputRange: [0, TOP_TAB_WIDTH, TOP_TAB_WIDTH * 2, TOP_TAB_WIDTH * 3],
       }),
     [topTabIndicatorAnim]
   );
@@ -1370,7 +1851,7 @@ export default function RequestsOffersScreen() {
           <TopTabButton
             tab="requests"
             activeTab={activeTopTab}
-            count={requestPendingCount}
+            count={requestPendingCount + adminRequestsCount}
             icon={Bell}
             label={t("instructor.requestsOffers.tabs.requests")}
             onPress={() => handleTopTabPress("requests")}
@@ -1472,8 +1953,8 @@ export default function RequestsOffersScreen() {
               <Text style={styles.selectedDateCount}>
                 {activeTopTab === "requests" && (
                   <>
-                    {currentRequests.length}{" "}
-                    {currentRequests.length === 1
+                    {currentRequests.length + currentAdminRequests.length}{" "}
+                    {currentRequests.length + currentAdminRequests.length === 1
                       ? t("instructor.requests.request")
                       : t("instructor.requests.requestsPlural")}
                   </>
@@ -1558,6 +2039,7 @@ export default function RequestsOffersScreen() {
             activeTopTab === "requests" ? (
               <>
                 <RequestCardSkeleton />
+                <AdminCardSkeleton />
                 <RequestCardSkeleton />
               </>
             ) : activeTopTab === "offers" ? (
@@ -1572,12 +2054,26 @@ export default function RequestsOffersScreen() {
               </>
             )
           ) : activeTopTab === "requests" ? (
-            <RequestsContent
-              requests={currentRequests}
-              contentAnim={contentAnim}
-              activeStatusTab={activeStatusTab}
-              onPress={handleRequestPress}
-            />
+            <>
+              {/* Show both student requests and admin/school requests */}
+              <RequestsContent
+                requests={currentRequests}
+                contentAnim={contentAnim}
+                activeStatusTab={activeStatusTab}
+                onPress={handleRequestPress}
+                hasAdminRequests={currentAdminRequests.length > 0}
+              />
+              <AdminContent
+                requests={currentAdminRequests}
+                contentAnim={contentAnim}
+                activeStatusTab={activeStatusTab}
+                onApprove={approveAdminRequest}
+                onReject={rejectAdminRequest}
+                isProcessing={isApprovingAdmin || isRejectingAdmin}
+                processingId={processingAdminRequestId}
+                hasStudentRequests={currentRequests.length > 0}
+              />
+            </>
           ) : activeTopTab === "offers" ? (
             <OffersContent
               offers={currentOffers}

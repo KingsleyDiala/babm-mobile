@@ -23,6 +23,7 @@ export default function ProfileLayout() {
     >
       <Stack.Screen name="personal-info" />
       <Stack.Screen name="documents" />
+      <Stack.Screen name="invoices" />
       <Stack.Screen name="payment-methods" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="change-password" />

@@ -4,7 +4,7 @@
  * Provides filtered data and cancellation functionality
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useMemo } from "react";
 import * as Haptics from "expo-haptics";
 
@@ -31,6 +31,7 @@ export function useStudentRequests(options: UseStudentRequestsOptions = {}) {
   const studentId = user?.entityId || "";
 
   // Fetch all booking requests
+  // Uses stale-while-revalidate: show cached data immediately, refetch in background
   const {
     data: requestsData,
     isLoading,
@@ -42,7 +43,9 @@ export function useStudentRequests(options: UseStudentRequestsOptions = {}) {
     queryKey: bookingQueryKeys.bookingRequests(studentId),
     queryFn: () => bookingApi.getBookingRequests({ student_id: studentId }),
     enabled: !!studentId && options.enabled !== false,
-    staleTime: 30000, // 30 seconds
+    staleTime: 2 * 60 * 1000, // 2 minutes - data is fresh, no refetch needed
+    gcTime: 10 * 60 * 1000, // 10 minutes - keep in cache for quick navigation
+    placeholderData: keepPreviousData, // Show cached data while refetching
   });
 
   // Cancel mutation

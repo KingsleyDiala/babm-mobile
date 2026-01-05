@@ -1147,6 +1147,264 @@ export async function cancelAppointmentStudent(
 }
 
 // ============================================
+// ADMIN-INITIATED APPOINTMENT REQUESTS
+// ============================================
+
+/**
+ * Admin-initiated appointment request data from the API
+ */
+export interface AdminRequest {
+  id: string;
+  status: string;
+  initiator: "ADMIN";
+  student_id: string;
+  instructor_id: string;
+  class_id: string;
+  product_id?: string | null;
+  lesson_type?: string | null;
+  requested_start: string;
+  requested_end: string;
+  price: string;
+  vehicle_id?: string | null;
+  notes?: string | null;
+  expires_at: string;
+  requires_instructor_approval: boolean;
+  requires_student_approval: boolean;
+  instructor_approved_at?: string | null;
+  student_approved_at?: string | null;
+  rejected_by?: "INSTRUCTOR" | "STUDENT" | null;
+  rejection_reason?: string | null;
+  created_at: string;
+  updated_at?: string;
+  student: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    telephone?: string;
+    image?: { url: string } | null;
+  };
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    image?: { url: string } | null;
+  };
+  class: {
+    id: string;
+    name: string;
+  };
+  product?: {
+    id: string;
+    name: string;
+  } | null;
+  vehicle?: {
+    id: string;
+    name: string;
+  } | null;
+  created_by_account?: {
+    id: string;
+    email: string;
+  } | null;
+}
+
+/**
+ * Response for admin requests list
+ */
+export interface GetAdminRequestsResponse {
+  success: boolean;
+  data: AdminRequest[];
+  count: number;
+}
+
+/**
+ * Retrieves pending admin-initiated appointment requests for the authenticated instructor.
+ * These are requests created by admins that require instructor approval.
+ *
+ * @returns Pending admin requests
+ *
+ * @example
+ * ```typescript
+ * const requests = await getAdminRequestsForInstructor();
+ *
+ * requests.data.forEach(request => {
+ *   console.log(`Admin created request for ${request.student.first_name}`);
+ *   console.log(`Time: ${request.requested_start}`);
+ * });
+ * ```
+ */
+export async function getAdminRequestsForInstructor(): Promise<GetAdminRequestsResponse> {
+  const response = await apiClient.get<GetAdminRequestsResponse>(
+    `${routes.fahrschule.bookingRequests}/admin/instructor`
+  );
+  return response.data;
+}
+
+/**
+ * Gets the count of pending admin requests for the authenticated instructor.
+ * Useful for displaying notification badges.
+ *
+ * @returns Count of pending admin requests
+ *
+ * @example
+ * ```typescript
+ * const { count } = await getAdminRequestsCountForInstructor();
+ * setBadgeCount(count);
+ * ```
+ */
+export async function getAdminRequestsCountForInstructor(): Promise<{ count: number }> {
+  const response = await apiClient.get<ApiResponse<{ count: number }>>(
+    `${routes.fahrschule.bookingRequests}/admin/instructor/count`
+  );
+  return response.data.data;
+}
+
+/**
+ * Approves an admin-initiated appointment request (instructor action).
+ * If student approval is also required, the request will wait for student approval.
+ * If instructor is the only required approver, the appointment is created.
+ *
+ * @param requestId - The admin request ID
+ * @param notes - Optional notes
+ * @returns Updated admin request
+ *
+ * @example
+ * ```typescript
+ * const result = await approveAdminRequestAsInstructor("request-123");
+ * console.log(result.message); // "Anfrage genehmigt"
+ * ```
+ */
+export async function approveAdminRequestAsInstructor(
+  requestId: string,
+  notes?: string
+): Promise<ApiMutationResponse<AdminRequest>> {
+  const response = await apiClient.post<ApiMutationResponse<AdminRequest>>(
+    `${routes.fahrschule.bookingRequests}/admin/${requestId}/approve-instructor`,
+    notes ? { notes } : {}
+  );
+  return response.data;
+}
+
+/**
+ * Rejects an admin-initiated appointment request (instructor action).
+ * The entire request is cancelled and admin/student are notified.
+ *
+ * @param requestId - The admin request ID
+ * @param rejectionReason - Optional rejection reason
+ * @returns Updated admin request
+ *
+ * @example
+ * ```typescript
+ * const result = await rejectAdminRequestAsInstructor("request-123", "Schedule conflict");
+ * console.log(result.message); // "Anfrage abgelehnt"
+ * ```
+ */
+export async function rejectAdminRequestAsInstructor(
+  requestId: string,
+  rejectionReason?: string
+): Promise<ApiMutationResponse<AdminRequest>> {
+  const response = await apiClient.post<ApiMutationResponse<AdminRequest>>(
+    `${routes.fahrschule.bookingRequests}/admin/${requestId}/reject-instructor`,
+    rejectionReason ? { rejection_reason: rejectionReason } : {}
+  );
+  return response.data;
+}
+
+/**
+ * Retrieves pending admin-initiated appointment requests for the authenticated student.
+ * These are requests created by admins that require student approval.
+ *
+ * @returns Pending admin requests
+ *
+ * @example
+ * ```typescript
+ * const requests = await getAdminRequestsForStudent();
+ *
+ * requests.data.forEach(request => {
+ *   console.log(`Admin scheduled a lesson with ${request.instructor.first_name}`);
+ *   console.log(`Time: ${request.requested_start}`);
+ * });
+ * ```
+ */
+export async function getAdminRequestsForStudent(): Promise<GetAdminRequestsResponse> {
+  const response = await apiClient.get<GetAdminRequestsResponse>(
+    `${routes.fahrschule.bookingRequests}/admin/student`
+  );
+  return response.data;
+}
+
+/**
+ * Gets the count of pending admin requests for the authenticated student.
+ * Useful for displaying notification badges.
+ *
+ * @returns Count of pending admin requests
+ *
+ * @example
+ * ```typescript
+ * const { count } = await getAdminRequestsCountForStudent();
+ * setBadgeCount(count);
+ * ```
+ */
+export async function getAdminRequestsCountForStudent(): Promise<{ count: number }> {
+  const response = await apiClient.get<ApiResponse<{ count: number }>>(
+    `${routes.fahrschule.bookingRequests}/admin/student/count`
+  );
+  return response.data.data;
+}
+
+/**
+ * Approves an admin-initiated appointment request (student action).
+ * If instructor approval is also required, the request will wait for instructor approval.
+ * If student is the only required approver, the appointment is created.
+ *
+ * @param requestId - The admin request ID
+ * @param notes - Optional notes
+ * @returns Updated admin request
+ *
+ * @example
+ * ```typescript
+ * const result = await approveAdminRequestAsStudent("request-123");
+ * console.log(result.message); // "Anfrage genehmigt"
+ * ```
+ */
+export async function approveAdminRequestAsStudent(
+  requestId: string,
+  notes?: string
+): Promise<ApiMutationResponse<AdminRequest>> {
+  const response = await apiClient.post<ApiMutationResponse<AdminRequest>>(
+    `${routes.fahrschule.bookingRequests}/admin/${requestId}/approve-student`,
+    notes ? { notes } : {}
+  );
+  return response.data;
+}
+
+/**
+ * Rejects an admin-initiated appointment request (student action).
+ * The entire request is cancelled and admin/instructor are notified.
+ *
+ * @param requestId - The admin request ID
+ * @param rejectionReason - Optional rejection reason
+ * @returns Updated admin request
+ *
+ * @example
+ * ```typescript
+ * const result = await rejectAdminRequestAsStudent("request-123", "Can't make this time");
+ * console.log(result.message); // "Anfrage abgelehnt"
+ * ```
+ */
+export async function rejectAdminRequestAsStudent(
+  requestId: string,
+  rejectionReason?: string
+): Promise<ApiMutationResponse<AdminRequest>> {
+  const response = await apiClient.post<ApiMutationResponse<AdminRequest>>(
+    `${routes.fahrschule.bookingRequests}/admin/${requestId}/reject-student`,
+    rejectionReason ? { rejection_reason: rejectionReason } : {}
+  );
+  return response.data;
+}
+
+// ============================================
 // API OBJECT EXPORT
 // ============================================
 
@@ -1255,4 +1513,22 @@ export const bookingApi = {
   getInstructorRescheduleRequests,
   /** Get pending reschedule request count for instructor */
   getInstructorRescheduleRequestsCount,
+
+  // Admin-initiated appointment requests
+  /** Get admin requests (instructor) */
+  getAdminRequestsForInstructor,
+  /** Get admin request count (instructor) */
+  getAdminRequestsCountForInstructor,
+  /** Approve admin request (instructor) */
+  approveAdminRequestAsInstructor,
+  /** Reject admin request (instructor) */
+  rejectAdminRequestAsInstructor,
+  /** Get admin requests (student) */
+  getAdminRequestsForStudent,
+  /** Get admin request count (student) */
+  getAdminRequestsCountForStudent,
+  /** Approve admin request (student) */
+  approveAdminRequestAsStudent,
+  /** Reject admin request (student) */
+  rejectAdminRequestAsStudent,
 } as const;

@@ -54,6 +54,9 @@
     "disabled": "Deaktiviert",
     "continue": "Weiter",
     "share": "Teilen",
+    "pending": "Ausstehend",
+    "approve": "Annehmen",
+    "reject": "Ablehnen",
     "days": {
       "monday": "Montag",
       "tuesday": "Dienstag",
@@ -477,11 +480,51 @@
       "tabs": {
         "requests": "Anfragen",
         "offers": "Angebote",
-        "reschedules": "Änderungen"
+        "reschedules": "Änderungen",
+        "admin": "Fahrschule"
       },
-      "requestsEmpty": "Keine Anfragen",
-      "offersEmpty": "Keine Angebote",
-      "reschedulesEmpty": "Keine Terminänderungen"
+      "requestsEmpty": "Keine ausstehenden Anfragen",
+      "offersEmpty": "Keine ausstehenden Angebote",
+      "reschedulesEmpty": "Keine ausstehenden Terminänderungen",
+      "filterByDate": "Nach Datum filtern",
+      "item": "Eintrag",
+      "items": "Einträge",
+      "noApprovedRequests": "Keine genehmigten Anfragen",
+      "noApprovedRequestsDesc": "Genehmigte Anfragen werden hier angezeigt.",
+      "noRejectedRequests": "Keine abgelehnten Anfragen",
+      "noRejectedRequestsDesc": "Abgelehnte Anfragen werden hier angezeigt.",
+      "noExpiredRequests": "Keine abgelaufenen Anfragen",
+      "noExpiredRequestsDesc": "Abgelaufene Anfragen werden hier angezeigt.",
+      "noApprovedOffers": "Keine angenommenen Angebote",
+      "noApprovedOffersDesc": "Angenommene Angebote werden hier angezeigt.",
+      "noRejectedOffers": "Keine abgelehnten Angebote",
+      "noRejectedOffersDesc": "Abgelehnte Angebote werden hier angezeigt.",
+      "noExpiredOffers": "Keine abgelaufenen Angebote",
+      "noExpiredOffersDesc": "Abgelaufene Angebote werden hier angezeigt.",
+      "noApprovedReschedules": "Keine genehmigten Terminänderungen",
+      "noApprovedReschedulesDesc": "Genehmigte Terminänderungen werden hier angezeigt.",
+      "noRejectedReschedules": "Keine abgelehnten Terminänderungen",
+      "noRejectedReschedulesDesc": "Abgelehnte Terminänderungen werden hier angezeigt.",
+      "noExpiredReschedules": "Keine abgelaufenen Terminänderungen",
+      "noExpiredReschedulesDesc": "Abgelaufene Terminänderungen werden hier angezeigt."
+    },
+    "adminRequests": {
+      "emptyTitle": "Keine Terminanfragen",
+      "emptyDescription": "Hier erscheinen von der Fahrschule erstellte Terminanfragen, die Ihre Zustimmung benötigen.",
+      "infoBanner": "Ihre Fahrschule hat Termine für Sie erstellt. Bitte prüfen und bestätigen Sie diese.",
+      "adminCreated": "Von Fahrschule",
+      "pending": "Ausstehend",
+      "approve": "Bestätigen",
+      "reject": "Ablehnen",
+      "approveConfirmTitle": "Termin bestätigen",
+      "approveConfirmMessage": "Möchten Sie den Termin am {{date}} um {{time}} Uhr bestätigen?",
+      "rejectConfirmTitle": "Termin ablehnen",
+      "rejectConfirmMessage": "Möchten Sie diesen Termin wirklich ablehnen?",
+      "approveSuccessMessage": "Termin erfolgreich bestätigt!",
+      "instructorApproval": "Fahrlehrer-Bestätigung",
+      "yourApproval": "Ihre Bestätigung",
+      "waitingForInstructor": "Wartet auf Bestätigung des Fahrlehrers",
+      "price": "Preis"
     },
     "reschedule": {
       "requestTitle": "Terminänderung",
@@ -1178,7 +1221,8 @@
       "tabs": {
         "requests": "Anfragen",
         "offers": "Angebote",
-        "changes": "Änderungen"
+        "changes": "Änderungen",
+        "admin": "Fahrschule"
       }
     },
     "reschedules": {
@@ -1215,6 +1259,35 @@
         "approved": "Noch keine Angebote wurden angenommen.",
         "rejected": "Noch keine Angebote wurden abgelehnt.",
         "expired": "Noch keine Angebote sind abgelaufen."
+      }
+    },
+    "adminRequests": {
+      "emptyTitle": "Keine Terminanfragen",
+      "emptyDescription": "Hier erscheinen von der Fahrschule erstellte Terminanfragen, die Ihre Zustimmung benötigen.",
+      "infoBanner": "Die Fahrschule hat Termine erstellt, die Ihre Bestätigung benötigen.",
+      "adminCreated": "Von Fahrschule",
+      "pending": "Ausstehend",
+      "approve": "Bestätigen",
+      "reject": "Ablehnen",
+      "approveTitle": "Termin bestätigen",
+      "approveConfirm": "Möchten Sie diesen Termin bestätigen?",
+      "approveConfirmTitle": "Termin bestätigen",
+      "approveConfirmMessage": "Möchten Sie den Termin am {{date}} um {{time}} Uhr bestätigen?",
+      "rejectTitle": "Termin ablehnen",
+      "rejectConfirm": "Möchten Sie diesen Termin wirklich ablehnen?",
+      "rejectConfirmTitle": "Termin ablehnen",
+      "rejectConfirmMessage": "Möchten Sie diesen Termin wirklich ablehnen?",
+      "approveSuccessMessage": "Termin erfolgreich bestätigt!",
+      "studentApproval": "Schüler-Bestätigung",
+      "yourApproval": "Ihre Bestätigung",
+      "instructorApproval": "Fahrlehrer-Bestätigung",
+      "waitingForStudent": "Wartet auf Bestätigung des Schülers",
+      "noRequests": "Keine Anfragen",
+      "emptyStates": {
+        "pending": "Keine ausstehenden Terminanfragen von der Fahrschule.",
+        "approved": "Keine bestätigten Terminanfragen.",
+        "rejected": "Keine abgelehnten Terminanfragen.",
+        "expired": "Keine abgelaufenen Terminanfragen."
       }
     },
     "vehicles": {
@@ -1591,6 +1664,10 @@
     },
     "documents": {
       "subtitle": "Führerscheinantrag, Genehmigungen"
+    },
+    "invoices": {
+      "title": "Rechnungen",
+      "subtitle": "Alle Rechnungen anzeigen"
     },
     "paymentMethods": {
       "title": "Zahlungsmethoden",
@@ -2176,6 +2253,51 @@
     "error": {
       "submissionFailed": "Bewertung konnte nicht gesendet werden",
       "feedbackRequired": "Bitte teile uns mit, was nicht gut gelaufen ist"
+    }
+  },
+  "invoices": {
+    "title": "Rechnungen",
+    "subtitle": "Alle Rechnungen und Zahlungen anzeigen",
+    "noInvoices": "Keine Rechnungen",
+    "noInvoicesDescription": "Hier werden Ihre Rechnungen angezeigt, sobald sie erstellt wurden.",
+    "allInvoices": "Alle Rechnungen",
+    "overdueAlert": "Überfällige Rechnungen",
+    "overdueAlertDescription": "Bitte begleichen Sie Ihre offenen Rechnungen.",
+    "summary": {
+      "total": "Gesamt",
+      "unpaid": "Offen",
+      "overdue": "Überfällig"
+    },
+    "status": {
+      "draft": "Entwurf",
+      "sent": "Versendet",
+      "paid": "Bezahlt",
+      "overdue": "Überfällig",
+      "void": "Storniert",
+      "cancelled": "Abgebrochen",
+      "partiallyPaid": "Teilweise bezahlt"
+    },
+    "type": {
+      "registration": "Anmeldegebühr",
+      "advancePayment": "Vorauszahlung",
+      "service": "Leistungsrechnung",
+      "creditNote": "Gutschrift",
+      "statement": "Kontoauszug"
+    },
+    "dueDate": "Fällig am {{date}}",
+    "paidOn": "Bezahlt am {{date}}",
+    "issuedOn": "Ausgestellt am {{date}}",
+    "downloadPdf": "PDF herunterladen",
+    "downloading": "Wird heruntergeladen...",
+    "downloadSuccess": "Rechnung heruntergeladen",
+    "downloadFailed": "Download fehlgeschlagen",
+    "shareFailed": "Teilen fehlgeschlagen",
+    "loadingPdf": "PDF wird geladen...",
+    "filter": {
+      "all": "Alle",
+      "unpaid": "Offen",
+      "paid": "Bezahlt",
+      "overdue": "Überfällig"
     }
   }
 }

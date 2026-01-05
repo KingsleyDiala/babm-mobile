@@ -33,6 +33,7 @@ import {
   Send,
   Info,
   Shield,
+  Receipt,
 } from "lucide-react-native";
 import * as StoreReview from "expo-store-review";
 import Constants from "expo-constants";
@@ -529,6 +530,13 @@ export default function StudentMoreScreen() {
       subtitle: t("more.documents.subtitle"),
       onPress: () => router.push("/(student)/profile/documents"),
       iconColor: colors.warning,
+    },
+    {
+      icon: Receipt,
+      label: t("invoices.title"),
+      subtitle: t("invoices.menuSubtitle"),
+      onPress: () => router.push("/(student)/profile/invoices"),
+      iconColor: colors.info,
     },
     {
       icon: CreditCard,

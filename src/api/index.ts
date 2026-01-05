@@ -108,3 +108,10 @@ export {
   getExpiredApplications,
   checkReapplyEligibility,
 } from "./license-application.api";
+export {
+  invoiceApi,
+  getStudentInvoices,
+  getInvoicePdfUrl,
+  getInvoicePdfBlob,
+  getStudentInvoiceCount,
+} from "./invoice.api";
