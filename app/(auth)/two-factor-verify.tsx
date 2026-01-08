@@ -29,7 +29,7 @@ import { Button, GradientBackground } from "@/components/ui";
 import { textStyles } from "@/theme";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
-import { tokenManager } from "@/api";
+import { tokenManager, getErrorMessage } from "@/api";
 import { setAuthUserAtom } from "@/store";
 import { useSetAtom } from "jotai";
 import {
@@ -269,13 +269,13 @@ export default function TwoFactorVerifyScreen() {
       setResendCooldown(60); // 60 second cooldown
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("common.error");
+      const message = getErrorMessage(err);
       setError(message);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsSendingEmail(false);
     }
-  }, [params.partialToken, t]);
+  }, [params.partialToken]);
 
   // Complete login after verification
   const completeLogin = useCallback(
@@ -379,7 +379,7 @@ export default function TwoFactorVerifyScreen() {
         throw new Error(t("security.twoFactor.verificationFailed"));
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("security.twoFactor.invalidCode");
+      const message = getErrorMessage(err);
       setError(message);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
