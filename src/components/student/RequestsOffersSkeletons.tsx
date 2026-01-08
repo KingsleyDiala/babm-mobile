@@ -203,5 +203,3 @@ const useSkeletonStyles = createThemedStyles((colors) => ({
     padding: 12,
   },
 }));
-
-export default { RequestCardSkeleton, OfferCardSkeleton, RescheduleCardSkeleton };

@@ -1639,7 +1639,9 @@
     "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
     "rateLimitMinutes": "Zu viele Anfragen. Bitte warten Sie {{minutes}} Minuten.",
     "rateLimitSeconds": "Zu viele Anfragen. Bitte warten Sie {{seconds}} Sekunden.",
-    "rateLimitGeneric": "Zu viele Anfragen. Bitte versuchen Sie es später erneut."
+    "rateLimitGeneric": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+    "accountLocked": "Ihr Konto wurde für {{minutes}} Minuten gesperrt.",
+    "accountLockedGeneric": "Ihr Konto wurde vorübergehend gesperrt. Bitte versuchen Sie es später erneut."
   },
   "notifications": {
     "newBookingRequest": "Neue Buchungsanfrage",

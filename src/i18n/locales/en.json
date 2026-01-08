@@ -1623,7 +1623,9 @@
     "sessionExpired": "Your session has expired. Please log in again.",
     "rateLimitMinutes": "Too many requests. Please wait {{minutes}} minutes.",
     "rateLimitSeconds": "Too many requests. Please wait {{seconds}} seconds.",
-    "rateLimitGeneric": "Too many requests. Please try again later."
+    "rateLimitGeneric": "Too many requests. Please try again later.",
+    "accountLocked": "Your account has been locked for {{minutes}} minutes.",
+    "accountLockedGeneric": "Your account has been temporarily locked. Please try again later."
   },
   "notifications": {
     "newBookingRequest": "New Booking Request",

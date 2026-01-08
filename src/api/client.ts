@@ -11,6 +11,9 @@
 
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig, AxiosResponse } from "axios";
 import Constants from "expo-constants";
+import * as Application from "expo-application";
+import * as Device from "expo-device";
+import { Platform } from "react-native";
 import { tokenManager } from "./token-manager";
 import { getCurrentLocale, t } from "@/i18n";
 import { logger } from "@/utils/logger";
@@ -43,6 +46,18 @@ function getSecureApiUrl(): string {
 
 // Get secure API URL
 const API_URL = getSecureApiUrl();
+
+/**
+ * Generate enhanced User-Agent string for security logging
+ * Format: BAMobile/{version} ({platform}; {device}; {osVersion})
+ */
+function generateUserAgent(): string {
+  const appVersion = Application.nativeApplicationVersion || "unknown";
+  const deviceName = Device.modelName || "unknown";
+  const osVersion = Platform.OS === "ios" ? Platform.Version : `Android ${Platform.Version}`;
+
+  return `BAMobile/${appVersion} (${Platform.OS}; ${deviceName}; ${osVersion})`;
+}
 
 // Token refresh state - uses a promise-based mutex pattern
 let refreshPromise: Promise<string> | null = null;
@@ -156,7 +171,7 @@ const createApiClient = (): AxiosInstance => {
     },
   });
 
-  // Request interceptor - attach auth token and language header
+  // Request interceptor - attach auth token, language header, and User-Agent
   client.interceptors.request.use(
     async (config: InternalAxiosRequestConfig) => {
       // Add auth token
@@ -168,6 +183,9 @@ const createApiClient = (): AxiosInstance => {
       // Add language header for localized backend responses
       const locale = getCurrentLocale();
       config.headers["Accept-Language"] = locale;
+
+      // Add enhanced User-Agent for security logging
+      config.headers["User-Agent"] = generateUserAgent();
 
       return config;
     },
@@ -290,6 +308,35 @@ export function isRateLimitError(error: unknown): boolean {
 }
 
 /**
+ * Check if the error is an account locked error (HTTP 423)
+ */
+export function isAccountLockedError(error: unknown): boolean {
+  return isApiError(error) && error.response?.status === 423;
+}
+
+/**
+ * Get account lockout information from a 423 error
+ * @returns Lockout details or null if not an account locked error
+ */
+export function getAccountLockoutInfo(
+  error: unknown
+): { remainingMinutes: number; lockoutUntil: string | null } | null {
+  if (!isAccountLockedError(error)) {
+    return null;
+  }
+
+  const data = (
+    error as AxiosError<ApiError & { data?: { remainingMinutes?: number; lockoutUntil?: string } }>
+  ).response?.data;
+  const lockoutData = data?.data;
+
+  return {
+    remainingMinutes: lockoutData?.remainingMinutes || 15,
+    lockoutUntil: lockoutData?.lockoutUntil || null,
+  };
+}
+
+/**
  * Get the retry-after time in seconds from a rate limit error
  * @returns Number of seconds to wait, or null if not available
  */
@@ -338,6 +385,16 @@ export function getErrorMessage(error: unknown): string {
     if (error.response?.status === 429) {
       const retryAfter = getRateLimitRetryAfter(error);
       return formatRateLimitMessage(retryAfter);
+    }
+
+    // Special handling for account locked errors
+    if (error.response?.status === 423) {
+      const lockoutInfo = getAccountLockoutInfo(error);
+      if (lockoutInfo) {
+        return t("errors.accountLocked", { minutes: lockoutInfo.remainingMinutes });
+      }
+      // Fall back to API message if available
+      return error.response?.data?.message || t("errors.accountLockedGeneric");
     }
 
     return error.response?.data?.message || error.message || t("errors.generic");
