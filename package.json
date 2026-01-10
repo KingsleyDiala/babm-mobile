@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
+    "prestart": "./scripts/update-ip.sh",
     "start": "expo start --port 4000",
+    "preandroid": "./scripts/update-ip.sh",
     "android": "expo start --android --port 4000",
+    "preios": "./scripts/update-ip.sh",
     "ios": "expo start --ios --port 4000",
-    "start:local": "./scripts/update-ip.sh && expo start --port 4000",
     "web": "expo start --web --port 4000",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
