@@ -353,6 +353,16 @@ export interface Student {
   extra_personal_info?: string;
   extra_training_info?: string;
 
+  // Guardian information (required for minors under 18)
+  guardian_name?: string;
+  guardian_phone?: string;
+  guardian_email?: string;
+  guardian_relationship?: string;
+  // Second guardian (optional, for joint custody)
+  second_guardian_name?: string;
+  second_guardian_phone?: string;
+  second_guardian_relationship?: string;
+
   // Administrative info
   status: StudentStatus;
   issue_type?: string;
