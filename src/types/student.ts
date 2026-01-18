@@ -10,9 +10,23 @@ import type { File, Class, ClassSummary, Branch, Vehicle } from "./instructor";
 // ============================================
 
 /**
- * Student status
+ * Student status enum values matching backend Prisma schema
  */
-export type StudentStatus = "Aktiv" | "Inaktiv" | "Archiviert";
+export enum StudentStatus {
+  ACTIVE = "ACTIVE",
+  INACTIVE = "INACTIVE",
+  QUIT = "QUIT",
+  TRANSFERRED_OUT = "TRANSFERRED_OUT",
+  TRANSFERRED_IN = "TRANSFERRED_IN",
+  COMPLETED = "COMPLETED",
+  SUSPENDED = "SUSPENDED",
+  ARCHIVED = "ARCHIVED",
+}
+
+/**
+ * Student status as string union type (for flexibility)
+ */
+export type StudentStatusType = keyof typeof StudentStatus | `${StudentStatus}`;
 
 /**
  * Document status
@@ -364,7 +378,7 @@ export interface Student {
   second_guardian_relationship?: string;
 
   // Administrative info
-  status: StudentStatus;
+  status: StudentStatus | StudentStatusType | string;
   issue_type?: string;
   test_center?: string;
   return_number?: string;
@@ -419,7 +433,7 @@ export interface StudentSummary {
   last_name: string;
   email: string;
   telephone: string;
-  status: StudentStatus;
+  status: StudentStatus | StudentStatusType | string;
   image?: File;
   classes?: ClassSummary[];
 }
@@ -535,7 +549,7 @@ export const studentQueryKeys = {
  * Check if student is active
  */
 export const isStudentActive = (student: Student): boolean => {
-  return student.status === "Aktiv" && !student.deleted_at;
+  return student.status === StudentStatus.ACTIVE && !student.deleted_at;
 };
 
 /**
