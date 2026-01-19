@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
-    "prestart": "./scripts/update-ip.sh",
-    "start": "expo start --port 4000",
+    "predev": "./scripts/update-ip.sh",
+    "dev": "expo start --port 4000",
     "preandroid": "./scripts/update-ip.sh",
     "android": "expo start --android --port 4000",
     "preios": "./scripts/update-ip.sh",
@@ -44,6 +44,7 @@
     "date-fns": "^4.1.0",
     "expo": "~54.0.31",
     "expo-application": "~7.0.8",
+    "expo-blur": "^15.0.8",
     "expo-calendar": "^15.0.8",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "~18.0.13",
@@ -87,6 +88,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
+    "@react-navigation/bottom-tabs": "^7.10.0",
     "@react-navigation/native-stack": "^7.9.0",
     "@testing-library/jest-native": "^5.4.3",
     "@testing-library/react-native": "^13.3.3",

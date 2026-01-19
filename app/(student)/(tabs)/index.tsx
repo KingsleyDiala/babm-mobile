@@ -16,7 +16,7 @@ import {
   Linking,
 } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Clock,
   Calendar,
@@ -126,6 +126,7 @@ export default function StudentDashboard() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
+  const insets = useSafeAreaInsets();
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -297,14 +298,14 @@ export default function StudentDashboard() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
+      <View style={styles.container}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16 }]}
           showsVerticalScrollIndicator={false}
         >
           <DashboardSkeleton styles={styles} />
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -313,9 +314,9 @@ export default function StudentDashboard() {
   // ============================================================================
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -477,7 +478,7 @@ export default function StudentDashboard() {
           )}
         </Animated.View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -757,7 +758,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   scrollContent: {
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 100,
   },
   header: {
     flexDirection: "row",

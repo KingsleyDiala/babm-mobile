@@ -45,6 +45,116 @@ export type DocumentStatus =
 export type TrainingProgressStatus = "IN_PROGRESS" | "COMPLETED" | "PAUSED";
 
 // ============================================
+// STUDENT PROGRESS (from /students/:id/progress endpoint)
+// ============================================
+
+/**
+ * Training hours type enum matching backend
+ */
+export type TrainingHoursType =
+  | "THEORY"
+  | "PRACTICAL"
+  | "SPECIAL_HIGHWAY"
+  | "SPECIAL_RURAL"
+  | "SPECIAL_NIGHT"
+  | "SIMULATOR"
+  | "BASIC_DRIVING_TASK"
+  | "PRACTICE_TYPE1"
+  | "PRACTICE_TYPE2"
+  | "MANUAL_TRANSMISSION"
+  | "MANUAL_COMPETENCY"
+  | "TEST_DRIVE"
+  | "OBSERVATION"
+  | "PRACTICAL_EXERCISE"
+  | "EXAM_DRIVE"
+  | "OTHER"
+  | "MISSED_LESSON";
+
+/**
+ * Skill status for progress tracking
+ */
+export type SkillStatus = "mastered" | "in_progress" | "needs_practice" | "not_started";
+
+/**
+ * Milestone type
+ */
+export type MilestoneType =
+  | "first_lesson"
+  | "first_highway"
+  | "first_night"
+  | "first_rural"
+  | "theory_complete"
+  | "hours_milestone";
+
+/**
+ * Milestone icon type
+ */
+export type MilestoneIconType = "car" | "highway" | "moon" | "tree" | "book" | "trophy";
+
+/**
+ * Skill progress data
+ */
+export interface SkillProgress {
+  id: string;
+  type: TrainingHoursType;
+  name: string; // Translation key
+  progress: number;
+  status: SkillStatus;
+  completedHours: number;
+  requiredHours: number;
+}
+
+/**
+ * Milestone data
+ */
+export interface Milestone {
+  id: string;
+  type: MilestoneType;
+  titleKey: string; // Translation key
+  messageKey: string; // Translation key
+  completedAt: string;
+  iconType: MilestoneIconType;
+}
+
+/**
+ * Focus area data (skills that need practice)
+ */
+export interface FocusArea {
+  id: string;
+  type: TrainingHoursType;
+  name: string; // Translation key
+  progress: number;
+  remainingHours: number;
+}
+
+/**
+ * Complete student progress data from API
+ */
+export interface StudentProgressData {
+  studentId: string;
+  studentName: string;
+  // Overall stats
+  overallProgress: number;
+  drivingHours: number;
+  lessonsCompleted: number;
+  skillsMastered: number;
+  examReadiness: number;
+  // Detailed data
+  skills: SkillProgress[];
+  milestones: Milestone[];
+  focusAreas: FocusArea[];
+}
+
+/**
+ * Student progress API response
+ */
+export interface GetStudentProgressResponse {
+  success: boolean;
+  message: string;
+  data: StudentProgressData;
+}
+
+// ============================================
 // RELATED ENTITIES
 // ============================================
 

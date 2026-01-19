@@ -14,7 +14,7 @@ import {
   Linking,
 } from "react-native";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
@@ -354,6 +354,7 @@ export default function StudentMoreScreen() {
   const { t, locale } = useTranslation();
   const { logout } = useAuth();
   const { profile, fullName, isLoading, refetch, isRefetching } = useStudentProfile();
+  const insets = useSafeAreaInsets();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
   // Only show badge for offers (requires student action), not requests (waiting on instructor)
   const { count: offersCount } = useStudentLessonOffersCount();
@@ -534,7 +535,7 @@ export default function StudentMoreScreen() {
     {
       icon: Receipt,
       label: t("invoices.title"),
-      subtitle: t("invoices.menuSubtitle"),
+      subtitle: t("invoices.subtitle"),
       onPress: () => router.push("/(student)/profile/invoices"),
       iconColor: colors.info,
     },
@@ -654,9 +655,12 @@ export default function StudentMoreScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 100 },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -934,7 +938,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     gap: 10,
     paddingVertical: 14,
     paddingHorizontal: 24,
-    borderRadius: 12,
+    borderRadius: 999,
     borderWidth: 1.5,
     borderColor: colors.error,
     backgroundColor: colors.card,

@@ -1,9 +1,11 @@
 #!/bin/bash
-# Auto-detect local IP and update .env file
+# Auto-detect local IP and update configuration files
 
 # Get the directory where this script is located
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENV_FILE="$SCRIPT_DIR/../.env"
+PROJECT_DIR="$SCRIPT_DIR/.."
+ENV_FILE="$PROJECT_DIR/.env"
+APP_JSON="$PROJECT_DIR/app.json"
 
 # Get current local IP address
 get_local_ip() {
@@ -25,7 +27,7 @@ if [ -z "$CURRENT_IP" ]; then
   CURRENT_IP="localhost"
 fi
 
-# Create or update .env file
+# Update .env file
 cat > "$ENV_FILE" << EOF
 # Development Environment
 # Your local IP: $CURRENT_IP
@@ -34,4 +36,14 @@ cat > "$ENV_FILE" << EOF
 EXPO_PUBLIC_API_URL=http://$CURRENT_IP:8000/api/v1
 EOF
 
-echo "✅ Updated .env with IP: $CURRENT_IP"
+# Update app.json (the apiUrl in extra section)
+# This is the primary source - it takes priority over .env
+if [ -f "$APP_JSON" ]; then
+  # Use sed to replace the apiUrl value in app.json
+  # Matches: "apiUrl": "http://anything:8000/api/v1"
+  sed -i '' "s|\"apiUrl\": \"http://[^\"]*:8000/api/v1\"|\"apiUrl\": \"http://$CURRENT_IP:8000/api/v1\"|g" "$APP_JSON"
+  echo "✅ Updated app.json and .env with IP: $CURRENT_IP"
+else
+  echo "✅ Updated .env with IP: $CURRENT_IP"
+  echo "⚠️  app.json not found - only .env was updated"
+fi

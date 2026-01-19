@@ -261,7 +261,7 @@ export default function InvoicesScreen() {
 
   return (
     <ScreenContainer scrollable edges={[]} refreshing={isRefreshing} onRefresh={handleRefresh}>
-      <ScreenHeader title={t("invoices.title")} />
+      <ScreenHeader title={t("invoices.title")} includeSafeArea={false} />
 
       {/* Summary Section */}
       {!isLoading && invoices.length > 0 && (
@@ -306,7 +306,7 @@ export default function InvoicesScreen() {
 
       {/* Overdue Section */}
       {overdueInvoices.length > 0 && !isLoading && (
-        <View style={styles.section}>
+        <View style={styles.overdueSection}>
           <View style={styles.alertSection}>
             <View style={styles.alertHeader}>
               <AlertCircle size={18} color={colors.error} />
@@ -415,9 +415,11 @@ const useScreenStyles = createThemedStyles((colors) => ({
   section: {
     marginBottom: 24,
   },
-  firstSection: {
-    marginTop: 16,
+  overdueSection: {
+    marginTop: 8,
+    marginBottom: 24,
   },
+  firstSection: {},
   sectionTitle: {
     fontSize: 18,
     fontWeight: "600" as const,
@@ -431,7 +433,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     paddingTop: 100,
   },
   summarySection: {
-    marginTop: 24,
+    marginTop: 8,
     marginBottom: 8,
   },
   summaryCard: {

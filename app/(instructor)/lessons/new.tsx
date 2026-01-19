@@ -18,7 +18,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
   ChevronLeft,
@@ -219,6 +219,9 @@ export default function NewLessonScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  // Get URL params (studentId may be passed from student detail screen)
+  const { studentId: preselectedStudentId } = useLocalSearchParams<{ studentId?: string }>();
 
   // Data hooks
   const { students, isLoading: studentsLoading } = useInstructorStudents({ status: "active" });
@@ -569,34 +572,40 @@ export default function NewLessonScreen() {
     return "";
   }, []);
 
-  // Set first student and vehicle as default when data loads
+  // Set student when data loads - prioritize preselected student from URL params
   useEffect(() => {
-    const firstStudent = students[0];
-    if (students.length > 0 && !selectedStudent && firstStudent) {
-      const classes = firstStudent.classes || [];
-      const studentOption: StudentOption = {
-        id: firstStudent.id,
-        first_name: firstStudent.first_name,
-        last_name: firstStudent.last_name,
-        email: firstStudent.email || "",
-        image: firstStudent.image,
-        class_id: firstStudent.class_id,
-        classes: classes,
-        branch: firstStudent.branch,
-      };
-      setSelectedStudent(studentOption);
-      // Auto-select class if student has only one
-      const firstClass = classes[0];
-      if (classes.length === 1 && firstClass) {
-        setSelectedClass(firstClass);
-      }
-      // Set default pickup location from branch
-      const defaultLocation = getDefaultPickupLocation(studentOption);
-      if (defaultLocation && !pickupLocation) {
-        setPickupLocation(defaultLocation);
-      }
+    if (students.length === 0 || selectedStudent) return;
+
+    // Find student to select: preselected from URL param OR first in list
+    const studentToSelect = preselectedStudentId
+      ? students.find((s) => s.id === preselectedStudentId)
+      : students[0];
+
+    if (!studentToSelect) return;
+
+    const classes = studentToSelect.classes || [];
+    const studentOption: StudentOption = {
+      id: studentToSelect.id,
+      first_name: studentToSelect.first_name,
+      last_name: studentToSelect.last_name,
+      email: studentToSelect.email || "",
+      image: studentToSelect.image,
+      class_id: studentToSelect.class_id,
+      classes: classes,
+      branch: studentToSelect.branch,
+    };
+    setSelectedStudent(studentOption);
+    // Auto-select class if student has only one
+    const firstClass = classes[0];
+    if (classes.length === 1 && firstClass) {
+      setSelectedClass(firstClass);
     }
-  }, [students, selectedStudent, getDefaultPickupLocation, pickupLocation]);
+    // Set default pickup location from branch
+    const defaultLocation = getDefaultPickupLocation(studentOption);
+    if (defaultLocation && !pickupLocation) {
+      setPickupLocation(defaultLocation);
+    }
+  }, [students, selectedStudent, preselectedStudentId, getDefaultPickupLocation, pickupLocation]);
 
   useEffect(() => {
     const firstVehicle = vehicles[0];

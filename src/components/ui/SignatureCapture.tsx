@@ -506,7 +506,7 @@ const useSignatureStyles = createThemedStyles((colors) => ({
     gap: 8,
     backgroundColor: colors.primary,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   confirmButtonDisabled: {
     backgroundColor: colors.textSecondary,
@@ -546,7 +546,7 @@ const useSignatureStyles = createThemedStyles((colors) => ({
     backgroundColor: colors.primary,
     paddingVertical: 14,
     paddingHorizontal: 32,
-    borderRadius: 12,
+    borderRadius: 999,
     width: "100%" as const,
     alignItems: "center" as const,
   },

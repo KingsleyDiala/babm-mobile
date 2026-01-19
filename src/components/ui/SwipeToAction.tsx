@@ -18,8 +18,8 @@ interface SwipeToActionProps {
   label: string;
   /** Label shown after successful swipe (default: "Erfolgreich!") */
   successLabel?: string;
-  /** Callback when swipe is completed */
-  onComplete: () => void;
+  /** Callback when swipe is completed - can be async to show loading state */
+  onComplete: () => void | Promise<void>;
   /** Visual variant: primary (blue/green) or danger (red) */
   variant?: "primary" | "danger";
   /** Show loading state */
@@ -48,11 +48,15 @@ export function SwipeToAction({
   const [containerWidth, setContainerWidth] = useState(SCREEN_WIDTH - 48);
   const [isCompleted, setIsCompleted] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [internalLoading, setInternalLoading] = useState(false);
   const hintIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const thumbWidth = 64;
 
+  // Combined loading state (from prop or internal)
+  const isLoadingState = isLoading || internalLoading;
+
   // Use refs for values accessed in PanResponder to avoid stale closures
-  const isLoadingRef = useRef(isLoading);
+  const isLoadingRef = useRef(isLoadingState);
   const isCompletedRef = useRef(isCompleted);
   const disabledRef = useRef(disabled);
   const containerWidthRef = useRef(containerWidth);
@@ -60,8 +64,8 @@ export function SwipeToAction({
 
   // Keep refs in sync with props/state
   useEffect(() => {
-    isLoadingRef.current = isLoading;
-  }, [isLoading]);
+    isLoadingRef.current = isLoadingState;
+  }, [isLoadingState]);
 
   useEffect(() => {
     isCompletedRef.current = isCompleted;
@@ -89,7 +93,7 @@ export function SwipeToAction({
 
   // Hint animation - subtle bounce to indicate swipe (only when not disabled)
   useEffect(() => {
-    if (isCompleted || isLoading || disabled) return;
+    if (isCompleted || isLoadingState || disabled) return;
 
     const runHintAnimation = () => {
       if (isDragging || isCompleted || disabled) return;
@@ -116,12 +120,15 @@ export function SwipeToAction({
         clearInterval(hintIntervalRef.current);
       }
     };
-  }, [hintAnim, isCompleted, isLoading, isDragging, disabled]);
+  }, [hintAnim, isCompleted, isLoadingState, isDragging, disabled]);
 
   // Create panResponder once and use refs to access current values
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () =>
+        !isLoadingRef.current && !isCompletedRef.current && !disabledRef.current,
+      // Capture touch on the thumb immediately to prevent ScrollView from getting it
+      onStartShouldSetPanResponderCapture: () =>
         !isLoadingRef.current && !isCompletedRef.current && !disabledRef.current,
       onMoveShouldSetPanResponder: (_, gestureState) => {
         // Only capture if not loading, not completed, not disabled
@@ -131,6 +138,15 @@ export function SwipeToAction({
         const isHorizontalSwipe = Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 4;
         return isHorizontalSwipe && Math.abs(gestureState.dx) > 8;
       },
+      // Capture horizontal moves before ScrollView can intercept
+      onMoveShouldSetPanResponderCapture: (_, gestureState) => {
+        if (isLoadingRef.current || isCompletedRef.current || disabledRef.current) return false;
+        // Lower threshold for capture to grab horizontal intent early
+        const isHorizontalSwipe = Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 2;
+        return isHorizontalSwipe && Math.abs(gestureState.dx) > 5;
+      },
+      // Never allow the gesture to be taken away once we have it
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         setIsDragging(true);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -152,25 +168,49 @@ export function SwipeToAction({
 
         // Check if swipe is complete (70% threshold for easier completion)
         if (gestureState.dx >= maxTranslate * 0.7) {
-          // Snap to end and complete
+          // Snap to end and show loading state while we await the callback
           Animated.spring(translateX, {
             toValue: maxTranslate,
             friction: 8,
             tension: 40,
             useNativeDriver: true,
           }).start(() => {
-            // Inline completion logic to avoid closure issues
             if (isCompletedRef.current) return;
-            setIsCompleted(true);
-            isCompletedRef.current = true;
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Animated.timing(successAnim, {
-              toValue: 1,
-              duration: 300,
-              useNativeDriver: true,
-            }).start(() => {
-              setTimeout(() => onCompleteRef.current(), 500);
-            });
+
+            // Show loading state while awaiting the callback
+            setInternalLoading(true);
+            isLoadingRef.current = true;
+
+            // Execute the callback and handle success/failure
+            const executeCompletion = async () => {
+              try {
+                await onCompleteRef.current();
+                // Success - show completed state
+                setInternalLoading(false);
+                isLoadingRef.current = false;
+                setIsCompleted(true);
+                isCompletedRef.current = true;
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                Animated.timing(successAnim, {
+                  toValue: 1,
+                  duration: 300,
+                  useNativeDriver: true,
+                }).start();
+              } catch {
+                // Failure - reset to initial state
+                setInternalLoading(false);
+                isLoadingRef.current = false;
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                Animated.spring(translateX, {
+                  toValue: 0,
+                  friction: 8,
+                  tension: 40,
+                  useNativeDriver: true,
+                }).start();
+              }
+            };
+
+            executeCompletion();
           });
         } else {
           // Reset to start
@@ -280,7 +320,7 @@ export function SwipeToAction({
       )}
 
       {/* Thumb - only show when not completed */}
-      {!isCompleted && !isLoading && (
+      {!isCompleted && !isLoadingState && (
         <Animated.View
           {...panResponder.panHandlers}
           style={[
@@ -296,7 +336,7 @@ export function SwipeToAction({
       )}
 
       {/* Loading state */}
-      {isLoading && !isCompleted && (
+      {isLoadingState && !isCompleted && (
         <View style={[styles.swipeThumb, { backgroundColor: bgColor }]}>
           <ActivityIndicator size="small" color="#FFFFFF" />
         </View>

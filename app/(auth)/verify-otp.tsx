@@ -3,17 +3,18 @@
  */
 
 import { View, Text, StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
 
 export default function VerifyOtpScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.content}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={[]}>
+      <View style={[styles.content, { paddingTop: insets.top + 16 }]}>
         <Text style={[styles.title, { color: colors.text }]}>{t("auth.verifyCode")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Coming soon...</Text>
       </View>

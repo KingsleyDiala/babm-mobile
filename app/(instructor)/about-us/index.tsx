@@ -1,7 +1,7 @@
 /**
  * About Us Screen
  * Company info, app version, legal links, and rate app
- * Features: Smooth animations, haptic feedback
+ * Features: Smooth animations, haptic feedback, dynamic company data
  */
 
 import {
@@ -13,8 +13,9 @@ import {
   Alert,
   Linking,
   Platform,
+  ActivityIndicator,
 } from "react-native";
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect, useCallback, useMemo } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as StoreReview from "expo-store-review";
@@ -36,6 +37,7 @@ import { useTranslation } from "@/i18n";
 import { ScreenHeader } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
+import { useCompanySettings } from "@/hooks";
 
 // App configuration
 const APP_CONFIG = {
@@ -44,8 +46,8 @@ const APP_CONFIG = {
   platform: "iOS & Android",
 };
 
-// Company information
-const COMPANY_INFO = {
+// Fallback company info (used when API data is not available)
+const FALLBACK_COMPANY_INFO = {
   name: "BA Bildungsakademie GmbH",
   address: "Hauptstraße 123, 10115 Berlin",
   phone: "+49 30 1234 5678",
@@ -57,6 +59,34 @@ export default function AboutUsScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  // Fetch company settings from database
+  const { companySettings, isLoading } = useCompanySettings();
+
+  // Merge API data with fallbacks
+  const companyInfo = useMemo(() => {
+    if (!companySettings) return FALLBACK_COMPANY_INFO;
+
+    // Build address from parts
+    const addressParts = [
+      companySettings.address,
+      companySettings.postcode,
+      companySettings.city,
+    ].filter(Boolean);
+    const fullAddress = addressParts.join(", ") || FALLBACK_COMPANY_INFO.address;
+
+    // Format website (remove protocol if present)
+    let website = companySettings.company_website || FALLBACK_COMPANY_INFO.website;
+    website = website.replace(/^https?:\/\//, "");
+
+    return {
+      name: companySettings.company_name || FALLBACK_COMPANY_INFO.name,
+      address: fullAddress,
+      phone: companySettings.company_phone_1 || FALLBACK_COMPANY_INFO.phone,
+      email: companySettings.company_email || FALLBACK_COMPANY_INFO.email,
+      website,
+    };
+  }, [companySettings]);
 
   // Animation values
   const headerCardAnim = useRef(new Animated.Value(0)).current;
@@ -106,33 +136,35 @@ export default function AboutUsScreen() {
   // Handle phone call
   const handlePhone = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const phoneUrl = `tel:${COMPANY_INFO.phone.replace(/\s/g, "")}`;
+    const phoneUrl = `tel:${companyInfo.phone.replace(/\s/g, "")}`;
     const canOpen = await Linking.canOpenURL(phoneUrl);
     if (canOpen) {
       await Linking.openURL(phoneUrl);
     } else {
       Alert.alert(t("errors.generic"), t("helpSupport.phoneAppNotFound"));
     }
-  }, [t]);
+  }, [t, companyInfo.phone]);
 
   // Handle email
   const handleEmail = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const emailUrl = `mailto:${COMPANY_INFO.email}`;
+    const emailUrl = `mailto:${companyInfo.email}`;
     const canOpen = await Linking.canOpenURL(emailUrl);
     if (canOpen) {
       await Linking.openURL(emailUrl);
     } else {
       Alert.alert(t("errors.generic"), t("helpSupport.emailAppNotFound"));
     }
-  }, [t]);
+  }, [t, companyInfo.email]);
 
   // Handle website
   const handleWebsite = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const websiteUrl = `https://${COMPANY_INFO.website}`;
+    const websiteUrl = companyInfo.website.startsWith("http")
+      ? companyInfo.website
+      : `https://${companyInfo.website}`;
     await Linking.openURL(websiteUrl);
-  }, []);
+  }, [companyInfo.website]);
 
   // Handle rate app - uses native in-app review when available, falls back to store
   const handleRateApp = useCallback(async () => {
@@ -197,6 +229,9 @@ export default function AboutUsScreen() {
     },
   ];
 
+  // Current year for copyright
+  const currentYear = new Date().getFullYear();
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScreenHeader title={t("aboutUs.title")} includeSafeArea={false} />
@@ -245,49 +280,57 @@ export default function AboutUsScreen() {
           <Text style={styles.sectionTitle}>{t("aboutUs.companyInfo")}</Text>
 
           <View style={styles.infoCard}>
-            {/* Company Name & Address */}
-            <Pressable style={styles.infoRow}>
-              <View style={styles.infoIconContainer}>
-                <Building2 size={18} color={colors.primary} />
+            {isLoading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="small" color={colors.primary} />
               </View>
-              <View style={styles.infoContent}>
-                <Text style={styles.infoTitle}>{COMPANY_INFO.name}</Text>
-                <Text style={styles.infoSubtitle}>{COMPANY_INFO.address}</Text>
-              </View>
-            </Pressable>
+            ) : (
+              <>
+                {/* Company Name & Address */}
+                <Pressable style={styles.infoRow}>
+                  <View style={styles.infoIconContainer}>
+                    <Building2 size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.infoContent}>
+                    <Text style={styles.infoTitle}>{companyInfo.name}</Text>
+                    <Text style={styles.infoSubtitle}>{companyInfo.address}</Text>
+                  </View>
+                </Pressable>
 
-            {/* Phone */}
-            <Pressable style={styles.infoRow} onPress={handlePhone}>
-              <View style={styles.infoIconContainer}>
-                <Phone size={18} color={colors.primary} />
-              </View>
-              <View style={styles.infoContent}>
-                <Text style={styles.infoTitle}>{t("aboutUs.phone")}</Text>
-                <Text style={styles.infoSubtitle}>{COMPANY_INFO.phone}</Text>
-              </View>
-            </Pressable>
+                {/* Phone */}
+                <Pressable style={styles.infoRow} onPress={handlePhone}>
+                  <View style={styles.infoIconContainer}>
+                    <Phone size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.infoContent}>
+                    <Text style={styles.infoTitle}>{t("aboutUs.phone")}</Text>
+                    <Text style={styles.infoSubtitle}>{companyInfo.phone}</Text>
+                  </View>
+                </Pressable>
 
-            {/* Email */}
-            <Pressable style={styles.infoRow} onPress={handleEmail}>
-              <View style={styles.infoIconContainer}>
-                <Mail size={18} color={colors.primary} />
-              </View>
-              <View style={styles.infoContent}>
-                <Text style={styles.infoTitle}>{t("aboutUs.email")}</Text>
-                <Text style={styles.infoSubtitle}>{COMPANY_INFO.email}</Text>
-              </View>
-            </Pressable>
+                {/* Email */}
+                <Pressable style={styles.infoRow} onPress={handleEmail}>
+                  <View style={styles.infoIconContainer}>
+                    <Mail size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.infoContent}>
+                    <Text style={styles.infoTitle}>{t("aboutUs.email")}</Text>
+                    <Text style={styles.infoSubtitle}>{companyInfo.email}</Text>
+                  </View>
+                </Pressable>
 
-            {/* Website */}
-            <Pressable style={styles.infoRow} onPress={handleWebsite}>
-              <View style={styles.infoIconContainer}>
-                <Globe size={18} color={colors.primary} />
-              </View>
-              <View style={styles.infoContent}>
-                <Text style={styles.infoTitle}>{t("aboutUs.website")}</Text>
-                <Text style={styles.infoSubtitle}>{COMPANY_INFO.website}</Text>
-              </View>
-            </Pressable>
+                {/* Website */}
+                <Pressable style={styles.infoRow} onPress={handleWebsite}>
+                  <View style={styles.infoIconContainer}>
+                    <Globe size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.infoContent}>
+                    <Text style={styles.infoTitle}>{t("aboutUs.website")}</Text>
+                    <Text style={styles.infoSubtitle}>{companyInfo.website}</Text>
+                  </View>
+                </Pressable>
+              </>
+            )}
           </View>
         </Animated.View>
 
@@ -320,7 +363,9 @@ export default function AboutUsScreen() {
 
         {/* Footer */}
         <Animated.View style={[styles.footer, { opacity: footerAnim }]}>
-          <Text style={styles.copyright}>© 2024 BA Bildungsakademie GmbH</Text>
+          <Text style={styles.copyright}>
+            © {currentYear} {companyInfo.name}
+          </Text>
           <Text style={styles.allRights}>{t("aboutUs.allRightsReserved")}</Text>
         </Animated.View>
       </ScrollView>
@@ -344,7 +389,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     marginTop: 8,
     borderRadius: 16,
     padding: 24,
-    alignItems: "center",
+    alignItems: "center" as const,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -356,29 +401,29 @@ const useScreenStyles = createThemedStyles((colors) => ({
     height: 80,
     borderRadius: 20,
     backgroundColor: colors.primaryNavy,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
     marginBottom: 16,
   },
   appName: {
     fontSize: 22,
-    fontWeight: "700",
+    fontWeight: "700" as const,
     color: colors.text,
     marginBottom: 4,
   },
   appTagline: {
     fontSize: 14,
     color: colors.textSecondary,
-    textAlign: "center",
+    textAlign: "center" as const,
     marginBottom: 20,
   },
   versionInfo: {
-    width: "100%",
+    width: "100%" as const,
   },
   versionRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: "row" as const,
+    justifyContent: "space-between" as const,
+    alignItems: "center" as const,
     paddingVertical: 10,
   },
   versionDivider: {
@@ -391,7 +436,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   versionValue: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "600" as const,
     color: colors.text,
   },
 
@@ -402,7 +447,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: "600" as const,
     color: colors.text,
     marginBottom: 12,
   },
@@ -411,16 +456,21 @@ const useScreenStyles = createThemedStyles((colors) => ({
   infoCard: {
     backgroundColor: colors.surface,
     borderRadius: 16,
-    overflow: "hidden",
+    overflow: "hidden" as const,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
     elevation: 2,
   },
+  loadingContainer: {
+    padding: 40,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
   infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
     padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -430,8 +480,8 @@ const useScreenStyles = createThemedStyles((colors) => ({
     height: 40,
     borderRadius: 12,
     backgroundColor: colors.primary + "12",
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
   },
   infoContent: {
     flex: 1,
@@ -439,7 +489,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   infoTitle: {
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: "500" as const,
     color: colors.text,
     marginBottom: 2,
   },
@@ -450,8 +500,8 @@ const useScreenStyles = createThemedStyles((colors) => ({
 
   // Legal Card
   legalCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
     backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 16,
@@ -466,22 +516,22 @@ const useScreenStyles = createThemedStyles((colors) => ({
     height: 36,
     borderRadius: 10,
     backgroundColor: colors.background,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
   },
   legalText: {
     flex: 1,
     fontSize: 15,
-    fontWeight: "500",
+    fontWeight: "500" as const,
     color: colors.text,
     marginLeft: 12,
   },
 
   // Rate Button
   rateButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
     backgroundColor: colors.warning,
     borderRadius: 12,
     paddingVertical: 16,
@@ -494,13 +544,13 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   rateButtonText: {
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "600" as const,
     color: "#FFFFFF",
   },
 
   // Footer
   footer: {
-    alignItems: "center",
+    alignItems: "center" as const,
     marginTop: 32,
     paddingHorizontal: 16,
   },

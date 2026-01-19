@@ -22,7 +22,15 @@ import {
   Linking,
   Alert,
 } from "react-native";
-import { useRef, useEffect, useCallback, useState, useMemo } from "react";
+import {
+  useRef,
+  useEffect,
+  useCallback,
+  useState,
+  useMemo,
+  forwardRef,
+  useImperativeHandle,
+} from "react";
 import { useLocalSearchParams, router } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -51,7 +59,8 @@ import {
   User,
 } from "lucide-react-native";
 import Svg, { Path, G } from "react-native-svg";
-import { useQuery } from "@tanstack/react-query";
+import { captureRef } from "react-native-view-shot";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO, differenceInMinutes } from "date-fns";
 import { de } from "date-fns/locale";
 
@@ -67,13 +76,9 @@ import {
 } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
-import {
-  sanitizeMileage,
-  sanitizeTextInput,
-  sanitizeSvgPath,
-  isValidSvgPath,
-} from "@/utils/validation";
-import { instructorApi } from "@/api/instructor.api";
+import { sanitizeMileage, sanitizeTextInput } from "@/utils/validation";
+import { instructorApi, completeAppointment } from "@/api/instructor.api";
+import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { instructorQueryKeys } from "@/hooks/useInstructorProfile";
 
@@ -114,27 +119,52 @@ const TIME_SLOTS = [
 ];
 
 // Signature Canvas Component with proper touch handling
-function SignatureCanvas({
-  onSave,
-  onClear,
-  onSigningStart,
-  onSigningEnd,
-  placeholderText,
-  labelText,
-}: {
-  onSave: (paths: string) => void;
-  onClear: () => void;
-  onSigningStart?: () => void;
-  onSigningEnd?: () => void;
-  placeholderText: string;
-  labelText: string;
-}) {
+export interface SignatureCanvasRef {
+  captureAsPng: () => Promise<string | null>;
+  hasSignature: () => boolean;
+}
+
+const SignatureCanvas = forwardRef<
+  SignatureCanvasRef,
+  {
+    onSave: (paths: string) => void;
+    onClear: () => void;
+    onSigningStart?: () => void;
+    onSigningEnd?: () => void;
+    placeholderText: string;
+    labelText: string;
+  }
+>(function SignatureCanvas(
+  { onSave, onClear, onSigningStart, onSigningEnd, placeholderText, labelText },
+  ref
+) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const [paths, setPaths] = useState<string[]>([]);
   const [currentPath, setCurrentPath] = useState<string>("");
   const currentPathRef = useRef<string>("");
   const pathsRef = useRef<string[]>([]);
+  const canvasViewRef = useRef<View>(null);
+
+  // Expose capture method via ref
+  useImperativeHandle(ref, () => ({
+    captureAsPng: async () => {
+      if (!canvasViewRef.current || pathsRef.current.length === 0) {
+        return null;
+      }
+      try {
+        const uri = await captureRef(canvasViewRef, {
+          format: "png",
+          quality: 1,
+          result: "data-uri",
+        });
+        return uri;
+      } catch {
+        return null;
+      }
+    },
+    hasSignature: () => pathsRef.current.length > 0,
+  }));
 
   // Keep refs in sync with callbacks
   const onSigningStartRef = useRef(onSigningStart);
@@ -211,6 +241,8 @@ function SignatureCanvas({
     <View style={styles.signatureContainer}>
       <View style={styles.signatureCanvasWrapper}>
         <View
+          ref={canvasViewRef}
+          collapsable={false}
           {...panResponder.panHandlers}
           style={[styles.signatureCanvas, { width: SIGNATURE_WIDTH, height: SIGNATURE_HEIGHT }]}
         >
@@ -264,7 +296,7 @@ function SignatureCanvas({
       <Text style={styles.signatureLabel}>{labelText}</Text>
     </View>
   );
-}
+});
 
 // Lesson Completion Sheet with mileage, remarks, and signature
 function LessonCompletionSheet({
@@ -275,7 +307,7 @@ function LessonCompletionSheet({
 }: {
   visible: boolean;
   onClose: () => void;
-  onComplete: (data: { mileage: string; remarks: string; signature: string }) => void;
+  onComplete: (data: { mileage: string; remarks: string; signature: string }) => Promise<void>;
   studentName: string;
 }) {
   const styles = useScreenStyles();
@@ -285,11 +317,12 @@ function LessonCompletionSheet({
 
   const [mileage, setMileage] = useState("");
   const [remarks, setRemarks] = useState("");
-  const [signature, setSignature] = useState("");
+  const [hasSignature, setHasSignature] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState<"info" | "signature">("info");
   const [isSigning, setIsSigning] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
+  const signatureCanvasRef = useRef<SignatureCanvasRef>(null);
 
   // Animation values
   const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
@@ -343,7 +376,7 @@ function LessonCompletionSheet({
       setStep("info");
       setMileage("");
       setRemarks("");
-      setSignature("");
+      setHasSignature(false);
       setIsLoading(false);
       onClose();
     });
@@ -368,8 +401,29 @@ function LessonCompletionSheet({
           useNativeDriver: true,
         }),
       ]).start();
+    } else if (!visible && isVisible) {
+      // Handle external closing (e.g., after successful completion)
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: SCREEN_HEIGHT,
+          duration: 280,
+          useNativeDriver: true,
+        }),
+        Animated.timing(backdropAnim, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        setIsVisible(false);
+        setStep("info");
+        setMileage("");
+        setRemarks("");
+        setHasSignature(false);
+        setIsLoading(false);
+      });
     }
-  }, [visible, slideAnim, backdropAnim]);
+  }, [visible, isVisible, slideAnim, backdropAnim]);
 
   const handleContinueToSignature = useCallback(() => {
     if (!mileage.trim()) {
@@ -382,24 +436,18 @@ function LessonCompletionSheet({
   }, [mileage]);
 
   const handleSwipeComplete = useCallback(async () => {
-    if (!signature) {
+    // Capture signature as PNG using view-shot
+    const signaturePng = await signatureCanvasRef.current?.captureAsPng();
+
+    if (!signaturePng) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
+      throw new Error("Signature required");
     }
 
-    // Validate and sanitize signature SVG path before submission
-    const sanitizedSignature = sanitizeSvgPath(signature);
-    if (!isValidSvgPath(sanitizedSignature)) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-
-    setIsLoading(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    onComplete({ mileage, remarks, signature: sanitizedSignature });
-    // Don't call handleAnimatedClose here - let the success state show first
-  }, [signature, mileage, remarks, onComplete]);
+    // Call the actual API via the parent callback with PNG data URI
+    // SwipeToAction handles loading state, parent handles errors
+    await onComplete({ mileage, remarks: sanitizeTextInput(remarks), signature: signaturePng });
+  }, [mileage, remarks, onComplete]);
 
   // Handle signing start/end to control scroll
   const handleSigningStart = useCallback(() => {
@@ -419,14 +467,16 @@ function LessonCompletionSheet({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={0}
       >
+        {/* Backdrop - pointerEvents="none" so touches pass through to sheet */}
         <Animated.View
+          pointerEvents="none"
           style={[
             styles.completionBackdrop,
             { opacity: backdropAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] }) },
           ]}
-        >
-          <Pressable style={styles.completionBackdropPressable} onPress={handleAnimatedClose} />
-        </Animated.View>
+        />
+        {/* Invisible pressable layer behind sheet for dismissing */}
+        <Pressable style={styles.completionBackdropPressable} onPress={handleAnimatedClose} />
 
         <Animated.View
           style={[
@@ -492,7 +542,7 @@ function LessonCompletionSheet({
                     placeholder={t("lessonDetail.completion.remarksPlaceholder")}
                     placeholderTextColor={colors.textSecondary}
                     value={remarks}
-                    onChangeText={(text) => setRemarks(sanitizeTextInput(text))}
+                    onChangeText={setRemarks}
                     multiline
                     numberOfLines={4}
                     textAlignVertical="top"
@@ -551,8 +601,9 @@ function LessonCompletionSheet({
 
               {/* Signature Canvas */}
               <SignatureCanvas
-                onSave={setSignature}
-                onClear={() => setSignature("")}
+                ref={signatureCanvasRef}
+                onSave={() => setHasSignature(true)}
+                onClear={() => setHasSignature(false)}
                 onSigningStart={handleSigningStart}
                 onSigningEnd={handleSigningEnd}
                 placeholderText={t("lessonDetail.signature.signHere")}
@@ -589,7 +640,7 @@ function LessonCompletionSheet({
                   onComplete={handleSwipeComplete}
                   variant="primary"
                   isLoading={isLoading}
-                  disabled={!signature}
+                  disabled={!hasSignature}
                 />
               </View>
             </ScrollView>
@@ -1226,6 +1277,7 @@ export default function LessonDetailScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const instructorId = user?.entityId || "";
 
@@ -1234,6 +1286,7 @@ export default function LessonDetailScreen() {
     data: lessons,
     isLoading,
     error,
+    refetch,
   } = useQuery({
     queryKey: [...instructorQueryKeys.appointments(instructorId), "lesson", id],
     queryFn: () => instructorApi.getAppointments(instructorId),
@@ -1437,12 +1490,40 @@ export default function LessonDetailScreen() {
 
   // Handle completion with data
   const handleComplete = useCallback(
-    (_data: { mileage: string; remarks: string; signature: string }) => {
-      // TODO: API call to complete lesson with _data
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.back();
+    async (data: { mileage: string; remarks: string; signature: string }) => {
+      if (!lessonDisplay?.id) return;
+
+      try {
+        // data.signature is now a PNG data URI from react-native-view-shot
+        // Format: data:image/png;base64,<base64data>
+
+        // Call the completion API
+        await completeAppointment(lessonDisplay.id, {
+          vehicle_mileage: data.mileage || undefined,
+          instructor_notes: data.remarks || undefined,
+          signatureBase64: data.signature,
+        });
+
+        // Close the completion sheet first for immediate visual feedback
+        setShowCompletionSheet(false);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+        // Invalidate appointments cache and refetch to update the UI immediately
+        await queryClient.invalidateQueries({
+          queryKey: instructorQueryKeys.appointments(instructorId),
+        });
+
+        // Refetch the current lesson data to show updated status
+        await refetch();
+      } catch (error) {
+        // Show error feedback with actual error message from backend
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(t("common.error"), errorMessage || t("lessonDetail.completion.errorMessage"));
+        throw error; // Re-throw so the sheet can handle loading state
+      }
     },
-    []
+    [lessonDisplay?.id, instructorId, queryClient, refetch, t]
   );
 
   // Handle view map - opens native maps app with pickup location
@@ -2129,7 +2210,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     backgroundColor: colors.primary,
     paddingHorizontal: 20,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   viewMapButtonPressed: {
     opacity: 0.8,
@@ -2435,7 +2516,11 @@ const useScreenStyles = createThemedStyles((colors) => ({
     backgroundColor: "#000",
   },
   completionBackdropPressable: {
-    flex: 1,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   completionSheet: {
     backgroundColor: colors.card,
@@ -2543,7 +2628,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     gap: 8,
     backgroundColor: colors.primary,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 999,
     marginTop: 8,
     marginBottom: 24,
   },

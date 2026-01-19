@@ -3,6 +3,12 @@
  * Handles all instructor-related API calls
  */
 
+import {
+  cacheDirectory,
+  writeAsStringAsync,
+  deleteAsync,
+  EncodingType,
+} from "expo-file-system/legacy";
 import { apiClient } from "./client";
 import type {
   Instructor,
@@ -32,6 +38,10 @@ export interface InstructorAppointment {
   is_paid: boolean;
   created_at: string;
   updated_at?: string;
+  /** Signature file ID - indicates lesson has been signed */
+  signature_id?: string | null;
+  /** When the lesson was signed */
+  signed_at?: string | null;
   student?: {
     id: string;
     first_name: string;
@@ -69,6 +79,28 @@ interface RawInstructorAppointment extends Omit<InstructorAppointment, "pickup_l
 }
 
 /**
+ * Exam types
+ */
+export type ExamType = "THEORY" | "PRACTICAL";
+
+/**
+ * Exam result types
+ */
+export type ExamResult = "PASSED" | "FAILED";
+
+/**
+ * Student exam record
+ */
+export interface StudentExam {
+  id: string;
+  exam_type: ExamType;
+  result: ExamResult | null;
+  scheduled_date: string;
+  actual_date: string | null;
+  attempt_number: number;
+}
+
+/**
  * Instructor student with progress info
  */
 export interface InstructorStudent extends Omit<Student, "classes"> {
@@ -86,6 +118,10 @@ export interface InstructorStudent extends Omit<Student, "classes"> {
     category?: string;
     is_active?: boolean;
   }>;
+  /** Student's balance (negative = owes money, positive = credit) */
+  balance?: string | number | null;
+  /** Student's exam records (theory and practical) */
+  exams?: StudentExam[];
 }
 
 /**
@@ -241,25 +277,71 @@ export const completeAppointment = async (
     formData.append("instructor_notes", data.instructor_notes);
   }
 
-  // Convert base64 to blob and append as file
-  // The base64 string should be in format: "data:image/png;base64,..."
-  const base64Data = data.signatureBase64.split(",")[1] || data.signatureBase64;
-  formData.append("signature", {
-    uri: `data:image/png;base64,${base64Data}`,
-    type: "image/png",
-    name: "signature.png",
-  } as unknown as Blob);
+  // Handle signature data URI - React Native needs actual file paths, not data URIs
+  // We write the signature to a temp file first, then upload from there
+  const signatureUri = data.signatureBase64;
+  const isSvg = signatureUri.startsWith("data:image/svg+xml");
 
-  const response = await apiClient.post<{ message: string; data: InstructorAppointment }>(
-    `/fahrschule/appointments/practical/${appointmentId}`,
-    formData,
-    {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
+  // Generate unique temp file path
+  const tempFileName = `signature_${Date.now()}.${isSvg ? "svg" : "png"}`;
+  const tempFilePath = `${cacheDirectory}${tempFileName}`;
+
+  try {
+    if (isSvg) {
+      // Extract SVG content from data URI and decode
+      // Format: data:image/svg+xml;charset=utf-8,<url-encoded-svg>
+      const svgContent = decodeURIComponent(signatureUri.split(",")[1] || "");
+
+      // Write SVG to temp file
+      await writeAsStringAsync(tempFilePath, svgContent, {
+        encoding: EncodingType.UTF8,
+      });
+
+      // React Native FormData needs file:// prefix for file URIs
+      const fileUri = tempFilePath.startsWith("file://") ? tempFilePath : `file://${tempFilePath}`;
+
+      formData.append("signature", {
+        uri: fileUri,
+        type: "image/svg+xml",
+        name: "signature.svg",
+      } as unknown as Blob);
+    } else {
+      // For base64 PNG, extract and write to file
+      const base64Data = signatureUri.split(",")[1] || signatureUri;
+
+      await writeAsStringAsync(tempFilePath, base64Data, {
+        encoding: EncodingType.Base64,
+      });
+
+      // React Native FormData needs file:// prefix for file URIs
+      const fileUri = tempFilePath.startsWith("file://") ? tempFilePath : `file://${tempFilePath}`;
+
+      formData.append("signature", {
+        uri: fileUri,
+        type: "image/png",
+        name: "signature.png",
+      } as unknown as Blob);
     }
-  );
-  return response.data;
+
+    const response = await apiClient.post<{ message: string; data: InstructorAppointment }>(
+      `/fahrschule/appointments/practical/${appointmentId}`,
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+
+    return response.data;
+  } finally {
+    // Clean up temp file
+    try {
+      await deleteAsync(tempFilePath, { idempotent: true });
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
 };
 
 /**
@@ -584,4 +666,128 @@ export const getInstructorSuccessRate = async (
     `/fahrschule/instructors/${instructorId}/success-rate`
   );
   return response.data.data;
+};
+
+// ============================================================================
+// Instructor Student Notes API
+// ============================================================================
+
+import type {
+  GetStudentNotesResponse,
+  GetStudentNotesCountResponse,
+  GetNoteResponse,
+  CreateNoteResponse,
+  UpdateNoteResponse,
+  DeleteNoteResponse,
+  CreateNoteInput,
+  UpdateNoteInput,
+  InstructorStudentNote,
+} from "@/types/instructor-note";
+
+/**
+ * Get all notes for a student
+ * @param instructorId - Instructor ID (for route)
+ * @param studentId - Student ID
+ * @returns List of notes with instructor info
+ */
+export const getStudentNotes = async (
+  instructorId: string,
+  studentId: string
+): Promise<InstructorStudentNote[]> => {
+  const response = await apiClient.get<GetStudentNotesResponse>(
+    `/fahrschule/instructors/${instructorId}/students/${studentId}/notes`
+  );
+  return response.data.data;
+};
+
+/**
+ * Get count of notes for a student
+ * @param instructorId - Instructor ID (for route)
+ * @param studentId - Student ID
+ * @returns Note count
+ */
+export const getStudentNotesCount = async (
+  instructorId: string,
+  studentId: string
+): Promise<number> => {
+  const response = await apiClient.get<GetStudentNotesCountResponse>(
+    `/fahrschule/instructors/${instructorId}/students/${studentId}/notes/count`
+  );
+  return response.data.data.count;
+};
+
+/**
+ * Get a single note by ID
+ * @param instructorId - Instructor ID (for route)
+ * @param studentId - Student ID
+ * @param noteId - Note ID
+ * @returns Single note with instructor info
+ */
+export const getNoteById = async (
+  instructorId: string,
+  studentId: string,
+  noteId: string
+): Promise<InstructorStudentNote> => {
+  const response = await apiClient.get<GetNoteResponse>(
+    `/fahrschule/instructors/${instructorId}/students/${studentId}/notes/${noteId}`
+  );
+  return response.data.data;
+};
+
+/**
+ * Create a new note for a student
+ * @param instructorId - Instructor ID (for route)
+ * @param studentId - Student ID
+ * @param data - Note content
+ * @returns Created note with instructor info
+ */
+export const createStudentNote = async (
+  instructorId: string,
+  studentId: string,
+  data: CreateNoteInput
+): Promise<{ message: string; note: InstructorStudentNote }> => {
+  const response = await apiClient.post<CreateNoteResponse>(
+    `/fahrschule/instructors/${instructorId}/students/${studentId}/notes`,
+    data
+  );
+  return { message: response.data.message, note: response.data.data };
+};
+
+/**
+ * Update an existing note
+ * @param instructorId - Instructor ID (for route)
+ * @param studentId - Student ID
+ * @param noteId - Note ID
+ * @param data - Updated content
+ * @returns Updated note with instructor info
+ */
+export const updateStudentNote = async (
+  instructorId: string,
+  studentId: string,
+  noteId: string,
+  data: UpdateNoteInput
+): Promise<{ message: string; note: InstructorStudentNote }> => {
+  const response = await apiClient.patch<UpdateNoteResponse>(
+    `/fahrschule/instructors/${instructorId}/students/${studentId}/notes/${noteId}`,
+    data
+  );
+  return { message: response.data.message, note: response.data.data };
+};
+
+/**
+ * Delete a note (soft delete)
+ * @param instructorId - Instructor ID (for route)
+ * @param studentId - Student ID
+ * @param noteId - Note ID
+ * @returns Success message
+ */
+export const deleteStudentNote = async (
+  instructorId: string,
+  studentId: string,
+  noteId: string
+): Promise<string> => {
+  const response = await apiClient.delete<DeleteNoteResponse>(
+    `/fahrschule/instructors/${instructorId}/students/${studentId}/notes/${noteId}`
+  );
+  return response.data.message;
 };

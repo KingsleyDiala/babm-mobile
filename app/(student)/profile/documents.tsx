@@ -570,7 +570,7 @@ export default function DocumentsScreen() {
 
   return (
     <ScreenContainer scrollable edges={[]} refreshing={isRefreshing} onRefresh={handleRefresh}>
-      <ScreenHeader title={t("documents.title")} />
+      <ScreenHeader title={t("documents.title")} includeSafeArea={false} />
 
       {/* Empty State - when both document types are empty */}
       {hasNoDocuments && (
@@ -871,7 +871,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     marginBottom: 24,
   },
   firstSection: {
-    marginTop: 38,
+    marginTop: 8,
   },
   sectionTitle: {
     fontSize: 18,

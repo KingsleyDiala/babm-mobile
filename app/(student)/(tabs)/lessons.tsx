@@ -306,8 +306,8 @@ export default function StudentLessonsScreen() {
   // Skeleton loading state
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.headerSection}>
+      <SafeAreaView style={styles.container} edges={[]}>
+        <View style={[styles.headerSection, { paddingTop: insets.top + 8 }]}>
           <SkeletonText width={100} height={28} style={{ marginBottom: 4 }} />
           <SkeletonText width={200} height={14} />
         </View>
@@ -360,9 +360,11 @@ export default function StudentLessonsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       {/* Header */}
-      <Animated.View style={[styles.headerSection, getAnimatedStyle(headerAnim)]}>
+      <Animated.View
+        style={[styles.headerSection, { paddingTop: insets.top + 8 }, getAnimatedStyle(headerAnim)]}
+      >
         <View style={styles.headerContent}>
           <Text style={styles.title}>{t("student.lessons.title")}</Text>
           <Text style={styles.subtitle}>{t("student.lessons.subtitle")}</Text>
@@ -530,9 +532,9 @@ export default function StudentLessonsScreen() {
         </ScrollView>
       </Animated.View>
 
-      {/* FAB - New Booking */}
+      {/* FAB - New Booking - positioned above the tab bar */}
       <Pressable
-        style={[styles.fab, { bottom: 24 + insets.bottom, backgroundColor: colors.primary }]}
+        style={[styles.fab, { bottom: insets.bottom + 80, backgroundColor: colors.primary }]}
         onPress={handleNewBooking}
       >
         <Plus size={28} color="#FFFFFF" strokeWidth={2.5} />

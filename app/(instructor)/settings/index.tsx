@@ -183,7 +183,13 @@ export default function SettingsScreen() {
     isLast: boolean
   ) => (
     <View key={item.label}>
-      <Pressable style={styles.menuRow} onPress={item.onPress}>
+      <Pressable
+        style={styles.menuRow}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          item.onPress();
+        }}
+      >
         <IconBackground size="medium" color={item.iconColor} opacity={15}>
           <item.icon size={20} color={item.iconColor} />
         </IconBackground>
@@ -297,7 +303,14 @@ export default function SettingsScreen() {
             {calendarSyncEnabled && (
               <>
                 <View style={styles.divider} />
-                <Pressable style={styles.menuRow} onPress={syncNow} disabled={isSyncing}>
+                <Pressable
+                  style={styles.menuRow}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    syncNow();
+                  }}
+                  disabled={isSyncing}
+                >
                   <IconBackground size="medium" color={colors.success} opacity={15}>
                     <RefreshCw size={20} color={colors.success} />
                   </IconBackground>
@@ -381,7 +394,10 @@ function RadioOption({
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <Pressable
         style={[styles.radioOption, isSelected && styles.radioOptionSelected]}
-        onPress={onSelect}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onSelect();
+        }}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
       >

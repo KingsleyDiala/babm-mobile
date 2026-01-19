@@ -1,36 +1,170 @@
 /**
  * Help & Support Screen
- * FAQ, contact options, and guides for instructors
+ * FAQ, contact options, and legal links for instructors
+ * Features expandable FAQ items, contact cards, and legal section
  */
 
-import { View, Text, ScrollView, Pressable, Linking, Alert } from "react-native";
-import { useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  Animated,
+  Linking,
+  Alert,
+  LayoutAnimation,
+  Platform,
+  UIManager,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
-  Calendar,
-  Users,
-  FileText,
-  Mail,
+  HelpCircle,
   Phone,
-  AlertCircle,
-  BookOpen,
-  PlayCircle,
-  ChevronRight,
+  Mail,
+  ChevronDown,
+  FileText,
+  Shield,
+  ExternalLink,
+  MessageCircle,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { ScreenHeader, IconBackground } from "@/components/ui";
+import { ScreenHeader, IconBackground, ScreenContainer } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
+import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
+
+// Enable LayoutAnimation on Android
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 // Support contact info
 const SUPPORT_EMAIL = "support@bafahrschule.de";
 const SUPPORT_PHONE = "+49 30 1234 5678";
 
+// FAQ keys for instructor-specific content
+const FAQ_KEYS = [
+  "createLesson",
+  "manageAvailability",
+  "studentProgress",
+  "lessonTypes",
+  "cancelReschedule",
+  "payments",
+  "studentCommunication",
+  "specialTrips",
+] as const;
+
+interface FAQ {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+interface FAQItemProps {
+  faq: FAQ;
+  isExpanded: boolean;
+  onToggle: () => void;
+}
+
+function FAQItem({ faq, isExpanded, onToggle }: FAQItemProps) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const rotateAnim = useRef(new Animated.Value(isExpanded ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(rotateAnim, {
+      toValue: isExpanded ? 1 : 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [isExpanded, rotateAnim]);
+
+  const handlePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    onToggle();
+  };
+
+  const rotation = rotateAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "180deg"],
+  });
+
+  return (
+    <Pressable style={styles.faqItem} onPress={handlePress}>
+      <View style={styles.faqHeader}>
+        <Text style={styles.faqQuestion}>{faq.question}</Text>
+        <Animated.View style={{ transform: [{ rotate: rotation }] }}>
+          <ChevronDown size={20} color={isExpanded ? colors.primary : colors.textSecondary} />
+        </Animated.View>
+      </View>
+      {isExpanded && (
+        <View style={styles.faqAnswerContainer}>
+          <Text style={styles.faqAnswer}>{faq.answer}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 export default function HelpSupportScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  const [expandedFaq, setExpandedFaq] = useState<string | null>(null);
+
+  // Animation values for staggered entry
+  const sectionAnimations = useRef<Animated.Value[]>(
+    Array.from({ length: 4 }, () => new Animated.Value(0))
+  ).current;
+
+  // Run staggered animations on mount
+  useEffect(() => {
+    const animations = sectionAnimations.map((anim, index) =>
+      Animated.timing(anim, {
+        toValue: 1,
+        duration: ANIMATION_DURATION.entrance,
+        delay: STAGGER_DELAY * index,
+        easing: ANIMATION_EASING.decelerate,
+        useNativeDriver: true,
+      })
+    );
+
+    Animated.parallel(animations).start();
+  }, [sectionAnimations]);
+
+  const getAnimStyle = (index: number) => {
+    const anim = sectionAnimations[index];
+    if (!anim) return {};
+    return {
+      opacity: anim,
+      transform: [
+        {
+          translateY: anim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [20, 0],
+          }),
+        },
+      ],
+    };
+  };
+
+  // Generate localized FAQ data from translation keys
+  const faqs: FAQ[] = useMemo(
+    () =>
+      FAQ_KEYS.map((key, index) => ({
+        id: String(index + 1),
+        question: t(`helpSupport.faq.${key}.question`),
+        answer: t(`helpSupport.faq.${key}.answer`),
+      })),
+    [t]
+  );
+
+  const handleToggleFaq = useCallback((faqId: string) => {
+    setExpandedFaq((prev) => (prev === faqId ? null : faqId));
+  }, []);
 
   // Handle email support
   const handleEmailSupport = useCallback(() => {
@@ -82,146 +216,136 @@ export default function HelpSupportScreen() {
     );
   }, [t]);
 
-  // FAQ items
-  const faqItems = [
-    {
-      icon: Calendar,
-      label: t("helpSupport.faq.planLessons"),
-      subtitle: t("helpSupport.faq.planLessonsDesc"),
-      iconColor: colors.primary,
-      onPress: () => {}, // TODO: Navigate to FAQ detail
-    },
-    {
-      icon: Users,
-      label: t("helpSupport.faq.manageStudents"),
-      subtitle: t("helpSupport.faq.manageStudentsDesc"),
-      iconColor: colors.error,
-      onPress: () => {},
-    },
-    {
-      icon: FileText,
-      label: t("helpSupport.faq.lessonTypes"),
-      subtitle: t("helpSupport.faq.lessonTypesDesc"),
-      iconColor: colors.info,
-      onPress: () => {},
-    },
-  ];
+  // Handle live chat
+  const handleChat = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert(t("helpSupport.liveChat"), t("helpSupport.chatComingSoon"));
+  }, [t]);
 
-  // Contact items
-  const contactItems = [
-    {
-      icon: Mail,
-      label: t("helpSupport.contact.emailSupport"),
-      subtitle: SUPPORT_EMAIL,
-      iconColor: colors.primary,
-      onPress: handleEmailSupport,
-    },
-    {
-      icon: Phone,
-      label: t("helpSupport.contact.phoneSupport"),
-      subtitle: SUPPORT_PHONE,
-      iconColor: colors.success,
-      onPress: handlePhoneSupport,
-    },
-  ];
+  // Handle privacy policy
+  const handlePrivacy = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert(t("helpSupport.legal.privacyPolicy"), t("helpSupport.legal.privacyOpening"));
+  }, [t]);
 
-  // Feedback items
-  const feedbackItems = [
-    {
-      icon: AlertCircle,
-      label: t("helpSupport.feedback.reportProblem"),
-      subtitle: t("helpSupport.feedback.reportProblemDesc"),
-      iconColor: colors.error,
-      onPress: () => {}, // TODO: Navigate to report problem
-    },
-  ];
-
-  // Guide items
-  const guideItems = [
-    {
-      icon: BookOpen,
-      label: t("helpSupport.guides.quickStart"),
-      subtitle: t("helpSupport.guides.quickStartDesc"),
-      iconColor: colors.info,
-      onPress: () => {}, // TODO: Navigate to quick start guide
-    },
-    {
-      icon: PlayCircle,
-      label: t("helpSupport.guides.videoTutorials"),
-      subtitle: t("helpSupport.guides.videoTutorialsDesc"),
-      iconColor: colors.error,
-      onPress: () => {}, // TODO: Navigate to video tutorials
-    },
-  ];
-
-  const renderMenuItem = (
-    item: {
-      icon: React.ElementType;
-      label: string;
-      subtitle: string;
-      iconColor: string;
-      onPress: () => void;
-    },
-    isLast: boolean
-  ) => (
-    <View key={item.label}>
-      <Pressable style={styles.menuRow} onPress={item.onPress}>
-        <IconBackground size="medium" color={item.iconColor} opacity={15}>
-          <item.icon size={20} color={item.iconColor} />
-        </IconBackground>
-        <View style={styles.menuContent}>
-          <Text style={styles.menuLabel}>{item.label}</Text>
-          <Text style={styles.menuSubtitle} numberOfLines={2}>
-            {item.subtitle}
-          </Text>
-        </View>
-        <ChevronRight size={20} color={colors.textSecondary} />
-      </Pressable>
-      {!isLast && <View style={styles.divider} />}
-    </View>
-  );
+  // Handle terms of service
+  const handleTerms = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert(t("helpSupport.legal.termsOfService"), t("helpSupport.legal.termsOpening"));
+  }, [t]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScreenHeader title={t("helpSupport.title")} includeSafeArea={false} />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* FAQ Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("helpSupport.faqTitle")}</Text>
-          <View style={styles.card}>
-            {faqItems.map((item, index) => renderMenuItem(item, index === faqItems.length - 1))}
-          </View>
-        </View>
-
-        {/* Contact Support Section */}
-        <View style={styles.section}>
+      <ScreenContainer scrollable edges={[]}>
+        {/* Contact Options Section */}
+        <Animated.View style={[styles.section, styles.firstSection, getAnimStyle(0)]}>
           <Text style={styles.sectionTitle}>{t("helpSupport.contactTitle")}</Text>
-          <View style={styles.card}>
-            {contactItems.map((item, index) =>
-              renderMenuItem(item, index === contactItems.length - 1)
-            )}
-          </View>
-        </View>
+          <Text style={styles.sectionSubtitle}>{t("helpSupport.contactSubtitle")}</Text>
 
-        {/* Feedback & Problems Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("helpSupport.feedbackTitle")}</Text>
-          <View style={styles.card}>
-            {feedbackItems.map((item, index) =>
-              renderMenuItem(item, index === feedbackItems.length - 1)
-            )}
-          </View>
-        </View>
+          <View style={styles.contactGrid}>
+            <Pressable
+              style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
+              onPress={handlePhoneSupport}
+            >
+              <IconBackground size="large" color={colors.success} opacity={15}>
+                <Phone size={24} color={colors.success} />
+              </IconBackground>
+              <Text style={styles.contactTitle}>{t("helpSupport.call")}</Text>
+              <Text style={styles.contactSubtitle}>{t("helpSupport.businessHours")}</Text>
+            </Pressable>
 
-        {/* Guides Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("helpSupport.guidesTitle")}</Text>
-          <View style={styles.card}>
-            {guideItems.map((item, index) => renderMenuItem(item, index === guideItems.length - 1))}
+            <Pressable
+              style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
+              onPress={handleEmailSupport}
+            >
+              <IconBackground size="large" color={colors.warning} opacity={15}>
+                <Mail size={24} color={colors.warning} />
+              </IconBackground>
+              <Text style={styles.contactTitle}>{t("helpSupport.email")}</Text>
+              <Text style={styles.contactSubtitle}>{t("helpSupport.available247")}</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
+              onPress={handleChat}
+            >
+              <IconBackground size="large" color={colors.primary} opacity={15}>
+                <MessageCircle size={24} color={colors.primary} />
+              </IconBackground>
+              <Text style={styles.contactTitle}>{t("helpSupport.liveChat")}</Text>
+              <Text style={styles.contactSubtitle}>{t("helpSupport.comingSoon")}</Text>
+            </Pressable>
           </View>
-        </View>
-      </ScrollView>
+        </Animated.View>
+
+        {/* FAQs Section */}
+        <Animated.View style={[styles.section, getAnimStyle(1)]}>
+          <View style={styles.sectionHeaderRow}>
+            <IconBackground size="small" color={colors.info} opacity={15}>
+              <HelpCircle size={18} color={colors.info} />
+            </IconBackground>
+            <Text style={styles.sectionTitleInline}>{t("helpSupport.faqTitle")}</Text>
+          </View>
+
+          <View style={styles.faqCard}>
+            {faqs.map((faq, index) => (
+              <View key={faq.id}>
+                <FAQItem
+                  faq={faq}
+                  isExpanded={expandedFaq === faq.id}
+                  onToggle={() => handleToggleFaq(faq.id)}
+                />
+                {index < faqs.length - 1 && <View style={styles.faqDivider} />}
+              </View>
+            ))}
+          </View>
+        </Animated.View>
+
+        {/* Legal Section */}
+        <Animated.View style={[styles.section, getAnimStyle(2)]}>
+          <Text style={styles.sectionTitle}>{t("helpSupport.legal.title")}</Text>
+
+          <View style={styles.legalCard}>
+            <Pressable
+              style={({ pressed }) => [styles.legalItem, pressed && styles.pressed]}
+              onPress={handlePrivacy}
+            >
+              <IconBackground size="small" color={colors.primary} opacity={15}>
+                <Shield size={18} color={colors.primary} />
+              </IconBackground>
+              <View style={styles.legalContent}>
+                <Text style={styles.legalTitle}>{t("helpSupport.legal.privacyPolicy")}</Text>
+                <Text style={styles.legalSubtitle}>{t("helpSupport.legal.privacyDesc")}</Text>
+              </View>
+              <ExternalLink size={18} color={colors.textSecondary} />
+            </Pressable>
+
+            <View style={styles.legalDivider} />
+
+            <Pressable
+              style={({ pressed }) => [styles.legalItem, pressed && styles.pressed]}
+              onPress={handleTerms}
+            >
+              <IconBackground size="small" color={colors.warning} opacity={15}>
+                <FileText size={18} color={colors.warning} />
+              </IconBackground>
+              <View style={styles.legalContent}>
+                <Text style={styles.legalTitle}>{t("helpSupport.legal.termsOfService")}</Text>
+                <Text style={styles.legalSubtitle}>{t("helpSupport.legal.termsDesc")}</Text>
+              </View>
+              <ExternalLink size={18} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+        </Animated.View>
+
+        {/* App Version */}
+        <Animated.View style={[styles.versionContainer, getAnimStyle(3)]}>
+          <Text style={styles.versionText}>{t("helpSupport.appName")}</Text>
+          <Text style={styles.versionNumber}>{t("helpSupport.version", { version: "1.0.0" })}</Text>
+        </Animated.View>
+      </ScreenContainer>
     </SafeAreaView>
   );
 }
@@ -231,54 +355,159 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flex: 1,
     backgroundColor: colors.background,
   },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
-  },
   section: {
     marginBottom: 24,
   },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.textSecondary,
+  firstSection: {
+    marginTop: 8,
+  },
+  sectionHeaderRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 10,
     marginBottom: 12,
-    marginLeft: 4,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "600" as const,
+    color: colors.text,
+    marginBottom: 8,
   },
-  menuRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 12,
-  },
-  menuContent: {
-    flex: 1,
-    marginLeft: 14,
-    marginRight: 8,
-  },
-  menuLabel: {
-    fontSize: 15,
-    fontWeight: "600",
+  sectionTitleInline: {
+    fontSize: 18,
+    fontWeight: "600" as const,
     color: colors.text,
   },
-  menuSubtitle: {
+  sectionSubtitle: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginBottom: 16,
+  },
+  pressed: {
+    opacity: 0.7,
+    transform: [{ scale: 0.98 }],
+  },
+  // Contact Grid
+  contactGrid: {
+    flexDirection: "row" as const,
+    gap: 12,
+  },
+  contactCard: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: "center" as const,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  contactTitle: {
+    fontSize: 14,
+    fontWeight: "600" as const,
+    color: colors.text,
+    marginTop: 12,
+  },
+  contactSubtitle: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 4,
+    textAlign: "center" as const,
+  },
+  // FAQ Section
+  faqCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    overflow: "hidden" as const,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  faqItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+  },
+  faqHeader: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+  },
+  faqQuestion: {
+    fontSize: 15,
+    fontWeight: "600" as const,
+    color: colors.text,
+    flex: 1,
+    marginRight: 12,
+  },
+  faqAnswerContainer: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  faqAnswer: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    lineHeight: 20,
+  },
+  faqDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginLeft: 16,
+  },
+  // Legal Section
+  legalCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    overflow: "hidden" as const,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  legalItem: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  legalContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  legalTitle: {
+    fontSize: 15,
+    fontWeight: "600" as const,
+    color: colors.text,
+  },
+  legalSubtitle: {
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 2,
-    lineHeight: 18,
   },
-  divider: {
+  legalDivider: {
     height: 1,
     backgroundColor: colors.border,
-    marginVertical: 4,
+    marginLeft: 56,
+  },
+  // Version
+  versionContainer: {
+    alignItems: "center" as const,
+    paddingVertical: 24,
+  },
+  versionText: {
+    fontSize: 14,
+    fontWeight: "500" as const,
+    color: colors.textSecondary,
+  },
+  versionNumber: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 4,
   },
 }));

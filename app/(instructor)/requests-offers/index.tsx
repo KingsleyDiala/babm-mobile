@@ -1,12 +1,11 @@
 /**
- * Instructor Requests & Offers Screen
- * Combined screen with three top-level tabs:
- * - Requests: Incoming booking requests from students
- * - My Offers: Lesson offers sent by the instructor to students
- * - Changes: Reschedule requests sent to students
+ * Instructor Requests Screen
+ * Combined screen with two top-level tabs:
+ * - Incoming: Booking requests from students + Admin requests + Incoming student transfer requests
+ * - Outgoing: Lesson offers sent by instructor + Reschedule requests + Outgoing student transfer requests
  *
  * Each tab has sub-tabs for status filtering: Pending | Approved | Rejected | Expired
- * Supports deep linking via ?tab=requests, ?tab=offers, or ?tab=changes query param
+ * Supports deep linking via ?tab=incoming or ?tab=outgoing query param
  */
 
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
@@ -35,8 +34,9 @@ import {
   Archive,
   Calendar,
   X,
-  RefreshCw,
   ShieldCheck,
+  UserMinus,
+  UserPlus,
 } from "lucide-react-native";
 import { format, parseISO, isSameDay, addDays, startOfDay, isPast } from "date-fns";
 import { de } from "date-fns/locale";
@@ -45,12 +45,24 @@ import * as Haptics from "expo-haptics";
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
 import { EmptyState, Skeleton, SkeletonText, SkeletonBox, Avatar } from "@/components/ui";
-import { RequestCard, ApprovalModal } from "@/components/instructor";
+import {
+  RequestCard,
+  ApprovalModal,
+  RescheduleCard,
+  RescheduleCardSkeleton,
+} from "@/components/instructor";
 import { useInstructorRequests } from "@/hooks/useInstructorRequests";
 import { useInstructorLessonOffers } from "@/hooks/useInstructorLessonOffers";
 import { useInstructorRescheduleRequests } from "@/hooks/useInstructorRescheduleRequests";
 import { useInstructorAdminRequests } from "@/hooks/useInstructorAdminRequests";
 import { useInstructorProfile } from "@/hooks/useInstructorProfile";
+import {
+  useIncomingStudentRequests,
+  useOutgoingStudentRequests,
+  useStudentRequestCounts,
+  useStudentRequestMutations,
+} from "@/hooks/useInstructorStudentRequests";
+import type { StudentInstructorRequest } from "@/api/student-request.api";
 import type {
   InstructorBookingRequest,
   ApproveBookingRequestInput,
@@ -69,8 +81,7 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 // ============================================================================
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const TOP_TAB_COUNT = 3;
-const TOP_TAB_WIDTH = (SCREEN_WIDTH - 48) / TOP_TAB_COUNT;
+const TOP_TAB_WIDTH = 130; // Fixed width for 2 tabs - fits label + icon + badge
 const DATE_RANGE_DAYS = 14;
 const STATUS_TAB_COUNT = 4;
 
@@ -95,7 +106,7 @@ const TAB_SWITCH_ANIMATION = {
 // Types
 // ============================================================================
 
-type TopTabType = "requests" | "offers" | "changes";
+type TopTabType = "incoming" | "outgoing";
 type StatusTabType = "pending" | "approved" | "rejected" | "expired";
 
 interface StatusTabConfig {
@@ -116,17 +127,12 @@ interface TopTabButtonProps {
 interface RequestsContentProps {
   requests: InstructorBookingRequest[];
   contentAnim: Animated.Value;
-  activeStatusTab: StatusTabType;
   onPress: (request: InstructorBookingRequest) => void;
-  /** If true, skip empty state (admin requests will be shown separately) */
-  hasAdminRequests?: boolean;
 }
 
 interface OffersContentProps {
   offers: InstructorLessonOffer[];
   contentAnim: Animated.Value;
-  activeStatusTab: StatusTabType;
-  onCreateOffer: () => void;
 }
 
 interface OfferCardProps {
@@ -370,32 +376,8 @@ function TopTabButton({ tab, activeTab, count, icon: Icon, label, onPress }: Top
 /**
  * Requests content component
  */
-function RequestsContent({
-  requests,
-  contentAnim,
-  activeStatusTab,
-  onPress,
-  hasAdminRequests = false,
-}: RequestsContentProps) {
-  const styles = useScreenStyles();
-  const { colors } = useStyles();
-  const { t } = useTranslation();
-
-  // Show empty state only if no student requests AND no admin requests
-  if (requests.length === 0 && !hasAdminRequests) {
-    return (
-      <View style={styles.emptyContainer}>
-        <EmptyState
-          icon={<Bell size={48} color={colors.textSecondary} />}
-          title={t("instructor.requests.noRequests")}
-          description={t(`instructor.requests.emptyStates.${activeStatusTab}`)}
-          asCard={false}
-        />
-      </View>
-    );
-  }
-
-  // If no student requests but has admin requests, just return null (admin content will show)
+function RequestsContent({ requests, contentAnim, onPress }: RequestsContentProps) {
+  // Return null when empty - parent handles consolidated empty state
   if (requests.length === 0) {
     return null;
   }
@@ -427,36 +409,10 @@ function RequestsContent({
 /**
  * Offers content component
  */
-function OffersContent({
-  offers,
-  contentAnim,
-  activeStatusTab,
-  onCreateOffer,
-}: OffersContentProps) {
-  const styles = useScreenStyles();
-  const { colors } = useStyles();
-  const { t } = useTranslation();
-
+function OffersContent({ offers, contentAnim }: OffersContentProps) {
+  // Return null when empty - parent handles consolidated empty state
   if (offers.length === 0) {
-    return (
-      <View style={styles.emptyContainer}>
-        <EmptyState
-          icon={<Send size={48} color={colors.textSecondary} />}
-          title={t("instructor.offers.noOffers")}
-          description={t(`instructor.offers.emptyStates.${activeStatusTab}`)}
-          asCard={false}
-        />
-        {activeStatusTab === "pending" && (
-          <Pressable
-            style={({ pressed }) => [styles.createButton, pressed && styles.buttonPressed]}
-            onPress={onCreateOffer}
-          >
-            <Send size={18} color="#FFFFFF" />
-            <Text style={styles.createButtonText}>{t("instructor.offers.createNewOffer")}</Text>
-          </Pressable>
-        )}
-      </View>
-    );
+    return null;
   }
 
   return (
@@ -489,7 +445,6 @@ function OffersContent({
 interface ChangesContentProps {
   reschedules: RescheduleRequest[];
   contentAnim: Animated.Value;
-  activeStatusTab: StatusTabType;
   onWithdraw: (id: string) => Promise<void>;
   isWithdrawing: boolean;
 }
@@ -497,12 +452,9 @@ interface ChangesContentProps {
 function ChangesContent({
   reschedules,
   contentAnim,
-  activeStatusTab,
   onWithdraw,
   isWithdrawing,
 }: ChangesContentProps) {
-  const styles = useScreenStyles();
-  const { colors } = useStyles();
   const { t } = useTranslation();
 
   const handleWithdraw = useCallback(
@@ -530,17 +482,9 @@ function ChangesContent({
     [onWithdraw, t]
   );
 
+  // Return null when empty - parent handles consolidated empty state
   if (reschedules.length === 0) {
-    return (
-      <View style={styles.emptyContainer}>
-        <EmptyState
-          icon={<RefreshCw size={48} color={colors.textSecondary} />}
-          title={t("instructor.reschedules.noReschedules")}
-          description={t(`instructor.reschedules.emptyStates.${activeStatusTab}`)}
-          asCard={false}
-        />
-      </View>
-    );
+    return null;
   }
 
   return (
@@ -568,234 +512,6 @@ function ChangesContent({
         </Animated.View>
       ))}
     </>
-  );
-}
-
-/**
- * Reschedule card component for instructor view
- */
-interface RescheduleCardProps {
-  reschedule: RescheduleRequest;
-  onWithdraw: () => void;
-  isWithdrawing: boolean;
-}
-
-function RescheduleCard({ reschedule, onWithdraw, isWithdrawing }: RescheduleCardProps) {
-  const styles = useRescheduleCardStyles();
-  const { colors, iconSizes } = useStyles();
-  const { t } = useTranslation();
-
-  const isExpired = reschedule.expires_at && isPast(parseISO(reschedule.expires_at));
-  const studentName = reschedule.student
-    ? `${reschedule.student.first_name} ${reschedule.student.last_name}`
-    : t("common.unknownStudent");
-
-  const originalDate = format(parseISO(reschedule.original_start), "EEEE, d. MMMM", { locale: de });
-  const originalTime = `${format(parseISO(reschedule.original_start), "HH:mm")} - ${format(parseISO(reschedule.original_end), "HH:mm")}`;
-  const newDate = format(parseISO(reschedule.requested_start), "EEEE, d. MMMM", { locale: de });
-  const newTime = `${format(parseISO(reschedule.requested_start), "HH:mm")} - ${format(parseISO(reschedule.requested_end), "HH:mm")}`;
-
-  const getStatusInfo = () => {
-    if (isExpired) {
-      return { label: t("common.expired"), color: colors.warning };
-    }
-    switch (reschedule.status) {
-      case "APPROVED":
-        return { label: t("common.approved"), color: colors.success };
-      case "REJECTED":
-        return { label: t("common.rejected"), color: colors.error };
-      default:
-        return { label: t("common.pending"), color: colors.primary };
-    }
-  };
-
-  const statusInfo = getStatusInfo();
-
-  return (
-    <View style={styles.card}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.studentInfo}>
-          <Avatar name={studentName} source={reschedule.student?.image?.url} size="md" />
-          <View style={styles.studentDetails}>
-            <Text style={styles.studentName}>{studentName}</Text>
-            {reschedule.class && <Text style={styles.classText}>{reschedule.class.name}</Text>}
-          </View>
-        </View>
-        <View style={[styles.statusBadge, { backgroundColor: `${statusInfo.color}15` }]}>
-          <Text style={[styles.statusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
-        </View>
-      </View>
-
-      {/* Time Change */}
-      <View style={styles.timeChangeContainer}>
-        <View style={styles.timeBlock}>
-          <Text style={styles.timeLabel}>{t("instructor.reschedules.originalTime")}</Text>
-          <Text style={styles.dateText}>{originalDate}</Text>
-          <Text style={styles.timeText}>{originalTime}</Text>
-        </View>
-        <View style={styles.arrowContainer}>
-          <RefreshCw size={iconSizes.sm} color={colors.primary} />
-        </View>
-        <View style={styles.timeBlock}>
-          <Text style={styles.timeLabel}>{t("instructor.reschedules.newTime")}</Text>
-          <Text style={[styles.dateText, { color: colors.primary }]}>{newDate}</Text>
-          <Text style={[styles.timeText, { color: colors.primary }]}>{newTime}</Text>
-        </View>
-      </View>
-
-      {/* Notes */}
-      {reschedule.notes && (
-        <View style={styles.notesContainer}>
-          <Text style={styles.notesText}>{reschedule.notes}</Text>
-        </View>
-      )}
-
-      {/* Withdraw Button (only for pending) */}
-      {reschedule.status === "PENDING" && !isExpired && (
-        <Pressable
-          style={({ pressed }) => [styles.withdrawButton, pressed && styles.buttonPressed]}
-          onPress={onWithdraw}
-          disabled={isWithdrawing}
-        >
-          <X size={16} color={colors.error} />
-          <Text style={styles.withdrawText}>{t("instructor.reschedules.withdraw")}</Text>
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-const useRescheduleCardStyles = createThemedStyles((colors) => ({
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  studentInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flex: 1,
-  },
-  studentDetails: {
-    flex: 1,
-  },
-  studentName: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  classText: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  timeChangeContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.background,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-  },
-  timeBlock: {
-    flex: 1,
-  },
-  timeLabel: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    textTransform: "uppercase",
-    marginBottom: 4,
-  },
-  dateText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  timeText: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  arrowContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: `${colors.primary}15`,
-    alignItems: "center",
-    justifyContent: "center",
-    marginHorizontal: 8,
-  },
-  notesContainer: {
-    backgroundColor: colors.background,
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-  },
-  notesText: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    fontStyle: "italic",
-  },
-  withdrawButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: `${colors.error}10`,
-    borderWidth: 1,
-    borderColor: `${colors.error}30`,
-  },
-  withdrawText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.error,
-  },
-  buttonPressed: {
-    opacity: 0.7,
-  },
-}));
-
-/**
- * Reschedule card skeleton
- */
-function RescheduleCardSkeleton() {
-  const styles = useRescheduleCardStyles();
-  return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <View style={styles.studentInfo}>
-          <SkeletonBox width={40} height={40} borderRadius={20} />
-          <View style={styles.studentDetails}>
-            <SkeletonText width={120} height={16} />
-            <SkeletonText width={80} height={12} style={{ marginTop: 4 }} />
-          </View>
-        </View>
-        <SkeletonBox width={70} height={24} borderRadius={12} />
-      </View>
-      <SkeletonBox width="100%" height={80} borderRadius={12} />
-    </View>
   );
 }
 
@@ -1012,7 +728,7 @@ const useAdminCardStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     gap: 6,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: `${colors.error}10`,
     borderWidth: 1,
     borderColor: `${colors.error}30`,
@@ -1029,7 +745,7 @@ const useAdminCardStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     gap: 6,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: colors.success,
   },
   approveText: {
@@ -1072,28 +788,20 @@ function AdminCardSkeleton() {
 interface AdminContentProps {
   requests: AdminRequest[];
   contentAnim: Animated.Value;
-  activeStatusTab: StatusTabType;
   onApprove: (id: string) => Promise<void>;
   onReject: (id: string, reason?: string) => Promise<void>;
   isProcessing: boolean;
   processingId: string | null;
-  /** If true, skip empty state (student requests will be shown separately) */
-  hasStudentRequests?: boolean;
 }
 
 function AdminContent({
   requests,
   contentAnim,
-  activeStatusTab: _activeStatusTab,
   onApprove,
   onReject,
   isProcessing,
   processingId,
-  hasStudentRequests: _hasStudentRequests = false,
 }: AdminContentProps) {
-  // Note: styles and colors are available via useScreenStyles/useStyles if needed
-  // activeStatusTab and hasStudentRequests are passed for API consistency but not used
-  // since this component returns null when empty (parent handles empty states)
   const { t } = useTranslation();
 
   const handleApprove = useCallback(
@@ -1180,6 +888,460 @@ function AdminContent({
 }
 
 // ============================================================================
+// Student Transfer Request Components
+// ============================================================================
+
+/**
+ * Student transfer request card component
+ */
+interface StudentRequestCardProps {
+  request: StudentInstructorRequest;
+  type: "incoming" | "outgoing";
+  onApprove?: () => void;
+  onReject?: () => void;
+  onCancel?: () => void;
+  isProcessing: boolean;
+}
+
+function StudentRequestCard({
+  request,
+  type,
+  onApprove,
+  onReject,
+  onCancel,
+  isProcessing,
+}: StudentRequestCardProps) {
+  const styles = useStudentRequestCardStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  const studentName = `${request.student.first_name} ${request.student.last_name}`;
+  const requestedByName = request.requesting_instructor
+    ? `${request.requesting_instructor.first_name} ${request.requesting_instructor.last_name}`
+    : t("common.unknown");
+  const currentInstructorName = request.current_instructor
+    ? `${request.current_instructor.first_name} ${request.current_instructor.last_name}`
+    : t("common.unknown");
+
+  const getStatusInfo = () => {
+    switch (request.status) {
+      case "APPROVED":
+        return { label: t("instructor.studentRequests.status.APPROVED"), color: colors.success };
+      case "REJECTED":
+        return { label: t("instructor.studentRequests.status.REJECTED"), color: colors.error };
+      case "CANCELLED":
+        return { label: t("instructor.studentRequests.status.CANCELLED"), color: colors.warning };
+      case "ESCALATED":
+        return { label: t("instructor.studentRequests.status.ESCALATED"), color: colors.warning };
+      default:
+        return { label: t("instructor.studentRequests.status.PENDING"), color: colors.primary };
+    }
+  };
+
+  const statusInfo = getStatusInfo();
+  const isPending = request.status === "PENDING";
+
+  return (
+    <View style={styles.card}>
+      {/* Header with type badge and status */}
+      <View style={styles.header}>
+        <View
+          style={[
+            styles.typeBadge,
+            {
+              backgroundColor: type === "incoming" ? `${colors.success}15` : `${colors.primary}15`,
+            },
+          ]}
+        >
+          {type === "incoming" ? (
+            <UserPlus size={14} color={colors.success} />
+          ) : (
+            <UserMinus size={14} color={colors.primary} />
+          )}
+          <Text
+            style={[
+              styles.typeBadgeText,
+              { color: type === "incoming" ? colors.success : colors.primary },
+            ]}
+          >
+            {type === "incoming"
+              ? t("instructor.studentRequests.incoming")
+              : t("instructor.studentRequests.outgoing")}
+          </Text>
+        </View>
+        <View style={[styles.statusBadge, { backgroundColor: `${statusInfo.color}15` }]}>
+          <Text style={[styles.statusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
+        </View>
+      </View>
+
+      {/* Student info */}
+      <View style={styles.studentInfo}>
+        <Avatar name={studentName} source={request.student.image?.url} size="md" />
+        <View style={styles.studentDetails}>
+          <Text style={styles.studentName}>{studentName}</Text>
+          {request.student.classes?.[0]?.name && (
+            <Text style={styles.classText}>{request.student.classes[0].name}</Text>
+          )}
+        </View>
+      </View>
+
+      {/* Request details */}
+      <View style={styles.detailsContainer}>
+        {type === "incoming" ? (
+          <Text style={styles.detailText}>
+            {t("instructor.studentRequests.requestedBy")}: {requestedByName}
+          </Text>
+        ) : (
+          <Text style={styles.detailText}>
+            {t("instructor.studentRequests.currentInstructor")}: {currentInstructorName}
+          </Text>
+        )}
+        {request.created_at && (
+          <Text style={styles.dateText}>
+            {t("instructor.studentRequests.requestedOn")}:{" "}
+            {format(parseISO(request.created_at), "d. MMMM yyyy", { locale: de })}
+          </Text>
+        )}
+      </View>
+
+      {/* Reason if provided */}
+      {request.reason && (
+        <View style={styles.reasonContainer}>
+          <Text style={styles.reasonText}>
+            {t(`instructor.studentRequests.reasons.${request.reason}`)}
+          </Text>
+        </View>
+      )}
+
+      {/* Action buttons */}
+      {isPending && (
+        <View style={styles.buttonRow}>
+          {type === "incoming" ? (
+            <>
+              <Pressable
+                style={({ pressed }) => [styles.rejectButton, pressed && styles.buttonPressed]}
+                onPress={onReject}
+                disabled={isProcessing}
+              >
+                <XCircle size={16} color={colors.error} />
+                <Text style={styles.rejectText}>{t("instructor.studentRequests.reject")}</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.approveButton, pressed && styles.buttonPressed]}
+                onPress={onApprove}
+                disabled={isProcessing}
+              >
+                <CheckCircle size={16} color="#FFFFFF" />
+                <Text style={styles.approveText}>{t("instructor.studentRequests.approve")}</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              style={({ pressed }) => [styles.cancelButton, pressed && styles.buttonPressed]}
+              onPress={onCancel}
+              disabled={isProcessing}
+            >
+              <X size={16} color={colors.error} />
+              <Text style={styles.cancelText}>{t("instructor.studentRequests.cancel")}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const useStudentRequestCardStyles = createThemedStyles((colors) => ({
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  typeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  typeBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  studentInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 12,
+  },
+  studentDetails: {
+    flex: 1,
+  },
+  studentName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  classText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  detailsContainer: {
+    marginBottom: 12,
+  },
+  detailText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginBottom: 4,
+  },
+  dateText: {
+    fontSize: 12,
+    color: colors.textTertiary,
+  },
+  reasonContainer: {
+    backgroundColor: colors.background,
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 12,
+  },
+  reasonText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    fontStyle: "italic",
+  },
+  buttonRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 4,
+  },
+  rejectButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: `${colors.error}10`,
+    borderWidth: 1,
+    borderColor: `${colors.error}30`,
+  },
+  rejectText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.error,
+  },
+  approveButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: colors.success,
+  },
+  approveText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  cancelButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: `${colors.error}10`,
+    borderWidth: 1,
+    borderColor: `${colors.error}30`,
+  },
+  cancelText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.error,
+  },
+  buttonPressed: {
+    opacity: 0.7,
+  },
+}));
+
+/**
+ * Student request card skeleton
+ */
+function StudentRequestCardSkeleton() {
+  const styles = useStudentRequestCardStyles();
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <SkeletonBox width={90} height={24} borderRadius={12} />
+        <SkeletonBox width={70} height={24} borderRadius={12} />
+      </View>
+      <View style={styles.studentInfo}>
+        <SkeletonBox width={40} height={40} borderRadius={20} />
+        <View style={styles.studentDetails}>
+          <SkeletonText width={120} height={16} />
+          <SkeletonText width={80} height={12} style={{ marginTop: 4 }} />
+        </View>
+      </View>
+      <SkeletonText width="70%" height={13} />
+      <SkeletonText width="50%" height={12} style={{ marginTop: 4 }} />
+    </View>
+  );
+}
+
+/**
+ * Incoming student transfer requests content (for incoming tab)
+ */
+interface IncomingStudentTransfersContentProps {
+  requests: StudentInstructorRequest[];
+  contentAnim: Animated.Value;
+  onApprove: (requestId: string) => Promise<StudentInstructorRequest>;
+  onReject: (requestId: string) => void;
+  isProcessing: boolean;
+}
+
+function IncomingStudentTransfersContent({
+  requests,
+  contentAnim,
+  onApprove,
+  onReject,
+  isProcessing,
+}: IncomingStudentTransfersContentProps) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  // Return null when empty - parent handles consolidated empty state
+  if (requests.length === 0) {
+    return null;
+  }
+
+  return (
+    <>
+      <View style={[styles.sectionHeader, { marginTop: 16 }]}>
+        <UserPlus size={16} color={colors.success} />
+        <Text style={styles.sectionTitle}>{t("instructor.studentRequests.incomingRequests")}</Text>
+        <View style={[styles.sectionBadge, { backgroundColor: `${colors.success}15` }]}>
+          <Text style={[styles.sectionBadgeText, { color: colors.success }]}>
+            {requests.length}
+          </Text>
+        </View>
+      </View>
+      {requests.map((request, index) => (
+        <Animated.View
+          key={request.id}
+          style={{
+            opacity: contentAnim,
+            transform: [
+              {
+                translateY: contentAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [20 + index * 5, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <StudentRequestCard
+            request={request}
+            type="incoming"
+            onApprove={() => onApprove(request.id)}
+            onReject={() => onReject(request.id)}
+            isProcessing={isProcessing}
+          />
+        </Animated.View>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Outgoing student transfer requests content (for outgoing tab)
+ */
+interface OutgoingStudentTransfersContentProps {
+  requests: StudentInstructorRequest[];
+  contentAnim: Animated.Value;
+  onCancel: (requestId: string) => Promise<StudentInstructorRequest>;
+  isProcessing: boolean;
+}
+
+function OutgoingStudentTransfersContent({
+  requests,
+  contentAnim,
+  onCancel,
+  isProcessing,
+}: OutgoingStudentTransfersContentProps) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  // Return null when empty - parent handles consolidated empty state
+  if (requests.length === 0) {
+    return null;
+  }
+
+  return (
+    <>
+      <View style={[styles.sectionHeader, { marginTop: 16 }]}>
+        <UserMinus size={16} color={colors.primary} />
+        <Text style={styles.sectionTitle}>{t("instructor.studentRequests.outgoingRequests")}</Text>
+        <View style={[styles.sectionBadge, { backgroundColor: `${colors.primary}15` }]}>
+          <Text style={[styles.sectionBadgeText, { color: colors.primary }]}>
+            {requests.length}
+          </Text>
+        </View>
+      </View>
+      {requests.map((request, index) => (
+        <Animated.View
+          key={request.id}
+          style={{
+            opacity: contentAnim,
+            transform: [
+              {
+                translateY: contentAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [20 + index * 5, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <StudentRequestCard
+            request={request}
+            type="outgoing"
+            onCancel={() => onCancel(request.id)}
+            isProcessing={isProcessing}
+          />
+        </Animated.View>
+      ))}
+    </>
+  );
+}
+
+// ============================================================================
 // Main Screen Component
 // ============================================================================
 
@@ -1191,9 +1353,8 @@ export default function RequestsOffersScreen() {
   // Deep link params
   const params = useLocalSearchParams<{ tab?: string }>();
   const getInitialTab = (): TopTabType => {
-    if (params.tab === "offers") return "offers";
-    if (params.tab === "changes") return "changes";
-    return "requests";
+    if (params.tab === "outgoing") return "outgoing";
+    return "incoming";
   };
   const initialTab = getInitialTab();
 
@@ -1207,7 +1368,7 @@ export default function RequestsOffersScreen() {
   const dateScrollRef = useRef<ScrollView>(null);
 
   // Animation values
-  const topTabIndicatorAnim = useRef(new Animated.Value(initialTab === "offers" ? 1 : 0)).current;
+  const topTabIndicatorAnim = useRef(new Animated.Value(initialTab === "outgoing" ? 1 : 0)).current;
   const statusTabIndicatorAnim = useRef(new Animated.Value(0)).current;
   const headerAnim = useRef(new Animated.Value(0)).current;
   const topTabsAnim = useRef(new Animated.Value(0)).current;
@@ -1258,10 +1419,43 @@ export default function RequestsOffersScreen() {
     processingRequestId: processingAdminRequestId,
   } = useInstructorAdminRequests();
 
+  // Student transfer requests (incoming - other instructors requesting your students)
+  const {
+    requests: incomingStudentRequests,
+    isLoading: isLoadingIncomingStudentRequests,
+    refetch: refetchIncomingStudentRequests,
+  } = useIncomingStudentRequests();
+
+  // Student transfer requests (outgoing - your requests for other instructors' students)
+  const {
+    requests: outgoingStudentRequests,
+    isLoading: isLoadingOutgoingStudentRequests,
+    refetch: refetchOutgoingStudentRequests,
+  } = useOutgoingStudentRequests();
+
+  // Student request counts for badges
+  const { pendingIncoming: studentPendingIncoming, pendingOutgoing: studentPendingOutgoing } =
+    useStudentRequestCounts();
+
+  // Student request mutations
+  const {
+    approve: approveStudentRequest,
+    isApproving: isApprovingStudent,
+    reject: rejectStudentRequest,
+    isRejecting: isRejectingStudent,
+    cancel: cancelStudentRequest,
+    isCancelling: isCancellingStudent,
+  } = useStudentRequestMutations();
+
   const { profile: instructorProfile } = useInstructorProfile();
 
   const isLoading =
-    isLoadingRequests || isLoadingOffers || isLoadingReschedules || isLoadingAdminRequests;
+    isLoadingRequests ||
+    isLoadingOffers ||
+    isLoadingReschedules ||
+    isLoadingAdminRequests ||
+    isLoadingIncomingStudentRequests ||
+    isLoadingOutgoingStudentRequests;
 
   // Calculate offer counts with expiration handling
   const expiredOfferCount = useMemo(
@@ -1280,22 +1474,24 @@ export default function RequestsOffersScreen() {
     [offers]
   );
 
-  // Total counts for badges on top tabs
-  const totalRequestsCount = useMemo(
+  // Total pending count for header badge (only unresolved items)
+  const totalPendingCount = useMemo(
     () =>
-      pendingRequests.length +
-      approvedRequests.length +
-      rejectedRequests.length +
-      expiredRequests.length,
+      requestPendingCount + // Student booking requests
+      adminRequestsCount + // Admin/school created requests
+      adjustedOfferPendingCount + // Lesson offers (non-expired pending)
+      reschedulePendingCount + // Reschedule changes
+      studentPendingIncoming + // Incoming student transfer requests
+      studentPendingOutgoing, // Outgoing student transfer requests
     [
-      pendingRequests.length,
-      approvedRequests.length,
-      rejectedRequests.length,
-      expiredRequests.length,
+      requestPendingCount,
+      adminRequestsCount,
+      adjustedOfferPendingCount,
+      reschedulePendingCount,
+      studentPendingIncoming,
+      studentPendingOutgoing,
     ]
   );
-
-  const totalOffersCount = offers.length;
 
   // Generate date range for filter
   const dateRange = useMemo(() => generateDateRange(DATE_RANGE_DAYS), []);
@@ -1342,12 +1538,14 @@ export default function RequestsOffersScreen() {
   // Unified count function based on active tab
   const getItemCountForDate = useCallback(
     (date: Date): number => {
-      if (activeTopTab === "requests") {
-        // Include both student requests and admin/school requests
+      if (activeTopTab === "incoming") {
+        // Incoming: booking requests + admin requests (student transfers don't have dates)
         return getRequestCountForDate(date) + getAdminCountForDate(date);
       }
-      if (activeTopTab === "offers") return getOfferCountForDate(date);
-      if (activeTopTab === "changes") return getChangeCountForDate(date);
+      if (activeTopTab === "outgoing") {
+        // Outgoing: offers + reschedule changes
+        return getOfferCountForDate(date) + getChangeCountForDate(date);
+      }
       return 0;
     },
     [
@@ -1525,48 +1723,121 @@ export default function RequestsOffersScreen() {
     return { pending, approved, rejected, expired };
   }, [adminRequests]);
 
-  // Status tabs configuration
-  const statusTabs = useMemo((): StatusTabConfig[] => {
-    if (activeTopTab === "requests") {
-      // Include both student requests and admin/school requests counts
-      return [
-        { key: "pending", icon: Clock, count: pendingRequests.length + adminCounts.pending },
-        {
-          key: "approved",
-          icon: CheckCircle,
-          count: approvedRequests.length + adminCounts.approved,
-        },
-        { key: "rejected", icon: XCircle, count: rejectedRequests.length + adminCounts.rejected },
-        { key: "expired", icon: Archive, count: expiredRequests.length + adminCounts.expired },
-      ];
-    }
-    if (activeTopTab === "changes") {
-      return [
-        { key: "pending", icon: Clock, count: rescheduleCounts.pending },
-        { key: "approved", icon: CheckCircle, count: rescheduleCounts.approved },
-        { key: "rejected", icon: XCircle, count: rescheduleCounts.rejected },
-        { key: "expired", icon: Archive, count: rescheduleCounts.expired },
-      ];
-    }
-    return [
-      { key: "pending", icon: Clock, count: adjustedOfferPendingCount },
-      { key: "approved", icon: CheckCircle, count: offerCounts.approved },
-      { key: "rejected", icon: XCircle, count: offerCounts.rejected },
-      { key: "expired", icon: Archive, count: expiredOfferCount },
-    ];
+  // Filter incoming student requests by status
+  const currentIncomingStudentRequests = useMemo(() => {
+    return incomingStudentRequests.filter((request: StudentInstructorRequest) => {
+      switch (activeStatusTab) {
+        case "pending":
+          return request.status === "PENDING";
+        case "approved":
+          return request.status === "APPROVED";
+        case "rejected":
+          return request.status === "REJECTED";
+        case "expired":
+          return request.status === "CANCELLED" || request.status === "ESCALATED";
+        default:
+          return false;
+      }
+    });
+  }, [incomingStudentRequests, activeStatusTab]);
+
+  // Filter outgoing student requests by status
+  const currentOutgoingStudentRequests = useMemo(() => {
+    return outgoingStudentRequests.filter((request: StudentInstructorRequest) => {
+      switch (activeStatusTab) {
+        case "pending":
+          return request.status === "PENDING";
+        case "approved":
+          return request.status === "APPROVED";
+        case "rejected":
+          return request.status === "REJECTED";
+        case "expired":
+          return request.status === "CANCELLED" || request.status === "ESCALATED";
+        default:
+          return false;
+      }
+    });
+  }, [outgoingStudentRequests, activeStatusTab]);
+
+  // Calculate incoming counts (booking requests + admin requests + incoming student transfers)
+  const incomingCounts = useMemo(() => {
+    const incomingStudentCounts = {
+      pending: incomingStudentRequests.filter(
+        (r: StudentInstructorRequest) => r.status === "PENDING"
+      ).length,
+      approved: incomingStudentRequests.filter(
+        (r: StudentInstructorRequest) => r.status === "APPROVED"
+      ).length,
+      rejected: incomingStudentRequests.filter(
+        (r: StudentInstructorRequest) => r.status === "REJECTED"
+      ).length,
+      expired: incomingStudentRequests.filter(
+        (r: StudentInstructorRequest) => r.status === "CANCELLED" || r.status === "ESCALATED"
+      ).length,
+    };
+    return {
+      pending: pendingRequests.length + adminCounts.pending + incomingStudentCounts.pending,
+      approved: approvedRequests.length + adminCounts.approved + incomingStudentCounts.approved,
+      rejected: rejectedRequests.length + adminCounts.rejected + incomingStudentCounts.rejected,
+      expired: expiredRequests.length + adminCounts.expired + incomingStudentCounts.expired,
+    };
   }, [
-    activeTopTab,
     pendingRequests.length,
     approvedRequests.length,
     rejectedRequests.length,
     expiredRequests.length,
+    adminCounts,
+    incomingStudentRequests,
+  ]);
+
+  // Calculate outgoing counts (offers + reschedules + outgoing student transfers)
+  const outgoingCounts = useMemo(() => {
+    const outgoingStudentCounts = {
+      pending: outgoingStudentRequests.filter(
+        (r: StudentInstructorRequest) => r.status === "PENDING"
+      ).length,
+      approved: outgoingStudentRequests.filter(
+        (r: StudentInstructorRequest) => r.status === "APPROVED"
+      ).length,
+      rejected: outgoingStudentRequests.filter(
+        (r: StudentInstructorRequest) => r.status === "REJECTED"
+      ).length,
+      expired: outgoingStudentRequests.filter(
+        (r: StudentInstructorRequest) => r.status === "CANCELLED" || r.status === "ESCALATED"
+      ).length,
+    };
+    return {
+      pending: adjustedOfferPendingCount + rescheduleCounts.pending + outgoingStudentCounts.pending,
+      approved: offerCounts.approved + rescheduleCounts.approved + outgoingStudentCounts.approved,
+      rejected: offerCounts.rejected + rescheduleCounts.rejected + outgoingStudentCounts.rejected,
+      expired: expiredOfferCount + rescheduleCounts.expired + outgoingStudentCounts.expired,
+    };
+  }, [
     adjustedOfferPendingCount,
-    offerCounts.approved,
-    offerCounts.rejected,
+    offerCounts,
     expiredOfferCount,
     rescheduleCounts,
-    adminCounts,
+    outgoingStudentRequests,
   ]);
+
+  // Status tabs configuration
+  const statusTabs = useMemo((): StatusTabConfig[] => {
+    if (activeTopTab === "incoming") {
+      return [
+        { key: "pending", icon: Clock, count: incomingCounts.pending },
+        { key: "approved", icon: CheckCircle, count: incomingCounts.approved },
+        { key: "rejected", icon: XCircle, count: incomingCounts.rejected },
+        { key: "expired", icon: Archive, count: incomingCounts.expired },
+      ];
+    }
+    // Default: outgoing
+    return [
+      { key: "pending", icon: Clock, count: outgoingCounts.pending },
+      { key: "approved", icon: CheckCircle, count: outgoingCounts.approved },
+      { key: "rejected", icon: XCircle, count: outgoingCounts.rejected },
+      { key: "expired", icon: Archive, count: outgoingCounts.expired },
+    ];
+  }, [activeTopTab, incomingCounts, outgoingCounts]);
 
   // Status tab width calculation
   const statusTabContainerWidth = SCREEN_WIDTH - 32;
@@ -1648,7 +1919,11 @@ export default function RequestsOffersScreen() {
 
   // Animate top tab indicator
   useEffect(() => {
-    const tabIndex = activeTopTab === "requests" ? 0 : activeTopTab === "offers" ? 1 : 2;
+    const tabIndexMap: Record<TopTabType, number> = {
+      incoming: 0,
+      outgoing: 1,
+    };
+    const tabIndex = tabIndexMap[activeTopTab];
     Animated.spring(topTabIndicatorAnim, {
       toValue: tabIndex,
       tension: 300,
@@ -1679,11 +1954,20 @@ export default function RequestsOffersScreen() {
         refetchOffers(),
         refetchReschedules(),
         refetchAdminRequests(),
+        refetchIncomingStudentRequests(),
+        refetchOutgoingStudentRequests(),
       ]);
     } finally {
       setRefreshing(false);
     }
-  }, [refetchRequests, refetchOffers, refetchReschedules, refetchAdminRequests]);
+  }, [
+    refetchRequests,
+    refetchOffers,
+    refetchReschedules,
+    refetchAdminRequests,
+    refetchIncomingStudentRequests,
+    refetchOutgoingStudentRequests,
+  ]);
 
   const handleBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1752,6 +2036,85 @@ export default function RequestsOffersScreen() {
     router.push("/(instructor)/lessons/new");
   }, []);
 
+  // Student transfer request handlers
+  const handleApproveStudentRequest = useCallback(
+    async (requestId: string) => {
+      Alert.alert(
+        t("instructor.studentRequests.approveConfirmTitle"),
+        t("instructor.studentRequests.approveConfirmMessage"),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.confirm"),
+            onPress: async () => {
+              try {
+                await approveStudentRequest(requestId);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              } catch {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              }
+            },
+          },
+        ]
+      );
+      // Return a promise to satisfy the type
+      return {} as StudentInstructorRequest;
+    },
+    [approveStudentRequest, t]
+  );
+
+  const handleRejectStudentRequest = useCallback(
+    (requestId: string) => {
+      Alert.alert(
+        t("instructor.studentRequests.rejectConfirmTitle"),
+        t("instructor.studentRequests.rejectConfirmMessage"),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.confirm"),
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await rejectStudentRequest(requestId, { rejection_reason: "OTHER" });
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              } catch {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              }
+            },
+          },
+        ]
+      );
+    },
+    [rejectStudentRequest, t]
+  );
+
+  const handleCancelStudentRequest = useCallback(
+    async (requestId: string) => {
+      Alert.alert(
+        t("instructor.studentRequests.cancelConfirmTitle"),
+        t("instructor.studentRequests.cancelConfirmMessage"),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.confirm"),
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await cancelStudentRequest(requestId);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              } catch {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              }
+            },
+          },
+        ]
+      );
+      // Return a promise to satisfy the type
+      return {} as StudentInstructorRequest;
+    },
+    [cancelStudentRequest, t]
+  );
+
   const handleDateSelect = useCallback(
     (date: Date) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1780,8 +2143,8 @@ export default function RequestsOffersScreen() {
   const topTabIndicatorTranslateX = useMemo(
     () =>
       topTabIndicatorAnim.interpolate({
-        inputRange: [0, 1, 2, 3],
-        outputRange: [0, TOP_TAB_WIDTH, TOP_TAB_WIDTH * 2, TOP_TAB_WIDTH * 3],
+        inputRange: [0, 1],
+        outputRange: [0, TOP_TAB_WIDTH],
       }),
     [topTabIndicatorAnim]
   );
@@ -1828,50 +2191,46 @@ export default function RequestsOffersScreen() {
         </Pressable>
         <Text style={styles.headerTitle}>{t("instructor.requestsOffers.title")}</Text>
         <View style={styles.headerRight}>
-          {totalRequestsCount + totalOffersCount > 0 && (
+          {totalPendingCount > 0 && (
             <View style={styles.totalBadge}>
-              <Text style={styles.totalBadgeText}>{totalRequestsCount + totalOffersCount}</Text>
+              <Text style={styles.totalBadgeText}>
+                {totalPendingCount > 99 ? "99+" : totalPendingCount}
+              </Text>
             </View>
           )}
         </View>
       </Animated.View>
 
-      {/* Top Tabs (Requests | Offers) */}
+      {/* Top Tabs (Incoming | Outgoing) */}
       <Animated.View style={[styles.topTabsContainer, { opacity: topTabsAnim }]}>
-        <View style={styles.topTabsBackground}>
-          <Animated.View
-            style={[
-              styles.topTabIndicator,
-              {
-                width: TOP_TAB_WIDTH,
-                transform: [{ translateX: topTabIndicatorTranslateX }],
-              },
-            ]}
-          />
-          <TopTabButton
-            tab="requests"
-            activeTab={activeTopTab}
-            count={requestPendingCount + adminRequestsCount}
-            icon={Bell}
-            label={t("instructor.requestsOffers.tabs.requests")}
-            onPress={() => handleTopTabPress("requests")}
-          />
-          <TopTabButton
-            tab="offers"
-            activeTab={activeTopTab}
-            count={adjustedOfferPendingCount}
-            icon={Send}
-            label={t("instructor.requestsOffers.tabs.offers")}
-            onPress={() => handleTopTabPress("offers")}
-          />
-          <TopTabButton
-            tab="changes"
-            activeTab={activeTopTab}
-            count={reschedulePendingCount}
-            icon={RefreshCw}
-            label={t("instructor.requestsOffers.tabs.changes")}
-            onPress={() => handleTopTabPress("changes")}
-          />
+        <View style={styles.topTabsRow}>
+          <View style={styles.topTabsBackground}>
+            <Animated.View
+              style={[
+                styles.topTabIndicator,
+                {
+                  width: TOP_TAB_WIDTH,
+                  transform: [{ translateX: topTabIndicatorTranslateX }],
+                },
+              ]}
+            />
+            <TopTabButton
+              tab="incoming"
+              activeTab={activeTopTab}
+              count={incomingCounts.pending}
+              icon={Bell}
+              label={t("instructor.requestsOffers.tabs.incoming")}
+              onPress={() => handleTopTabPress("incoming")}
+            />
+            <TopTabButton
+              tab="outgoing"
+              activeTab={activeTopTab}
+              count={outgoingCounts.pending}
+              icon={Send}
+              label={t("instructor.requestsOffers.tabs.outgoing")}
+              onPress={() => handleTopTabPress("outgoing")}
+            />
+          </View>
         </View>
       </Animated.View>
 
@@ -1951,7 +2310,7 @@ export default function RequestsOffersScreen() {
                 {format(selectedDate, "EEEE, d. MMMM", { locale: de })}
               </Text>
               <Text style={styles.selectedDateCount}>
-                {activeTopTab === "requests" && (
+                {activeTopTab === "incoming" && (
                   <>
                     {currentRequests.length + currentAdminRequests.length}{" "}
                     {currentRequests.length + currentAdminRequests.length === 1
@@ -1959,20 +2318,9 @@ export default function RequestsOffersScreen() {
                       : t("instructor.requests.requestsPlural")}
                   </>
                 )}
-                {activeTopTab === "offers" && (
+                {activeTopTab === "outgoing" && (
                   <>
-                    {currentOffers.length}{" "}
-                    {currentOffers.length === 1
-                      ? t("instructor.offers.offer")
-                      : t("instructor.offers.offersPlural")}
-                  </>
-                )}
-                {activeTopTab === "changes" && (
-                  <>
-                    {currentReschedules.length}{" "}
-                    {currentReschedules.length === 1
-                      ? t("instructor.reschedules.change")
-                      : t("instructor.reschedules.changesPlural")}
+                    {currentOffers.length + currentReschedules.length} {t("common.items")}
                   </>
                 )}
               </Text>
@@ -2036,59 +2384,100 @@ export default function RequestsOffersScreen() {
           }
         >
           {refreshing ? (
-            activeTopTab === "requests" ? (
+            activeTopTab === "incoming" ? (
               <>
                 <RequestCardSkeleton />
                 <AdminCardSkeleton />
-                <RequestCardSkeleton />
-              </>
-            ) : activeTopTab === "offers" ? (
-              <>
-                <OfferCardSkeleton />
-                <OfferCardSkeleton />
+                <StudentRequestCardSkeleton />
               </>
             ) : (
               <>
+                <OfferCardSkeleton />
                 <RescheduleCardSkeleton />
-                <RescheduleCardSkeleton />
+                <StudentRequestCardSkeleton />
               </>
             )
-          ) : activeTopTab === "requests" ? (
+          ) : activeTopTab === "incoming" ? (
             <>
-              {/* Show both student requests and admin/school requests */}
+              {/* Incoming: Booking requests + Admin/school requests + Incoming student transfers */}
               <RequestsContent
                 requests={currentRequests}
                 contentAnim={contentAnim}
-                activeStatusTab={activeStatusTab}
                 onPress={handleRequestPress}
-                hasAdminRequests={currentAdminRequests.length > 0}
               />
               <AdminContent
                 requests={currentAdminRequests}
                 contentAnim={contentAnim}
-                activeStatusTab={activeStatusTab}
                 onApprove={approveAdminRequest}
                 onReject={rejectAdminRequest}
                 isProcessing={isApprovingAdmin || isRejectingAdmin}
                 processingId={processingAdminRequestId}
-                hasStudentRequests={currentRequests.length > 0}
               />
+              <IncomingStudentTransfersContent
+                requests={currentIncomingStudentRequests}
+                contentAnim={contentAnim}
+                onApprove={handleApproveStudentRequest}
+                onReject={handleRejectStudentRequest}
+                isProcessing={isApprovingStudent || isRejectingStudent}
+              />
+              {/* Consolidated empty state for incoming tab */}
+              {currentRequests.length === 0 &&
+                currentAdminRequests.length === 0 &&
+                currentIncomingStudentRequests.length === 0 && (
+                  <View style={styles.emptyContainer}>
+                    <EmptyState
+                      icon={<Bell size={48} color={colors.textSecondary} />}
+                      title={t("instructor.requests.noRequests")}
+                      description={t(`instructor.requests.emptyStates.${activeStatusTab}`)}
+                      asCard={false}
+                    />
+                  </View>
+                )}
             </>
-          ) : activeTopTab === "offers" ? (
-            <OffersContent
-              offers={currentOffers}
-              contentAnim={contentAnim}
-              activeStatusTab={activeStatusTab}
-              onCreateOffer={handleCreateOffer}
-            />
           ) : (
-            <ChangesContent
-              reschedules={currentReschedules}
-              contentAnim={contentAnim}
-              activeStatusTab={activeStatusTab}
-              onWithdraw={withdrawReschedule}
-              isWithdrawing={isWithdrawing}
-            />
+            <>
+              {/* Outgoing: Lesson offers + Reschedule requests + Outgoing student transfers */}
+              <OffersContent offers={currentOffers} contentAnim={contentAnim} />
+              <ChangesContent
+                reschedules={currentReschedules}
+                contentAnim={contentAnim}
+                onWithdraw={withdrawReschedule}
+                isWithdrawing={isWithdrawing}
+              />
+              <OutgoingStudentTransfersContent
+                requests={currentOutgoingStudentRequests}
+                contentAnim={contentAnim}
+                onCancel={handleCancelStudentRequest}
+                isProcessing={isCancellingStudent}
+              />
+              {/* Consolidated empty state for outgoing tab */}
+              {currentOffers.length === 0 &&
+                currentReschedules.length === 0 &&
+                currentOutgoingStudentRequests.length === 0 && (
+                  <View style={styles.emptyContainer}>
+                    <EmptyState
+                      icon={<Send size={48} color={colors.textSecondary} />}
+                      title={t("instructor.offers.noOffers")}
+                      description={t(`instructor.offers.emptyStates.${activeStatusTab}`)}
+                      asCard={false}
+                    />
+                    {activeStatusTab === "pending" && (
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.createButton,
+                          pressed && styles.buttonPressed,
+                        ]}
+                        onPress={handleCreateOffer}
+                      >
+                        <Send size={18} color="#FFFFFF" />
+                        <Text style={styles.createButtonText}>
+                          {t("instructor.offers.createNewOffer")}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+            </>
           )}
         </ScrollView>
       </Animated.View>
@@ -2157,10 +2546,17 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "700",
   },
 
-  // Top Tabs (Requests | Offers)
+  // Top Tabs (Incoming | Outgoing)
   topTabsContainer: {
-    paddingHorizontal: 16,
     marginBottom: 12,
+  },
+  topTabsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  topTabsScrollContent: {
+    paddingHorizontal: 16,
   },
   topTabsContainerSkeleton: {
     flexDirection: "row",
@@ -2191,13 +2587,14 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 4,
     paddingVertical: 12,
+    paddingHorizontal: 8,
     borderRadius: 12,
     zIndex: 1,
   },
   topTabText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     color: colors.textSecondary,
   },
@@ -2401,6 +2798,33 @@ const useScreenStyles = createThemedStyles((colors) => ({
     alignItems: "center",
     paddingTop: 60,
   },
+
+  // Section headers (for student transfer requests)
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+    marginTop: 8,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+    flex: 1,
+  },
+  sectionBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    minWidth: 24,
+    alignItems: "center",
+  },
+  sectionBadgeText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
   createButton: {
     flexDirection: "row",
     alignItems: "center",

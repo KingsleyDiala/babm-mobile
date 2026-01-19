@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { useSetAtom, useAtom } from "jotai";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -44,6 +44,7 @@ export default function LoginScreen() {
   const { colors } = useStyles();
   const styles = useLoginStyles();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
 
   const [userType, setUserTypePreference] = useAtom(userTypePreferenceAtom);
   const setAuthUser = useSetAtom(setAuthUserAtom);
@@ -270,14 +271,14 @@ export default function LoginScreen() {
       {/* Gradient Background */}
       <GradientBackground />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={[]}>
         <TouchableWithoutFeedback onPress={dismissKeyboard}>
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={styles.keyboardView}
           >
             <ScrollView
-              contentContainerStyle={styles.scrollContent}
+              contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 8 }]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >

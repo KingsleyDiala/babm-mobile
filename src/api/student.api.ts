@@ -12,6 +12,8 @@ import type {
   StudentLesson,
   GetStudentLessonsResponse,
   StudentLessonsQueryParams,
+  GetStudentProgressResponse,
+  StudentProgressData,
 } from "@/types/student";
 import type { Class } from "@/types/instructor";
 
@@ -140,6 +142,18 @@ export const requestLessonCancellation = async (
 };
 
 /**
+ * Get student's training progress data
+ * @param studentId - Student ID
+ * @returns Aggregated progress data including skills, milestones, and focus areas
+ */
+export const getStudentProgress = async (studentId: string): Promise<StudentProgressData> => {
+  const response = await apiClient.get<GetStudentProgressResponse>(
+    `/fahrschule/students/${studentId}/progress`
+  );
+  return response.data.data;
+};
+
+/**
  * Student API endpoints object
  */
 export const studentApi = {
@@ -187,7 +201,7 @@ export const studentApi = {
   /**
    * Get student's training progress
    */
-  getProgress: (studentId: string) => apiClient.get(`/fahrschule/students/${studentId}/progress`),
+  getProgress: getStudentProgress,
 
   /**
    * Get student's documents

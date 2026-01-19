@@ -1,12 +1,12 @@
 /**
  * Student Progress Screen
  * Shows overall progress, skills, milestones, and areas for improvement
- * Matches the mockup with enhanced UI and animations
+ * Uses real data from the backend via useStudentProgress hook
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect, useCallback } from "react";
 import { View, Text, ScrollView, Animated, RefreshControl, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
   TrendingUp,
@@ -17,6 +17,10 @@ import {
   CheckCircle,
   Navigation,
   ParkingSquare,
+  Moon,
+  TreePine,
+  BookOpen,
+  Trophy,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
@@ -32,15 +36,80 @@ import {
 } from "@/components/ui";
 import { SkillProgressCard, MilestoneCard, ImprovementCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
+import {
+  useStudentProgress,
+  getMilestoneIconColor,
+  type SkillProgress,
+  type Milestone,
+  type MilestoneIconType,
+} from "@/hooks/useStudentProgress";
+
+// Get icon component for skill type
+function getSkillIcon(type: string, color: string, size = 18) {
+  switch (type) {
+    case "PRACTICAL":
+      return <Car size={size} color={color} />;
+    case "SPECIAL_HIGHWAY":
+      return <Navigation size={size} color={color} />;
+    case "SPECIAL_RURAL":
+      return <TreePine size={size} color={color} />;
+    case "SPECIAL_NIGHT":
+      return <Moon size={size} color={color} />;
+    default:
+      return <Car size={size} color={color} />;
+  }
+}
+
+// Get icon component for milestone type
+function getMilestoneIcon(iconType: MilestoneIconType, size = 20) {
+  const color = "#FFFFFF";
+  switch (iconType) {
+    case "car":
+      return <Car size={size} color={color} />;
+    case "highway":
+      return <Navigation size={size} color={color} />;
+    case "moon":
+      return <Moon size={size} color={color} />;
+    case "tree":
+      return <TreePine size={size} color={color} />;
+    case "book":
+      return <BookOpen size={size} color={color} />;
+    case "trophy":
+      return <Trophy size={size} color={color} />;
+    default:
+      return <Car size={size} color={color} />;
+  }
+}
 
 export default function StudentProgressScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
+  const insets = useSafeAreaInsets();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  // Fetch real progress data
+  const {
+    overallProgress,
+    drivingHours,
+    lessonsCompleted,
+    skillsMastered,
+    examReadiness,
+    skills,
+    milestones,
+    focusAreas,
+    isLoading,
+    isFetching,
+    refetch,
+    getSkillName,
+    getSkillStatusLabel,
+    getSkillStatusColor,
+    getMilestoneTitle,
+    getMilestoneMessage,
+    formatMilestoneDate,
+    getFocusAreaName,
+    getProgressMessage,
+  } = useStudentProgress();
 
   // Animation values
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -50,24 +119,30 @@ export default function StudentProgressScreen() {
   const milestonesAnim = useRef(new Animated.Value(0)).current;
   const focusAnim = useRef(new Animated.Value(0)).current;
 
-  // Run entrance animations with bottom-to-top slide
+  // Run entrance animations when data is loaded
   useEffect(() => {
-    const animations = [headerAnim, overallAnim, statsAnim, skillsAnim, milestonesAnim, focusAnim];
+    if (!isLoading) {
+      const animations = [
+        headerAnim,
+        overallAnim,
+        statsAnim,
+        skillsAnim,
+        milestonesAnim,
+        focusAnim,
+      ];
 
-    const createSlideIn = (anim: Animated.Value, delay: number) => {
-      return Animated.timing(anim, {
-        toValue: 1,
-        duration: 300,
-        delay,
-        useNativeDriver: true,
-      });
-    };
+      const createSlideIn = (anim: Animated.Value, delay: number) => {
+        return Animated.timing(anim, {
+          toValue: 1,
+          duration: 300,
+          delay,
+          useNativeDriver: true,
+        });
+      };
 
-    Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
-
-    // Simulate loading
-    setTimeout(() => setIsLoading(false), 600);
-  }, [headerAnim, overallAnim, statsAnim, skillsAnim, milestonesAnim, focusAnim]);
+      Animated.parallel(animations.map((anim, index) => createSlideIn(anim, index * 60))).start();
+    }
+  }, [isLoading, headerAnim, overallAnim, statsAnim, skillsAnim, milestonesAnim, focusAnim]);
 
   // Helper to create animated style with translateY
   const getAnimatedStyle = (anim: Animated.Value) => ({
@@ -82,12 +157,10 @@ export default function StudentProgressScreen() {
     ],
   });
 
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
+  const onRefresh = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // TODO: Refetch progress data
-    setTimeout(() => setRefreshing(false), 1500);
-  }, []);
+    await refetch();
+  }, [refetch]);
 
   const handlePracticePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -100,86 +173,42 @@ export default function StudentProgressScreen() {
     router.push("/(student)/profile/personal-info" as never);
   }, []);
 
-  // Mock data - replace with actual API data
-  const overallProgress = 60;
-  const drivingHours = 12;
-  const lessonsCompleted = 8;
-  const skillsMastered = 4;
-  const examReadiness = 65;
+  // Transform skill data for display
+  const transformedSkills = skills.map((skill: SkillProgress) => ({
+    id: skill.id,
+    icon: getSkillIcon(skill.type, getSkillStatusColor(skill.status)),
+    name: getSkillName(skill),
+    status: getSkillStatusLabel(skill.status),
+    progress: skill.progress,
+    skillStatus: skill.status,
+  }));
 
-  const skills = [
-    {
-      id: "1",
-      icon: <Car size={18} color={colors.success} />,
-      name: t("student.progress.skillNames.basicDriving"),
-      status: t("student.progress.mastered"),
-      progress: 100,
-      skillStatus: "mastered" as const,
-    },
-    {
-      id: "2",
-      icon: <Navigation size={18} color={colors.success} />,
-      name: t("student.progress.skillNames.cityDriving"),
-      status: t("student.progress.mastered"),
-      progress: 95,
-      skillStatus: "mastered" as const,
-    },
-    {
-      id: "3",
-      icon: <TrendingUp size={18} color="#3B82F6" />,
-      name: t("student.progress.skillNames.highwayDriving"),
-      status: t("student.progress.inProgress"),
-      progress: 70,
-      skillStatus: "in_progress" as const,
-    },
-    {
-      id: "4",
-      icon: <ParkingSquare size={18} color="#EF4444" />,
-      name: t("student.progress.skillNames.parking"),
-      status: t("student.progress.needsPractice"),
-      progress: 45,
-      skillStatus: "needs_practice" as const,
-    },
-  ];
+  // Transform milestone data for display
+  const transformedMilestones = milestones.map((milestone: Milestone) => ({
+    id: milestone.id,
+    icon: getMilestoneIcon(milestone.iconType),
+    iconBgColor: getMilestoneIconColor(milestone.iconType),
+    title: getMilestoneTitle(milestone),
+    completedDate: formatMilestoneDate(milestone.completedAt),
+    message: getMilestoneMessage(milestone),
+  }));
 
-  const milestones = [
-    {
-      id: "1",
-      icon: <Car size={20} color="#FFFFFF" />,
-      iconBgColor: colors.success,
-      title: t("student.progress.milestones.firstLesson"),
-      completedDate: "10. Okt. 2023",
-      message: t("student.progress.milestoneMessages.firstLesson"),
-    },
-    {
-      id: "2",
-      icon: <Navigation size={20} color="#FFFFFF" />,
-      iconBgColor: colors.primary,
-      title: t("student.progress.milestones.cityMastery"),
-      completedDate: "20. Okt. 2023",
-      message: t("student.progress.milestoneMessages.cityMastery"),
-    },
-  ];
-
-  const focusAreas = [
-    {
-      icon: <ParkingSquare size={14} color={colors.error} />,
-      name: t("student.progress.skillNames.parallelParking"),
-      progress: 35,
-    },
-    {
-      icon: <Car size={14} color={colors.error} />,
-      name: t("student.progress.skillNames.reverseParking"),
-      progress: 40,
-    },
-  ];
+  // Transform focus areas for display
+  const transformedFocusAreas = focusAreas.map((area) => ({
+    icon: <ParkingSquare size={14} color={colors.error} />,
+    name: getFocusAreaName(area),
+    progress: area.progress,
+  }));
 
   // Skeleton loading state
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 100 },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           {/* Header Skeleton */}
@@ -238,13 +267,16 @@ export default function StudentProgressScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 100 },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
+            refreshing={isFetching && !isLoading}
             onRefresh={onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
@@ -258,7 +290,7 @@ export default function StudentProgressScreen() {
             <Text style={styles.subtitle}>{t("student.progress.subtitle")}</Text>
           </View>
           <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
-            <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
+            <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={false} />
           </Pressable>
         </Animated.View>
 
@@ -269,7 +301,7 @@ export default function StudentProgressScreen() {
             <Text style={styles.overallValue}>{overallProgress}%</Text>
           </View>
           <ProgressBar progress={overallProgress} size="lg" variant="primary" />
-          <Text style={styles.overallMessage}>{t("student.progress.youreDoingGreat")}</Text>
+          <Text style={styles.overallMessage}>{getProgressMessage()}</Text>
         </Animated.View>
 
         {/* Stats Grid */}
@@ -308,46 +340,63 @@ export default function StudentProgressScreen() {
         </Animated.View>
 
         {/* Skills Section */}
-        <Animated.View style={[styles.section, getAnimatedStyle(skillsAnim)]}>
-          <SectionHeader title={t("student.progress.skills")} />
-          {skills.map((skill) => (
-            <SkillProgressCard
-              key={skill.id}
-              icon={skill.icon}
-              name={skill.name}
-              status={skill.status}
-              progress={skill.progress}
-              skillStatus={skill.skillStatus}
-            />
-          ))}
-        </Animated.View>
+        {transformedSkills.length > 0 && (
+          <Animated.View style={[styles.section, getAnimatedStyle(skillsAnim)]}>
+            <SectionHeader title={t("student.progress.skills")} />
+            {transformedSkills.map((skill) => (
+              <SkillProgressCard
+                key={skill.id}
+                icon={skill.icon}
+                name={skill.name}
+                status={skill.status}
+                progress={skill.progress}
+                skillStatus={skill.skillStatus}
+              />
+            ))}
+          </Animated.View>
+        )}
 
         {/* Milestones Section */}
-        <Animated.View style={[styles.section, getAnimatedStyle(milestonesAnim)]}>
-          <SectionHeader title={t("student.progress.milestones")} />
-          {milestones.map((milestone) => (
-            <MilestoneCard
-              key={milestone.id}
-              icon={milestone.icon}
-              iconBgColor={milestone.iconBgColor}
-              title={milestone.title}
-              completedDate={milestone.completedDate}
-              message={milestone.message}
-            />
-          ))}
-        </Animated.View>
+        {transformedMilestones.length > 0 && (
+          <Animated.View style={[styles.section, getAnimatedStyle(milestonesAnim)]}>
+            <SectionHeader title={t("student.progress.milestonesTitle")} />
+            {transformedMilestones.map((milestone) => (
+              <MilestoneCard
+                key={milestone.id}
+                icon={milestone.icon}
+                iconBgColor={milestone.iconBgColor}
+                title={milestone.title}
+                completedDate={milestone.completedDate}
+                message={milestone.message}
+              />
+            ))}
+          </Animated.View>
+        )}
 
         {/* Focus Areas Section */}
-        <Animated.View style={[styles.section, getAnimatedStyle(focusAnim)]}>
-          <SectionHeader title={t("student.progress.focusAreas")} />
-          <ImprovementCard
-            title={t("student.progress.needsPractice")}
-            subtitle={t("student.progress.focusAreasSubtitle")}
-            areas={focusAreas}
-            actionText={t("student.progress.practiceNow")}
-            onAction={handlePracticePress}
-          />
-        </Animated.View>
+        {transformedFocusAreas.length > 0 && (
+          <Animated.View style={[styles.section, getAnimatedStyle(focusAnim)]}>
+            <SectionHeader title={t("student.progress.focusAreas")} />
+            <ImprovementCard
+              title={t("student.progress.needsPractice")}
+              subtitle={t("student.progress.focusAreasSubtitle")}
+              areas={transformedFocusAreas}
+              actionText={t("student.progress.practiceNow")}
+              onAction={handlePracticePress}
+            />
+          </Animated.View>
+        )}
+
+        {/* Empty state when no data */}
+        {transformedSkills.length === 0 &&
+          transformedMilestones.length === 0 &&
+          transformedFocusAreas.length === 0 && (
+            <View style={styles.emptyState}>
+              <TrendingUp size={48} color={colors.textSecondary} />
+              <Text style={styles.emptyStateTitle}>{t("student.progress.justGettingStarted")}</Text>
+              <Text style={styles.emptyStateSubtitle}>{t("student.progress.subtitle")}</Text>
+            </View>
+          )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -360,7 +409,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   scrollContent: {
     padding: 16,
-    paddingBottom: 32,
   },
   headerSection: {
     flexDirection: "row",
@@ -471,5 +519,22 @@ const useScreenStyles = createThemedStyles((colors) => ({
     marginBottom: 12,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 60,
+  },
+  emptyStateTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: colors.text,
+    marginTop: 16,
+  },
+  emptyStateSubtitle: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginTop: 8,
+    textAlign: "center",
   },
 }));

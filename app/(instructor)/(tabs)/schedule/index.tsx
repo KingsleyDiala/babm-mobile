@@ -19,6 +19,7 @@ import {
   PanResponder,
   GestureResponderEvent,
   PanResponderGestureState,
+  RefreshControl,
 } from "react-native";
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { router } from "expo-router";
@@ -52,7 +53,7 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 // Filter types
-type LessonFilter = "all" | "ongoing" | "upcoming" | "completed" | "cancelled";
+type LessonFilter = "all" | "ongoing" | "upcoming" | "completed" | "cancelled" | "unsigned";
 
 // Selection mode for calendar
 type SelectionMode = "single" | "range";
@@ -855,6 +856,7 @@ export default function ScheduleScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { profile, fullName } = useInstructorProfile();
+  const insets = useSafeAreaInsets();
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selection, setSelection] = useState<DateSelection>({
@@ -863,6 +865,11 @@ export default function ScheduleScreen() {
   });
   const [activeFilter, setActiveFilter] = useState<LessonFilter>("upcoming");
   const [showMonthPicker, setShowMonthPicker] = useState(false);
+  const [isCalendarExpanded, setIsCalendarExpanded] = useState(true);
+
+  // Animation for calendar collapse/expand
+  const calendarHeightAnim = useRef(new Animated.Value(1)).current;
+  const chevronRotateAnim = useRef(new Animated.Value(0)).current;
 
   // Fetch lessons for a wide date range (3 months before and after current month)
   const startDate = useMemo(() => {
@@ -876,10 +883,20 @@ export default function ScheduleScreen() {
   }, [currentDate]);
 
   // Use real API data
-  const { lessons, lessonDates } = useInstructorLessons({
+  const { lessons, lessonDates, refetch, isFetching } = useInstructorLessons({
     start: startDate,
     end: endDate,
   });
+
+  // Pull-to-refresh state
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    refetch();
+    // Allow the refresh indicator to show for at least a brief moment
+    setTimeout(() => setRefreshing(false), 1000);
+  }, [refetch]);
 
   // Animation values
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -937,6 +954,8 @@ export default function ScheduleScreen() {
 
   // Filter lessons based on selected date(s) AND status
   const filteredLessons = useMemo(() => {
+    const now = new Date();
+
     return lessons.filter((lesson) => {
       // First filter by selected date(s)
       if (!isLessonInSelectedDates(lesson)) return false;
@@ -944,24 +963,39 @@ export default function ScheduleScreen() {
       // Check if lesson is ongoing
       const lessonIsOngoing = isLessonOngoing(lesson.start, lesson.end);
 
+      // Check if lesson is in the future (start time >= now)
+      const lessonStart = parseISO(lesson.start);
+      const isInFuture = lessonStart >= now;
+
+      // Check if lesson is in the past (end time < now)
+      const lessonEnd = parseISO(lesson.end);
+      const isInPast = lessonEnd < now;
+
       // Then filter by status
       const status = lesson.status.toUpperCase();
       if (activeFilter === "all") return true;
       if (activeFilter === "ongoing") return lessonIsOngoing;
       if (activeFilter === "upcoming") {
-        // Include ongoing lessons in upcoming as well, plus confirmed/pending/planned
-        return (
-          lessonIsOngoing || status === "CONFIRMED" || status === "PENDING" || status === "PLANNED"
-        );
+        // Must be ongoing OR in the future, AND have appropriate status
+        const hasUpcomingStatus =
+          status === "CONFIRMED" || status === "PENDING" || status === "PLANNED";
+        return (lessonIsOngoing || isInFuture) && hasUpcomingStatus;
       }
       if (activeFilter === "completed") return status === "COMPLETED";
       if (activeFilter === "cancelled") return status === "CANCELLED";
+      if (activeFilter === "unsigned") {
+        // Unsigned: lesson is in the past, not cancelled, and not signed
+        const isNotCancelled = status !== "CANCELLED";
+        const isNotSigned = !lesson.signed_at;
+        return isInPast && isNotCancelled && isNotSigned && !lessonIsOngoing;
+      }
       return true;
     });
   }, [lessons, activeFilter, isLessonInSelectedDates]);
 
   // Count lessons per filter for badges (based on selected date range)
   const filterCounts = useMemo(() => {
+    const now = new Date();
     const lessonsInDateRange = lessons.filter(isLessonInSelectedDates);
     const ongoingCount = lessonsInDateRange.filter((l) => isLessonOngoing(l.start, l.end)).length;
     return {
@@ -970,12 +1004,23 @@ export default function ScheduleScreen() {
       upcoming: lessonsInDateRange.filter((l) => {
         const status = l.status.toUpperCase();
         const lessonIsOngoing = isLessonOngoing(l.start, l.end);
-        return (
-          lessonIsOngoing || status === "CONFIRMED" || status === "PENDING" || status === "PLANNED"
-        );
+        const lessonStart = parseISO(l.start);
+        const isInFuture = lessonStart >= now;
+        const hasUpcomingStatus =
+          status === "CONFIRMED" || status === "PENDING" || status === "PLANNED";
+        return (lessonIsOngoing || isInFuture) && hasUpcomingStatus;
       }).length,
       completed: lessonsInDateRange.filter((l) => l.status.toUpperCase() === "COMPLETED").length,
       cancelled: lessonsInDateRange.filter((l) => l.status.toUpperCase() === "CANCELLED").length,
+      unsigned: lessonsInDateRange.filter((l) => {
+        const status = l.status.toUpperCase();
+        const lessonEnd = parseISO(l.end);
+        const isInPast = lessonEnd < now;
+        const lessonIsOngoing = isLessonOngoing(l.start, l.end);
+        const isNotCancelled = status !== "CANCELLED";
+        const isNotSigned = !l.signed_at;
+        return isInPast && isNotCancelled && isNotSigned && !lessonIsOngoing;
+      }).length,
     };
   }, [lessons, isLessonInSelectedDates]);
 
@@ -1115,10 +1160,35 @@ export default function ScheduleScreen() {
     setActiveFilter(filter);
   }, []);
 
+  // Toggle calendar expanded/collapsed
+  const toggleCalendar = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const toValue = isCalendarExpanded ? 0 : 1;
+
+    // Animate height and chevron rotation together
+    Animated.parallel([
+      Animated.spring(calendarHeightAnim, {
+        toValue,
+        friction: 12,
+        tension: 60,
+        useNativeDriver: false, // Can't use native driver for height
+      }),
+      Animated.spring(chevronRotateAnim, {
+        toValue: isCalendarExpanded ? 1 : 0,
+        friction: 10,
+        tension: 80,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    setIsCalendarExpanded(!isCalendarExpanded);
+  }, [isCalendarExpanded, calendarHeightAnim, chevronRotateAnim]);
+
   const filters: { key: LessonFilter; label: string }[] = [
     { key: "all", label: t("instructor.schedule.all") },
     { key: "ongoing", label: t("instructor.schedule.ongoing") },
     { key: "upcoming", label: t("instructor.schedule.upcoming") },
+    { key: "unsigned", label: t("instructor.schedule.unsigned") },
     { key: "completed", label: t("instructor.schedule.completed") },
     { key: "cancelled", label: t("instructor.schedule.cancelled") },
   ];
@@ -1149,8 +1219,19 @@ export default function ScheduleScreen() {
   }, [selection]);
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.container} edges={[]}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 8 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || isFetching}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
         {/* Header with Avatar */}
         <Animated.View style={[styles.header, { opacity: headerAnim }]}>
           <View style={styles.headerContent}>
@@ -1169,52 +1250,99 @@ export default function ScheduleScreen() {
           </View>
         </Animated.View>
 
-        {/* Calendar */}
-        <Animated.View style={{ opacity: calendarAnim }}>
-          <CalendarView
-            currentDate={currentDate}
-            selection={selection}
-            onSelectDate={handleDateSelect}
-            onPrevMonth={handlePrevMonth}
-            onNextMonth={handleNextMonth}
-            onOpenPicker={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowMonthPicker(true);
-            }}
-            lessonsOnDates={lessonDates}
-          />
-        </Animated.View>
-
-        {/* Selection Controls */}
-        <Animated.View style={[styles.selectionControls, { opacity: calendarAnim }]}>
-          {/* Mode Toggle */}
-          <Pressable style={styles.modeToggle} onPress={toggleSelectionMode}>
-            <Calendar
-              size={16}
-              color={selection.mode === "range" ? colors.primary : colors.textSecondary}
-            />
-            <Text
-              style={[
-                styles.modeToggleText,
-                selection.mode === "range" && styles.modeToggleTextActive,
-              ]}
-            >
-              {selection.mode === "single"
-                ? t("instructor.schedule.singleDay")
-                : t("instructor.schedule.dateRange")}
-            </Text>
-          </Pressable>
-
-          {/* Selection Label and Clear */}
-          {selectionLabel && (
-            <View style={styles.selectionLabelContainer}>
-              <Text style={styles.selectionLabelText}>{selectionLabel}</Text>
-              <Pressable style={styles.clearButton} onPress={clearSelection}>
-                <X size={14} color={colors.textSecondary} />
-              </Pressable>
+        {/* Calendar Toggle Button */}
+        <Animated.View style={[styles.calendarToggleContainer, { opacity: calendarAnim }]}>
+          <Pressable style={styles.calendarToggleButton} onPress={toggleCalendar}>
+            <View style={styles.calendarToggleLeft}>
+              <Calendar size={18} color={colors.primary} />
+              <Text style={styles.calendarToggleText}>
+                {MONTH_NAMES[currentDate.getMonth()]} {currentDate.getFullYear()}
+              </Text>
             </View>
-          )}
+            <Animated.View
+              style={{
+                transform: [
+                  {
+                    rotate: chevronRotateAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ["0deg", "180deg"],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <ChevronDown size={20} color={colors.textSecondary} />
+            </Animated.View>
+          </Pressable>
         </Animated.View>
+
+        {/* Calendar - Collapsible */}
+        {/* Outer view for maxHeight animation (non-native driver) */}
+        <Animated.View
+          style={{
+            maxHeight: calendarHeightAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, 500], // Max height when expanded
+            }),
+            overflow: "hidden",
+          }}
+        >
+          {/* Inner view for opacity animation (native driver) */}
+          <Animated.View
+            style={[
+              styles.calendarWrapper,
+              {
+                opacity: calendarAnim,
+              },
+            ]}
+          >
+            <CalendarView
+              currentDate={currentDate}
+              selection={selection}
+              onSelectDate={handleDateSelect}
+              onPrevMonth={handlePrevMonth}
+              onNextMonth={handleNextMonth}
+              onOpenPicker={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowMonthPicker(true);
+              }}
+              lessonsOnDates={lessonDates}
+            />
+          </Animated.View>
+        </Animated.View>
+
+        {/* Selection Controls - Only show when calendar is expanded */}
+        {isCalendarExpanded && (
+          <Animated.View style={[styles.selectionControls, { opacity: calendarAnim }]}>
+            {/* Mode Toggle */}
+            <Pressable style={styles.modeToggle} onPress={toggleSelectionMode}>
+              <Calendar
+                size={16}
+                color={selection.mode === "range" ? colors.primary : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.modeToggleText,
+                  selection.mode === "range" && styles.modeToggleTextActive,
+                ]}
+              >
+                {selection.mode === "single"
+                  ? t("instructor.schedule.singleDay")
+                  : t("instructor.schedule.dateRange")}
+              </Text>
+            </Pressable>
+
+            {/* Selection Label and Clear */}
+            {selectionLabel && (
+              <View style={styles.selectionLabelContainer}>
+                <Text style={styles.selectionLabelText}>{selectionLabel}</Text>
+                <Pressable style={styles.clearButton} onPress={clearSelection}>
+                  <X size={14} color={colors.textSecondary} />
+                </Pressable>
+              </View>
+            )}
+          </Animated.View>
+        )}
 
         {/* Filter Tabs with counts */}
         <Animated.View style={{ opacity: filterAnim }}>
@@ -1285,7 +1413,7 @@ export default function ScheduleScreen() {
 
       {/* FAB */}
       <Pressable
-        style={styles.fab}
+        style={[styles.fab, { bottom: insets.bottom + 80 }]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           router.push("/(instructor)/lessons/new");
@@ -1336,12 +1464,46 @@ const useScreenStyles = createThemedStyles((colors) => ({
     marginTop: 4,
   },
 
+  // Calendar Toggle
+  calendarToggleContainer: {
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  calendarToggleButton: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  calendarToggleLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  calendarToggleText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  calendarWrapper: {
+    // Animated wrapper for collapse
+  },
+
   // Calendar
   calendarContainer: {
     backgroundColor: colors.surface,
     marginHorizontal: 16,
     borderRadius: 16,
     padding: 16,
+    marginBottom: 4,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -1589,7 +1751,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   pickerConfirmButton: {
     backgroundColor: colors.primary,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 999,
     alignItems: "center",
   },
   pickerConfirmText: {

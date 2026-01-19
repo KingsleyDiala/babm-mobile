@@ -144,3 +144,25 @@ export {
   getInvoiceStatusLabel,
   formatCurrency,
 } from "./invoice";
+
+// Export instructor student note types
+export {
+  // Core types
+  type NoteInstructor,
+  type InstructorStudentNote,
+  // Input types
+  type CreateNoteInput,
+  type UpdateNoteInput,
+  // API responses
+  type GetStudentNotesResponse,
+  type GetStudentNotesCountResponse,
+  type GetNoteResponse,
+  type CreateNoteResponse,
+  type UpdateNoteResponse,
+  type DeleteNoteResponse,
+  // Query keys
+  instructorNoteQueryKeys,
+  // Utility functions
+  getNoteInstructorName,
+  canModifyNote,
+} from "./instructor-note";

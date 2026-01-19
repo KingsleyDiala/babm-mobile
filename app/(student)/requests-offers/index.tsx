@@ -1,9 +1,8 @@
 /**
- * Student Requests & Offers Screen
- * Combined screen with three tabs:
- * - My Requests: Booking requests the student made to instructors + admin/school appointment requests
- * - Offers: Lesson offers from instructors that the student can accept/decline
- * - Reschedules: Reschedule requests from instructors that need student approval
+ * Student Requests Screen
+ * Combined screen with two tabs:
+ * - Incoming: Lesson offers from instructors + Reschedule requests + Admin/school appointment requests
+ * - Outgoing: Booking requests the student made to instructors
  */
 
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
@@ -63,15 +62,14 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const TAB_COUNT = 3;
-const TAB_WIDTH = (SCREEN_WIDTH - 48) / TAB_COUNT;
+const TAB_WIDTH = 130; // Fixed width for 2 tabs
 const DATE_RANGE_DAYS = 14;
 const STATUS_TAB_COUNT = 4;
 
 /** German day abbreviations */
 const GERMAN_DAY_ABBREVIATIONS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"] as const;
 
-type TabType = "requests" | "offers" | "reschedules";
+type TabType = "incoming" | "outgoing";
 type StatusTabType = "pending" | "approved" | "rejected" | "expired";
 
 interface StatusTabConfig {
@@ -134,10 +132,10 @@ export default function RequestsOffersScreen() {
 
   // Helper to get initial tab
   const getInitialTab = (): TabType => {
-    if (initialTab === "offers") return "offers";
-    if (initialTab === "reschedules") return "reschedules";
-    // Admin requests are now shown in the requests tab
-    return "requests";
+    // "outgoing" for student's booking requests
+    if (initialTab === "outgoing" || initialTab === "requests") return "outgoing";
+    // Default to "incoming" for offers, reschedules, admin requests
+    return "incoming";
   };
 
   // State - initialize from query param if present
@@ -259,12 +257,16 @@ export default function RequestsOffersScreen() {
   // Unified count function based on active tab
   const getItemCountForDate = useCallback(
     (date: Date): number => {
-      if (activeTab === "requests") {
-        // Include both student requests and admin/school requests
-        return getRequestCountForDate(date) + getAdminCountForDate(date);
+      if (activeTab === "incoming") {
+        // Incoming: offers + reschedules + admin/school requests
+        return (
+          getOfferCountForDate(date) + getRescheduleCountForDate(date) + getAdminCountForDate(date)
+        );
       }
-      if (activeTab === "offers") return getOfferCountForDate(date);
-      if (activeTab === "reschedules") return getRescheduleCountForDate(date);
+      if (activeTab === "outgoing") {
+        // Outgoing: student's booking requests
+        return getRequestCountForDate(date);
+      }
       return 0;
     },
     [
@@ -325,35 +327,38 @@ export default function RequestsOffersScreen() {
     return { pending, approved, rejected, expired };
   }, [rescheduleRequests]);
 
+  // Combined counts for incoming tab (offers + reschedules + admin)
+  const incomingCounts = useMemo(
+    () => ({
+      pending: offerCounts.pending + rescheduleCounts.pending + adminCounts.pending,
+      approved: offerCounts.approved + rescheduleCounts.approved + adminCounts.approved,
+      rejected: offerCounts.rejected + rescheduleCounts.rejected + adminCounts.rejected,
+      expired: offerCounts.expired + rescheduleCounts.expired + adminCounts.expired,
+    }),
+    [offerCounts, rescheduleCounts, adminCounts]
+  );
+
+  // Outgoing counts (student's requests)
+  const outgoingCounts = useMemo(
+    () => ({
+      pending: requestCounts.pending,
+      approved: requestCounts.approved,
+      rejected: requestCounts.rejected,
+      expired: requestCounts.expired,
+    }),
+    [requestCounts]
+  );
+
   // Status tabs configuration based on active main tab
   const statusTabs = useMemo((): StatusTabConfig[] => {
-    if (activeTab === "requests") {
-      return [
-        { key: "pending", icon: Clock, count: requestCounts.pending + adminCounts.pending },
-        {
-          key: "approved",
-          icon: CheckCircle,
-          count: requestCounts.approved + adminCounts.approved,
-        },
-        { key: "rejected", icon: XCircle, count: requestCounts.rejected + adminCounts.rejected },
-        { key: "expired", icon: Archive, count: requestCounts.expired + adminCounts.expired },
-      ];
-    }
-    if (activeTab === "offers") {
-      return [
-        { key: "pending", icon: Clock, count: offerCounts.pending },
-        { key: "approved", icon: CheckCircle, count: offerCounts.approved },
-        { key: "rejected", icon: XCircle, count: offerCounts.rejected },
-        { key: "expired", icon: Archive, count: offerCounts.expired },
-      ];
-    }
+    const counts = activeTab === "incoming" ? incomingCounts : outgoingCounts;
     return [
-      { key: "pending", icon: Clock, count: rescheduleCounts.pending },
-      { key: "approved", icon: CheckCircle, count: rescheduleCounts.approved },
-      { key: "rejected", icon: XCircle, count: rescheduleCounts.rejected },
-      { key: "expired", icon: Archive, count: rescheduleCounts.expired },
+      { key: "pending", icon: Clock, count: counts.pending },
+      { key: "approved", icon: CheckCircle, count: counts.approved },
+      { key: "rejected", icon: XCircle, count: counts.rejected },
+      { key: "expired", icon: Archive, count: counts.expired },
     ];
-  }, [activeTab, requestCounts, adminCounts, offerCounts, rescheduleCounts]);
+  }, [activeTab, incomingCounts, outgoingCounts]);
 
   // Status tab width calculation
   const statusTabContainerWidth = SCREEN_WIDTH - 32;
@@ -560,9 +565,9 @@ export default function RequestsOffersScreen() {
     ).start();
   }, [headerAnim, tabsAnim, contentAnim]);
 
-  // Tab indicator animation (0, 1, or 2 for three tabs)
+  // Tab indicator animation (0 or 1 for two tabs)
   useEffect(() => {
-    const tabIndex = activeTab === "requests" ? 0 : activeTab === "offers" ? 1 : 2;
+    const tabIndex = activeTab === "incoming" ? 0 : 1;
     Animated.spring(tabIndicatorAnim, {
       toValue: tabIndex,
       tension: 300,
@@ -908,7 +913,6 @@ export default function RequestsOffersScreen() {
         <View style={styles.tabsContainerSkeleton}>
           <SkeletonBox width={TAB_WIDTH} height={44} borderRadius={12} />
           <SkeletonBox width={TAB_WIDTH} height={44} borderRadius={12} />
-          <SkeletonBox width={TAB_WIDTH} height={44} borderRadius={12} />
         </View>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -942,49 +946,43 @@ export default function RequestsOffersScreen() {
         </View>
       </Animated.View>
 
-      {/* Tabs */}
+      {/* Tabs - Incoming / Outgoing */}
       <Animated.View style={[styles.tabsContainer, { opacity: tabsAnim }]}>
-        <View style={styles.tabsBackground}>
-          <Animated.View
-            style={[
-              styles.tabIndicator,
-              {
-                width: TAB_WIDTH,
-                transform: [
-                  {
-                    translateX: tabIndicatorAnim.interpolate({
-                      inputRange: [0, 1, 2],
-                      outputRange: [0, TAB_WIDTH, TAB_WIDTH * 2],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          />
-          <TabButton
-            tab="requests"
-            activeTab={activeTab}
-            count={requests.length + adminRequests.length}
-            icon={Send}
-            label={t("student.requestsOffers.tabs.requests")}
-            onPress={() => handleTabPress("requests")}
-          />
-          <TabButton
-            tab="offers"
-            activeTab={activeTab}
-            count={offers.length}
-            icon={Gift}
-            label={t("student.requestsOffers.tabs.offers")}
-            onPress={() => handleTabPress("offers")}
-          />
-          <TabButton
-            tab="reschedules"
-            activeTab={activeTab}
-            count={rescheduleRequests.length}
-            icon={RefreshCw}
-            label={t("student.requestsOffers.tabs.reschedules")}
-            onPress={() => handleTabPress("reschedules")}
-          />
+        <View style={styles.topTabsRow}>
+          <View style={styles.tabsBackground}>
+            <Animated.View
+              style={[
+                styles.tabIndicator,
+                {
+                  width: TAB_WIDTH,
+                  transform: [
+                    {
+                      translateX: tabIndicatorAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, TAB_WIDTH],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            />
+            <TabButton
+              tab="incoming"
+              activeTab={activeTab}
+              count={offers.length + rescheduleRequests.length + adminRequests.length}
+              icon={Gift}
+              label={t("student.requestsOffers.tabs.incoming")}
+              onPress={() => handleTabPress("incoming")}
+            />
+            <TabButton
+              tab="outgoing"
+              activeTab={activeTab}
+              count={requests.length}
+              icon={Send}
+              label={t("student.requestsOffers.tabs.outgoing")}
+              onPress={() => handleTabPress("outgoing")}
+            />
+          </View>
         </View>
       </Animated.View>
 
@@ -1064,28 +1062,17 @@ export default function RequestsOffersScreen() {
                 {format(selectedDate, "EEEE, d. MMMM", { locale: de })}
               </Text>
               <Text style={styles.selectedDateCount}>
-                {activeTab === "requests" && (
+                {activeTab === "incoming" && (
                   <>
-                    {filteredRequests.length + filteredAdminRequests.length}{" "}
-                    {filteredRequests.length + filteredAdminRequests.length === 1
-                      ? t("student.requestsOffers.item")
-                      : t("student.requestsOffers.items")}
+                    {filteredOffers.length +
+                      filteredReschedules.length +
+                      filteredAdminRequests.length}{" "}
+                    {t("common.items")}
                   </>
                 )}
-                {activeTab === "offers" && (
+                {activeTab === "outgoing" && (
                   <>
-                    {filteredOffers.length}{" "}
-                    {filteredOffers.length === 1
-                      ? t("student.requestsOffers.item")
-                      : t("student.requestsOffers.items")}
-                  </>
-                )}
-                {activeTab === "reschedules" && (
-                  <>
-                    {filteredReschedules.length}{" "}
-                    {filteredReschedules.length === 1
-                      ? t("student.requestsOffers.item")
-                      : t("student.requestsOffers.items")}
+                    {filteredRequests.length} {t("common.items")}
                   </>
                 )}
               </Text>
@@ -1150,16 +1137,24 @@ export default function RequestsOffersScreen() {
         >
           {refreshing ? (
             <RefreshingSkeleton tab={activeTab} />
-          ) : activeTab === "requests" ? (
+          ) : activeTab === "incoming" ? (
             <>
-              {/* Show both student requests and admin/school requests */}
-              <RequestsContent
-                requests={filteredRequests}
+              {/* Incoming: Offers + Reschedules + Admin/School requests */}
+              <OffersContent
+                offers={filteredOffers}
                 contentAnim={contentAnim}
-                onCancel={handleCancelRequest}
-                onBookNow={handleBookNow}
-                hasAdminRequests={filteredAdminRequests.length > 0}
-                activeStatusTab={activeStatusTab}
+                processingOfferId={processingOfferId}
+                processingAction={processingAction}
+                onAccept={handleAcceptOffer}
+                onDecline={handleDeclineOffer}
+              />
+              <ReschedulesContent
+                requests={filteredReschedules}
+                contentAnim={contentAnim}
+                processingId={processingRescheduleId}
+                processingAction={processingRescheduleAction}
+                onApprove={handleApproveReschedule}
+                onReject={handleRejectReschedule}
               />
               <AdminContent
                 requests={filteredAdminRequests}
@@ -1168,29 +1163,25 @@ export default function RequestsOffersScreen() {
                 processingAction={processingAdminAction}
                 onApprove={handleApproveAdminRequest}
                 onReject={handleRejectAdminRequest}
-                hasStudentRequests={filteredRequests.length > 0}
+              />
+              {/* Show empty state if all sections are empty */}
+              {filteredOffers.length === 0 &&
+                filteredReschedules.length === 0 &&
+                filteredAdminRequests.length === 0 && (
+                  <IncomingEmptyState activeStatusTab={activeStatusTab} />
+                )}
+            </>
+          ) : (
+            <>
+              {/* Outgoing: Student's booking requests */}
+              <RequestsContent
+                requests={filteredRequests}
+                contentAnim={contentAnim}
+                onCancel={handleCancelRequest}
+                onBookNow={handleBookNow}
+                activeStatusTab={activeStatusTab}
               />
             </>
-          ) : activeTab === "offers" ? (
-            <OffersContent
-              offers={filteredOffers}
-              contentAnim={contentAnim}
-              processingOfferId={processingOfferId}
-              processingAction={processingAction}
-              onAccept={handleAcceptOffer}
-              onDecline={handleDeclineOffer}
-              activeStatusTab={activeStatusTab}
-            />
-          ) : (
-            <ReschedulesContent
-              requests={filteredReschedules}
-              contentAnim={contentAnim}
-              processingId={processingRescheduleId}
-              processingAction={processingRescheduleAction}
-              onApprove={handleApproveReschedule}
-              onReject={handleRejectReschedule}
-              activeStatusTab={activeStatusTab}
-            />
           )}
         </ScrollView>
       </Animated.View>
@@ -1227,16 +1218,20 @@ function TabButton({ tab, activeTab, count, icon: Icon, label, onPress }: TabBut
 }
 
 function RefreshingSkeleton({ tab }: { tab: TabType }) {
-  const Skeleton =
-    tab === "requests"
-      ? RequestCardSkeleton
-      : tab === "offers"
-        ? OfferCardSkeleton
-        : RescheduleCardSkeleton;
+  if (tab === "incoming") {
+    // Show mixed skeletons for incoming (offers + reschedules)
+    return (
+      <>
+        <OfferCardSkeleton />
+        <RescheduleCardSkeleton />
+      </>
+    );
+  }
+  // Outgoing tab (student requests)
   return (
     <>
-      <Skeleton />
-      <Skeleton />
+      <RequestCardSkeleton />
+      <RequestCardSkeleton />
     </>
   );
 }
@@ -1246,8 +1241,6 @@ interface RequestsContentProps {
   contentAnim: Animated.Value;
   onCancel: (request: BookingRequest) => void;
   onBookNow: () => void;
-  /** If true, skip empty state (used when admin requests will be shown separately) */
-  hasAdminRequests?: boolean;
   /** Active status filter tab */
   activeStatusTab: StatusTabType;
 }
@@ -1257,7 +1250,6 @@ function RequestsContent({
   contentAnim,
   onCancel,
   onBookNow,
-  hasAdminRequests = false,
   activeStatusTab,
 }: RequestsContentProps) {
   const styles = useScreenStyles();
@@ -1298,8 +1290,8 @@ function RequestsContent({
     }
   };
 
-  // Show empty state only if no student requests AND no admin requests
-  if (requests.length === 0 && !hasAdminRequests) {
+  // Show empty state if no requests
+  if (requests.length === 0) {
     const emptyContent = getEmptyStateContent();
     return (
       <View style={styles.emptyContainer}>
@@ -1320,11 +1312,6 @@ function RequestsContent({
         )}
       </View>
     );
-  }
-
-  // If no student requests but has admin requests, just return null (admin content will show)
-  if (requests.length === 0) {
-    return null;
   }
 
   return (
@@ -1361,8 +1348,6 @@ interface OffersContentProps {
   processingAction: "accept" | "decline" | null;
   onAccept: (offer: LessonOffer) => void;
   onDecline: (offer: LessonOffer) => void;
-  /** Active status filter tab */
-  activeStatusTab: StatusTabType;
 }
 
 function OffersContent({
@@ -1372,54 +1357,14 @@ function OffersContent({
   processingAction,
   onAccept,
   onDecline,
-  activeStatusTab,
 }: OffersContentProps) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  // Get status-specific empty state content
-  const getEmptyStateContent = () => {
-    switch (activeStatusTab) {
-      case "pending":
-        return {
-          icon: <Gift size={48} color={colors.textSecondary} />,
-          title: t("student.requestsOffers.offersEmpty"),
-          description: t("student.offers.noOffersDesc"),
-        };
-      case "approved":
-        return {
-          icon: <CheckCircle size={48} color={colors.success} />,
-          title: t("student.requestsOffers.noApprovedOffers"),
-          description: t("student.requestsOffers.noApprovedOffersDesc"),
-        };
-      case "rejected":
-        return {
-          icon: <XCircle size={48} color={colors.textSecondary} />,
-          title: t("student.requestsOffers.noRejectedOffers"),
-          description: t("student.requestsOffers.noRejectedOffersDesc"),
-        };
-      case "expired":
-        return {
-          icon: <Archive size={48} color={colors.textSecondary} />,
-          title: t("student.requestsOffers.noExpiredOffers"),
-          description: t("student.requestsOffers.noExpiredOffersDesc"),
-        };
-    }
-  };
-
+  // Return null when empty - IncomingEmptyState handles consolidated empty state
   if (offers.length === 0) {
-    const emptyContent = getEmptyStateContent();
-    return (
-      <View style={styles.emptyContainer}>
-        <EmptyState
-          icon={emptyContent.icon}
-          title={emptyContent.title}
-          description={emptyContent.description}
-          asCard={false}
-        />
-      </View>
-    );
+    return null;
   }
 
   return (
@@ -1463,8 +1408,6 @@ interface ReschedulesContentProps {
   processingAction: "approve" | "reject" | null;
   onApprove: (request: RescheduleRequest) => void;
   onReject: (request: RescheduleRequest) => void;
-  /** Active status filter tab */
-  activeStatusTab: StatusTabType;
 }
 
 function ReschedulesContent({
@@ -1474,54 +1417,14 @@ function ReschedulesContent({
   processingAction,
   onApprove,
   onReject,
-  activeStatusTab,
 }: ReschedulesContentProps) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  // Get status-specific empty state content
-  const getEmptyStateContent = () => {
-    switch (activeStatusTab) {
-      case "pending":
-        return {
-          icon: <RefreshCw size={48} color={colors.textSecondary} />,
-          title: t("student.requestsOffers.reschedulesEmpty"),
-          description: t("student.reschedule.noReschedulesDesc"),
-        };
-      case "approved":
-        return {
-          icon: <CheckCircle size={48} color={colors.success} />,
-          title: t("student.requestsOffers.noApprovedReschedules"),
-          description: t("student.requestsOffers.noApprovedReschedulesDesc"),
-        };
-      case "rejected":
-        return {
-          icon: <XCircle size={48} color={colors.textSecondary} />,
-          title: t("student.requestsOffers.noRejectedReschedules"),
-          description: t("student.requestsOffers.noRejectedReschedulesDesc"),
-        };
-      case "expired":
-        return {
-          icon: <Archive size={48} color={colors.textSecondary} />,
-          title: t("student.requestsOffers.noExpiredReschedules"),
-          description: t("student.requestsOffers.noExpiredReschedulesDesc"),
-        };
-    }
-  };
-
+  // Return null when empty - IncomingEmptyState handles consolidated empty state
   if (requests.length === 0) {
-    const emptyContent = getEmptyStateContent();
-    return (
-      <View style={styles.emptyContainer}>
-        <EmptyState
-          icon={emptyContent.icon}
-          title={emptyContent.title}
-          description={emptyContent.description}
-          asCard={false}
-        />
-      </View>
-    );
+    return null;
   }
 
   return (
@@ -1568,8 +1471,6 @@ interface AdminContentProps {
   processingAction: "approve" | "reject" | null;
   onApprove: (request: AdminRequest) => void;
   onReject: (request: AdminRequest) => void;
-  /** If true, skip empty state (used when student requests are shown in same tab) */
-  hasStudentRequests?: boolean;
 }
 
 function AdminContent({
@@ -1579,15 +1480,13 @@ function AdminContent({
   processingAction,
   onApprove,
   onReject,
-  hasStudentRequests: _hasStudentRequests = false,
 }: AdminContentProps) {
   const styles = useScreenStyles();
   const cardStyles = useAdminCardStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  // Don't show empty state if admin requests are empty but student requests exist
-  // The RequestsContent component handles the overall empty state
+  // Skip empty state - the IncomingEmptyState handles the overall empty state for incoming tab
   if (requests.length === 0) {
     return null;
   }
@@ -1758,6 +1657,59 @@ function AdminContent({
   );
 }
 
+// Empty state component for incoming tab (when all content types are empty)
+interface IncomingEmptyStateProps {
+  activeStatusTab: StatusTabType;
+}
+
+function IncomingEmptyState({ activeStatusTab }: IncomingEmptyStateProps) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+
+  const getEmptyStateContent = () => {
+    switch (activeStatusTab) {
+      case "pending":
+        return {
+          icon: <Gift size={48} color={colors.textSecondary} />,
+          title: t("student.requestsOffers.incomingEmpty"),
+          description: t("student.requestsOffers.incomingEmptyDesc"),
+        };
+      case "approved":
+        return {
+          icon: <CheckCircle size={48} color={colors.success} />,
+          title: t("student.requestsOffers.noApprovedIncoming"),
+          description: t("student.requestsOffers.noApprovedIncomingDesc"),
+        };
+      case "rejected":
+        return {
+          icon: <XCircle size={48} color={colors.textSecondary} />,
+          title: t("student.requestsOffers.noRejectedIncoming"),
+          description: t("student.requestsOffers.noRejectedIncomingDesc"),
+        };
+      case "expired":
+        return {
+          icon: <Archive size={48} color={colors.textSecondary} />,
+          title: t("student.requestsOffers.noExpiredIncoming"),
+          description: t("student.requestsOffers.noExpiredIncomingDesc"),
+        };
+    }
+  };
+
+  const emptyContent = getEmptyStateContent();
+
+  return (
+    <View style={styles.emptyContainer}>
+      <EmptyState
+        icon={emptyContent.icon}
+        title={emptyContent.title}
+        description={emptyContent.description}
+        asCard={false}
+      />
+    </View>
+  );
+}
+
 const useAdminCardStyles = createThemedStyles((colors) => ({
   card: {
     backgroundColor: colors.card,
@@ -1876,7 +1828,7 @@ const useAdminCardStyles = createThemedStyles((colors) => ({
     gap: 8,
     backgroundColor: colors.error + "15",
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.error + "30",
   },
@@ -1893,7 +1845,7 @@ const useAdminCardStyles = createThemedStyles((colors) => ({
     gap: 8,
     backgroundColor: colors.success,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   approveButtonText: {
     fontSize: 14,
@@ -1965,8 +1917,15 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "700",
   },
   tabsContainer: {
-    paddingHorizontal: 16,
     marginBottom: 16,
+  },
+  topTabsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  tabsScrollContent: {
+    paddingHorizontal: 16,
   },
   tabsContainerSkeleton: {
     flexDirection: "row",
@@ -1997,13 +1956,14 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 4,
     paddingVertical: 12,
+    paddingHorizontal: 8,
     borderRadius: 12,
     zIndex: 1,
   },
   tabText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     color: colors.textSecondary,
   },

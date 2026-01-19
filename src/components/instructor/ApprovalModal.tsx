@@ -1093,7 +1093,7 @@ const useModalStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     gap: 8,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   rejectFooterButton: {
     backgroundColor: colors.errorLight + "20",

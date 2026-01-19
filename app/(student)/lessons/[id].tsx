@@ -1175,7 +1175,7 @@ const useDetailStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     gap: 8,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   contactButtonCall: {
     backgroundColor: colors.primary,

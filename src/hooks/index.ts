@@ -174,6 +174,7 @@ export {
   type UseSignDocumentReturn,
 } from "./useSignDocument";
 export { useStudentComplianceDocuments } from "./useStudentComplianceDocuments";
+export { useInstructorStudentDocuments } from "./useInstructorStudentDocuments";
 
 // Student Request hooks (instructor-student assignment)
 export {
@@ -223,3 +224,17 @@ export {
 
 // Invoice hooks
 export { useStudentInvoices, useStudentInvoiceCounts } from "./useStudentInvoices";
+
+// Instructor student notes hooks
+export {
+  useInstructorStudentNotes,
+  type UseInstructorStudentNotesOptions,
+  type UseInstructorStudentNotesReturn,
+} from "./useInstructorStudentNotes";
+
+// Company settings hook
+export {
+  useCompanySettings,
+  companySettingsQueryKeys,
+  type UseCompanySettingsReturn,
+} from "./useCompanySettings";

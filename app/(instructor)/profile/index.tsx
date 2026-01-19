@@ -49,7 +49,7 @@ import { formatAddress } from "@/utils/string";
 import { updateInstructorProfileImage, getInstructorSuccessRate } from "@/api";
 import {
   Avatar,
-  Modal,
+  BottomSheet,
   Button,
   Skeleton,
   SkeletonText,
@@ -97,6 +97,9 @@ export default function InstructorProfileScreen() {
 
   // Handle image picker and upload
   const handlePickImage = useCallback(async () => {
+    // Immediate haptic feedback for button press
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
     if (!profile?.id) return;
 
     // Request permissions
@@ -735,20 +738,27 @@ export default function InstructorProfileScreen() {
         <Text style={styles.versionText}>App-Version 2.4.1 • Build 20231015</Text>
       </ScrollView>
 
-      {/* Logout Confirmation Modal */}
-      <Modal
+      {/* Logout Confirmation Bottom Sheet */}
+      <BottomSheet
         visible={showLogoutConfirm}
         onClose={() => setShowLogoutConfirm(false)}
-        title=""
-        size="sm"
+        showCloseButton={false}
+        showHandle={true}
       >
-        <View style={styles.logoutModal}>
+        <View style={styles.logoutContent}>
+          {/* Warning Icon */}
           <View style={styles.logoutIcon}>
             <AlertTriangle size={32} color={colors.error} />
           </View>
+
+          {/* Title */}
           <Text style={styles.logoutTitle}>{t("auth.logout")}</Text>
+
+          {/* Message */}
           <Text style={styles.logoutMessage}>{t("auth.logoutConfirmMessage")}</Text>
-          <View style={styles.logoutActions}>
+
+          {/* Buttons */}
+          <View style={styles.logoutButtons}>
             <Button title={t("auth.logout")} color="danger" onPress={handleLogout} fullWidth />
             <Button
               title={t("common.cancel")}
@@ -758,7 +768,7 @@ export default function InstructorProfileScreen() {
             />
           </View>
         </View>
-      </Modal>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -1063,9 +1073,8 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.textSecondary,
     marginBottom: 16,
   },
-  logoutModal: {
+  logoutContent: {
     alignItems: "center",
-    paddingVertical: 12,
   },
   logoutIcon: {
     width: 64,
@@ -1074,23 +1083,24 @@ const useScreenStyles = createThemedStyles((colors) => ({
     backgroundColor: colors.error + "15",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 16,
+    marginBottom: 24,
   },
   logoutTitle: {
-    fontSize: 18,
-    fontWeight: "600",
+    fontSize: 20,
+    fontWeight: "700",
     color: colors.text,
     marginBottom: 8,
     textAlign: "center",
   },
   logoutMessage: {
-    fontSize: 15,
+    fontSize: 16,
     color: colors.textSecondary,
     textAlign: "center",
-    marginBottom: 24,
-    lineHeight: 22,
+    marginBottom: 32,
+    lineHeight: 24,
   },
-  logoutActions: {
+  logoutButtons: {
+    flexDirection: "column",
     width: "100%",
     gap: 8,
   },

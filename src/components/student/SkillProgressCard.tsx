@@ -5,8 +5,7 @@
 
 import { View, Text, StyleSheet } from "react-native";
 import { useStyles } from "@/styles";
-
-type SkillStatus = "mastered" | "in_progress" | "needs_practice";
+import type { SkillStatus } from "@/types/student";
 
 interface SkillProgressCardProps {
   /** Icon to display (lucide-react-native icon) */
@@ -26,6 +25,7 @@ const statusColorMap: Record<SkillStatus, string> = {
   mastered: "#10B981", // success green
   in_progress: "#3B82F6", // info blue
   needs_practice: "#EF4444", // error red
+  not_started: "#9CA3AF", // gray
 };
 
 export function SkillProgressCard({

@@ -19,7 +19,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { Shield, Mail, Key, ArrowLeft } from "lucide-react-native";
 
@@ -189,6 +189,7 @@ export default function TwoFactorVerifyScreen() {
   const styles = useScreenStyles();
   const { t } = useTranslation();
   const setAuthUser = useSetAtom(setAuthUserAtom);
+  const insets = useSafeAreaInsets();
 
   // Get params from login
   const params = useLocalSearchParams<{
@@ -428,14 +429,14 @@ export default function TwoFactorVerifyScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <GradientBackground />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={[]}>
         <TouchableWithoutFeedback onPress={dismissKeyboard}>
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={styles.keyboardView}
           >
             <ScrollView
-              contentContainerStyle={styles.scrollContent}
+              contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 8 }]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >

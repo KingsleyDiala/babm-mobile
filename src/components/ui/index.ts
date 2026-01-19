@@ -45,6 +45,8 @@ export { Skeleton, SkeletonText, SkeletonAvatar, SkeletonBox, SkeletonLayouts } 
 export { ScreenHeader } from "./ScreenHeader";
 export { BackButton } from "./BackButton";
 export { TabBar, type TabConfig } from "./TabBar";
+export { BlurTabBar } from "./BlurTabBar";
+export { BlurHeader } from "./BlurHeader";
 export { DashboardScreenHeader } from "./DashboardScreenHeader";
 
 // Auth components

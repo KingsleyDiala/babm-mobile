@@ -320,7 +320,7 @@ const useCardStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     paddingVertical: 14,
     paddingHorizontal: 20,
-    borderRadius: 12,
+    borderRadius: 999,
     gap: 8,
   },
   primaryButton: {

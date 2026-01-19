@@ -349,7 +349,7 @@ export default function PersonalInfoScreen() {
 
   return (
     <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title={t("student.profile.personalInfo")} />
+      <ScreenHeader title={t("student.profile.personalInfo")} includeSafeArea={false} />
 
       {/* Profile Avatar Section */}
       <Animated.View

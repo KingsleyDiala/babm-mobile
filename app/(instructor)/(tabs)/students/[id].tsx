@@ -10,14 +10,18 @@ import {
   ScrollView,
   Pressable,
   Animated,
+  Animated as RNAnimated,
   Alert,
   Linking,
   LayoutAnimation,
   Platform,
   UIManager,
+  TextInput,
 } from "react-native";
+import { Swipeable } from "react-native-gesture-handler";
+import * as ExpoClipboard from "expo-clipboard";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
@@ -26,11 +30,28 @@ import {
   Calendar,
   Clock,
   CheckCircle,
-  MoreHorizontal,
   MessageCircle,
+  FileText,
+  Eye,
+  Heart,
+  Car,
+  ClipboardCheck,
+  GraduationCap,
+  AlertTriangle,
+  Upload,
+  Download,
+  ExternalLink,
+  ShieldCheck,
+  BookOpen,
+  Wallet,
+  Award,
+  Copy,
+  Pencil,
+  Trash2,
+  StickyNote,
 } from "lucide-react-native";
 import Svg, { Circle } from "react-native-svg";
-import { format, parseISO, differenceInMinutes } from "date-fns";
+import { format, parseISO, differenceInMinutes, differenceInDays } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
@@ -41,10 +62,27 @@ import {
   Skeleton,
   SkeletonText,
   SkeletonAvatar,
+  HtmlContent,
+  BottomSheet,
 } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
-import { useInstructorStudents, useInstructorLessons } from "@/hooks";
+import {
+  useInstructorStudents,
+  useInstructorLessons,
+  useInstructorStudentDocuments,
+  useInstructorStudentNotes,
+} from "@/hooks";
+import type { InstructorStudentNote } from "@/types";
+import type { ComplianceDocument } from "@/types/compliance-document";
+import {
+  COMPLIANCE_DOCUMENT_TYPES,
+  isDocumentVerified,
+  isPendingVerification,
+  isDocumentRejected,
+  isDocumentExpired,
+  isExpiringSoon,
+} from "@/types/compliance-document";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -56,6 +94,26 @@ type ProfileTab = "lessons" | "documents" | "notes";
 
 // Lesson status types
 type LessonStatus = "completed" | "upcoming";
+
+// Document types and interfaces
+type DocumentStatus = "missing" | "uploaded" | "verified" | "expired" | "pending";
+type DocumentCategory = "required" | "training" | "exams" | "administrative";
+
+interface StudentDocument {
+  id: string;
+  type: string;
+  name: string;
+  category: DocumentCategory;
+  status: DocumentStatus;
+  icon: React.ElementType;
+  iconColor: string;
+  uploadedAt?: string;
+  expiresAt?: string;
+  fileUrl?: string;
+  isSystemGenerated?: boolean;
+  statusText?: string;
+  description?: string;
+}
 
 // Circular Progress Component
 function CircularProgress({
@@ -104,6 +162,350 @@ function CircularProgress({
   );
 }
 
+// Document Item Component
+function DocumentItem({
+  document,
+  onPress,
+  dateLocale,
+}: {
+  document: StudentDocument;
+  onPress: (doc: StudentDocument) => void;
+  dateLocale: typeof de | typeof enUS;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+  const IconComponent = document.icon;
+
+  // Calculate if document is expiring soon (within 30 days)
+  const isExpiringSoon = useMemo(() => {
+    if (!document.expiresAt) return false;
+    const daysUntilExpiry = differenceInDays(parseISO(document.expiresAt), new Date());
+    return daysUntilExpiry > 0 && daysUntilExpiry <= 30;
+  }, [document.expiresAt]);
+
+  // Format expiry date
+  const expiryText = useMemo(() => {
+    if (!document.expiresAt) return null;
+    const expiryDate = parseISO(document.expiresAt);
+    const daysUntilExpiry = differenceInDays(expiryDate, new Date());
+
+    if (daysUntilExpiry < 0) {
+      return t("instructor.students.documentDetails.expiry.expiredOn", {
+        date: format(expiryDate, "d. MMM yyyy", { locale: dateLocale }),
+      });
+    }
+    if (daysUntilExpiry === 0) {
+      return t("instructor.students.documentDetails.expiry.expiresToday");
+    }
+    if (daysUntilExpiry <= 30) {
+      return t("instructor.students.documentDetails.expiry.expiresIn", { days: daysUntilExpiry });
+    }
+    return t("instructor.students.documentDetails.expiry.validUntil", {
+      date: format(expiryDate, "d. MMM yyyy", { locale: dateLocale }),
+    });
+  }, [document.expiresAt, dateLocale, t]);
+
+  // Get status badge color and text
+  const statusConfig = useMemo(() => {
+    switch (document.status) {
+      case "verified":
+        return {
+          color: colors.success,
+          bgColor: colors.success + "15",
+          text: t("instructor.students.documentDetails.status.verified"),
+        };
+      case "uploaded":
+        return {
+          color: colors.info,
+          bgColor: colors.info + "15",
+          text: t("instructor.students.documentDetails.status.uploaded"),
+        };
+      case "pending":
+        return {
+          color: colors.warning,
+          bgColor: colors.warning + "15",
+          text: t("instructor.students.documentDetails.status.pending"),
+        };
+      case "expired":
+        return {
+          color: colors.error,
+          bgColor: colors.error + "15",
+          text: t("instructor.students.documentDetails.status.expired"),
+        };
+      case "missing":
+      default:
+        return {
+          color: colors.textSecondary,
+          bgColor: colors.border,
+          text: t("instructor.students.documentDetails.status.missing"),
+        };
+    }
+  }, [document.status, colors, t]);
+
+  // Get action icon
+  const ActionIcon = useMemo(() => {
+    if (document.status === "missing") return Upload;
+    if (document.isSystemGenerated) return ExternalLink;
+    return Download;
+  }, [document.status, document.isSystemGenerated]);
+
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.documentItem, pressed && styles.documentItemPressed]}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPress(document);
+      }}
+    >
+      {/* Icon */}
+      <View style={[styles.documentIcon, { backgroundColor: document.iconColor + "15" }]}>
+        <IconComponent size={20} color={document.iconColor} />
+      </View>
+
+      {/* Content */}
+      <View style={styles.documentContent}>
+        <View style={styles.documentHeader}>
+          <Text style={styles.documentName} numberOfLines={1}>
+            {document.name}
+          </Text>
+          <View style={[styles.documentStatusBadge, { backgroundColor: statusConfig.bgColor }]}>
+            <Text style={[styles.documentStatusText, { color: statusConfig.color }]}>
+              {statusConfig.text}
+            </Text>
+          </View>
+        </View>
+
+        {/* Description or status text */}
+        {document.statusText && (
+          <Text style={styles.documentDescription}>{document.statusText}</Text>
+        )}
+
+        {/* Expiry info */}
+        {expiryText && (
+          <View style={styles.documentExpiryRow}>
+            {(isExpiringSoon || document.status === "expired") && (
+              <AlertTriangle
+                size={12}
+                color={document.status === "expired" ? colors.error : colors.warning}
+              />
+            )}
+            <Text
+              style={[
+                styles.documentExpiryText,
+                document.status === "expired" && { color: colors.error },
+                isExpiringSoon && { color: colors.warning },
+              ]}
+            >
+              {expiryText}
+            </Text>
+          </View>
+        )}
+
+        {/* Upload date for uploaded docs */}
+        {document.uploadedAt && document.status !== "missing" && (
+          <Text style={styles.documentUploadedText}>
+            {t("instructor.students.documentDetails.expiry.uploadedOn", {
+              date: format(parseISO(document.uploadedAt), "d. MMM yyyy", { locale: dateLocale }),
+            })}
+          </Text>
+        )}
+      </View>
+
+      {/* Action */}
+      <View style={styles.documentAction}>
+        <ActionIcon size={18} color={colors.textSecondary} />
+      </View>
+    </Pressable>
+  );
+}
+
+// Document Category Section
+function DocumentCategorySection({
+  title,
+  documents,
+  onDocumentPress,
+  dateLocale,
+}: {
+  title: string;
+  documents: StudentDocument[];
+  onDocumentPress: (doc: StudentDocument) => void;
+  dateLocale: typeof de | typeof enUS;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+
+  // Count missing required documents
+  const missingCount = documents.filter((d) => d.status === "missing").length;
+
+  return (
+    <View style={styles.documentCategory}>
+      <View style={styles.documentCategoryHeader}>
+        <Text style={styles.documentCategoryTitle}>{title}</Text>
+        {missingCount > 0 && (
+          <View style={[styles.documentMissingBadge, { backgroundColor: colors.error + "15" }]}>
+            <Text style={[styles.documentMissingText, { color: colors.error }]}>
+              {missingCount}
+            </Text>
+          </View>
+        )}
+      </View>
+      <View style={styles.documentCategoryContent}>
+        {documents.map((doc, index) => (
+          <View key={doc.id}>
+            <DocumentItem document={doc} onPress={onDocumentPress} dateLocale={dateLocale} />
+            {index < documents.length - 1 && <View style={styles.documentDivider} />}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// Note Item Component with swipe-to-delete
+function NoteItem({
+  note,
+  canModify,
+  onEdit,
+  onDelete,
+  isDeleting,
+  dateLocale,
+}: {
+  note: InstructorStudentNote;
+  canModify: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  isDeleting: boolean;
+  dateLocale: typeof de | typeof enUS;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+  const swipeableRef = useRef<Swipeable>(null);
+
+  // Format relative time
+  const formatRelativeTime = useCallback(
+    (dateStr: string) => {
+      const date = parseISO(dateStr);
+      const now = new Date();
+      const diffMinutes = differenceInMinutes(now, date);
+      const diffDays = differenceInDays(now, date);
+
+      if (diffMinutes < 1) return t("instructor.students.notesSection.justNow");
+      if (diffMinutes < 60)
+        return t("instructor.students.notesSection.minutesAgo", { count: diffMinutes });
+      if (diffMinutes < 1440)
+        return t("instructor.students.notesSection.hoursAgo", {
+          count: Math.floor(diffMinutes / 60),
+        });
+      if (diffDays === 0) return t("instructor.students.notesSection.today");
+      if (diffDays === 1) return t("instructor.students.notesSection.yesterday");
+      if (diffDays < 7) return t("instructor.students.notesSection.daysAgo", { count: diffDays });
+      return format(date, "d. MMM yyyy", { locale: dateLocale });
+    },
+    [t, dateLocale]
+  );
+
+  const handleDelete = useCallback(() => {
+    swipeableRef.current?.close();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    onDelete();
+  }, [onDelete]);
+
+  const handleEdit = useCallback(() => {
+    if (canModify) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      onEdit();
+    }
+  }, [canModify, onEdit]);
+
+  // Render swipe-to-delete action (only if canModify)
+  const renderRightActions = useCallback(
+    (
+      progress: RNAnimated.AnimatedInterpolation<number>,
+      dragX: RNAnimated.AnimatedInterpolation<number>
+    ) => {
+      if (!canModify) return null;
+
+      const translateX = dragX.interpolate({
+        inputRange: [-80, 0],
+        outputRange: [0, 80],
+        extrapolate: "clamp",
+      });
+
+      const opacity = progress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, 1],
+      });
+
+      return (
+        <RNAnimated.View style={[styles.noteSwipeAction, { opacity, transform: [{ translateX }] }]}>
+          <Pressable
+            style={[styles.noteSwipeButton, styles.noteDeleteButton]}
+            onPress={handleDelete}
+            disabled={isDeleting}
+          >
+            <Trash2 size={22} color="#FFFFFF" />
+          </Pressable>
+        </RNAnimated.View>
+      );
+    },
+    [canModify, handleDelete, isDeleting, styles]
+  );
+
+  const instructorName = `${note.instructor.first_name} ${note.instructor.last_name}`;
+  const wasEdited = note.updated_at !== note.created_at;
+  const timeText = formatRelativeTime(wasEdited ? note.updated_at : note.created_at);
+
+  const noteContent = (
+    <Pressable
+      style={({ pressed }) => [styles.noteItem, canModify && pressed && styles.noteItemPressed]}
+      onPress={handleEdit}
+      disabled={!canModify}
+    >
+      {/* Note Header */}
+      <View style={styles.noteHeader}>
+        <View style={styles.noteAuthor}>
+          <Avatar size="sm" name={instructorName} source={note.instructor.image?.url} />
+          <View style={styles.noteAuthorInfo}>
+            <Text style={styles.noteAuthorName}>{instructorName}</Text>
+            <Text style={styles.noteTime}>
+              {timeText}
+              {wasEdited && ` · ${t("instructor.students.notesSection.edited")}`}
+            </Text>
+          </View>
+        </View>
+        {/* Edit hint for notes that can be modified */}
+        {canModify && (
+          <View style={styles.noteEditHint}>
+            <Pencil size={14} color={colors.textTertiary} />
+          </View>
+        )}
+      </View>
+
+      {/* Note Content */}
+      <Text style={styles.noteContent}>{note.content}</Text>
+    </Pressable>
+  );
+
+  // Wrap in Swipeable only if user can modify
+  if (canModify) {
+    return (
+      <Swipeable
+        ref={swipeableRef}
+        renderRightActions={renderRightActions}
+        rightThreshold={40}
+        overshootRight={false}
+        friction={2}
+      >
+        {noteContent}
+      </Swipeable>
+    );
+  }
+
+  return noteContent;
+}
+
 // Skeleton Loading Component
 function StudentProfileSkeleton() {
   const styles = useScreenStyles();
@@ -122,6 +524,10 @@ function StudentProfileSkeleton() {
           <View style={{ alignItems: "center", gap: 6 }}>
             <Skeleton width={52} height={52} borderRadius={26} />
             <SkeletonText width={60} height={12} />
+          </View>
+          <View style={{ alignItems: "center", gap: 6 }}>
+            <Skeleton width={52} height={52} borderRadius={26} />
+            <SkeletonText width={50} height={12} />
           </View>
         </View>
       </View>
@@ -169,6 +575,7 @@ function StudentProfileSkeleton() {
 
 export default function StudentProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
@@ -186,6 +593,37 @@ export default function StudentProfileScreen() {
     enabled: !!id,
   });
 
+  // Fetch documents for this student
+  const {
+    isLoading: isDocumentsLoading,
+    getComplianceDocumentUrl,
+    getComplianceDocByType,
+  } = useInstructorStudentDocuments(id || "", {
+    enabled: !!id,
+  });
+
+  // Fetch notes for this student
+  const {
+    notes,
+    isLoading: isNotesLoading,
+    createNote,
+    isCreating,
+    updateNote,
+    isUpdating,
+    deleteNote,
+    isDeleting,
+    deletingNoteId,
+    canModify,
+  } = useInstructorStudentNotes({
+    studentId: id || "",
+    enabled: !!id,
+  });
+
+  // Note editing state
+  const [isAddingNote, setIsAddingNote] = useState(false);
+  const [editingNote, setEditingNote] = useState<InstructorStudentNote | null>(null);
+  const [noteContent, setNoteContent] = useState("");
+
   // Find the specific student by ID
   const student = useMemo(() => {
     if (!id || !students.length) return null;
@@ -196,40 +634,39 @@ export default function StudentProfileScreen() {
   const studentLessons = useMemo(() => {
     if (!lessons.length) return [];
     const now = new Date();
-    return lessons
-      .filter((lesson) => lesson.student_id === id)
-      .map((lesson) => {
-        const startDate = parseISO(lesson.start);
-        const endDate = parseISO(lesson.end);
-        const durationMinutes = differenceInMinutes(endDate, startDate);
-        const hours = Math.floor(durationMinutes / 60);
-        const mins = durationMinutes % 60;
-        const durationStr =
-          hours > 0
-            ? mins > 0
-              ? `${hours},${Math.round(mins / 6)} ${t("instructor.students.hoursShort")}`
-              : `${hours} ${t("instructor.students.hoursShort")}`
-            : `${mins} Min`;
+    return (
+      lessons
+        .filter((lesson) => lesson.student_id === id)
+        .map((lesson) => {
+          const startDate = parseISO(lesson.start);
+          const endDate = parseISO(lesson.end);
+          const durationMinutes = differenceInMinutes(endDate, startDate);
+          const hours = Math.floor(durationMinutes / 60);
+          const mins = durationMinutes % 60;
+          const durationStr =
+            hours > 0
+              ? mins > 0
+                ? `${hours},${Math.round(mins / 6)} ${t("instructor.students.hoursShort")}`
+                : `${hours} ${t("instructor.students.hoursShort")}`
+              : `${mins} Min`;
 
-        const isCompleted = lesson.status === "COMPLETED" || startDate < now;
+          const isCompleted = lesson.status === "COMPLETED" || startDate < now;
 
-        return {
-          id: lesson.id,
-          title: getLessonTypeLabel(lesson.type),
-          date: format(startDate, "d. MMM yyyy", { locale: dateLocale }),
-          time: format(startDate, "HH:mm") + " Uhr",
-          duration: durationStr,
-          status: isCompleted ? ("completed" as LessonStatus) : ("upcoming" as LessonStatus),
-          notes: lesson.instructor_notes || undefined,
-        };
-      })
-      .sort((a, b) => {
-        // Sort by status (upcoming first) then by date
-        if (a.status !== b.status) {
-          return a.status === "upcoming" ? -1 : 1;
-        }
-        return 0;
-      });
+          return {
+            id: lesson.id,
+            title: getLessonTypeLabel(lesson.type),
+            date: format(startDate, "d. MMM yyyy", { locale: dateLocale }),
+            time: format(startDate, "HH:mm") + " Uhr",
+            duration: durationStr,
+            status: isCompleted ? ("completed" as LessonStatus) : ("upcoming" as LessonStatus),
+            notes: lesson.instructor_notes || undefined,
+            // Keep original date for sorting
+            sortDate: startDate,
+          };
+        })
+        // Sort by date from most recent to oldest
+        .sort((a, b) => b.sortDate.getTime() - a.sortDate.getTime())
+    );
   }, [lessons, id, t, dateLocale]);
 
   // Helper function to get lesson type label
@@ -249,6 +686,281 @@ export default function StudentProfileScreen() {
     return typeLabels[type?.toUpperCase()] || type || "Fahrstunde";
   }
 
+  // Pre-calculate hours for documents (needed before studentDocuments useMemo)
+  const completedHours = student?.completed_hours ?? 0;
+  const totalHours = student?.total_hours ?? 40;
+
+  // Helper to get icon for compliance document type
+  const getComplianceDocIcon = (type: string) => {
+    switch (type) {
+      case "FIRST_AID":
+        return Heart;
+      case "EYE_TEST_GROUP1":
+      case "EYE_TEST_GROUP2":
+        return Eye;
+      case "MEDICAL_EXAM":
+        return ShieldCheck;
+      case "BIOMETRIC_PHOTO":
+        return FileText;
+      default:
+        return FileText;
+    }
+  };
+
+  // Helper to get icon color for compliance document type
+  const getComplianceDocIconColor = useCallback(
+    (type: string) => {
+      switch (type) {
+        case "FIRST_AID":
+          return colors.error;
+        case "EYE_TEST_GROUP1":
+        case "EYE_TEST_GROUP2":
+          return colors.info;
+        case "MEDICAL_EXAM":
+          return colors.primary;
+        case "BIOMETRIC_PHOTO":
+          return colors.warning;
+        default:
+          return colors.textSecondary;
+      }
+    },
+    [colors]
+  );
+
+  // Map compliance document status to UI status
+  const mapComplianceStatus = (doc: ComplianceDocument): DocumentStatus => {
+    if (isDocumentExpired(doc)) return "expired";
+    if (isDocumentVerified(doc)) return "verified";
+    if (isPendingVerification(doc)) return "uploaded";
+    if (isDocumentRejected(doc)) return "pending"; // Rejected maps to pending (needs resubmit)
+    return "pending";
+  };
+
+  // Get document name from translation or fallback to type metadata
+  const getComplianceDocName = useCallback(
+    (type: string): string => {
+      // Find the type info from the array
+      const typeInfo = COMPLIANCE_DOCUMENT_TYPES.find((docType) => docType.type === type);
+      // Try translation first, then fallback to type label
+      const translationKey = `instructor.students.documentDetails.types.${type.toLowerCase().replace(/_/g, "")}`;
+      const translated = t(translationKey);
+      // If translation returns the key itself, use the type label
+      return translated !== translationKey ? translated : typeInfo?.label || type;
+    },
+    [t]
+  );
+
+  // Generate student documents data from API
+  const studentDocuments = useMemo((): StudentDocument[] => {
+    if (!student) return [];
+
+    const docs: StudentDocument[] = [];
+
+    // Calculate special drives completed from lessons
+    const specialDrivesCompleted = {
+      highway: studentLessons.filter((l) => l.title === "Autobahnfahrt" && l.status === "completed")
+        .length,
+      overland: studentLessons.filter(
+        (l) => l.title === "Überlandfahrt" && l.status === "completed"
+      ).length,
+      night: studentLessons.filter((l) => l.title === "Nachtfahrt" && l.status === "completed")
+        .length,
+    };
+    const requiredSpecialDrives = { highway: 4, overland: 5, night: 3 };
+    const allSpecialDrivesComplete =
+      specialDrivesCompleted.highway >= requiredSpecialDrives.highway &&
+      specialDrivesCompleted.overland >= requiredSpecialDrives.overland &&
+      specialDrivesCompleted.night >= requiredSpecialDrives.night;
+
+    // Required compliance document types (must match ComplianceDocumentType enum)
+    const requiredTypes: Array<
+      "FIRST_AID" | "EYE_TEST_GROUP1" | "EYE_TEST_GROUP2" | "MEDICAL_EXAM" | "BIOMETRIC_PHOTO"
+    > = ["FIRST_AID", "EYE_TEST_GROUP1", "BIOMETRIC_PHOTO"];
+
+    // Add compliance documents from API
+    requiredTypes.forEach((docType) => {
+      const apiDoc = getComplianceDocByType(docType);
+
+      if (apiDoc) {
+        // Document exists in API
+        docs.push({
+          id: apiDoc.id,
+          type: apiDoc.document_type,
+          name: getComplianceDocName(apiDoc.document_type),
+          category: "required" as DocumentCategory,
+          status: mapComplianceStatus(apiDoc),
+          icon: getComplianceDocIcon(apiDoc.document_type),
+          iconColor: getComplianceDocIconColor(apiDoc.document_type),
+          uploadedAt: apiDoc.created_at,
+          expiresAt: apiDoc.expiry_date || undefined,
+          fileUrl: apiDoc.file_id || undefined, // Will use getComplianceDocumentUrl to get signed URL
+          description: isExpiringSoon(apiDoc)
+            ? t("instructor.students.documentDetails.descriptions.expiringSoon")
+            : undefined,
+        });
+      } else {
+        // Document missing - add placeholder
+        docs.push({
+          id: `missing-${docType}`,
+          type: docType,
+          name: getComplianceDocName(docType),
+          category: "required" as DocumentCategory,
+          status: "missing" as DocumentStatus,
+          icon: getComplianceDocIcon(docType),
+          iconColor: colors.textSecondary,
+        });
+      }
+    });
+
+    // Training Documents (System Generated based on lessons)
+    docs.push({
+      id: "training-record",
+      type: "TRAINING_RECORD",
+      name: t("instructor.students.documentDetails.types.trainingRecord"),
+      category: "training" as DocumentCategory,
+      status: completedHours > 0 ? ("verified" as DocumentStatus) : ("pending" as DocumentStatus),
+      icon: ClipboardCheck,
+      iconColor: colors.success,
+      isSystemGenerated: true,
+      statusText: t("instructor.students.documentDetails.descriptions.hoursCompleted", {
+        completed: completedHours,
+        total: totalHours,
+      }),
+    });
+
+    docs.push({
+      id: "special-drives",
+      type: "SPECIAL_DRIVES",
+      name: t("instructor.students.documentDetails.types.specialDrives"),
+      category: "training" as DocumentCategory,
+      status: allSpecialDrivesComplete
+        ? ("verified" as DocumentStatus)
+        : ("pending" as DocumentStatus),
+      icon: Car,
+      iconColor: colors.warning,
+      isSystemGenerated: true,
+      statusText: t("instructor.students.documentDetails.descriptions.specialDrivesStatus", {
+        highway: specialDrivesCompleted.highway,
+        highwayReq: requiredSpecialDrives.highway,
+        overland: specialDrivesCompleted.overland,
+        overlandReq: requiredSpecialDrives.overland,
+        night: specialDrivesCompleted.night,
+        nightReq: requiredSpecialDrives.night,
+      }),
+    });
+
+    // Exams
+    docs.push({
+      id: "theory-exam",
+      type: "THEORY_EXAM",
+      name: t("instructor.students.documentDetails.types.theoryExam"),
+      category: "exams" as DocumentCategory,
+      status: "pending" as DocumentStatus,
+      icon: GraduationCap,
+      iconColor: colors.primary,
+      statusText: t("instructor.students.documentDetails.status.notYetTaken"),
+    });
+
+    // Administrative
+    docs.push({
+      id: "license-application",
+      type: "LICENSE_APPLICATION",
+      name: t("instructor.students.documentDetails.types.licenseApplication"),
+      category: "administrative" as DocumentCategory,
+      status: "missing" as DocumentStatus,
+      icon: FileText,
+      iconColor: colors.textSecondary,
+      description: t("instructor.students.documentDetails.descriptions.licenseApplication"),
+    });
+
+    return docs;
+  }, [
+    student,
+    studentLessons,
+    completedHours,
+    totalHours,
+    colors,
+    t,
+    getComplianceDocByType,
+    getComplianceDocIconColor,
+    getComplianceDocName,
+  ]);
+
+  // Group documents by category
+  const documentsByCategory = useMemo(() => {
+    const grouped: Record<DocumentCategory, StudentDocument[]> = {
+      required: [],
+      training: [],
+      exams: [],
+      administrative: [],
+    };
+    studentDocuments.forEach((doc) => {
+      grouped[doc.category].push(doc);
+    });
+    return grouped;
+  }, [studentDocuments]);
+
+  // Handle document press - view or download document
+  const handleDocumentPress = useCallback(
+    async (doc: StudentDocument) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      if (doc.status === "missing") {
+        // Document is missing - inform instructor
+        Alert.alert(
+          t("instructor.students.documentDetails.actions.missingTitle"),
+          t("instructor.students.documentDetails.actions.missingMessage", { name: doc.name }),
+          [{ text: t("common.ok"), style: "default" }]
+        );
+        return;
+      }
+
+      if (doc.isSystemGenerated) {
+        // System-generated documents (training record, special drives) - just show info
+        Alert.alert(
+          doc.name,
+          doc.statusText || t("instructor.students.documentDetails.actions.systemGenerated"),
+          [{ text: t("common.ok"), style: "default" }]
+        );
+        return;
+      }
+
+      if (doc.fileUrl) {
+        // Has a file - try to get signed URL and open
+        try {
+          const signedUrl = await getComplianceDocumentUrl(doc.fileUrl);
+          const canOpen = await Linking.canOpenURL(signedUrl);
+          if (canOpen) {
+            await Linking.openURL(signedUrl);
+          } else {
+            Alert.alert(
+              t("common.error"),
+              t("instructor.students.documentDetails.errors.cannotOpenFile")
+            );
+          }
+        } catch {
+          Alert.alert(
+            t("common.error"),
+            t("instructor.students.documentDetails.errors.loadingFile")
+          );
+        }
+      } else {
+        // No file attached - show info about document status
+        const statusMessage =
+          doc.status === "verified"
+            ? t("instructor.students.documentDetails.status.verifiedNoFile")
+            : doc.status === "uploaded"
+              ? t("instructor.students.documentDetails.status.pendingVerification")
+              : doc.status === "expired"
+                ? t("instructor.students.documentDetails.status.expired")
+                : t("instructor.students.documentDetails.status.pending");
+
+        Alert.alert(doc.name, statusMessage, [{ text: t("common.ok"), style: "default" }]);
+      }
+    },
+    [t, getComplianceDocumentUrl]
+  );
+
   // Animation values
   const profileHeaderAnim = useRef(new Animated.Value(0)).current;
   const profileHeaderTranslate = useRef(new Animated.Value(20)).current;
@@ -259,13 +971,52 @@ export default function StudentProfileScreen() {
   const tabsAnim = useRef(new Animated.Value(0)).current;
   const contentAnim = useRef(new Animated.Value(0)).current;
 
+  // Copy animation values
+  const phoneCopyAnim = useRef(new Animated.Value(1)).current;
+  const emailCopyAnim = useRef(new Animated.Value(1)).current;
+  const [copiedField, setCopiedField] = useState<"phone" | "email" | null>(null);
+
+  // Handle copy with animation
+  const handleCopy = useCallback(
+    async (text: string, field: "phone" | "email") => {
+      const animValue = field === "phone" ? phoneCopyAnim : emailCopyAnim;
+
+      // Copy to clipboard
+      await ExpoClipboard.setStringAsync(text);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      // Set copied state
+      setCopiedField(field);
+
+      // Animate: scale down then up (pop effect)
+      Animated.sequence([
+        Animated.timing(animValue, {
+          toValue: 0.6,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.spring(animValue, {
+          toValue: 1,
+          friction: 3,
+          tension: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+
+      // Reset copied state after delay
+      setTimeout(() => {
+        setCopiedField((prev) => (prev === field ? null : prev));
+      }, 1500);
+    },
+    [phoneCopyAnim, emailCopyAnim]
+  );
+
   // Computed student data
   const studentName = student ? `${student.first_name} ${student.last_name}` : "";
   const studentPhone = student?.telephone || "";
   const studentEmail = student?.email || "";
   const studentImage = student?.image?.url || null;
-  const completedHours = student?.completed_hours ?? 0;
-  const totalHours = student?.total_hours ?? 40;
+  // Note: completedHours and totalHours are defined earlier for documents useMemo
 
   // Format enrolled date
   const enrolledDate = useMemo(() => {
@@ -428,6 +1179,15 @@ export default function StudentProfileScreen() {
     ]);
   }, [student, studentName, studentPhone, t]);
 
+  // Handle schedule new lesson
+  const handleScheduleLesson = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push({
+      pathname: "/(instructor)/lessons/new",
+      params: { studentId: id },
+    });
+  }, [router, id]);
+
   // Show skeleton while loading
   if (isStudentsLoading) {
     return (
@@ -463,15 +1223,7 @@ export default function StudentProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader
-        title=""
-        rightAction={
-          <Pressable style={styles.moreButton}>
-            <MoreHorizontal size={20} color={colors.text} />
-          </Pressable>
-        }
-        includeSafeArea={false}
-      />
+      <ScreenHeader title="" includeSafeArea={false} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Profile Header */}
@@ -514,6 +1266,27 @@ export default function StudentProfileScreen() {
               </View>
               <Text style={styles.contactButtonLabel}>{t("common.message")}</Text>
             </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.contactButton,
+                pressed && styles.contactButtonPressed,
+              ]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setActiveTab("notes");
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                setIsAddingNote(true);
+                setNoteContent("");
+              }}
+            >
+              <View style={[styles.contactButtonIcon, { backgroundColor: colors.warning + "15" }]}>
+                <StickyNote size={20} color={colors.warning} />
+              </View>
+              <Text style={styles.contactButtonLabel}>
+                {t("instructor.students.notesSection.addNote")}
+              </Text>
+            </Pressable>
           </View>
         </Animated.View>
 
@@ -527,17 +1300,53 @@ export default function StudentProfileScreen() {
             },
           ]}
         >
-          <View style={styles.contactRow}>
+          <Pressable
+            style={styles.contactRow}
+            onPress={() => {
+              if (studentPhone) {
+                const phoneWithPrefix = studentPhone.startsWith("+")
+                  ? studentPhone
+                  : `+${studentPhone}`;
+                handleCopy(phoneWithPrefix, "phone");
+              }
+            }}
+            disabled={!studentPhone}
+          >
             <View style={styles.contactIconContainer}>
               <Phone size={18} color={colors.primary} />
             </View>
             <View style={styles.contactInfo}>
               <Text style={styles.contactLabel}>{t("instructor.profile.phone")}</Text>
-              <Text style={styles.contactText}>{studentPhone || "-"}</Text>
+              <Text style={styles.contactText}>
+                {studentPhone
+                  ? studentPhone.startsWith("+")
+                    ? studentPhone
+                    : `+${studentPhone}`
+                  : "-"}
+              </Text>
             </View>
-          </View>
+            {studentPhone && (
+              <Animated.View
+                style={[styles.copyIconContainer, { transform: [{ scale: phoneCopyAnim }] }]}
+              >
+                {copiedField === "phone" ? (
+                  <CheckCircle size={16} color={colors.success} />
+                ) : (
+                  <Copy size={16} color={colors.textSecondary} />
+                )}
+              </Animated.View>
+            )}
+          </Pressable>
           <View style={styles.contactDivider} />
-          <View style={styles.contactRow}>
+          <Pressable
+            style={styles.contactRow}
+            onPress={() => {
+              if (studentEmail) {
+                handleCopy(studentEmail, "email");
+              }
+            }}
+            disabled={!studentEmail}
+          >
             <View style={styles.contactIconContainer}>
               <Mail size={18} color={colors.primary} />
             </View>
@@ -545,7 +1354,18 @@ export default function StudentProfileScreen() {
               <Text style={styles.contactLabel}>{t("instructor.profile.email")}</Text>
               <Text style={styles.contactText}>{studentEmail || "-"}</Text>
             </View>
-          </View>
+            {studentEmail && (
+              <Animated.View
+                style={[styles.copyIconContainer, { transform: [{ scale: emailCopyAnim }] }]}
+              >
+                {copiedField === "email" ? (
+                  <CheckCircle size={16} color={colors.success} />
+                ) : (
+                  <Copy size={16} color={colors.textSecondary} />
+                )}
+              </Animated.View>
+            )}
+          </Pressable>
           <View style={styles.contactDivider} />
           <View style={styles.contactRow}>
             <View style={styles.contactIconContainer}>
@@ -556,6 +1376,209 @@ export default function StudentProfileScreen() {
               <Text style={styles.contactText}>{enrolledDate || "-"}</Text>
             </View>
           </View>
+        </Animated.View>
+
+        {/* Performance Summary Card */}
+        <Animated.View
+          style={[
+            styles.performanceCard,
+            {
+              opacity: contactCardAnim,
+              transform: [{ translateY: contactCardTranslate }],
+            },
+          ]}
+        >
+          <Text style={styles.performanceCardTitle}>
+            {t("instructor.students.performanceSummary.title")}
+          </Text>
+
+          {/* License Class */}
+          <View style={styles.performanceRow}>
+            <View style={[styles.performanceIcon, { backgroundColor: colors.primary + "15" }]}>
+              <Award size={18} color={colors.primary} />
+            </View>
+            <View style={styles.performanceInfo}>
+              <Text style={styles.performanceLabel}>
+                {student.classes && student.classes.length > 1
+                  ? t("instructor.students.performanceSummary.licenseClasses")
+                  : t("instructor.students.performanceSummary.licenseClass")}
+              </Text>
+              <View style={styles.licenseBadges}>
+                {student.classes && student.classes.length > 0 ? (
+                  student.classes.map((cls) => (
+                    <View key={cls.id} style={styles.licenseBadge}>
+                      <Text style={styles.licenseBadgeText}>{cls.name}</Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text style={styles.performanceValueMuted}>
+                    {t("instructor.students.performanceSummary.noClassAssigned")}
+                  </Text>
+                )}
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.performanceDivider} />
+
+          {/* Theory Exam */}
+          {(() => {
+            // Find the latest theory exam
+            const theoryExam = student.exams?.find((e) => e.exam_type === "THEORY");
+
+            // Determine status and styling
+            let examColor = colors.textSecondary;
+            let examBgColor = colors.border;
+            let examStatus = t("instructor.students.performanceSummary.examStatus.notScheduled");
+
+            if (theoryExam) {
+              if (theoryExam.result === "PASSED") {
+                examColor = colors.success;
+                examBgColor = colors.success + "15";
+                examStatus = t("instructor.students.performanceSummary.examStatus.passed");
+              } else if (theoryExam.result === "FAILED") {
+                examColor = colors.error;
+                examBgColor = colors.error + "15";
+                examStatus = t("instructor.students.performanceSummary.examStatus.failed");
+              } else {
+                // Scheduled but not yet taken
+                examColor = colors.info;
+                examBgColor = colors.info + "15";
+                const scheduledDate = format(parseISO(theoryExam.scheduled_date), "d. MMM yyyy", {
+                  locale: dateLocale,
+                });
+                examStatus = t("instructor.students.performanceSummary.examStatus.scheduled", {
+                  date: scheduledDate,
+                });
+              }
+            }
+
+            return (
+              <View style={styles.performanceRow}>
+                <View style={[styles.performanceIcon, { backgroundColor: examBgColor }]}>
+                  <BookOpen size={18} color={examColor} />
+                </View>
+                <View style={styles.performanceInfo}>
+                  <Text style={styles.performanceLabel}>
+                    {t("instructor.students.performanceSummary.theoryExam")}
+                  </Text>
+                  <View style={[styles.examStatusBadge, { backgroundColor: examBgColor }]}>
+                    <Text style={[styles.examStatusText, { color: examColor }]}>{examStatus}</Text>
+                  </View>
+                </View>
+              </View>
+            );
+          })()}
+
+          <View style={styles.performanceDivider} />
+
+          {/* Practical Exam */}
+          {(() => {
+            // Find the latest practical exam
+            const practicalExam = student.exams?.find((e) => e.exam_type === "PRACTICAL");
+
+            // Determine status and styling
+            let examColor = colors.textSecondary;
+            let examBgColor = colors.border;
+            let examStatus = t("instructor.students.performanceSummary.examStatus.notScheduled");
+
+            if (practicalExam) {
+              if (practicalExam.result === "PASSED") {
+                examColor = colors.success;
+                examBgColor = colors.success + "15";
+                examStatus = t("instructor.students.performanceSummary.examStatus.passed");
+              } else if (practicalExam.result === "FAILED") {
+                examColor = colors.error;
+                examBgColor = colors.error + "15";
+                examStatus = t("instructor.students.performanceSummary.examStatus.failed");
+              } else {
+                // Scheduled but not yet taken
+                examColor = colors.info;
+                examBgColor = colors.info + "15";
+                const scheduledDate = format(
+                  parseISO(practicalExam.scheduled_date),
+                  "d. MMM yyyy",
+                  {
+                    locale: dateLocale,
+                  }
+                );
+                examStatus = t("instructor.students.performanceSummary.examStatus.scheduled", {
+                  date: scheduledDate,
+                });
+              }
+            }
+
+            return (
+              <View style={styles.performanceRow}>
+                <View style={[styles.performanceIcon, { backgroundColor: examBgColor }]}>
+                  <Car size={18} color={examColor} />
+                </View>
+                <View style={styles.performanceInfo}>
+                  <Text style={styles.performanceLabel}>
+                    {t("instructor.students.performanceSummary.practicalExam")}
+                  </Text>
+                  <View style={[styles.examStatusBadge, { backgroundColor: examBgColor }]}>
+                    <Text style={[styles.examStatusText, { color: examColor }]}>{examStatus}</Text>
+                  </View>
+                </View>
+              </View>
+            );
+          })()}
+
+          <View style={styles.performanceDivider} />
+
+          {/* Payment Status */}
+          {(() => {
+            // Parse balance - can be string, number, or null
+            const balanceValue =
+              student.balance !== null && student.balance !== undefined
+                ? typeof student.balance === "string"
+                  ? parseFloat(student.balance)
+                  : student.balance
+                : 0;
+
+            // Negative balance = owes money, Positive balance = credit
+            const hasOutstandingBalance = balanceValue < 0;
+            const hasCredit = balanceValue > 0;
+            const paymentColor = hasOutstandingBalance
+              ? colors.error
+              : hasCredit
+                ? colors.info
+                : colors.success;
+
+            // Format currency
+            const formatCurrency = (amount: number) =>
+              new Intl.NumberFormat("de-DE", {
+                style: "currency",
+                currency: "EUR",
+              }).format(Math.abs(amount));
+
+            return (
+              <View style={styles.performanceRow}>
+                <View style={[styles.performanceIcon, { backgroundColor: paymentColor + "15" }]}>
+                  <Wallet size={18} color={paymentColor} />
+                </View>
+                <View style={styles.performanceInfo}>
+                  <Text style={styles.performanceLabel}>
+                    {t("instructor.students.performanceSummary.paymentStatus")}
+                  </Text>
+                  <View style={[styles.examStatusBadge, { backgroundColor: paymentColor + "15" }]}>
+                    <Text style={[styles.examStatusText, { color: paymentColor }]}>
+                      {hasOutstandingBalance
+                        ? t("instructor.students.performanceSummary.payment.outstanding", {
+                            amount: formatCurrency(balanceValue),
+                          })
+                        : hasCredit
+                          ? t("instructor.students.performanceSummary.payment.overpaid", {
+                              amount: formatCurrency(balanceValue),
+                            })
+                          : t("instructor.students.performanceSummary.payment.noBalance")}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            );
+          })()}
         </Animated.View>
 
         {/* Progress Card */}
@@ -706,7 +1729,12 @@ export default function StudentProfileScreen() {
                           <Text style={styles.lessonNotesLabel}>
                             {t("instructor.students.instructorNotes")}:
                           </Text>
-                          <Text style={styles.lessonNotesText}>{lesson.notes}</Text>
+                          <HtmlContent
+                            content={lesson.notes}
+                            fontSize={13}
+                            lineHeight={1.4}
+                            textStyle={styles.lessonNotesText}
+                          />
                         </View>
                       )}
                     </View>
@@ -718,32 +1746,239 @@ export default function StudentProfileScreen() {
 
           {activeTab === "documents" && (
             <View style={styles.documentsContainer}>
-              <Text style={styles.comingSoonText}>
-                {t("instructor.students.documentsComingSoon")}
-              </Text>
+              {isDocumentsLoading ? (
+                // Loading skeleton for documents
+                <View style={styles.documentSkeletonContainer}>
+                  {[1, 2, 3].map((i) => (
+                    <View key={i} style={styles.documentSkeletonSection}>
+                      <Skeleton width={120} height={16} style={{ marginBottom: 12 }} />
+                      {[1, 2].map((j) => (
+                        <View key={j} style={styles.documentSkeletonCard}>
+                          <Skeleton width={40} height={40} borderRadius={20} />
+                          <View style={styles.documentSkeletonContent}>
+                            <Skeleton width="70%" height={14} style={{ marginBottom: 6 }} />
+                            <Skeleton width="50%" height={12} />
+                          </View>
+                          <Skeleton width={60} height={20} borderRadius={10} />
+                        </View>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <>
+                  {/* Required Documents */}
+                  {documentsByCategory.required.length > 0 && (
+                    <DocumentCategorySection
+                      title={t("instructor.students.documentDetails.categories.required")}
+                      documents={documentsByCategory.required}
+                      onDocumentPress={handleDocumentPress}
+                      dateLocale={dateLocale}
+                    />
+                  )}
+
+                  {/* Training Documents */}
+                  {documentsByCategory.training.length > 0 && (
+                    <DocumentCategorySection
+                      title={t("instructor.students.documentDetails.categories.training")}
+                      documents={documentsByCategory.training}
+                      onDocumentPress={handleDocumentPress}
+                      dateLocale={dateLocale}
+                    />
+                  )}
+
+                  {/* Exams */}
+                  {documentsByCategory.exams.length > 0 && (
+                    <DocumentCategorySection
+                      title={t("instructor.students.documentDetails.categories.exams")}
+                      documents={documentsByCategory.exams}
+                      onDocumentPress={handleDocumentPress}
+                      dateLocale={dateLocale}
+                    />
+                  )}
+
+                  {/* Administrative */}
+                  {documentsByCategory.administrative.length > 0 && (
+                    <DocumentCategorySection
+                      title={t("instructor.students.documentDetails.categories.administrative")}
+                      documents={documentsByCategory.administrative}
+                      onDocumentPress={handleDocumentPress}
+                      dateLocale={dateLocale}
+                    />
+                  )}
+                </>
+              )}
             </View>
           )}
 
           {activeTab === "notes" && (
             <View style={styles.notesContainer}>
-              <Text style={styles.comingSoonText}>{t("instructor.students.notesComingSoon")}</Text>
+              {/* Notes Header - only show if there are notes and not in edit mode */}
+              {notes.length > 0 && !isAddingNote && !editingNote && (
+                <View style={styles.notesHeader}>
+                  <Text style={styles.notesHeaderTitle}>
+                    {notes.length}{" "}
+                    {notes.length === 1
+                      ? t("instructor.students.notesSection.note")
+                      : t("instructor.students.notesSection.notes")}
+                  </Text>
+                </View>
+              )}
+
+              {/* Loading State */}
+              {isNotesLoading ? (
+                <View style={styles.notesList}>
+                  {[1, 2, 3].map((i) => (
+                    <View key={i} style={styles.noteSkeletonItem}>
+                      <View style={styles.noteSkeletonHeader}>
+                        <Skeleton width={32} height={32} borderRadius={16} />
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <SkeletonText width={120} height={14} />
+                          <SkeletonText width={80} height={12} />
+                        </View>
+                      </View>
+                      <View style={styles.noteSkeletonContent}>
+                        <SkeletonText width="100%" height={14} />
+                        <SkeletonText width="80%" height={14} />
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : notes.length === 0 ? (
+                /* Empty State */
+                <View style={styles.emptyNotes}>
+                  <View style={styles.emptyNotesIcon}>
+                    <StickyNote size={28} color={colors.primary} />
+                  </View>
+                  <Text style={styles.emptyNotesTitle}>
+                    {t("instructor.students.notesSection.noNotes")}
+                  </Text>
+                  <Text style={styles.emptyNotesDescription}>
+                    {t("instructor.students.notesSection.noNotesDescription")}
+                  </Text>
+                </View>
+              ) : (
+                /* Notes List */
+                <View style={styles.notesList}>
+                  {notes.map((note) => (
+                    <NoteItem
+                      key={note.id}
+                      note={note}
+                      canModify={canModify(note)}
+                      onEdit={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                        setEditingNote(note);
+                        setNoteContent(note.content);
+                        setIsAddingNote(false);
+                      }}
+                      onDelete={() => {
+                        Alert.alert(
+                          t("instructor.students.notesSection.deleteConfirmTitle"),
+                          t("instructor.students.notesSection.deleteConfirmMessage"),
+                          [
+                            {
+                              text: t("instructor.students.notesSection.cancel"),
+                              style: "cancel",
+                            },
+                            {
+                              text: t("instructor.students.notesSection.delete"),
+                              style: "destructive",
+                              onPress: async () => {
+                                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                                try {
+                                  await deleteNote(note.id);
+                                  LayoutAnimation.configureNext(
+                                    LayoutAnimation.Presets.easeInEaseOut
+                                  );
+                                } catch {
+                                  // Error handled by hook
+                                }
+                              },
+                            },
+                          ]
+                        );
+                      }}
+                      isDeleting={isDeleting && deletingNoteId === note.id}
+                      dateLocale={dateLocale}
+                    />
+                  ))}
+                </View>
+              )}
             </View>
           )}
         </Animated.View>
+
+        {/* Bottom Action Button - inside ScrollView to scroll with content */}
+        <View style={styles.bottomAction}>
+          <Button
+            title={t("instructor.students.planNewLesson")}
+            onPress={handleScheduleLesson}
+            fullWidth
+            leftIcon={<Calendar size={18} color="#FFFFFF" />}
+          />
+        </View>
       </ScrollView>
 
-      {/* Bottom Action Button */}
-      <View style={styles.bottomAction}>
-        <Button
-          title={t("instructor.students.planNewLesson")}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            // TODO: Navigate to lesson planning
-          }}
-          fullWidth
-          leftIcon={<Calendar size={18} color="#FFFFFF" />}
+      {/* Note Input Bottom Sheet */}
+      <BottomSheet
+        visible={isAddingNote || !!editingNote}
+        onClose={() => {
+          setIsAddingNote(false);
+          setEditingNote(null);
+          setNoteContent("");
+        }}
+        title={
+          editingNote
+            ? t("instructor.students.notesSection.editNote")
+            : t("instructor.students.notesSection.addNoteTitle")
+        }
+        footer={
+          <Button
+            title={t("instructor.students.notesSection.save")}
+            loading={isCreating || isUpdating}
+            onPress={async () => {
+              if (!noteContent.trim()) return;
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              try {
+                if (editingNote) {
+                  await updateNote(editingNote.id, noteContent.trim());
+                } else {
+                  await createNote(noteContent.trim());
+                }
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                Alert.alert(
+                  t("common.success"),
+                  editingNote
+                    ? t("instructor.students.notesSection.noteUpdated")
+                    : t("instructor.students.notesSection.noteCreated")
+                );
+                setIsAddingNote(false);
+                setEditingNote(null);
+                setNoteContent("");
+              } catch (error) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                const fallbackKey = editingNote
+                  ? "instructor.students.notesSection.errorUpdating"
+                  : "instructor.students.notesSection.errorCreating";
+                const errorMessage = error instanceof Error ? error.message : t(fallbackKey);
+                Alert.alert(t("common.error"), errorMessage);
+              }
+            }}
+            disabled={!noteContent.trim() || isCreating || isUpdating}
+            fullWidth
+          />
+        }
+      >
+        <TextInput
+          style={styles.noteSheetInput}
+          placeholder={t("instructor.students.notesSection.placeholder")}
+          placeholderTextColor={colors.textTertiary}
+          multiline
+          value={noteContent}
+          onChangeText={setNoteContent}
         />
-      </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -754,20 +1989,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     backgroundColor: colors.background,
   },
   scrollContent: {
-    paddingBottom: 100,
-  },
-  moreButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    paddingBottom: 92,
   },
 
   // Not Found
@@ -847,6 +2069,9 @@ const useScreenStyles = createThemedStyles((colors) => ({
   contactInfo: {
     flex: 1,
   },
+  copyIconContainer: {
+    padding: 8,
+  },
   contactDivider: {
     height: 1,
     backgroundColor: colors.border,
@@ -861,6 +2086,84 @@ const useScreenStyles = createThemedStyles((colors) => ({
   contactText: {
     fontSize: 15,
     color: colors.text,
+    fontWeight: "500",
+  },
+
+  // Performance Summary Card
+  performanceCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  performanceCardTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 16,
+  },
+  performanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 4,
+  },
+  performanceIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  performanceInfo: {
+    flex: 1,
+  },
+  performanceLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: 4,
+  },
+  performanceValueMuted: {
+    fontSize: 14,
+    color: colors.textTertiary,
+    fontStyle: "italic",
+  },
+  performanceDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 12,
+    marginLeft: 54,
+  },
+  licenseBadges: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  licenseBadge: {
+    backgroundColor: colors.primary + "15",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  licenseBadgeText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.primary,
+  },
+  examStatusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    alignSelf: "flex-start",
+  },
+  examStatusText: {
+    fontSize: 13,
     fontWeight: "500",
   },
 
@@ -1084,31 +2387,366 @@ const useScreenStyles = createThemedStyles((colors) => ({
     lineHeight: 20,
   },
 
-  // Documents & Notes (Coming Soon)
+  // Documents Tab
   documentsContainer: {
     paddingHorizontal: 16,
-    paddingVertical: 32,
-    alignItems: "center",
+    paddingBottom: 16,
   },
+
+  // Document Skeleton Loading
+  documentSkeletonContainer: {
+    gap: 20,
+  },
+  documentSkeletonSection: {
+    gap: 8,
+  },
+  documentSkeletonCard: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 12,
+    gap: 12,
+  },
+  documentSkeletonContent: {
+    flex: 1,
+  },
+
+  // Document Category
+  documentCategory: {
+    marginBottom: 20,
+  },
+  documentCategoryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  documentCategoryTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  documentMissingBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  documentMissingText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  documentCategoryContent: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  documentDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginLeft: 68,
+  },
+
+  // Document Item
+  documentItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+    gap: 14,
+  },
+  documentItemPressed: {
+    backgroundColor: colors.background,
+  },
+  documentIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  documentContent: {
+    flex: 1,
+  },
+  documentHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  documentName: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.text,
+    flex: 1,
+  },
+  documentStatusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  documentStatusText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  documentDescription: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 4,
+  },
+  documentExpiryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+  },
+  documentExpiryText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  documentUploadedText: {
+    fontSize: 11,
+    color: colors.textTertiary,
+    marginTop: 4,
+  },
+  documentAction: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  // Notes Tab
   notesContainer: {
     paddingHorizontal: 16,
-    paddingVertical: 32,
+    paddingBottom: 16,
+  },
+  notesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  notesHeaderTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  addNoteButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: colors.primary,
+  },
+  addNoteButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  notesList: {
+    gap: 12,
+  },
+  noteItem: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  noteHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  noteAuthor: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  noteAuthorInfo: {
+    flex: 1,
+  },
+  noteAuthorName: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  noteTime: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  noteActions: {
+    flexDirection: "row",
+    gap: 4,
+  },
+  noteActionButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+  },
+  noteContent: {
+    fontSize: 15,
+    color: colors.text,
+    lineHeight: 22,
+  },
+  noteItemPressed: {
+    opacity: 0.7,
+  },
+  noteEditHint: {
+    padding: 8,
+  },
+  noteSwipeAction: {
+    justifyContent: "center",
     alignItems: "center",
   },
-  comingSoonText: {
-    fontSize: 15,
+  noteSwipeButton: {
+    width: 70,
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 12,
+    marginLeft: 8,
+  },
+  noteDeleteButton: {
+    backgroundColor: colors.error,
+  },
+  emptyNotes: {
+    alignItems: "center",
+    paddingVertical: 40,
+    paddingHorizontal: 32,
+  },
+  emptyNotesIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.primary + "15",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  emptyNotesTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 8,
+  },
+  emptyNotesDescription: {
+    fontSize: 14,
     color: colors.textSecondary,
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  // Note Input Modal
+  noteInputContainer: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  noteInputLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 12,
+  },
+  noteTextInput: {
+    backgroundColor: colors.background,
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 15,
+    color: colors.text,
+    minHeight: 120,
+    textAlignVertical: "top",
+  },
+  noteInputActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
+    marginTop: 14,
+  },
+  noteInputCancel: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: colors.background,
+  },
+  noteInputCancelText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
+  noteInputSave: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: colors.primary,
+  },
+  noteInputSaveDisabled: {
+    opacity: 0.5,
+  },
+  noteInputSaveText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  // Note Skeleton
+  noteSkeletonItem: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+  },
+  noteSkeletonHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  noteSkeletonContent: {
+    gap: 6,
   },
 
   // Bottom Action
   bottomAction: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 16,
+    marginTop: 0,
+    marginHorizontal: 16,
+    marginBottom: 16,
+  },
+
+  // Note Sheet Input
+  noteSheetInput: {
     backgroundColor: colors.background,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 15,
+    color: colors.text,
+    minHeight: 150,
+    textAlignVertical: "top",
   },
 }));

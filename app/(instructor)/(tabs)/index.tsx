@@ -7,7 +7,7 @@
 import { View, Text, ScrollView, RefreshControl, Pressable, Easing } from "react-native";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Calendar,
   Users,
@@ -62,10 +62,14 @@ const LESSON_TYPE_COLORS: Record<string, { bg: string; text: string }> = {
  */
 function HomeScreenSkeleton() {
   const styles = useScreenStyles();
+  const insets = useSafeAreaInsets();
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16 }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Header Skeleton */}
         <View style={styles.header}>
           <View>
@@ -134,7 +138,7 @@ function HomeScreenSkeleton() {
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -364,6 +368,7 @@ export default function InstructorHomeScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const { profile, fullName, isLoading: isProfileLoading } = useInstructorProfile();
   const { debounce } = useDebouncePress();
 
@@ -682,9 +687,9 @@ export default function InstructorHomeScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -1063,7 +1068,7 @@ export default function InstructorHomeScreen() {
           </Animated.View>
         </Animated.View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -1074,7 +1079,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   scrollContent: {
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 100,
   },
 
   // Header

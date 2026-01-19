@@ -20,9 +20,9 @@ import {
 } from "react-native";
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import { Search, Calendar, Phone, MessageSquare, Eye, Plus } from "lucide-react-native";
+import { Search, Calendar, Phone, MessageSquare, Plus } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { useInstructorProfile, useInstructorStudents } from "@/hooks";
@@ -36,6 +36,17 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+// Student status from backend
+type StudentStatus =
+  | "ACTIVE"
+  | "INACTIVE"
+  | "QUIT"
+  | "TRANSFERRED_OUT"
+  | "TRANSFERRED_IN"
+  | "COMPLETED"
+  | "SUSPENDED"
+  | "ARCHIVED";
+
 // Student filter types
 type StudentFilter = "all" | "active" | "completed" | "inactive";
 
@@ -47,7 +58,7 @@ interface DisplayStudent {
   nextLesson: string;
   progress: number;
   totalHours: number;
-  status: "active" | "completed" | "inactive";
+  status: StudentStatus;
   phone: string;
   email: string;
 }
@@ -59,6 +70,76 @@ const FILTER_TABS: { key: StudentFilter; labelKey: string }[] = [
   { key: "completed", labelKey: "instructor.students.courseCompleted" },
   { key: "inactive", labelKey: "instructor.students.inactive" },
 ];
+
+// Map student status to display info
+const getStatusInfo = (
+  status: StudentStatus,
+  t: (key: string) => string,
+  colors: {
+    success: string;
+    warning: string;
+    error: string;
+    textSecondary: string;
+    primary: string;
+  }
+): { label: string; color: string; bgColor: string } => {
+  switch (status) {
+    case "ACTIVE":
+      return {
+        label: t("instructor.students.statusActive"),
+        color: colors.success,
+        bgColor: colors.success + "15",
+      };
+    case "COMPLETED":
+      return {
+        label: t("instructor.students.statusCompleted"),
+        color: colors.primary,
+        bgColor: colors.primary + "15",
+      };
+    case "INACTIVE":
+      return {
+        label: t("instructor.students.statusInactive"),
+        color: colors.warning,
+        bgColor: colors.warning + "15",
+      };
+    case "SUSPENDED":
+      return {
+        label: t("instructor.students.statusSuspended"),
+        color: colors.error,
+        bgColor: colors.error + "15",
+      };
+    case "QUIT":
+      return {
+        label: t("instructor.students.statusQuit"),
+        color: colors.textSecondary,
+        bgColor: colors.textSecondary + "15",
+      };
+    case "TRANSFERRED_OUT":
+      return {
+        label: t("instructor.students.statusTransferredOut"),
+        color: colors.textSecondary,
+        bgColor: colors.textSecondary + "15",
+      };
+    case "TRANSFERRED_IN":
+      return {
+        label: t("instructor.students.statusTransferredIn"),
+        color: colors.success,
+        bgColor: colors.success + "15",
+      };
+    case "ARCHIVED":
+      return {
+        label: t("instructor.students.statusArchived"),
+        color: colors.textSecondary,
+        bgColor: colors.textSecondary + "15",
+      };
+    default:
+      return {
+        label: status,
+        color: colors.textSecondary,
+        bgColor: colors.textSecondary + "15",
+      };
+  }
+};
 
 /**
  * Student Card Skeleton Component
@@ -86,9 +167,8 @@ function StudentCardSkeleton() {
         <Skeleton width="100%" height={6} borderRadius={3} />
       </View>
       <View style={styles.actionButtons}>
-        <Skeleton width={90} height={44} borderRadius={10} />
-        <Skeleton width={110} height={44} borderRadius={10} />
-        <Skeleton width={44} height={44} borderRadius={10} style={{ marginLeft: "auto" }} />
+        <Skeleton width="48%" height={44} borderRadius={10} />
+        <Skeleton width="48%" height={44} borderRadius={10} />
       </View>
     </View>
   );
@@ -102,13 +182,13 @@ function AnimatedStudentCard({
   index,
   onCall,
   onMessage,
-  onView,
+  onPress,
 }: {
   student: DisplayStudent;
   index: number;
   onCall: () => void;
   onMessage: () => void;
-  onView: () => void;
+  onPress: () => void;
 }) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
@@ -167,12 +247,27 @@ function AnimatedStudentCard({
         },
       ]}
     >
-      <Pressable onPressIn={handlePressIn} onPressOut={handlePressOut}>
+      <Pressable onPress={onPress} onPressIn={handlePressIn} onPressOut={handlePressOut}>
         {/* Student Info Row */}
         <View style={styles.studentInfoRow}>
           <Avatar source={student.image} name={student.name} size="lg" />
           <View style={styles.studentDetails}>
-            <Text style={styles.studentName}>{student.name}</Text>
+            <View style={styles.nameStatusRow}>
+              <Text style={styles.studentName} numberOfLines={1}>
+                {student.name}
+              </Text>
+              {/* Status Badge */}
+              {(() => {
+                const statusInfo = getStatusInfo(student.status, t, colors);
+                return (
+                  <View style={[styles.statusBadge, { backgroundColor: statusInfo.bgColor }]}>
+                    <Text style={[styles.statusBadgeText, { color: statusInfo.color }]}>
+                      {statusInfo.label}
+                    </Text>
+                  </View>
+                );
+              })()}
+            </View>
             <View style={styles.nextLessonRow}>
               <Calendar size={14} color={colors.textSecondary} />
               <Text style={styles.nextLessonText}>
@@ -197,20 +292,28 @@ function AnimatedStudentCard({
           />
         </View>
 
-        {/* Action Buttons */}
+        {/* Action Buttons - 50% width each */}
         <View style={styles.actionButtons}>
-          <Pressable style={styles.actionButton} onPress={onCall}>
+          <Pressable
+            style={styles.actionButton}
+            onPress={(e) => {
+              e.stopPropagation();
+              onCall();
+            }}
+          >
             <Phone size={16} color={colors.primary} />
             <Text style={styles.actionButtonText}>{t("instructor.students.call")}</Text>
           </Pressable>
 
-          <Pressable style={[styles.actionButton, styles.actionButtonFilled]} onPress={onMessage}>
+          <Pressable
+            style={[styles.actionButton, styles.actionButtonFilled]}
+            onPress={(e) => {
+              e.stopPropagation();
+              onMessage();
+            }}
+          >
             <MessageSquare size={16} color="#FFFFFF" />
             <Text style={styles.actionButtonTextFilled}>{t("instructor.students.message")}</Text>
-          </Pressable>
-
-          <Pressable style={styles.viewButton} onPress={onView}>
-            <Eye size={18} color="#FFFFFF" />
           </Pressable>
         </View>
       </Pressable>
@@ -223,6 +326,7 @@ export default function StudentsScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { profile, fullName } = useInstructorProfile();
+  const insets = useSafeAreaInsets();
 
   // Use real API data
   const { students: rawStudents, isLoading: isStudentsLoading, refetch } = useInstructorStudents();
@@ -251,13 +355,8 @@ export default function StudentsScreen() {
       const completedHours = student.completed_hours ?? 0;
       const totalHours = student.total_hours ?? 40;
 
-      // Determine status
-      let status: "active" | "completed" | "inactive" = "active";
-      if (completedHours >= totalHours) {
-        status = "completed";
-      } else if (!student.next_appointment && completedHours === 0) {
-        status = "inactive";
-      }
+      // Use actual status from backend, default to ACTIVE if not set
+      const status = (student.status as StudentStatus) || "ACTIVE";
 
       return {
         id: student.id,
@@ -336,9 +435,24 @@ export default function StudentsScreen() {
   const filteredStudents = useMemo(() => {
     let result = students;
 
-    // Apply status filter
+    // Apply status filter - map filter key to backend statuses
     if (activeFilter !== "all") {
-      result = result.filter((s) => s.status === activeFilter);
+      switch (activeFilter) {
+        case "active":
+          // Active includes ACTIVE and TRANSFERRED_IN (students currently training)
+          result = result.filter((s) => s.status === "ACTIVE" || s.status === "TRANSFERRED_IN");
+          break;
+        case "completed":
+          // Completed students
+          result = result.filter((s) => s.status === "COMPLETED");
+          break;
+        case "inactive":
+          // Inactive includes INACTIVE, QUIT, SUSPENDED, TRANSFERRED_OUT, ARCHIVED
+          result = result.filter((s) =>
+            ["INACTIVE", "QUIT", "SUSPENDED", "TRANSFERRED_OUT", "ARCHIVED"].includes(s.status)
+          );
+          break;
+      }
     }
 
     // Apply search filter
@@ -427,9 +541,11 @@ export default function StudentsScreen() {
   });
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       {/* Header */}
-      <Animated.View style={[styles.header, { opacity: headerFadeAnim }]}>
+      <Animated.View
+        style={[styles.header, { opacity: headerFadeAnim, paddingTop: insets.top + 8 }]}
+      >
         <View>
           <Text style={styles.appTitle}>BA Fahrschule</Text>
           <Text style={styles.subtitle}>{t("instructor.students.manageStudents")}</Text>
@@ -519,7 +635,7 @@ export default function StudentsScreen() {
               index={index}
               onCall={() => handleCall(student)}
               onMessage={() => handleMessage(student)}
-              onView={() => handleView(student.id)}
+              onPress={() => handleView(student.id)}
             />
           ))
         )}
@@ -527,7 +643,7 @@ export default function StudentsScreen() {
 
       {/* Floating Action Button */}
       <Pressable
-        style={styles.fab}
+        style={[styles.fab, { bottom: insets.bottom + 80 }]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           router.push("/(instructor)/add-student");
@@ -669,11 +785,27 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flex: 1,
     marginLeft: 12,
   },
+  nameStatusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+    gap: 8,
+  },
   studentName: {
     fontSize: 16,
     fontWeight: "600",
     color: colors.text,
-    marginBottom: 4,
+    flex: 1,
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: "600",
   },
   nextLessonRow: {
     flexDirection: "row",
@@ -712,9 +844,10 @@ const useScreenStyles = createThemedStyles((colors) => ({
     gap: 8,
   },
   actionButton: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
+    justifyContent: "center",
     paddingVertical: 12,
     borderRadius: 10,
     backgroundColor: colors.primary + "15",
@@ -732,15 +865,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 14,
     fontWeight: "600",
     color: "#FFFFFF",
-  },
-  viewButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: colors.primaryNavy,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: "auto",
   },
 
   // FAB

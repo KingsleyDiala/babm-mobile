@@ -51,7 +51,7 @@ export interface AvailableStudent {
   first_name: string;
   last_name: string;
   email: string;
-  telephone: string | null;
+  // Note: telephone removed for privacy - not needed in UI
   image?: { url: string } | null;
   status?: string | null;
   current_instructor?: {
@@ -63,8 +63,16 @@ export interface AvailableStudent {
     id: string;
     name: string;
   }>;
+  /** Whether current instructor already has a pending request for this student */
+  has_own_pending_request?: boolean;
   /** Whether another instructor has a pending request for this student */
-  has_pending_request?: boolean;
+  has_other_pending_request?: boolean;
+  /** The instructor who has a pending request (if any, and it's not the current instructor) */
+  pending_request_instructor?: {
+    id: string;
+    first_name: string;
+    last_name: string;
+  } | null;
 }
 
 /**

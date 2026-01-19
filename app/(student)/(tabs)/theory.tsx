@@ -15,7 +15,7 @@ import {
   RefreshControl,
   Dimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { BookOpen, Calendar, Clock, GraduationCap, Filter } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
@@ -51,6 +51,7 @@ export default function StudentTheoryScreen() {
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
   const locale = getCurrentLocale();
+  const insets = useSafeAreaInsets();
   const dateLocale = locale === "de" ? de : enUS;
 
   const [activeTab, setActiveTab] = useState<TabType>("upcoming");
@@ -317,11 +318,14 @@ export default function StudentTheoryScreen() {
     }
   };
 
-  // Skeleton loading state
-  if (isLoading) {
+  // Only show full skeleton on initial load, not during pull-to-refresh
+  const showFullSkeleton = isLoading && !refreshing;
+
+  // Skeleton loading state - only on initial load
+  if (showFullSkeleton) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.headerSection}>
+      <SafeAreaView style={styles.container} edges={[]}>
+        <View style={[styles.headerSection, { paddingTop: insets.top + 8 }]}>
           <SkeletonText width={160} height={28} style={{ marginBottom: 4 }} />
           <SkeletonText width={200} height={14} />
         </View>
@@ -365,9 +369,11 @@ export default function StudentTheoryScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       {/* Header */}
-      <Animated.View style={[styles.headerSection, getAnimatedStyle(headerAnim)]}>
+      <Animated.View
+        style={[styles.headerSection, { paddingTop: insets.top + 8 }, getAnimatedStyle(headerAnim)]}
+      >
         <View style={styles.headerContent}>
           <Text style={styles.title}>{t("student.theory.title")}</Text>
           <Text style={styles.subtitle}>{t("student.theory.subtitle")}</Text>

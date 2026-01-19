@@ -4,7 +4,15 @@
  */
 
 import { useCallback, useMemo } from "react";
-import { View, Text, Pressable, ScrollView, Linking, Platform } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  Linking,
+  Platform,
+  ActivityIndicator,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { FileText, Shield, Scale, ExternalLink, Smartphone, LucideIcon } from "lucide-react-native";
@@ -13,11 +21,18 @@ import Constants from "expo-constants";
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
 import { IconBackground, ScreenHeader } from "@/components/ui";
+import { useCompanySettings } from "@/hooks";
 
 // Constants
 const DEFAULT_VERSION = "1.0.0";
 const DEFAULT_BUILD = "1";
 const CURRENT_YEAR = new Date().getFullYear();
+
+// Fallback company info when API data is unavailable
+const FALLBACK_COMPANY_INFO = {
+  name: "BA Bildungsakademie GmbH",
+  appName: "BA Fahrschule",
+};
 
 // Legal document URLs - could be moved to env or config
 const LEGAL_URLS = {
@@ -64,6 +79,17 @@ export default function AboutScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const { companySettings, isLoading } = useCompanySettings();
+
+  // Memoize company info with fallbacks for when API data is unavailable
+  const companyInfo = useMemo(() => {
+    if (!companySettings) return FALLBACK_COMPANY_INFO;
+
+    return {
+      name: companySettings.company_name || FALLBACK_COMPANY_INFO.name,
+      appName: FALLBACK_COMPANY_INFO.appName, // App name stays constant
+    };
+  }, [companySettings]);
 
   // Memoize app version info to avoid recalculating on every render
   const appInfo = useMemo(
@@ -101,6 +127,13 @@ export default function AboutScreen() {
       <ScreenHeader title={t("more.aboutUs.title")} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Loading indicator */}
+        {isLoading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="small" color={colors.primary} />
+          </View>
+        )}
+
         {/* App Info Card */}
         <View style={styles.appInfoCard}>
           <View style={styles.appIconContainer}>
@@ -108,7 +141,7 @@ export default function AboutScreen() {
               <Smartphone size={32} color={colors.primary} />
             </View>
           </View>
-          <Text style={styles.appName}>BA Fahrschule</Text>
+          <Text style={styles.appName}>{companyInfo.appName}</Text>
           <Text style={styles.appTagline}>{t("aboutUs.tagline")}</Text>
 
           <View style={styles.versionContainer}>
@@ -155,7 +188,9 @@ export default function AboutScreen() {
 
         {/* Company Info */}
         <View style={styles.companyInfo}>
-          <Text style={styles.companyName}>© {CURRENT_YEAR} BA Bildungsakademie GmbH</Text>
+          <Text style={styles.companyName}>
+            © {CURRENT_YEAR} {companyInfo.name}
+          </Text>
           <Text style={styles.companyDetails}>{t("aboutUs.allRightsReserved")}</Text>
         </View>
       </ScrollView>
@@ -171,6 +206,10 @@ const useScreenStyles = createThemedStyles((colors) => ({
   scrollContent: {
     padding: 16,
     paddingBottom: 32,
+  },
+  loadingContainer: {
+    paddingVertical: 8,
+    alignItems: "center",
   },
   // App Info Card
   appInfoCard: {

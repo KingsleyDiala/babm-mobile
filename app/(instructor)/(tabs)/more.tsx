@@ -6,7 +6,8 @@
 import { View, Text, Pressable, Animated, ScrollView, RefreshControl } from "react-native";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
 import {
   Settings,
   HelpCircle,
@@ -94,6 +95,11 @@ function MenuCard({
   const styles = useScreenStyles();
   const { colors } = useStyles();
 
+  const handlePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    item.onPress();
+  };
+
   return (
     <Pressable
       style={[
@@ -102,7 +108,7 @@ function MenuCard({
         isLast && styles.menuCardLast,
         !isLast && styles.menuCardWithBorder,
       ]}
-      onPress={item.onPress}
+      onPress={handlePress}
     >
       <View style={styles.iconWrapper}>
         <IconBackground size="medium" color={item.iconBgColor} opacity={15}>
@@ -130,6 +136,7 @@ export default function MoreScreen() {
   const { logout } = useAuth();
   const { profile, fullName, isLoading, refetch, isRefetching } = useInstructorProfile();
   const { pendingCount } = useInstructorRequests();
+  const insets = useSafeAreaInsets();
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -253,9 +260,9 @@ export default function MoreScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 8 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -278,7 +285,10 @@ export default function MoreScreen() {
           ) : (
             <Pressable
               style={styles.profileCard}
-              onPress={() => router.push("/(instructor)/profile")}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push("/(instructor)/profile");
+              }}
             >
               <Avatar source={profile?.image?.url} name={fullName} size="xl" />
               <View style={styles.profileInfo}>
@@ -314,7 +324,13 @@ export default function MoreScreen() {
 
         {/* Logout Card */}
         <Animated.View style={getAnimatedStyle(logoutAnim)}>
-          <Pressable style={styles.logoutCard} onPress={() => setShowLogoutConfirm(true)}>
+          <Pressable
+            style={styles.logoutCard}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowLogoutConfirm(true);
+            }}
+          >
             <IconBackground size="medium" color={colors.error} opacity={15}>
               <LogOut size={22} color={colors.error} />
             </IconBackground>
@@ -368,7 +384,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   scrollContent: {
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 130,
   },
   header: {
     marginBottom: 24,

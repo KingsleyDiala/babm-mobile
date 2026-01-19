@@ -20,13 +20,13 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useComponentPresets } from "@/styles/componentPresets";
 import { useStyles } from "@/styles/useStyles";
 
 interface ScreenContainerProps {
   children: ReactNode;
-  /** SafeArea edges to respect. Defaults to ["top"] */
+  /** SafeArea edges to respect. Defaults to ["top"]. */
   edges?: ("top" | "bottom" | "left" | "right")[];
   /** Whether to wrap content in a ScrollView. Defaults to true */
   scrollable?: boolean;
@@ -73,11 +73,14 @@ export function ScreenContainer({
 }: ScreenContainerProps) {
   const presets = useComponentPresets();
   const { colors } = useStyles();
+  const insets = useSafeAreaInsets();
 
   const paddingValue = PADDING_MAP[padding];
 
+  // Add top padding for status bar area so content starts visible below it
   const scrollContentStyle: ViewStyle = {
-    padding: paddingValue,
+    paddingTop: insets.top + paddingValue,
+    paddingHorizontal: paddingValue,
     paddingBottom: paddingValue + extraBottomPadding,
   };
 
@@ -99,7 +102,14 @@ export function ScreenContainer({
       {children}
     </ScrollView>
   ) : (
-    <View style={[{ flex: 1, padding: paddingValue }, contentStyle]}>{children}</View>
+    <View
+      style={[
+        { flex: 1, paddingTop: insets.top + paddingValue, paddingHorizontal: paddingValue },
+        contentStyle,
+      ]}
+    >
+      {children}
+    </View>
   );
 
   const wrappedContent = keyboardAvoiding ? (
@@ -113,10 +123,16 @@ export function ScreenContainer({
     content
   );
 
+  // Filter out "top" edge to prevent double safe area padding
+  // ScreenContainer already adds insets.top to paddingTop
+  const safeAreaEdges = edges.filter((e) => e !== "top");
+
   return (
-    <SafeAreaView style={[presets.container.screen, style]} edges={edges}>
-      {wrappedContent}
-    </SafeAreaView>
+    <View style={[presets.container.screen, style]}>
+      <SafeAreaView style={{ flex: 1 }} edges={safeAreaEdges}>
+        {wrappedContent}
+      </SafeAreaView>
+    </View>
   );
 }
 

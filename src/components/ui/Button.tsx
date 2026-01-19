@@ -55,11 +55,10 @@ const useButtonStyles = createThemedStyles(() => ({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 24,
+    borderRadius: 999,
     gap: 8,
   },
   text: {
-    flex: 1,
     textAlign: "center",
   },
   fullWidth: {

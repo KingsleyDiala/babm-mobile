@@ -5,6 +5,7 @@
 
 export { RequestCard } from "./RequestCard";
 export { ApprovalModal } from "./ApprovalModal";
+export { RescheduleCard, RescheduleCardSkeleton } from "./RescheduleCard";
 export {
   VehicleCardSkeleton,
   VehicleDetailHeaderSkeleton,

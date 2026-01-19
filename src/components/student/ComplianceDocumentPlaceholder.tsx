@@ -130,7 +130,7 @@ export function ComplianceDocumentPlaceholder({
         onPressOut={handlePressOut}
         style={({ pressed }) => [
           styles.card,
-          { backgroundColor: colors.background, borderColor: colors.border },
+          { backgroundColor: colors.primary + "08", borderColor: colors.primary + "30" },
           pressed && styles.cardPressed,
         ]}
       >

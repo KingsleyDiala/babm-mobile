@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 14,
     paddingHorizontal: 32,
-    borderRadius: 12,
+    borderRadius: 999,
     width: "100%",
     minHeight: 52,
   },

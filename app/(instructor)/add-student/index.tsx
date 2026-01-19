@@ -176,11 +176,27 @@ function AnimatedStudentCard({ student, index, onRequest }: StudentCardProps) {
     [student.first_name, student.last_name]
   );
   const hasCurrentInstructor = Boolean(student.current_instructor);
-  const hasPendingRequest = student.has_pending_request;
+  const hasOwnPendingRequest = student.has_own_pending_request ?? false;
+  const hasOtherPendingRequest = student.has_other_pending_request ?? false;
+  // Disable card only if there's a pending request (own or other)
+  const isDisabled = hasOwnPendingRequest || hasOtherPendingRequest;
 
   // Render status badge based on student state
   const renderStatusBadge = () => {
-    if (hasPendingRequest) {
+    // Show own pending request status first
+    if (hasOwnPendingRequest) {
+      return (
+        <View style={[styles.statusBadge, styles.statusBadgeWarning]}>
+          <Clock size={14} color={colors.warning} />
+          <Text style={styles.statusBadgeTextWarning}>
+            {t("instructor.studentRequests.ownPendingRequest")}
+          </Text>
+        </View>
+      );
+    }
+
+    // Show other instructor's pending request
+    if (hasOtherPendingRequest) {
       return (
         <View style={[styles.statusBadge, styles.statusBadgeWarning]}>
           <Clock size={14} color={colors.warning} />
@@ -217,7 +233,7 @@ function AnimatedStudentCard({ student, index, onRequest }: StudentCardProps) {
     <Animated.View
       style={[
         styles.studentCard,
-        hasPendingRequest && styles.studentCardDisabled,
+        isDisabled && styles.studentCardDisabled,
         {
           opacity: fadeAnim,
           transform: [{ translateY: translateYAnim }, { scale: scaleAnim }],
@@ -228,7 +244,7 @@ function AnimatedStudentCard({ student, index, onRequest }: StudentCardProps) {
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={handlePress}
-        disabled={hasPendingRequest}
+        disabled={isDisabled}
       >
         {/* Student Info Row */}
         <View style={styles.studentInfoRow}>
@@ -256,8 +272,18 @@ function AnimatedStudentCard({ student, index, onRequest }: StudentCardProps) {
           </View>
         )}
 
-        {/* Pending request warning */}
-        {hasPendingRequest && (
+        {/* Own pending request warning */}
+        {hasOwnPendingRequest && (
+          <View style={styles.warningBox}>
+            <AlertCircle size={16} color={colors.warning} />
+            <Text style={styles.warningText}>
+              {t("instructor.studentRequests.youAlreadyRequested")}
+            </Text>
+          </View>
+        )}
+
+        {/* Other instructor pending request warning */}
+        {hasOtherPendingRequest && (
           <View style={styles.warningBox}>
             <AlertCircle size={16} color={colors.warning} />
             <Text style={styles.warningText}>
@@ -973,7 +999,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     backgroundColor: colors.primary,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 999,
     gap: 8,
   },
   submitButtonDisabled: {

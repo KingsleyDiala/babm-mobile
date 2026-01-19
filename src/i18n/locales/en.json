@@ -57,6 +57,7 @@
     "pending": "Pending",
     "approve": "Approve",
     "reject": "Decline",
+    "items": "items",
     "days": {
       "monday": "Monday",
       "tuesday": "Tuesday",
@@ -494,12 +495,16 @@
       "overview": "Overview",
       "overallProgress": "Overall Progress",
       "youreDoingGreat": "You're doing great!",
+      "almostThere": "Almost there!",
+      "greatProgress": "Great progress!",
+      "goodStart": "Good start!",
+      "justGettingStarted": "Let's get started!",
       "drivingHours": "Driving Hours",
       "lessonsCompleted": "Lessons Completed",
       "skillsMastered": "Skills Mastered",
       "examReadiness": "Exam Readiness",
       "skills": "Driving Skills",
-      "milestones": "Completed Milestones",
+      "milestonesTitle": "Completed Milestones",
       "improvementAreas": "Areas for Improvement",
       "focusAreas": "Focus Areas",
       "focusAreasSubtitle": "Skills that need more practice",
@@ -517,9 +522,12 @@
       "mastered": "Mastered",
       "inProgress": "In Progress",
       "needsPractice": "Needs Practice",
+      "notStarted": "Not Started",
       "skillNames": {
         "parallelParking": "Parallel Parking",
         "highwayDriving": "Highway Driving",
+        "overlandDriving": "Overland Driving",
+        "nightDriving": "Night Driving",
         "laneChange": "Lane Change",
         "reversingDriving": "Reversing",
         "cityNavigation": "City Navigation",
@@ -527,11 +535,31 @@
         "basicDriving": "Basic Driving",
         "cityDriving": "City Driving",
         "parking": "Parking",
-        "reverseParking": "Reverse Parking"
+        "reverseParking": "Reverse Parking",
+        "theory": "Theory Lesson",
+        "simulator": "Simulator Drive",
+        "basicDrivingTask": "Basic Driving Task",
+        "practiceType1": "Practice Drive Type 1",
+        "practiceType2": "Practice Drive Type 2",
+        "manualTransmission": "Manual Transmission",
+        "manualCompetency": "Manual Competency",
+        "testDrive": "Test Drive",
+        "observation": "Observation Drive",
+        "practicalExercise": "Practical Exercise",
+        "examDrive": "Exam Drive",
+        "other": "Other",
+        "missedLesson": "Missed Lesson"
       },
-      "milestoneNames": {
+      "milestones": {
         "firstLesson": "First Lesson",
-        "cityMastery": "City Mastery"
+        "cityMastery": "City Mastery",
+        "highwayMastery": "Highway Mastery",
+        "nightDriving": "First Night Drive",
+        "ruralDriving": "First Overland Drive",
+        "hours5": "5 Hours Reached",
+        "hours10": "10 Hours Reached",
+        "hours20": "20 Hours Reached",
+        "hours30": "30 Hours Reached"
       },
       "milestoneMessages": {
         "firstSoloDrive": "First Solo Drive",
@@ -541,7 +569,14 @@
         "keepGoing": "Keep Going!",
         "excellentWork": "Excellent Work",
         "firstLesson": "Congratulations on your first driving lesson!",
-        "cityMastery": "You have mastered city traffic!"
+        "cityMastery": "You have mastered city traffic!",
+        "highwayMastery": "Great job! You've completed your first highway drive!",
+        "nightDriving": "Well done! You've mastered your first night drive!",
+        "ruralDriving": "Excellent! You've completed your first overland drive!",
+        "hours5": "Great start! You've already got 5 hours of driving experience!",
+        "hours10": "Well done! 10 hours of driving experience reached!",
+        "hours20": "Fantastic! You've already driven 20 hours!",
+        "hours30": "Excellent! 30 hours of driving experience - almost ready for the exam!"
       },
       "practiceNow": "Practice Now"
     },
@@ -569,13 +604,11 @@
       "declineConfirmMessage": "Are you sure you want to decline this lesson offer?"
     },
     "requestsOffers": {
-      "title": "Requests & Offers",
+      "title": "Requests",
       "subtitle": "Manage requests and lesson offers",
       "tabs": {
-        "requests": "Requests",
-        "offers": "Offers",
-        "reschedules": "Changes",
-        "admin": "School"
+        "incoming": "Incoming",
+        "outgoing": "Outgoing"
       },
       "requestsEmpty": "No pending requests",
       "offersEmpty": "No pending offers",
@@ -600,7 +633,15 @@
       "noRejectedReschedules": "No rejected schedule changes",
       "noRejectedReschedulesDesc": "Rejected schedule changes will appear here.",
       "noExpiredReschedules": "No expired schedule changes",
-      "noExpiredReschedulesDesc": "Expired schedule changes will appear here."
+      "noExpiredReschedulesDesc": "Expired schedule changes will appear here.",
+      "incomingEmpty": "No incoming items",
+      "incomingEmptyDesc": "Lesson offers, schedule changes, and school requests will appear here.",
+      "noApprovedIncoming": "No approved incoming items",
+      "noApprovedIncomingDesc": "Approved offers, schedule changes, and requests will appear here.",
+      "noRejectedIncoming": "No rejected incoming items",
+      "noRejectedIncomingDesc": "Declined offers, schedule changes, and requests will appear here.",
+      "noExpiredIncoming": "No expired incoming items",
+      "noExpiredIncomingDesc": "Expired offers, schedule changes, and requests will appear here."
     },
     "adminRequests": {
       "emptyTitle": "No Appointment Requests",
@@ -989,6 +1030,7 @@
       "all": "All",
       "ongoing": "Ongoing",
       "upcoming": "Upcoming",
+      "unsigned": "Unsigned",
       "completed": "Completed",
       "cancelled": "Cancelled",
       "today": "Today",
@@ -1008,6 +1050,14 @@
       "courseCompleted": "Course Completed",
       "inactive": "Inactive",
       "completed": "Completed",
+      "statusActive": "Active",
+      "statusCompleted": "Completed",
+      "statusInactive": "Inactive",
+      "statusSuspended": "Suspended",
+      "statusQuit": "Quit",
+      "statusTransferredOut": "Transferred",
+      "statusTransferredIn": "Transferred In",
+      "statusArchived": "Archived",
       "upcoming": "Upcoming",
       "search": "Search students",
       "noStudents": "No students",
@@ -1039,13 +1089,146 @@
       "duration": "Duration",
       "instructorNotes": "Instructor Notes",
       "planNewLesson": "Plan New Lesson",
-      "documentsComingSoon": "Documents will be available soon",
-      "notesComingSoon": "Notes will be available soon",
+      "options": {
+        "title": "Options",
+        "call": "Call",
+        "callDescription": "Contact student by phone",
+        "message": "Send Message",
+        "messageDescription": "Send SMS message",
+        "scheduleLesson": "Schedule Lesson",
+        "scheduleLessonDescription": "Plan a new appointment",
+        "createOffer": "Create Offer",
+        "createOfferDescription": "Send a lesson offer"
+      },
+      "documentDetails": {
+        "categories": {
+          "required": "Required Documents",
+          "training": "Training Records",
+          "exams": "Exams",
+          "administrative": "Administrative"
+        },
+        "types": {
+          "firstAidCert": "First Aid Certificate",
+          "eyeTest": "Eye Test",
+          "idDocument": "ID Document",
+          "trainingRecord": "Training Record",
+          "specialDrives": "Special Drives",
+          "theoryExam": "Theory Exam",
+          "licenseApplication": "License Application",
+          "firstaid": "First Aid Certificate",
+          "eyetestgroup1": "Eye Test",
+          "eyetestgroup2": "Extended Eye Test",
+          "medicalexam": "Medical Examination",
+          "biometricphoto": "Biometric Photo"
+        },
+        "status": {
+          "verified": "Verified",
+          "uploaded": "Uploaded",
+          "pending": "Pending",
+          "expired": "Expired",
+          "missing": "Missing",
+          "passed": "Passed",
+          "failed": "Failed",
+          "notYetTaken": "Not yet taken",
+          "verifiedNoFile": "Document has been verified, but no file is available.",
+          "pendingVerification": "Document is awaiting verification by the driving school."
+        },
+        "expiry": {
+          "expiredOn": "Expired on {{date}}",
+          "expiresToday": "Expires today!",
+          "expiresIn": "Expires in {{days}} days",
+          "validUntil": "Valid until {{date}}",
+          "uploadedOn": "Uploaded on {{date}}"
+        },
+        "actions": {
+          "upload": "Upload",
+          "view": "View",
+          "uploadTitle": "Upload Document",
+          "uploadMessage": "Upload {{name}}",
+          "viewMessage": "View {{name}}",
+          "missingTitle": "Missing Document",
+          "missingMessage": "{{name}} has not been submitted yet. The student must upload this document.",
+          "systemGenerated": "This document is automatically generated based on lessons."
+        },
+        "errors": {
+          "cannotOpenFile": "Unable to open the file.",
+          "loadingFile": "Error loading file. Please try again later."
+        },
+        "descriptions": {
+          "firstAidCert": "Valid first aid certificate required",
+          "eyeTest": "Eye test from ophthalmologist or optician",
+          "idDocument": "ID card or passport",
+          "trainingRecord": "Automatically generated from lessons",
+          "hoursCompleted": "{{completed}} of {{total}} hours completed",
+          "specialDrives": "{{completed}} of {{required}} special drives completed",
+          "specialDrivesStatus": "Highway: {{highway}}/{{highwayReq}} • Overland: {{overland}}/{{overlandReq}} • Night: {{night}}/{{nightReq}}",
+          "specialDrivesComplete": "All required special drives completed",
+          "theoryExam": "Theory exam status",
+          "licenseApplication": "Application at the licensing office",
+          "expiringSoon": "⚠️ Expiring soon!"
+        },
+        "missingCount": "{{count}} missing",
+        "missingCountPlural": "{{count}} missing"
+      },
+      "notesSection": {
+        "title": "Notes",
+        "note": "Note",
+        "notes": "Notes",
+        "addNote": "Note",
+        "addNoteTitle": "Add Note",
+        "editNote": "Edit Note",
+        "deleteNote": "Delete Note",
+        "noNotes": "No notes yet",
+        "noNotesDescription": "Tap the + button to add a note about this student.",
+        "placeholder": "Enter note...",
+        "save": "Save",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "deleteConfirmTitle": "Delete note?",
+        "deleteConfirmMessage": "This note will be permanently deleted. This action cannot be undone.",
+        "createdBy": "By {{name}}",
+        "edited": "edited",
+        "justNow": "Just now",
+        "minutesAgo": "{{count}} min ago",
+        "hoursAgo": "{{count}} hrs ago",
+        "daysAgo": "{{count}} days ago",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "noteCreated": "Note created",
+        "noteUpdated": "Note updated",
+        "noteDeleted": "Note deleted",
+        "errorCreating": "Error creating note",
+        "errorUpdating": "Error updating note",
+        "errorDeleting": "Error deleting note",
+        "contentRequired": "Please enter a note"
+      },
       "callConfirm": "Would you like to call {{name}}?\n{{phone}}",
       "messageConfirm": "Would you like to send a message to {{name}}?",
       "sendMessage": "Send Message",
       "phoneAppNotFound": "No phone app found",
-      "messageAppNotFound": "No messaging app found"
+      "messageAppNotFound": "No messaging app found",
+      "performanceSummary": {
+        "title": "Performance Summary",
+        "licenseClass": "License Class",
+        "licenseClasses": "License Classes",
+        "noClassAssigned": "No class assigned",
+        "theoryExam": "Theory Exam",
+        "practicalExam": "Practical Exam",
+        "paymentStatus": "Payment Status",
+        "examStatus": {
+          "passed": "Passed",
+          "failed": "Failed",
+          "scheduled": "Scheduled on {{date}}",
+          "notScheduled": "Not scheduled yet",
+          "notYetTaken": "Not yet taken"
+        },
+        "payment": {
+          "paid": "Paid",
+          "outstanding": "Outstanding: {{amount}}",
+          "overpaid": "Credit: {{amount}}",
+          "noBalance": "No outstanding balance"
+        }
+      }
     },
     "lessons": {
       "title": "Lessons",
@@ -1211,13 +1394,11 @@
       "customReasonMinLength": "Minimum {{min}} characters required"
     },
     "requestsOffers": {
-      "title": "Requests & Offers",
+      "title": "Requests",
       "subtitle": "Manage bookings and lesson offers",
       "tabs": {
-        "requests": "Requests",
-        "offers": "Offers",
-        "changes": "Changes",
-        "admin": "School"
+        "incoming": "Incoming",
+        "outgoing": "Outgoing"
       }
     },
     "reschedules": {
@@ -1357,6 +1538,8 @@
       "unassigned": "Unassigned",
       "currentInstructor": "Current Instructor",
       "pendingRequest": "Request pending",
+      "ownPendingRequest": "Your request pending",
+      "youAlreadyRequested": "You have already requested this student",
       "anotherInstructorRequested": "Another instructor has already requested this student",
       "requestStudent": "Request Student",
       "selectReason": "Select reason",
@@ -1729,6 +1912,7 @@
     "title": "Help & Support",
     "faqTitle": "Frequently Asked Questions",
     "contactTitle": "Contact Support",
+    "contactSubtitle": "We're here to help you succeed",
     "feedbackTitle": "Feedback & Problems",
     "guidesTitle": "Guides & Tutorials",
     "openEmail": "Open Email",
@@ -1736,15 +1920,47 @@
     "callSupport": "Call Support",
     "callSupportConfirm": "Would you like to call {{phone}}?",
     "call": "Call",
+    "email": "Email",
+    "liveChat": "Live Chat",
+    "businessHours": "Mon-Fri 9-18",
+    "available247": "24/7 available",
+    "comingSoon": "Coming soon",
+    "chatComingSoon": "Live chat feature coming soon! In the meantime, please use phone or email support.",
     "emailAppNotFound": "No email app found",
     "phoneAppNotFound": "No phone app found",
     "faq": {
-      "planLessons": "Planning Lessons",
-      "planLessonsDesc": "How to create and manage lesson schedules",
-      "manageStudents": "Managing Students",
-      "manageStudentsDesc": "Track progress and communicate with students",
-      "lessonTypes": "Lesson Types & Requirements",
-      "lessonTypesDesc": "Understanding different lesson categories"
+      "createLesson": {
+        "question": "How do I create a new lesson?",
+        "answer": "Go to the Schedule tab and tap the '+' button. Select your student, choose the lesson type, date, time, and pickup location. The student will receive a notification about the scheduled lesson."
+      },
+      "manageAvailability": {
+        "question": "How do I manage my availability?",
+        "answer": "Navigate to Availability in the More menu. Here you can set your working hours for each day, block specific dates (vacation, sick leave), and set recurring weekly schedules."
+      },
+      "studentProgress": {
+        "question": "How do I track student progress?",
+        "answer": "Open a student's profile from the Students tab. You'll see their completed lessons, total hours, and progress toward their license. You can also add notes about each session."
+      },
+      "lessonTypes": {
+        "question": "What are the different lesson types?",
+        "answer": "Normal lessons are regular practice. Special trips include Highway (Autobahn), Overland (Überlandfahrt), and Night drives - these are mandatory for the license. You can also schedule Theory lessons and Exam preparation."
+      },
+      "cancelReschedule": {
+        "question": "How do I cancel or reschedule a lesson?",
+        "answer": "Open the lesson from your schedule and tap 'Cancel' or 'Reschedule'. For cancellations, provide a reason. For rescheduling, you'll be guided to select a new time. Students are automatically notified of changes."
+      },
+      "payments": {
+        "question": "How do payments work?",
+        "answer": "Payments are processed through the driving school. Completed lessons are automatically recorded and synced with the school's billing system. Contact your school administration for payment details."
+      },
+      "studentCommunication": {
+        "question": "How can I communicate with students?",
+        "answer": "From a student's profile, you can call or email them directly. You can also add internal notes visible only to instructors. For lesson-specific communication, use the notes field when scheduling."
+      },
+      "specialTrips": {
+        "question": "What special trips are required?",
+        "answer": "German driving license requires: 5 Overland trips (45 min each), 4 Highway trips (45 min each), and 3 Night trips (45 min each). Track completion in each student's progress section."
+      }
     },
     "contact": {
       "emailSupport": "Email Support",
@@ -1759,7 +1975,18 @@
       "quickStartDesc": "Getting started with BA Fahrschule",
       "videoTutorials": "Video Tutorials",
       "videoTutorialsDesc": "Watch step-by-step video guides"
-    }
+    },
+    "legal": {
+      "title": "Legal",
+      "privacyPolicy": "Privacy Policy",
+      "privacyDesc": "How we handle your data",
+      "privacyOpening": "Opening Privacy Policy...",
+      "termsOfService": "Terms of Service",
+      "termsDesc": "Terms and conditions of use",
+      "termsOpening": "Opening Terms of Service..."
+    },
+    "appName": "BA Fahrschule Instructor",
+    "version": "Version {{version}}"
   },
   "aboutUs": {
     "title": "About Us",
@@ -1874,7 +2101,8 @@
       "mileageField": "Mileage",
       "remarksField": "Remarks",
       "swipeToComplete": "Swipe to Complete",
-      "completed": "Completed!"
+      "completed": "Completed!",
+      "errorMessage": "Could not complete the lesson. Please try again."
     },
     "cancelSheet": {
       "title": "Cancel Lesson",
@@ -2289,6 +2517,7 @@
     "downloadFailed": "Download failed",
     "shareFailed": "Sharing failed",
     "loadingPdf": "Loading PDF...",
+    "balanceDue": "Balance Due",
     "filter": {
       "all": "All",
       "unpaid": "Unpaid",

@@ -365,7 +365,7 @@ const useRescheduleCardStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     gap: 8,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: colors.error + "12",
     borderWidth: 1,
     borderColor: colors.error + "30",
@@ -382,7 +382,7 @@ const useRescheduleCardStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     gap: 8,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: colors.success,
   },
   approveButtonText: {

@@ -57,6 +57,7 @@
     "pending": "Ausstehend",
     "approve": "Annehmen",
     "reject": "Ablehnen",
+    "items": "Elemente",
     "days": {
       "monday": "Montag",
       "tuesday": "Dienstag",
@@ -475,13 +476,11 @@
       "declineConfirmMessage": "Möchten Sie dieses Terminangebot wirklich ablehnen?"
     },
     "requestsOffers": {
-      "title": "Anfragen & Angebote",
+      "title": "Anfragen",
       "subtitle": "Anfragen und Terminangebote verwalten",
       "tabs": {
-        "requests": "Anfragen",
-        "offers": "Angebote",
-        "reschedules": "Änderungen",
-        "admin": "Fahrschule"
+        "incoming": "Eingehend",
+        "outgoing": "Ausgehend"
       },
       "requestsEmpty": "Keine ausstehenden Anfragen",
       "offersEmpty": "Keine ausstehenden Angebote",
@@ -506,7 +505,15 @@
       "noRejectedReschedules": "Keine abgelehnten Terminänderungen",
       "noRejectedReschedulesDesc": "Abgelehnte Terminänderungen werden hier angezeigt.",
       "noExpiredReschedules": "Keine abgelaufenen Terminänderungen",
-      "noExpiredReschedulesDesc": "Abgelaufene Terminänderungen werden hier angezeigt."
+      "noExpiredReschedulesDesc": "Abgelaufene Terminänderungen werden hier angezeigt.",
+      "incomingEmpty": "Keine eingehenden Elemente",
+      "incomingEmptyDesc": "Fahrstunden-Angebote, Terminänderungen und Schulanfragen werden hier angezeigt.",
+      "noApprovedIncoming": "Keine genehmigten eingehenden Elemente",
+      "noApprovedIncomingDesc": "Genehmigte Angebote, Terminänderungen und Anfragen werden hier angezeigt.",
+      "noRejectedIncoming": "Keine abgelehnten eingehenden Elemente",
+      "noRejectedIncomingDesc": "Abgelehnte Angebote, Terminänderungen und Anfragen werden hier angezeigt.",
+      "noExpiredIncoming": "Keine abgelaufenen eingehenden Elemente",
+      "noExpiredIncomingDesc": "Abgelaufene Angebote, Terminänderungen und Anfragen werden hier angezeigt."
     },
     "adminRequests": {
       "emptyTitle": "Keine Terminanfragen",
@@ -587,12 +594,16 @@
       "overview": "Übersicht",
       "overallProgress": "Gesamtfortschritt",
       "youreDoingGreat": "Sie machen das großartig!",
+      "almostThere": "Fast geschafft!",
+      "greatProgress": "Großartiger Fortschritt!",
+      "goodStart": "Guter Start!",
+      "justGettingStarted": "Auf geht's!",
       "drivingHours": "Gefahrene Stunden",
       "lessonsCompleted": "Lektionen Absolviert",
       "skillsMastered": "Fähigkeiten Gemeistert",
       "examReadiness": "Führerscheinprüfung Bereitschaft",
       "skills": "Fahrfähigkeiten",
-      "milestones": "Abgeschlossene Meilensteine",
+      "milestonesTitle": "Abgeschlossene Meilensteine",
       "improvementAreas": "Verbesserungsbedürftige Bereiche",
       "focusAreas": "Schwerpunktbereiche",
       "focusAreasSubtitle": "Fähigkeiten, die mehr Übung benötigen",
@@ -610,9 +621,12 @@
       "mastered": "Gemeistert",
       "inProgress": "In Bearbeitung",
       "needsPractice": "Braucht Übung",
+      "notStarted": "Nicht begonnen",
       "skillNames": {
         "parallelParking": "Parallelparken",
         "highwayDriving": "Autobahnfahren",
+        "overlandDriving": "Überlandfahren",
+        "nightDriving": "Nachtfahren",
         "laneChange": "Spurwechsel",
         "reversingDriving": "Rückwärtsfahren",
         "cityNavigation": "Stadtverkehr Navigation",
@@ -620,11 +634,31 @@
         "basicDriving": "Grundlegendes Fahren",
         "cityDriving": "Stadtfahren",
         "parking": "Parken",
-        "reverseParking": "Rückwärts Einparken"
+        "reverseParking": "Rückwärts Einparken",
+        "theory": "Theorieunterricht",
+        "simulator": "Simulatorfahrt",
+        "basicDrivingTask": "Grundfahraufgabe",
+        "practiceType1": "Übungsfahrt Typ 1",
+        "practiceType2": "Übungsfahrt Typ 2",
+        "manualTransmission": "Schaltgetriebe",
+        "manualCompetency": "Schaltkompetenz",
+        "testDrive": "Probefahrt",
+        "observation": "Beobachtungsfahrt",
+        "practicalExercise": "Praktische Übung",
+        "examDrive": "Prüfungsfahrt",
+        "other": "Sonstiges",
+        "missedLesson": "Versäumte Stunde"
       },
-      "milestoneNames": {
+      "milestones": {
         "firstLesson": "Erste Fahrstunde",
-        "cityMastery": "Stadtverkehr gemeistert"
+        "cityMastery": "Stadtverkehr gemeistert",
+        "highwayMastery": "Autobahnfahrt gemeistert",
+        "nightDriving": "Erste Nachtfahrt",
+        "ruralDriving": "Erste Überlandfahrt",
+        "hours5": "5 Stunden erreicht",
+        "hours10": "10 Stunden erreicht",
+        "hours20": "20 Stunden erreicht",
+        "hours30": "30 Stunden erreicht"
       },
       "milestoneMessages": {
         "firstSoloDrive": "Erste Alleinfahrt",
@@ -634,7 +668,14 @@
         "keepGoing": "Weiter so!",
         "excellentWork": "Ausgezeichnete Arbeit",
         "firstLesson": "Herzlichen Glückwunsch zu Ihrer ersten Fahrstunde!",
-        "cityMastery": "Sie haben den Stadtverkehr gemeistert!"
+        "cityMastery": "Sie haben den Stadtverkehr gemeistert!",
+        "highwayMastery": "Großartig! Sie haben Ihre erste Autobahnfahrt absolviert!",
+        "nightDriving": "Gut gemacht! Sie haben Ihre erste Nachtfahrt gemeistert!",
+        "ruralDriving": "Prima! Sie haben Ihre erste Überlandfahrt absolviert!",
+        "hours5": "Toller Start! Sie haben bereits 5 Stunden Fahrerfahrung!",
+        "hours10": "Gut gemacht! 10 Stunden Fahrerfahrung erreicht!",
+        "hours20": "Fantastisch! Sie haben schon 20 Stunden gefahren!",
+        "hours30": "Ausgezeichnet! 30 Stunden Fahrerfahrung - fast bereit für die Prüfung!"
       },
       "practiceNow": "Jetzt üben"
     },
@@ -994,6 +1035,7 @@
       "all": "Alle",
       "ongoing": "Läuft",
       "upcoming": "Bevorstehend",
+      "unsigned": "Nicht unterschrieben",
       "completed": "Abgeschlossen",
       "cancelled": "Storniert",
       "today": "Heute",
@@ -1013,6 +1055,14 @@
       "courseCompleted": "Kurs abgeschlossen",
       "inactive": "Inaktiv",
       "completed": "Abgeschlossen",
+      "statusActive": "Aktiv",
+      "statusCompleted": "Abgeschlossen",
+      "statusInactive": "Inaktiv",
+      "statusSuspended": "Gesperrt",
+      "statusQuit": "Abgebrochen",
+      "statusTransferredOut": "Übergeben",
+      "statusTransferredIn": "Übernommen",
+      "statusArchived": "Archiviert",
       "upcoming": "Bevorstehend",
       "search": "Schüler suchen",
       "noStudents": "Keine Schüler",
@@ -1044,13 +1094,146 @@
       "duration": "Dauer",
       "instructorNotes": "Fahrlehrer-Notizen",
       "planNewLesson": "Neue Fahrstunde planen",
-      "documentsComingSoon": "Dokumente werden bald verfügbar sein",
-      "notesComingSoon": "Notizen werden bald verfügbar sein",
+      "options": {
+        "title": "Optionen",
+        "call": "Anrufen",
+        "callDescription": "Schüler telefonisch kontaktieren",
+        "message": "Nachricht senden",
+        "messageDescription": "SMS-Nachricht senden",
+        "scheduleLesson": "Fahrstunde planen",
+        "scheduleLessonDescription": "Einen neuen Termin vereinbaren",
+        "createOffer": "Angebot erstellen",
+        "createOfferDescription": "Ein Fahrstunden-Angebot senden"
+      },
+      "documentDetails": {
+        "categories": {
+          "required": "Erforderliche Dokumente",
+          "training": "Ausbildungsnachweise",
+          "exams": "Prüfungen",
+          "administrative": "Verwaltungsdokumente"
+        },
+        "types": {
+          "firstAidCert": "Erste-Hilfe-Bescheinigung",
+          "eyeTest": "Sehtest",
+          "idDocument": "Ausweisdokument",
+          "trainingRecord": "Ausbildungsnachweis",
+          "specialDrives": "Sonderfahrten",
+          "theoryExam": "Theorieprüfung",
+          "licenseApplication": "Führerscheinantrag",
+          "firstaid": "Erste-Hilfe-Bescheinigung",
+          "eyetestgroup1": "Sehtest",
+          "eyetestgroup2": "Sehtest (Erweitert)",
+          "medicalexam": "Ärztliche Untersuchung",
+          "biometricphoto": "Biometrisches Passfoto"
+        },
+        "status": {
+          "verified": "Verifiziert",
+          "uploaded": "Hochgeladen",
+          "pending": "Ausstehend",
+          "expired": "Abgelaufen",
+          "missing": "Fehlt",
+          "passed": "Bestanden",
+          "failed": "Nicht bestanden",
+          "notYetTaken": "Noch nicht abgelegt",
+          "verifiedNoFile": "Dokument wurde verifiziert, aber keine Datei ist verfügbar.",
+          "pendingVerification": "Dokument wartet auf Überprüfung durch die Fahrschule."
+        },
+        "expiry": {
+          "expiredOn": "Abgelaufen am {{date}}",
+          "expiresToday": "Läuft heute ab!",
+          "expiresIn": "Läuft ab in {{days}} Tagen",
+          "validUntil": "Gültig bis {{date}}",
+          "uploadedOn": "Hochgeladen am {{date}}"
+        },
+        "actions": {
+          "upload": "Hochladen",
+          "view": "Anzeigen",
+          "uploadTitle": "Dokument hochladen",
+          "uploadMessage": "{{name}} hochladen",
+          "viewMessage": "{{name}} anzeigen",
+          "missingTitle": "Fehlendes Dokument",
+          "missingMessage": "{{name}} wurde noch nicht eingereicht. Der Schüler muss dieses Dokument hochladen.",
+          "systemGenerated": "Dieses Dokument wird automatisch basierend auf den Fahrstunden generiert."
+        },
+        "errors": {
+          "cannotOpenFile": "Die Datei kann nicht geöffnet werden.",
+          "loadingFile": "Fehler beim Laden der Datei. Bitte versuchen Sie es später erneut."
+        },
+        "descriptions": {
+          "firstAidCert": "Gültige Erste-Hilfe-Bescheinigung erforderlich",
+          "eyeTest": "Sehtest vom Augenarzt oder Optiker",
+          "idDocument": "Personalausweis oder Reisepass",
+          "trainingRecord": "Automatisch aus Fahrstunden generiert",
+          "hoursCompleted": "{{completed}} von {{total}} Stunden absolviert",
+          "specialDrives": "{{completed}} von {{required}} Sonderfahrten absolviert",
+          "specialDrivesStatus": "Autobahn: {{highway}}/{{highwayReq}} • Überland: {{overland}}/{{overlandReq}} • Nacht: {{night}}/{{nightReq}}",
+          "specialDrivesComplete": "Alle erforderlichen Sonderfahrten absolviert",
+          "theoryExam": "Status der Theorieprüfung",
+          "licenseApplication": "Antrag bei der Führerscheinstelle",
+          "expiringSoon": "⚠️ Läuft bald ab!"
+        },
+        "missingCount": "{{count}} fehlt",
+        "missingCountPlural": "{{count}} fehlen"
+      },
+      "notesSection": {
+        "title": "Notizen",
+        "note": "Notiz",
+        "notes": "Notizen",
+        "addNote": "Notiz",
+        "addNoteTitle": "Notiz hinzufügen",
+        "editNote": "Notiz bearbeiten",
+        "deleteNote": "Notiz löschen",
+        "noNotes": "Noch keine Notizen",
+        "noNotesDescription": "Tippen Sie auf das + Symbol, um eine Notiz zu diesem Schüler hinzuzufügen.",
+        "placeholder": "Notiz eingeben...",
+        "save": "Speichern",
+        "cancel": "Abbrechen",
+        "delete": "Löschen",
+        "deleteConfirmTitle": "Notiz löschen?",
+        "deleteConfirmMessage": "Diese Notiz wird dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
+        "createdBy": "Von {{name}}",
+        "edited": "bearbeitet",
+        "justNow": "Gerade eben",
+        "minutesAgo": "vor {{count}} Min",
+        "hoursAgo": "vor {{count}} Std",
+        "daysAgo": "vor {{count}} Tagen",
+        "today": "Heute",
+        "yesterday": "Gestern",
+        "noteCreated": "Notiz erstellt",
+        "noteUpdated": "Notiz aktualisiert",
+        "noteDeleted": "Notiz gelöscht",
+        "errorCreating": "Fehler beim Erstellen der Notiz",
+        "errorUpdating": "Fehler beim Aktualisieren der Notiz",
+        "errorDeleting": "Fehler beim Löschen der Notiz",
+        "contentRequired": "Bitte geben Sie eine Notiz ein"
+      },
       "callConfirm": "Möchten Sie {{name}} anrufen?\n{{phone}}",
       "messageConfirm": "Möchten Sie {{name}} eine Nachricht senden?",
       "sendMessage": "Nachricht senden",
       "phoneAppNotFound": "Keine Telefon-App gefunden",
-      "messageAppNotFound": "Keine Nachrichten-App gefunden"
+      "messageAppNotFound": "Keine Nachrichten-App gefunden",
+      "performanceSummary": {
+        "title": "Leistungsübersicht",
+        "licenseClass": "Führerscheinklasse",
+        "licenseClasses": "Führerscheinklassen",
+        "noClassAssigned": "Keine Klasse zugewiesen",
+        "theoryExam": "Theorieprüfung",
+        "practicalExam": "Praktische Prüfung",
+        "paymentStatus": "Zahlungsstatus",
+        "examStatus": {
+          "passed": "Bestanden",
+          "failed": "Nicht bestanden",
+          "scheduled": "Geplant am {{date}}",
+          "notScheduled": "Noch nicht geplant",
+          "notYetTaken": "Noch nicht abgelegt"
+        },
+        "payment": {
+          "paid": "Bezahlt",
+          "outstanding": "Ausstehend: {{amount}}",
+          "overpaid": "Guthaben: {{amount}}",
+          "noBalance": "Keine offenen Beträge"
+        }
+      }
     },
     "lessons": {
       "title": "Fahrstunden",
@@ -1216,13 +1399,11 @@
       "customReasonMinLength": "Mindestens {{min}} Zeichen erforderlich"
     },
     "requestsOffers": {
-      "title": "Anfragen & Angebote",
+      "title": "Anfragen",
       "subtitle": "Buchungen und Terminangebote verwalten",
       "tabs": {
-        "requests": "Anfragen",
-        "offers": "Angebote",
-        "changes": "Änderungen",
-        "admin": "Fahrschule"
+        "incoming": "Eingehend",
+        "outgoing": "Ausgehend"
       }
     },
     "reschedules": {
@@ -1362,6 +1543,8 @@
       "unassigned": "Nicht zugewiesen",
       "currentInstructor": "Aktueller Fahrlehrer",
       "pendingRequest": "Anfrage ausstehend",
+      "ownPendingRequest": "Ihre Anfrage ausstehend",
+      "youAlreadyRequested": "Sie haben diesen Schüler bereits angefragt",
       "anotherInstructorRequested": "Ein anderer Fahrlehrer hat diesen Schüler bereits angefragt",
       "requestStudent": "Schüler anfordern",
       "selectReason": "Grund auswählen",
@@ -1745,6 +1928,7 @@
     "title": "Hilfe & Support",
     "faqTitle": "Häufig gestellte Fragen",
     "contactTitle": "Support kontaktieren",
+    "contactSubtitle": "Wir helfen Ihnen gerne weiter",
     "feedbackTitle": "Feedback & Probleme",
     "guidesTitle": "Anleitungen & Leitfäden",
     "openEmail": "E-Mail öffnen",
@@ -1752,15 +1936,47 @@
     "callSupport": "Support anrufen",
     "callSupportConfirm": "Möchten Sie {{phone}} anrufen?",
     "call": "Anrufen",
+    "email": "E-Mail",
+    "liveChat": "Live-Chat",
+    "businessHours": "Mo-Fr 9-18 Uhr",
+    "available247": "24/7 erreichbar",
+    "comingSoon": "Demnächst",
+    "chatComingSoon": "Live-Chat-Funktion kommt bald! In der Zwischenzeit nutzen Sie bitte Telefon oder E-Mail-Support.",
     "emailAppNotFound": "Keine E-Mail-App gefunden",
     "phoneAppNotFound": "Keine Telefon-App gefunden",
     "faq": {
-      "planLessons": "Fahrstunden planen",
-      "planLessonsDesc": "Wie Sie Fahrstundenpläne erstellen und verwalten",
-      "manageStudents": "Schüler verwalten",
-      "manageStudentsDesc": "Fortschritte verfolgen und mit Schülern kommunizieren",
-      "lessonTypes": "Fahrstundenarten & Anforderungen",
-      "lessonTypesDesc": "Verschiedene Fahrstundenkategorien verstehen"
+      "createLesson": {
+        "question": "Wie erstelle ich eine neue Fahrstunde?",
+        "answer": "Gehen Sie zum Kalender-Tab und tippen Sie auf die '+'-Taste. Wählen Sie Ihren Schüler, den Fahrstundentyp, Datum, Uhrzeit und Abholort aus. Der Schüler erhält eine Benachrichtigung über die geplante Fahrstunde."
+      },
+      "manageAvailability": {
+        "question": "Wie verwalte ich meine Verfügbarkeit?",
+        "answer": "Navigieren Sie zu Verfügbarkeit im Mehr-Menü. Hier können Sie Ihre Arbeitszeiten für jeden Tag festlegen, bestimmte Termine blockieren (Urlaub, Krankheit) und wiederkehrende Wochenpläne erstellen."
+      },
+      "studentProgress": {
+        "question": "Wie verfolge ich den Fortschritt der Schüler?",
+        "answer": "Öffnen Sie das Profil eines Schülers über den Schüler-Tab. Sie sehen die absolvierten Fahrstunden, Gesamtstunden und den Fortschritt zum Führerschein. Sie können auch Notizen zu jeder Sitzung hinzufügen."
+      },
+      "lessonTypes": {
+        "question": "Welche Fahrstundenarten gibt es?",
+        "answer": "Normale Fahrstunden sind reguläre Übungsfahrten. Sonderfahrten umfassen Autobahn, Überland und Nachtfahrten - diese sind für den Führerschein Pflicht. Sie können auch Theorie-Unterricht und Prüfungsvorbereitung planen."
+      },
+      "cancelReschedule": {
+        "question": "Wie storniere oder verschiebe ich eine Fahrstunde?",
+        "answer": "Öffnen Sie die Fahrstunde aus Ihrem Kalender und tippen Sie auf 'Absagen' oder 'Verschieben'. Bei Absagen geben Sie einen Grund an. Beim Verschieben werden Sie zur Auswahl eines neuen Termins geführt. Schüler werden automatisch benachrichtigt."
+      },
+      "payments": {
+        "question": "Wie funktionieren Zahlungen?",
+        "answer": "Zahlungen werden über die Fahrschule abgewickelt. Abgeschlossene Fahrstunden werden automatisch erfasst und mit dem Abrechnungssystem der Schule synchronisiert. Kontaktieren Sie Ihre Schulverwaltung für Zahlungsdetails."
+      },
+      "studentCommunication": {
+        "question": "Wie kommuniziere ich mit Schülern?",
+        "answer": "Vom Schülerprofil aus können Sie direkt anrufen oder eine E-Mail senden. Sie können auch interne Notizen hinzufügen, die nur für Fahrlehrer sichtbar sind. Für fahrstundenspezifische Kommunikation nutzen Sie das Notizfeld bei der Planung."
+      },
+      "specialTrips": {
+        "question": "Welche Sonderfahrten sind erforderlich?",
+        "answer": "Der deutsche Führerschein erfordert: 5 Überlandfahrten (je 45 Min.), 4 Autobahnfahrten (je 45 Min.) und 3 Nachtfahrten (je 45 Min.). Verfolgen Sie den Abschluss im Fortschrittsbereich jedes Schülers."
+      }
     },
     "contact": {
       "emailSupport": "E-Mail-Support",
@@ -1775,7 +1991,18 @@
       "quickStartDesc": "Erste Schritte mit BA Fahrschule",
       "videoTutorials": "Video-Anleitungen",
       "videoTutorialsDesc": "Schritt-für-Schritt-Videoanleitungen ansehen"
-    }
+    },
+    "legal": {
+      "title": "Rechtliches",
+      "privacyPolicy": "Datenschutzrichtlinie",
+      "privacyDesc": "Wie wir mit Ihren Daten umgehen",
+      "privacyOpening": "Datenschutzrichtlinie wird geöffnet...",
+      "termsOfService": "Nutzungsbedingungen",
+      "termsDesc": "Allgemeine Geschäftsbedingungen",
+      "termsOpening": "Nutzungsbedingungen werden geöffnet..."
+    },
+    "appName": "BA Fahrschule Fahrlehrer",
+    "version": "Version {{version}}"
   },
   "aboutUs": {
     "title": "Über uns",
@@ -1890,7 +2117,8 @@
       "mileageField": "Kilometerstand",
       "remarksField": "Anmerkungen",
       "swipeToComplete": "Zum Abschließen wischen",
-      "completed": "Abgeschlossen!"
+      "completed": "Abgeschlossen!",
+      "errorMessage": "Die Fahrstunde konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
     },
     "cancelSheet": {
       "title": "Fahrstunde absagen",
@@ -2295,6 +2523,7 @@
     "downloadFailed": "Download fehlgeschlagen",
     "shareFailed": "Teilen fehlgeschlagen",
     "loadingPdf": "PDF wird geladen...",
+    "balanceDue": "Offener Betrag",
     "filter": {
       "all": "Alle",
       "unpaid": "Offen",

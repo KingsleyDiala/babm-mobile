@@ -262,7 +262,7 @@ const useViewerStyles = createThemedStyles((colors) => ({
     gap: 8,
     paddingHorizontal: 20,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: colors.primary + "15",
   },
   retryText: {
