@@ -16,7 +16,6 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
-  Alert,
   Dimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -41,6 +40,8 @@ import * as Haptics from "expo-haptics";
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
 import { EmptyState, SkeletonBox } from "@/components/ui";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import {
   StudentRequestCard,
   OfferCard,
@@ -162,6 +163,10 @@ export default function RequestsOffersScreen() {
   const tabIndicatorAnim = useRef(new Animated.Value(0)).current;
   const statusTabIndicatorAnim = useRef(new Animated.Value(0)).current;
   const clearButtonAnim = useRef(new Animated.Value(0)).current;
+
+  // Feedback and confirmation hooks
+  const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Data hooks
   const {
@@ -658,240 +663,236 @@ export default function RequestsOffersScreen() {
 
   const handleCancelRequest = useCallback(
     async (request: BookingRequest) => {
-      Alert.alert(
-        t("student.requests.cancelConfirmTitle"),
-        t("student.requests.cancelConfirmMessage"),
-        [
-          { text: t("common.no"), style: "cancel" },
-          {
-            text: t("common.yes"),
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await cancelRequest(request.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("student.requests.cancelConfirmTitle"),
+        message: t("student.requests.cancelConfirmMessage"),
+        confirmText: t("common.yes"),
+        cancelText: t("common.no"),
+      });
+
+      if (!confirmed) return;
+
+      try {
+        await cancelRequest(request.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        const errorMessage = err instanceof Error ? err.message : t("common.error");
+        showError({
+          title: t("common.error"),
+          message: errorMessage,
+        });
+      }
     },
-    [cancelRequest, t]
+    [cancelRequest, t, confirm, showError]
   );
 
   const handleAcceptOffer = useCallback(
     async (offer: LessonOffer) => {
-      Alert.alert(
-        t("student.offers.acceptConfirmTitle"),
-        t("student.offers.acceptConfirmMessage", {
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.offers.acceptConfirmTitle"),
+        message: t("student.offers.acceptConfirmMessage", {
           date: format(parseISO(offer.requested_start), "EEEE, d. MMMM", { locale: de }),
           time: format(parseISO(offer.requested_start), "HH:mm"),
         }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.offers.accept"),
-            onPress: async () => {
-              setProcessingOfferId(offer.id);
-              setProcessingAction("accept");
-              try {
-                await acceptOffer(offer.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert(t("common.success"), t("student.offers.acceptSuccessMessage"));
-              } catch (err) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                Alert.alert(
-                  t("common.error"),
-                  err instanceof Error ? err.message : t("common.error")
-                );
-              } finally {
-                setProcessingOfferId(null);
-                setProcessingAction(null);
-              }
-            },
-          },
-        ]
-      );
+        confirmText: t("student.offers.accept"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      setProcessingOfferId(offer.id);
+      setProcessingAction("accept");
+      try {
+        await acceptOffer(offer.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("student.offers.acceptSuccessMessage"),
+        });
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: err instanceof Error ? err.message : t("common.error"),
+        });
+      } finally {
+        setProcessingOfferId(null);
+        setProcessingAction(null);
+      }
     },
-    [acceptOffer, t]
+    [acceptOffer, t, confirm, showSuccess, showError]
   );
 
   const handleDeclineOffer = useCallback(
     async (offer: LessonOffer) => {
-      Alert.alert(
-        t("student.offers.declineConfirmTitle"),
-        t("student.offers.declineConfirmMessage"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.offers.decline"),
-            style: "destructive",
-            onPress: async () => {
-              setProcessingOfferId(offer.id);
-              setProcessingAction("decline");
-              try {
-                await declineOffer(offer.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch (err) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                Alert.alert(
-                  t("common.error"),
-                  err instanceof Error ? err.message : t("common.error")
-                );
-              } finally {
-                setProcessingOfferId(null);
-                setProcessingAction(null);
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("student.offers.declineConfirmTitle"),
+        message: t("student.offers.declineConfirmMessage"),
+        confirmText: t("student.offers.decline"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      setProcessingOfferId(offer.id);
+      setProcessingAction("decline");
+      try {
+        await declineOffer(offer.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: err instanceof Error ? err.message : t("common.error"),
+        });
+      } finally {
+        setProcessingOfferId(null);
+        setProcessingAction(null);
+      }
     },
-    [declineOffer, t]
+    [declineOffer, t, confirm, showError]
   );
 
   const handleApproveReschedule = useCallback(
     async (request: RescheduleRequest) => {
-      Alert.alert(
-        t("student.reschedule.approveConfirmTitle"),
-        t("student.reschedule.approveConfirmMessage", {
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.reschedule.approveConfirmTitle"),
+        message: t("student.reschedule.approveConfirmMessage", {
           date: format(parseISO(request.requested_start), "EEEE, d. MMMM", { locale: de }),
           time: format(parseISO(request.requested_start), "HH:mm"),
         }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.reschedule.approve"),
-            onPress: async () => {
-              setProcessingRescheduleId(request.id);
-              setProcessingRescheduleAction("approve");
-              try {
-                await approveReschedule(request.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert(t("common.success"), t("student.reschedule.approveSuccessMessage"));
-              } catch (err) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                Alert.alert(
-                  t("common.error"),
-                  err instanceof Error ? err.message : t("common.error")
-                );
-              } finally {
-                setProcessingRescheduleId(null);
-                setProcessingRescheduleAction(null);
-              }
-            },
-          },
-        ]
-      );
+        confirmText: t("student.reschedule.approve"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      setProcessingRescheduleId(request.id);
+      setProcessingRescheduleAction("approve");
+      try {
+        await approveReschedule(request.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("student.reschedule.approveSuccessMessage"),
+        });
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: err instanceof Error ? err.message : t("common.error"),
+        });
+      } finally {
+        setProcessingRescheduleId(null);
+        setProcessingRescheduleAction(null);
+      }
     },
-    [approveReschedule, t]
+    [approveReschedule, t, confirm, showSuccess, showError]
   );
 
   const handleRejectReschedule = useCallback(
     async (request: RescheduleRequest) => {
-      Alert.alert(
-        t("student.reschedule.rejectConfirmTitle"),
-        t("student.reschedule.rejectConfirmMessage"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.reschedule.reject"),
-            style: "destructive",
-            onPress: async () => {
-              setProcessingRescheduleId(request.id);
-              setProcessingRescheduleAction("reject");
-              try {
-                await rejectReschedule(request.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch (err) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                Alert.alert(
-                  t("common.error"),
-                  err instanceof Error ? err.message : t("common.error")
-                );
-              } finally {
-                setProcessingRescheduleId(null);
-                setProcessingRescheduleAction(null);
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("student.reschedule.rejectConfirmTitle"),
+        message: t("student.reschedule.rejectConfirmMessage"),
+        confirmText: t("student.reschedule.reject"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      setProcessingRescheduleId(request.id);
+      setProcessingRescheduleAction("reject");
+      try {
+        await rejectReschedule(request.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: err instanceof Error ? err.message : t("common.error"),
+        });
+      } finally {
+        setProcessingRescheduleId(null);
+        setProcessingRescheduleAction(null);
+      }
     },
-    [rejectReschedule, t]
+    [rejectReschedule, t, confirm, showError]
   );
 
   const handleApproveAdminRequest = useCallback(
     async (request: AdminRequest) => {
-      Alert.alert(
-        t("student.adminRequests.approveConfirmTitle"),
-        t("student.adminRequests.approveConfirmMessage", {
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.adminRequests.approveConfirmTitle"),
+        message: t("student.adminRequests.approveConfirmMessage", {
           date: format(parseISO(request.requested_start), "EEEE, d. MMMM", { locale: de }),
           time: format(parseISO(request.requested_start), "HH:mm"),
         }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.adminRequests.approve"),
-            onPress: async () => {
-              setProcessingAdminRequestId(request.id);
-              setProcessingAdminAction("approve");
-              try {
-                await approveAdminRequest(request.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert(t("common.success"), t("student.adminRequests.approveSuccessMessage"));
-              } catch (err) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                Alert.alert(
-                  t("common.error"),
-                  err instanceof Error ? err.message : t("common.error")
-                );
-              } finally {
-                setProcessingAdminRequestId(null);
-                setProcessingAdminAction(null);
-              }
-            },
-          },
-        ]
-      );
+        confirmText: t("student.adminRequests.approve"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      setProcessingAdminRequestId(request.id);
+      setProcessingAdminAction("approve");
+      try {
+        await approveAdminRequest(request.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("student.adminRequests.approveSuccessMessage"),
+        });
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: err instanceof Error ? err.message : t("common.error"),
+        });
+      } finally {
+        setProcessingAdminRequestId(null);
+        setProcessingAdminAction(null);
+      }
     },
-    [approveAdminRequest, t]
+    [approveAdminRequest, t, confirm, showSuccess, showError]
   );
 
   const handleRejectAdminRequest = useCallback(
     async (request: AdminRequest) => {
-      Alert.alert(
-        t("student.adminRequests.rejectConfirmTitle"),
-        t("student.adminRequests.rejectConfirmMessage"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.adminRequests.reject"),
-            style: "destructive",
-            onPress: async () => {
-              setProcessingAdminRequestId(request.id);
-              setProcessingAdminAction("reject");
-              try {
-                await rejectAdminRequest(request.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch (err) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                Alert.alert(
-                  t("common.error"),
-                  err instanceof Error ? err.message : t("common.error")
-                );
-              } finally {
-                setProcessingAdminRequestId(null);
-                setProcessingAdminAction(null);
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("student.adminRequests.rejectConfirmTitle"),
+        message: t("student.adminRequests.rejectConfirmMessage"),
+        confirmText: t("student.adminRequests.reject"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      setProcessingAdminRequestId(request.id);
+      setProcessingAdminAction("reject");
+      try {
+        await rejectAdminRequest(request.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: err instanceof Error ? err.message : t("common.error"),
+        });
+      } finally {
+        setProcessingAdminRequestId(null);
+        setProcessingAdminAction(null);
+      }
     },
-    [rejectAdminRequest, t]
+    [rejectAdminRequest, t, confirm, showError]
   );
 
   const handleBookNow = useCallback(() => {
@@ -1185,6 +1186,10 @@ export default function RequestsOffersScreen() {
           )}
         </ScrollView>
       </Animated.View>
+
+      {/* Modals */}
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

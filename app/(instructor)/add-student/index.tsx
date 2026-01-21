@@ -21,7 +21,6 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
@@ -54,6 +53,7 @@ import {
   createEntranceAnimation,
 } from "@/utils/animations";
 import type { AvailableStudent, StudentRequestReason } from "@/api/student-request.api";
+import { useFeedback } from "@/hooks/useFeedback";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -103,6 +103,7 @@ interface ReasonSelectionSheetProps {
   selectedStudent: AvailableStudent | null;
   onSubmit: (reason: StudentRequestReason, reasonText?: string) => void;
   isSubmitting: boolean;
+  showWarning: (options: { title: string; message: string }) => void;
 }
 
 // ============================================================================
@@ -305,6 +306,7 @@ function ReasonSelectionSheet({
   selectedStudent,
   onSubmit,
   isSubmitting,
+  showWarning,
 }: ReasonSelectionSheetProps) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
@@ -329,15 +331,15 @@ function ReasonSelectionSheet({
 
   const handleSubmit = useCallback(() => {
     if (!selectedReason) {
-      Alert.alert(
-        t("instructor.studentRequests.reasonRequired"),
-        t("instructor.studentRequests.selectReason")
-      );
+      showWarning({
+        title: t("instructor.studentRequests.reasonRequired"),
+        message: t("instructor.studentRequests.selectReason"),
+      });
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onSubmit(selectedReason, reasonText.trim() || undefined);
-  }, [selectedReason, reasonText, onSubmit, t]);
+  }, [selectedReason, reasonText, onSubmit, t, showWarning]);
 
   // Don't render if no student selected
   if (!selectedStudent) return null;
@@ -425,6 +427,9 @@ export default function AddStudentScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  // Feedback hook
+  const { showSuccess, showError, showWarning, FeedbackModalComponent } = useFeedback();
 
   // Search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -545,29 +550,31 @@ export default function AddStudentScreen() {
 
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
+        // Close sheet and refetch first
+        handleCloseSheet();
+        refetch();
+
         // Determine success message based on auto-approval
         const wasAutoApproved = !selectedStudent.current_instructor;
         const successTitle = wasAutoApproved
           ? t("instructor.studentRequests.requestSuccessAssigned")
           : t("instructor.studentRequests.requestSuccess");
 
-        Alert.alert(successTitle, undefined, [
-          {
-            text: "OK",
-            onPress: () => {
-              handleCloseSheet();
-              refetch();
-            },
-          },
-        ]);
+        showSuccess({
+          title: successTitle,
+          message: "",
+        });
       } catch (error: unknown) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         const errorMessage =
           error instanceof Error ? error.message : t("instructor.studentRequests.requestFailed");
-        Alert.alert(t("instructor.studentRequests.requestFailed"), errorMessage);
+        showError({
+          title: t("instructor.studentRequests.requestFailed"),
+          message: errorMessage,
+        });
       }
     },
-    [selectedStudent, create, t, handleCloseSheet, refetch]
+    [selectedStudent, create, t, handleCloseSheet, refetch, showSuccess, showError]
   );
 
   // Render content based on loading state
@@ -687,7 +694,10 @@ export default function AddStudentScreen() {
         selectedStudent={selectedStudent}
         onSubmit={handleSubmitRequest}
         isSubmitting={isCreating}
+        showWarning={showWarning}
       />
+
+      <FeedbackModalComponent />
     </SafeAreaView>
   );
 }

@@ -4,7 +4,7 @@
  */
 
 import { useState, useRef, useEffect } from "react";
-import { View, Text, KeyboardAvoidingView, Platform, Alert, Animated } from "react-native";
+import { View, Text, KeyboardAvoidingView, Platform, Animated } from "react-native";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useForm, Controller } from "react-hook-form";
@@ -19,6 +19,7 @@ import { validatePassword } from "@/utils/validation";
 import { ANIMATION_DURATION, ANIMATION_EASING } from "@/utils/animations";
 import { changePassword, getErrorMessage, isRateLimitError } from "@/api";
 import { tokenManager } from "@/api";
+import { useFeedback } from "@/hooks/useFeedback";
 
 interface ChangePasswordFormData {
   currentPassword: string;
@@ -29,6 +30,7 @@ interface ChangePasswordFormData {
 export default function ChangePasswordScreen() {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
+  const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
 
   // Animation refs for each element
   const currentPasswordFade = useRef(new Animated.Value(0)).current;
@@ -160,21 +162,17 @@ export default function ChangePasswordScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
       // Password change invalidates sessions - user needs to re-login
-      Alert.alert(
-        t("common.success"),
-        t("student.profile.passwordUpdated"),
-        [
-          {
-            text: t("common.ok"),
-            onPress: async () => {
-              // Clear local tokens and redirect to login
-              await tokenManager.clearAll();
-              router.replace("/(auth)/login");
-            },
-          },
-        ],
-        { cancelable: false }
-      );
+      showSuccess({
+        title: t("common.success"),
+        message: t("student.profile.passwordUpdated"),
+        buttonText: t("common.ok"),
+        closeOnBackdrop: false,
+        onDismiss: async () => {
+          // Clear local tokens and redirect to login
+          await tokenManager.clearAll();
+          router.replace("/(auth)/login");
+        },
+      });
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
@@ -184,7 +182,10 @@ export default function ChangePasswordScreen() {
       // Show appropriate alert title based on error type
       const alertTitle = isRateLimitError(error) ? t("common.tooManyRequests") : t("common.error");
 
-      Alert.alert(alertTitle, errorMessage);
+      showError({
+        title: alertTitle,
+        message: errorMessage,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -352,6 +353,7 @@ export default function ChangePasswordScreen() {
           />
         </Animated.View>
       </KeyboardAvoidingView>
+      <FeedbackModalComponent />
     </ScreenContainer>
   );
 }

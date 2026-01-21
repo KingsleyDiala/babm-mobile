@@ -166,3 +166,33 @@ export {
   getNoteInstructorName,
   canModifyNote,
 } from "./instructor-note";
+
+// Export issue report types
+export {
+  // Enums & union types
+  type IssueCategory,
+  type IssuePriority,
+  // Device & user context
+  type DeviceInfo,
+  type UserContext,
+  // Core types
+  type IssueReport,
+  type IssueReportWithScreenshot,
+  // Input types
+  type CreateIssueReportInput,
+  // API responses
+  type CreateIssueReportResponse,
+  type GetIssueReportResponse,
+  type GetIssueReportsResponse,
+  // Query keys
+  issueReportQueryKeys,
+  // Constants
+  ISSUE_CATEGORIES,
+  ISSUE_PRIORITIES,
+  ISSUE_TITLE_MAX_LENGTH,
+  ISSUE_DESCRIPTION_MAX_LENGTH,
+  // Helper functions
+  getCategoryInfo,
+  getPriorityInfo,
+  validateIssueReportInput,
+} from "./issue-report";

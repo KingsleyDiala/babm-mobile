@@ -10,7 +10,7 @@
  * - Accessibility labels and hints
  */
 
-import React, { useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useEffect, useRef, useCallback, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -97,6 +97,9 @@ export function BottomSheet({
   const { colors, iconSizes } = useStyles();
   const insets = useSafeAreaInsets();
 
+  // Internal modal visibility (controls actual Modal component)
+  const [modalVisible, setModalVisible] = useState(false);
+
   // Animation values
   const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -114,28 +117,45 @@ export function BottomSheet({
     [backdropAnim]
   );
 
-  // Animate close then call onClose
+  // Animate out then hide modal
+  const animateOut = useCallback(
+    (shouldCallOnClose: boolean) => {
+      if (isClosing.current) return;
+      isClosing.current = true;
+
+      // Haptic feedback on close
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      Animated.parallel([
+        Animated.timing(slideAnim, CLOSE_ANIMATION_CONFIG),
+        Animated.timing(backdropAnim, BACKDROP_FADE_OUT_CONFIG),
+      ]).start(() => {
+        isClosing.current = false;
+        setModalVisible(false);
+        // Only call onClose if triggered by user interaction (not by visible prop change)
+        if (shouldCallOnClose) {
+          onClose();
+        }
+      });
+    },
+    [slideAnim, backdropAnim, onClose]
+  );
+
+  // User-initiated close (backdrop tap, close button, drag)
   const handleAnimatedClose = useCallback(() => {
-    if (isClosing.current) return;
-    isClosing.current = true;
+    animateOut(true);
+  }, [animateOut]);
 
-    // Haptic feedback on close
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    Animated.parallel([
-      Animated.timing(slideAnim, CLOSE_ANIMATION_CONFIG),
-      Animated.timing(backdropAnim, BACKDROP_FADE_OUT_CONFIG),
-    ]).start(() => {
-      isClosing.current = false;
-      onClose();
-    });
-  }, [slideAnim, backdropAnim, onClose]);
-
-  // Handle opening animation
+  // Handle visibility prop changes
   useEffect(() => {
-    if (visible) {
-      // Reset closing flag
+    if (visible && !modalVisible) {
+      // Opening: show modal immediately, then animate in
+      setModalVisible(true);
       isClosing.current = false;
+
+      // Reset animation values
+      slideAnim.setValue(SCREEN_HEIGHT);
+      backdropAnim.setValue(0);
 
       // Announce for accessibility
       AccessibilityInfo.announceForAccessibility(
@@ -155,8 +175,11 @@ export function BottomSheet({
           useNativeDriver: true,
         }),
       ]).start();
+    } else if (!visible && modalVisible && !isClosing.current) {
+      // Closing: animate out, then hide modal (don't call onClose since parent already knows)
+      animateOut(false);
     }
-  }, [visible, slideAnim, backdropAnim, title]);
+  }, [visible, modalVisible, slideAnim, backdropAnim, title, animateOut]);
 
   // Memoized pan responder for drag-to-dismiss
   const panResponder = useMemo(
@@ -204,7 +227,7 @@ export function BottomSheet({
 
   return (
     <Modal
-      visible={visible}
+      visible={modalVisible}
       transparent
       animationType="none"
       onRequestClose={handleAnimatedClose}

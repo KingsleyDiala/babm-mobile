@@ -415,6 +415,13 @@ export interface StudentLesson {
   is_past: boolean;
   booking_request: BookingRequest | null;
   cancellation_request: CancellationRequest | null;
+  /** Rating for this lesson (if already rated) */
+  rating?: {
+    id: string;
+    rating: number;
+    feedback: string | null;
+    created_at: string;
+  } | null;
 }
 
 /**
@@ -497,7 +504,7 @@ export interface Student {
 
   // Financial info
   balance: number;
-  total: number;
+  paid: number;
   to_pay: number;
   last_transaction_at?: string;
 

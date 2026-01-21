@@ -11,7 +11,6 @@ import {
   Pressable,
   Switch,
   Animated,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { router } from "expo-router";
@@ -33,6 +32,8 @@ import { ScreenHeader, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useAuth, useTwoFactor } from "@/hooks";
 import { logoutAllDevices } from "@/api";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 
 export default function SecurityScreen() {
   const styles = useScreenStyles();
@@ -42,6 +43,10 @@ export default function SecurityScreen() {
 
   // 2FA hook
   const { status: twoFactorStatus, isLoading: is2FALoading } = useTwoFactor();
+
+  // Feedback and confirmation hooks
+  const { showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Toggle states
   const [biometricEnabled, setBiometricEnabled] = useState(false);
@@ -113,29 +118,33 @@ export default function SecurityScreen() {
     }
   }, [twoFactorStatus]);
 
-  const handleLogoutAllDevices = useCallback(() => {
-    Alert.alert(t("security.sessions.logoutAllTitle"), t("security.sessions.logoutAllMessage"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("security.sessions.logoutAll"),
-        style: "destructive",
-        onPress: async () => {
-          setIsLoggingOutAll(true);
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          try {
-            // First revoke all sessions on the server
-            await logoutAllDevices();
-            // Then properly clear local state (tokens, auth state, push tokens, etc.)
-            await logout();
-          } catch {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert(t("common.error"), t("security.sessions.logoutError"));
-            setIsLoggingOutAll(false);
-          }
-        },
-      },
-    ]);
-  }, [t, logout]);
+  const handleLogoutAllDevices = useCallback(async () => {
+    const confirmed = await confirm({
+      type: "danger",
+      title: t("security.sessions.logoutAllTitle"),
+      message: t("security.sessions.logoutAllMessage"),
+      confirmText: t("security.sessions.logoutAll"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (!confirmed) return;
+
+    setIsLoggingOutAll(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      // First revoke all sessions on the server
+      await logoutAllDevices();
+      // Then properly clear local state (tokens, auth state, push tokens, etc.)
+      await logout();
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showError({
+        title: t("common.error"),
+        message: t("security.sessions.logoutError"),
+      });
+      setIsLoggingOutAll(false);
+    }
+  }, [t, logout, confirm, showError]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -283,6 +292,8 @@ export default function SecurityScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

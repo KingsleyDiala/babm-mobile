@@ -15,7 +15,6 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
-  Alert,
   Linking,
 } from "react-native";
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
@@ -26,6 +25,8 @@ import { Search, Calendar, Phone, MessageSquare, Plus } from "lucide-react-nativ
 
 import { useTranslation } from "@/i18n";
 import { useInstructorProfile, useInstructorStudents } from "@/hooks";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { Avatar, ProgressBar, Skeleton, SkeletonAvatar, SkeletonText } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
@@ -328,6 +329,10 @@ export default function StudentsScreen() {
   const { profile, fullName } = useInstructorProfile();
   const insets = useSafeAreaInsets();
 
+  // Feedback hooks
+  const { showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+
   // Use real API data
   const { students: rawStudents, isLoading: isStudentsLoading, refetch } = useInstructorStudents();
 
@@ -466,56 +471,58 @@ export default function StudentsScreen() {
 
   // Handle call with confirmation
   const handleCall = useCallback(
-    (student: DisplayStudent) => {
+    async (student: DisplayStudent) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Alert.alert(
-        t("instructor.students.call"),
-        t("instructor.students.callConfirm", { name: student.name, phone: student.phone }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("instructor.students.call"),
-            onPress: async () => {
-              const phoneUrl = `tel:${student.phone}`;
-              const canOpen = await Linking.canOpenURL(phoneUrl);
-              if (canOpen) {
-                await Linking.openURL(phoneUrl);
-              } else {
-                Alert.alert(t("errors.generic"), t("instructor.students.phoneAppNotFound"));
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "info",
+        title: t("instructor.students.call"),
+        message: t("instructor.students.callConfirm", { name: student.name, phone: student.phone }),
+        confirmText: t("instructor.students.call"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        const phoneUrl = `tel:${student.phone}`;
+        const canOpen = await Linking.canOpenURL(phoneUrl);
+        if (canOpen) {
+          await Linking.openURL(phoneUrl);
+        } else {
+          showError({
+            title: t("errors.generic"),
+            message: t("instructor.students.phoneAppNotFound"),
+          });
+        }
+      }
     },
-    [t]
+    [t, confirm, showError]
   );
 
   // Handle message with SMS
   const handleMessage = useCallback(
-    (student: DisplayStudent) => {
+    async (student: DisplayStudent) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Alert.alert(
-        t("instructor.students.message"),
-        t("instructor.students.messageConfirm", { name: student.name }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("instructor.students.sendMessage"),
-            onPress: async () => {
-              const smsUrl = `sms:${student.phone}`;
-              const canOpen = await Linking.canOpenURL(smsUrl);
-              if (canOpen) {
-                await Linking.openURL(smsUrl);
-              } else {
-                Alert.alert(t("errors.generic"), t("instructor.students.messageAppNotFound"));
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "info",
+        title: t("instructor.students.message"),
+        message: t("instructor.students.messageConfirm", { name: student.name }),
+        confirmText: t("instructor.students.sendMessage"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        const smsUrl = `sms:${student.phone}`;
+        const canOpen = await Linking.canOpenURL(smsUrl);
+        if (canOpen) {
+          await Linking.openURL(smsUrl);
+        } else {
+          showError({
+            title: t("errors.generic"),
+            message: t("instructor.students.messageAppNotFound"),
+          });
+        }
+      }
     },
-    [t]
+    [t, confirm, showError]
   );
 
   // Handle view with haptic feedback
@@ -651,6 +658,9 @@ export default function StudentsScreen() {
       >
         <Plus size={24} color="#FFFFFF" />
       </Pressable>
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

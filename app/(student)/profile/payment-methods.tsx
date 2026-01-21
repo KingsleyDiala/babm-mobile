@@ -1,35 +1,34 @@
 /**
  * Payment Methods Screen
- * Manage payment methods with credit cards and bank accounts
+ * Manage payment methods with credit cards
+ * Connected to real Stripe API
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
-import { View, Text, Pressable, Animated, Alert } from "react-native";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { View, Text, Pressable, Animated } from "react-native";
+import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CreditCard,
-  Building2,
   Plus,
   ChevronRight,
   Check,
   MoreVertical,
   Trash2,
-  Pencil,
+  Star,
 } from "lucide-react-native";
 
 import { ScreenContainer, ScreenHeader, IconBackground, BottomSheet } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
-
-interface PaymentMethod {
-  id: string;
-  type: "card" | "bank";
-  name: string;
-  lastFour: string;
-  isDefault: boolean;
-  expiryDate?: string;
-  bankName?: string;
-}
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
+import { useTranslation } from "@/i18n";
+import { useAuth } from "@/hooks";
+import { stripeApi } from "@/api/stripe.api";
+import { stripeQueryKeys, formatCardExpiry, getCardBrandLabel } from "@/types/stripe";
+import type { SavedPaymentMethod } from "@/types/stripe";
 
 /**
  * Skeleton loading state for payment method card
@@ -71,50 +70,78 @@ function PaymentCardSkeleton() {
 export default function PaymentMethodsScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  // Get student ID from auth
+  const studentId = user?.entityId ?? "";
+
+  // Feedback and confirmation hooks
+  const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [showActionSheet, setShowActionSheet] = useState(false);
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<SavedPaymentMethod | null>(null);
 
   // Animation values for staggered entry
   const cardAnimations = useRef<Animated.Value[]>([]).current;
 
-  // Simulate loading payment methods
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setPaymentMethods([
-        {
-          id: "1",
-          type: "card",
-          name: "Visa",
-          lastFour: "4242",
-          isDefault: true,
-          expiryDate: "12/25",
-        },
-        {
-          id: "2",
-          type: "card",
-          name: "Mastercard",
-          lastFour: "8888",
-          isDefault: false,
-          expiryDate: "08/26",
-        },
-        {
-          id: "3",
-          type: "bank",
-          name: "Sparkasse",
-          lastFour: "7890",
-          isDefault: false,
-          bankName: "Sparkasse Berlin",
-        },
-      ]);
-      setIsLoading(false);
-    }, 1000);
+  // Fetch payment methods from API
+  const {
+    data: paymentMethods = [],
+    isLoading,
+    isRefetching,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: stripeQueryKeys.studentPaymentMethods(studentId),
+    queryFn: () => stripeApi.getStudentPaymentMethods(studentId),
+    enabled: !!studentId,
+    staleTime: 30_000,
+  });
 
-    return () => clearTimeout(timer);
-  }, []);
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: (paymentMethodId: string) => stripeApi.deletePaymentMethod(paymentMethodId),
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showSuccess({
+        title: t("student.profile.paymentMethods.deleteSuccess"),
+        message: "",
+      });
+      queryClient.invalidateQueries({ queryKey: stripeQueryKeys.studentPaymentMethods(studentId) });
+    },
+    onError: (err) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showError({
+        title: t("student.profile.paymentMethods.deleteError"),
+        message: err instanceof Error ? err.message : "",
+      });
+    },
+  });
+
+  // Set default mutation
+  const setDefaultMutation = useMutation({
+    mutationFn: (paymentMethodId: string) =>
+      stripeApi.setDefaultPaymentMethod(studentId, paymentMethodId),
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showSuccess({
+        title: t("student.profile.paymentMethods.setDefaultSuccess"),
+        message: "",
+      });
+      queryClient.invalidateQueries({ queryKey: stripeQueryKeys.studentPaymentMethods(studentId) });
+    },
+    onError: (err) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showError({
+        title: t("student.profile.paymentMethods.setDefaultError"),
+        message: err instanceof Error ? err.message : "",
+      });
+    },
+  });
 
   // Setup animations when payment methods change
   useEffect(() => {
@@ -146,149 +173,209 @@ export default function PaymentMethodsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, paymentMethods.length]);
 
-  const handleAddPaymentMethod = useCallback((type: "card" | "bank") => {
+  const handleAddPaymentMethod = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowAddSheet(false);
-    Alert.alert(
-      type === "card" ? "Karte hinzufügen" : "Bankkonto hinzufügen",
-      "Diese Funktion wird bald verfügbar sein."
-    );
+    // Navigate to saved cards screen with add card flag
+    router.push({
+      pathname: "/(student)/payments/saved-cards",
+      params: { addCard: "true" },
+    });
   }, []);
 
-  const handleSetDefault = useCallback(() => {
-    if (selectedMethod) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setPaymentMethods((prev) =>
-        prev.map((method) => ({
-          ...method,
-          isDefault: method.id === selectedMethod.id,
-        }))
-      );
-      setShowActionSheet(false);
-      setSelectedMethod(null);
-    }
-  }, [selectedMethod]);
+  const handleSetDefault = useCallback(async () => {
+    if (!selectedMethod || selectedMethod.isDefault) return;
 
-  const handleDeleteMethod = useCallback(() => {
-    if (selectedMethod) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert(
-        "Zahlungsmethode löschen",
-        `Möchten Sie ${selectedMethod.name} ****${selectedMethod.lastFour} wirklich löschen?`,
-        [
-          { text: "Abbrechen", style: "cancel" },
-          {
-            text: "Löschen",
-            style: "destructive",
-            onPress: () => {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              setPaymentMethods((prev) => prev.filter((method) => method.id !== selectedMethod.id));
-              setShowActionSheet(false);
-              setSelectedMethod(null);
-            },
-          },
-        ]
-      );
-    }
-  }, [selectedMethod]);
+    // Store the method before closing the sheet
+    const methodToSetDefault = selectedMethod;
 
-  const openActionSheet = useCallback((method: PaymentMethod) => {
+    // Close the action sheet first
+    setShowActionSheet(false);
+    setSelectedMethod(null);
+
+    // Wait for sheet to animate out before performing action
+    setTimeout(async () => {
+      await setDefaultMutation.mutateAsync(methodToSetDefault.id);
+    }, 350);
+  }, [selectedMethod, setDefaultMutation]);
+
+  const handleDeleteMethod = useCallback(async () => {
+    if (!selectedMethod) return;
+
+    // Store the method to delete before closing the sheet
+    const methodToDelete = selectedMethod;
+
+    // Close the action sheet first
+    setShowActionSheet(false);
+    setSelectedMethod(null);
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+
+    // Wait for sheet to animate out before showing confirmation
+    setTimeout(async () => {
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("student.profile.paymentMethods.deleteTitle"),
+        message: t("student.profile.paymentMethods.deleteMessage", {
+          name: getCardBrandLabel(methodToDelete.cardBrand),
+          lastFour: methodToDelete.cardLast4,
+        }),
+        confirmText: t("common.delete"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        await deleteMutation.mutateAsync(methodToDelete.id);
+      }
+    }, 350);
+  }, [selectedMethod, confirm, t, deleteMutation]);
+
+  const openActionSheet = useCallback((method: SavedPaymentMethod) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedMethod(method);
     setShowActionSheet(true);
   }, []);
 
-  const getAnimStyle = (index: number) => {
-    const anim = cardAnimations[index];
-    if (!anim) return {};
-    return {
-      opacity: anim,
-      transform: [
-        {
-          translateY: anim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [20, 0],
-          }),
-        },
-      ],
-    };
-  };
+  const getAnimStyle = useCallback(
+    (index: number) => {
+      const anim = cardAnimations[index];
+      if (!anim) return {};
+      return {
+        opacity: anim,
+        transform: [
+          {
+            translateY: anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [20, 0],
+            }),
+          },
+        ],
+      };
+    },
+    [cardAnimations]
+  );
+
+  // Format expiry date for display
+  const formatExpiry = useCallback(
+    (method: SavedPaymentMethod) => {
+      const expiryDate = formatCardExpiry(method.cardExpMonth, method.cardExpYear);
+      return t("student.profile.paymentMethods.expires", { date: expiryDate });
+    },
+    [t]
+  );
+
+  // Memoize the content to avoid re-renders
+  const renderContent = useMemo(() => {
+    if (error) {
+      return (
+        <View style={styles.emptyState}>
+          <IconBackground size="large" color={colors.error} opacity={10}>
+            <CreditCard size={28} color={colors.error} />
+          </IconBackground>
+          <Text style={styles.emptyTitle}>{t("student.profile.paymentMethods.loadError")}</Text>
+          <Pressable style={styles.retryButton} onPress={() => refetch()}>
+            <Text style={styles.retryButtonText}>{t("common.retry")}</Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    if (isLoading) {
+      return (
+        <View style={styles.cardList}>
+          <PaymentCardSkeleton />
+          <PaymentCardSkeleton />
+        </View>
+      );
+    }
+
+    if (paymentMethods.length === 0) {
+      return (
+        <View style={styles.emptyState}>
+          <IconBackground size="large" color={colors.textSecondary} opacity={10}>
+            <CreditCard size={28} color={colors.textSecondary} />
+          </IconBackground>
+          <Text style={styles.emptyTitle}>{t("student.profile.paymentMethods.emptyTitle")}</Text>
+          <Text style={styles.emptySubtitle}>
+            {t("student.profile.paymentMethods.emptyDescription")}
+          </Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.cardList}>
+        {paymentMethods.map((method, index) => (
+          <Animated.View key={method.id} style={getAnimStyle(index)}>
+            <Pressable style={styles.paymentCard} onPress={() => openActionSheet(method)}>
+              <IconBackground size="medium" color={colors.primary} opacity={15}>
+                <CreditCard size={22} color={colors.primary} />
+              </IconBackground>
+
+              <View style={styles.paymentInfo}>
+                <View style={styles.paymentHeader}>
+                  <Text style={styles.paymentName}>
+                    {getCardBrandLabel(method.cardBrand)} ****{method.cardLast4}
+                  </Text>
+                  {method.isDefault && (
+                    <View style={styles.defaultBadge}>
+                      <Check size={12} color={colors.success} />
+                      <Text style={styles.defaultText}>
+                        {t("student.profile.paymentMethods.default")}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.paymentSubtitle}>{formatExpiry(method)}</Text>
+              </View>
+
+              <MoreVertical size={20} color={colors.textSecondary} />
+            </Pressable>
+          </Animated.View>
+        ))}
+      </View>
+    );
+  }, [
+    error,
+    isLoading,
+    paymentMethods,
+    colors,
+    styles,
+    t,
+    getAnimStyle,
+    openActionSheet,
+    formatExpiry,
+    refetch,
+  ]);
 
   return (
-    <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title="Zahlungsmethoden" />
+    <ScreenContainer scrollable edges={[]} refreshing={isRefetching} onRefresh={refetch}>
+      <ScreenHeader
+        title={t("student.profile.paymentMethods.title")}
+        includeSafeArea={false}
+        backButtonEdge
+      />
 
       {/* Payment Methods List */}
       <View style={[styles.section, styles.firstSection]}>
-        <Text style={styles.sectionTitle}>Ihre Zahlungsmethoden</Text>
-
-        {isLoading ? (
-          <View style={styles.cardList}>
-            <PaymentCardSkeleton />
-            <PaymentCardSkeleton />
-          </View>
-        ) : paymentMethods.length === 0 ? (
-          <View style={styles.emptyState}>
-            <IconBackground size="large" color={colors.textSecondary} opacity={10}>
-              <CreditCard size={28} color={colors.textSecondary} />
-            </IconBackground>
-            <Text style={styles.emptyTitle}>Keine Zahlungsmethoden</Text>
-            <Text style={styles.emptySubtitle}>
-              Fügen Sie eine Karte oder ein Bankkonto hinzu, um Zahlungen zu tätigen.
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.cardList}>
-            {paymentMethods.map((method, index) => (
-              <Animated.View key={method.id} style={getAnimStyle(index)}>
-                <Pressable style={styles.paymentCard} onPress={() => openActionSheet(method)}>
-                  <IconBackground
-                    size="medium"
-                    color={method.type === "card" ? colors.primary : colors.success}
-                    opacity={15}
-                  >
-                    {method.type === "card" ? (
-                      <CreditCard size={22} color={colors.primary} />
-                    ) : (
-                      <Building2 size={22} color={colors.success} />
-                    )}
-                  </IconBackground>
-
-                  <View style={styles.paymentInfo}>
-                    <View style={styles.paymentHeader}>
-                      <Text style={styles.paymentName}>
-                        {method.name} ****{method.lastFour}
-                      </Text>
-                      {method.isDefault && (
-                        <View style={styles.defaultBadge}>
-                          <Check size={12} color={colors.success} />
-                          <Text style={styles.defaultText}>Standard</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={styles.paymentSubtitle}>
-                      {method.type === "card" ? `Läuft ab ${method.expiryDate}` : method.bankName}
-                    </Text>
-                  </View>
-
-                  <MoreVertical size={20} color={colors.textSecondary} />
-                </Pressable>
-              </Animated.View>
-            ))}
-          </View>
-        )}
+        <Text style={styles.sectionTitle}>{t("student.profile.paymentMethods.sectionTitle")}</Text>
+        {renderContent}
       </View>
 
       {/* Add Payment Method Button */}
-      {!isLoading && (
+      {!isLoading && !error && (
         <Animated.View style={getAnimStyle(paymentMethods.length)}>
           <Pressable style={styles.addButton} onPress={() => setShowAddSheet(true)}>
             <IconBackground size="medium" color={colors.primary} opacity={15}>
               <Plus size={22} color={colors.primary} />
             </IconBackground>
             <View style={styles.addButtonContent}>
-              <Text style={styles.addButtonTitle}>Zahlungsmethode hinzufügen</Text>
-              <Text style={styles.addButtonSubtitle}>Karte oder Bankkonto</Text>
+              <Text style={styles.addButtonTitle}>
+                {t("student.profile.paymentMethods.addTitle")}
+              </Text>
+              <Text style={styles.addButtonSubtitle}>
+                {t("student.profile.paymentMethods.addSubtitle")}
+              </Text>
             </View>
             <ChevronRight size={20} color={colors.textSecondary} />
           </Pressable>
@@ -296,29 +383,28 @@ export default function PaymentMethodsScreen() {
       )}
 
       {/* Add Payment Method Bottom Sheet */}
-      <BottomSheet visible={showAddSheet} onClose={() => setShowAddSheet(false)} showHandle>
+      <BottomSheet
+        visible={showAddSheet}
+        onClose={() => setShowAddSheet(false)}
+        title={t("student.profile.paymentMethods.addSheetTitle")}
+        showHandle
+      >
         <View style={styles.sheetContent}>
-          <Text style={styles.sheetTitle}>Zahlungsmethode hinzufügen</Text>
-          <Text style={styles.sheetSubtitle}>Wählen Sie die Art der Zahlungsmethode</Text>
+          <Text style={styles.sheetSubtitle}>
+            {t("student.profile.paymentMethods.addSheetSubtitle")}
+          </Text>
 
-          <Pressable style={styles.sheetOption} onPress={() => handleAddPaymentMethod("card")}>
+          <Pressable style={styles.sheetOption} onPress={handleAddPaymentMethod}>
             <IconBackground size="medium" color={colors.primary} opacity={15}>
               <CreditCard size={22} color={colors.primary} />
             </IconBackground>
             <View style={styles.sheetOptionContent}>
-              <Text style={styles.sheetOptionTitle}>Kredit-/Debitkarte</Text>
-              <Text style={styles.sheetOptionSubtitle}>Visa, Mastercard, American Express</Text>
-            </View>
-            <ChevronRight size={20} color={colors.textSecondary} />
-          </Pressable>
-
-          <Pressable style={styles.sheetOption} onPress={() => handleAddPaymentMethod("bank")}>
-            <IconBackground size="medium" color={colors.success} opacity={15}>
-              <Building2 size={22} color={colors.success} />
-            </IconBackground>
-            <View style={styles.sheetOptionContent}>
-              <Text style={styles.sheetOptionTitle}>Bankkonto (SEPA)</Text>
-              <Text style={styles.sheetOptionSubtitle}>Lastschrift von Ihrem Bankkonto</Text>
+              <Text style={styles.sheetOptionTitle}>
+                {t("student.profile.paymentMethods.cardOption")}
+              </Text>
+              <Text style={styles.sheetOptionSubtitle}>
+                {t("student.profile.paymentMethods.cardOptionSubtitle")}
+              </Text>
             </View>
             <ChevronRight size={20} color={colors.textSecondary} />
           </Pressable>
@@ -332,23 +418,33 @@ export default function PaymentMethodsScreen() {
           setShowActionSheet(false);
           setSelectedMethod(null);
         }}
+        title={
+          selectedMethod
+            ? `${getCardBrandLabel(selectedMethod.cardBrand)} ****${selectedMethod.cardLast4}`
+            : ""
+        }
         showHandle
       >
         <View style={styles.sheetContent}>
-          <Text style={styles.sheetTitle}>
-            {selectedMethod?.name} ****{selectedMethod?.lastFour}
+          <Text style={styles.sheetSubtitle}>
+            {t("student.profile.paymentMethods.actionsTitle")}
           </Text>
-          <Text style={styles.sheetSubtitle}>Aktionen für diese Zahlungsmethode</Text>
 
-          {!selectedMethod?.isDefault && (
-            <Pressable style={styles.sheetOption} onPress={handleSetDefault}>
+          {selectedMethod && !selectedMethod.isDefault && (
+            <Pressable
+              style={styles.sheetOption}
+              onPress={handleSetDefault}
+              disabled={setDefaultMutation.isPending}
+            >
               <IconBackground size="medium" color={colors.success} opacity={15}>
-                <Check size={22} color={colors.success} />
+                <Star size={22} color={colors.success} />
               </IconBackground>
               <View style={styles.sheetOptionContent}>
-                <Text style={styles.sheetOptionTitle}>Als Standard festlegen</Text>
+                <Text style={styles.sheetOptionTitle}>
+                  {t("student.profile.paymentMethods.setDefault")}
+                </Text>
                 <Text style={styles.sheetOptionSubtitle}>
-                  Diese Methode für alle Zahlungen verwenden
+                  {t("student.profile.paymentMethods.setDefaultSubtitle")}
                 </Text>
               </View>
             </Pressable>
@@ -356,31 +452,25 @@ export default function PaymentMethodsScreen() {
 
           <Pressable
             style={styles.sheetOption}
-            onPress={() => {
-              setShowActionSheet(false);
-              Alert.alert("Bearbeiten", "Diese Funktion wird bald verfügbar sein.");
-            }}
+            onPress={handleDeleteMethod}
+            disabled={deleteMutation.isPending}
           >
-            <IconBackground size="medium" color={colors.warning} opacity={15}>
-              <Pencil size={22} color={colors.warning} />
-            </IconBackground>
-            <View style={styles.sheetOptionContent}>
-              <Text style={styles.sheetOptionTitle}>Bearbeiten</Text>
-              <Text style={styles.sheetOptionSubtitle}>Details dieser Zahlungsmethode ändern</Text>
-            </View>
-          </Pressable>
-
-          <Pressable style={styles.sheetOption} onPress={handleDeleteMethod}>
             <IconBackground size="medium" color={colors.error} opacity={15}>
               <Trash2 size={22} color={colors.error} />
             </IconBackground>
             <View style={styles.sheetOptionContent}>
-              <Text style={[styles.sheetOptionTitle, { color: colors.error }]}>Löschen</Text>
-              <Text style={styles.sheetOptionSubtitle}>Diese Zahlungsmethode entfernen</Text>
+              <Text style={[styles.sheetOptionTitle, { color: colors.error }]}>
+                {t("student.profile.paymentMethods.delete")}
+              </Text>
+              <Text style={styles.sheetOptionSubtitle}>
+                {t("student.profile.paymentMethods.deleteSubtitle")}
+              </Text>
             </View>
           </Pressable>
         </View>
       </BottomSheet>
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </ScreenContainer>
   );
 }
@@ -390,7 +480,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     marginBottom: 24,
   },
   firstSection: {
-    marginTop: 38,
+    marginTop: 16,
   },
   sectionTitle: {
     fontSize: 18,
@@ -489,22 +579,26 @@ const useScreenStyles = createThemedStyles((colors) => ({
     textAlign: "center" as const,
     paddingHorizontal: 32,
   },
+  retryButton: {
+    marginTop: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    fontSize: 14,
+    fontWeight: "600" as const,
+    color: colors.background,
+  },
   // Bottom Sheet Styles
   sheetContent: {
-    paddingTop: 8,
-  },
-  sheetTitle: {
-    fontSize: 20,
-    fontWeight: "700" as const,
-    color: colors.text,
-    textAlign: "center" as const,
-    marginBottom: 8,
+    gap: 16,
   },
   sheetSubtitle: {
     fontSize: 14,
     color: colors.textSecondary,
-    textAlign: "center" as const,
-    marginBottom: 24,
+    marginBottom: 8,
   },
   sheetOption: {
     flexDirection: "row" as const,

@@ -5,7 +5,7 @@
  * 2. Application Documents - Compliance documents (upload)
  */
 
-import { View, Text, Pressable, Animated, Alert } from "react-native";
+import { View, Text, Pressable, Animated } from "react-native";
 import { useRef, useEffect, useCallback, useState } from "react";
 import * as Haptics from "expo-haptics";
 import { cacheDirectory, downloadAsync } from "expo-file-system/legacy";
@@ -53,6 +53,7 @@ import {
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useStudentDocuments, useSignDocument, useStudentComplianceDocuments } from "@/hooks";
+import { useFeedback } from "@/hooks/useFeedback";
 import type { StudentDocument, DocumentType, StudentDocumentStatus } from "@/types/document";
 import type {
   ComplianceDocument,
@@ -105,6 +106,13 @@ export default function DocumentsScreen() {
   const locale = getCurrentLocale();
   const dateLocale = locale === "de" ? de : enUS;
 
+  // Feedback hook
+  const { showError, showInfo, FeedbackModalComponent } = useFeedback();
+
+  // Ref for showError to use in callbacks without stale closure
+  const showErrorRef = useRef(showError);
+  showErrorRef.current = showError;
+
   const [showActionSheet, setShowActionSheet] = useState(false);
   const [selectedDocument, setSelectedDocument] = useState<StudentDocument | null>(null);
   const [showPDFViewer, setShowPDFViewer] = useState(false);
@@ -142,10 +150,10 @@ export default function DocumentsScreen() {
     },
     onError: (error) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(
-        locale === "de" ? "Fehler" : "Error",
-        error.message || (locale === "de" ? "Signatur fehlgeschlagen" : "Signing failed")
-      );
+      showErrorRef.current({
+        title: t("common.error"),
+        message: error.message || t("documents.signingFailed"),
+      });
     },
   });
 
@@ -372,25 +380,23 @@ export default function DocumentsScreen() {
         });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
-        Alert.alert(
-          locale === "de" ? "Nicht verfügbar" : "Not Available",
-          locale === "de"
-            ? "Teilen ist auf diesem Gerät nicht verfügbar"
-            : "Sharing is not available on this device"
-        );
+        showInfo({
+          title: t("documents.sharingNotAvailable"),
+          message: t("documents.sharingNotAvailableMessage"),
+        });
       }
 
       setShowActionSheet(false);
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(
-        locale === "de" ? "Fehler" : "Error",
-        error instanceof Error ? error.message : t("documents.downloadFailed")
-      );
+      showError({
+        title: t("common.error"),
+        message: error instanceof Error ? error.message : t("documents.downloadFailed"),
+      });
     } finally {
       setIsDownloading(false);
     }
-  }, [selectedDocument, getDocumentUrl, t, locale]);
+  }, [selectedDocument, getDocumentUrl, t, showInfo, showError, locale]);
 
   // Share document handler
   const handleShareDocument = useCallback(async () => {
@@ -426,25 +432,23 @@ export default function DocumentsScreen() {
         });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
-        Alert.alert(
-          locale === "de" ? "Nicht verfügbar" : "Not Available",
-          locale === "de"
-            ? "Teilen ist auf diesem Gerät nicht verfügbar"
-            : "Sharing is not available on this device"
-        );
+        showInfo({
+          title: t("documents.sharingNotAvailable"),
+          message: t("documents.sharingNotAvailableMessage"),
+        });
       }
 
       setShowActionSheet(false);
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(
-        locale === "de" ? "Fehler" : "Error",
-        error instanceof Error ? error.message : t("documents.downloadFailed")
-      );
+      showError({
+        title: t("common.error"),
+        message: error instanceof Error ? error.message : t("documents.downloadFailed"),
+      });
     } finally {
       setIsSharing(false);
     }
-  }, [selectedDocument, getDocumentUrl, t, locale]);
+  }, [selectedDocument, getDocumentUrl, t, showInfo, showError, locale]);
 
   // Close PDF viewer
   const handleClosePDFViewer = useCallback(() => {
@@ -862,6 +866,8 @@ export default function DocumentsScreen() {
           isSubmitting={isUploading}
         />
       )}
+
+      <FeedbackModalComponent />
     </ScreenContainer>
   );
 }

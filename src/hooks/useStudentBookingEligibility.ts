@@ -3,6 +3,7 @@
  * Checks if a student can book lessons based on document signing status and admin restrictions
  */
 
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getStudentBookingInfo } from "@/api/booking.api";
 import type { StudentBookingInfo } from "@/types/booking";
@@ -12,6 +13,119 @@ export const bookingEligibilityQueryKeys = {
   all: ["bookingEligibility"] as const,
   student: () => [...bookingEligibilityQueryKeys.all, "student"] as const,
 };
+
+/**
+ * Types of blocking reasons that can prevent booking
+ * Used to determine appropriate UI/UX response
+ */
+export type BookingBlockReasonType =
+  | "documents" // Missing required document signatures
+  | "invoices" // Overdue/unpaid invoices
+  | "admin_restriction" // Generic admin restriction
+  | "no_class" // No license class assigned
+  | "other"; // Unknown or other reason
+
+/**
+ * Keywords that indicate invoice-related blocking (German and English)
+ * Used to detect invoice issues from restriction reasons
+ */
+const INVOICE_KEYWORDS = [
+  // German
+  "rechnung",
+  "überfällig",
+  "zahlung",
+  "bezahlung",
+  "unbezahlt",
+  "offene rechnung",
+  "ausstehend",
+  "fällig",
+  "mahnung",
+  "zahlungsrückstand",
+  // English
+  "invoice",
+  "overdue",
+  "payment",
+  "unpaid",
+  "outstanding",
+  "due",
+  "balance",
+];
+
+/**
+ * Keywords that indicate document-related blocking
+ */
+const DOCUMENT_KEYWORDS = [
+  // German
+  "dokument",
+  "unterschrift",
+  "signatur",
+  "unterschreiben",
+  "vertrag",
+  "datenschutz",
+  "einverständnis",
+  // English
+  "document",
+  "signature",
+  "sign",
+  "contract",
+  "consent",
+];
+
+/**
+ * Keywords that indicate no class assigned
+ */
+const NO_CLASS_KEYWORDS = [
+  // German
+  "keine klasse",
+  "klasse zugewiesen",
+  "führerscheinklasse",
+  // English
+  "no class",
+  "class assigned",
+  "license class",
+];
+
+/**
+ * Determine the blocking reason type from the restriction reason text
+ * Priority: Analyze reason text first, then fall back to documentsSigned flag
+ */
+function determineBlockingReasonType(
+  reason: string | null | undefined,
+  documentsSigned: boolean,
+  bookingRestricted: boolean
+): BookingBlockReasonType {
+  // FIRST: Check the reason text for specific keywords
+  // This takes priority over the documentsSigned flag because the reason
+  // text gives us the actual cause (e.g., "overdue invoice" should show
+  // invoice UI even if documentsSigned is also false)
+  if (reason) {
+    const lowerReason = reason.toLowerCase();
+
+    // Check for invoice-related keywords (highest priority - financial issues)
+    if (INVOICE_KEYWORDS.some((keyword) => lowerReason.includes(keyword))) {
+      return "invoices";
+    }
+
+    // Check for no class keywords
+    if (NO_CLASS_KEYWORDS.some((keyword) => lowerReason.includes(keyword))) {
+      return "no_class";
+    }
+
+    // Check for document-related keywords in reason text
+    if (DOCUMENT_KEYWORDS.some((keyword) => lowerReason.includes(keyword))) {
+      return "documents";
+    }
+  }
+
+  // SECOND: If no specific reason detected, fall back to checking flags
+  // If documents aren't signed and no other reason was specified, it's documents
+  if (!documentsSigned) {
+    return "documents";
+  }
+
+  // Default to admin restriction for any other blocked reason
+  return bookingRestricted ? "admin_restriction" : "other";
+}
 
 export interface UseStudentBookingEligibilityOptions {
   /** Whether to enable the query (default: true) */
@@ -23,6 +137,8 @@ export interface UseStudentBookingEligibilityReturn {
   canBook: boolean;
   /** Reason why the student cannot book (if applicable) */
   cannotBookReason: string | undefined;
+  /** Categorized type of blocking reason for UI handling */
+  blockingReasonType: BookingBlockReasonType | undefined;
   /** Whether documents are signed */
   documentsSigned: boolean;
   /** List of missing document types */
@@ -84,9 +200,23 @@ export function useStudentBookingEligibility(
 
   const bookingInfo = query.data;
 
+  // Memoize the blocking reason type calculation
+  const blockingReasonType = useMemo(() => {
+    if (!bookingInfo || bookingInfo.can_book) {
+      return undefined;
+    }
+
+    return determineBlockingReasonType(
+      bookingInfo.cannot_book_reason || bookingInfo.restriction_reason,
+      bookingInfo.documents_signed,
+      bookingInfo.booking_restricted
+    );
+  }, [bookingInfo]);
+
   return {
     canBook: bookingInfo?.can_book ?? false,
     cannotBookReason: bookingInfo?.cannot_book_reason,
+    blockingReasonType,
     documentsSigned: bookingInfo?.documents_signed ?? false,
     missingDocuments: bookingInfo?.missing_documents ?? [],
     missingDocumentsMessage: bookingInfo?.missing_documents_message,

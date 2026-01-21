@@ -13,7 +13,6 @@ import {
   Animated,
   Platform,
   UIManager,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -34,6 +33,8 @@ import * as Haptics from "expo-haptics";
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
 import { EmptyState, Skeleton, SkeletonText, SkeletonBox, Avatar } from "@/components/ui";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { useStudentLessonOffers } from "@/hooks/useStudentLessonOffers";
 import { getLessonTypeLabel } from "@/types/booking";
 import type { LessonOffer } from "@/types/booking";
@@ -269,6 +270,10 @@ export default function StudentOffersScreen() {
   const headerAnim = useRef(new Animated.Value(0)).current;
   const contentAnim = useRef(new Animated.Value(0)).current;
 
+  // Feedback and confirmation hooks
+  const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+
   // Fetch offers
   const {
     offers,
@@ -309,69 +314,73 @@ export default function StudentOffersScreen() {
 
   const handleAcceptOffer = useCallback(
     async (offer: LessonOffer) => {
-      Alert.alert(
-        t("student.offers.acceptConfirmTitle"),
-        t("student.offers.acceptConfirmMessage", {
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.offers.acceptConfirmTitle"),
+        message: t("student.offers.acceptConfirmMessage", {
           date: format(parseISO(offer.requested_start), "EEEE, d. MMMM", { locale: de }),
           time: format(parseISO(offer.requested_start), "HH:mm"),
         }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.offers.accept"),
-            onPress: async () => {
-              setProcessingOfferId(offer.id);
-              setProcessingAction("accept");
-              try {
-                await acceptOffer(offer.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert(t("common.success"), t("student.offers.acceptSuccessMessage"));
-              } catch (err) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                const errorMessage = err instanceof Error ? err.message : t("common.error");
-                Alert.alert(t("common.error"), errorMessage);
-              } finally {
-                setProcessingOfferId(null);
-                setProcessingAction(null);
-              }
-            },
-          },
-        ]
-      );
+        confirmText: t("student.offers.accept"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      setProcessingOfferId(offer.id);
+      setProcessingAction("accept");
+      try {
+        await acceptOffer(offer.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("student.offers.acceptSuccessMessage"),
+        });
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        const errorMessage = err instanceof Error ? err.message : t("common.error");
+        showError({
+          title: t("common.error"),
+          message: errorMessage,
+        });
+      } finally {
+        setProcessingOfferId(null);
+        setProcessingAction(null);
+      }
     },
-    [acceptOffer, t]
+    [acceptOffer, t, confirm, showSuccess, showError]
   );
 
   const handleDeclineOffer = useCallback(
     async (offer: LessonOffer) => {
-      Alert.alert(
-        t("student.offers.declineConfirmTitle"),
-        t("student.offers.declineConfirmMessage"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.offers.decline"),
-            style: "destructive",
-            onPress: async () => {
-              setProcessingOfferId(offer.id);
-              setProcessingAction("decline");
-              try {
-                await declineOffer(offer.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch (err) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                const errorMessage = err instanceof Error ? err.message : t("common.error");
-                Alert.alert(t("common.error"), errorMessage);
-              } finally {
-                setProcessingOfferId(null);
-                setProcessingAction(null);
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("student.offers.declineConfirmTitle"),
+        message: t("student.offers.declineConfirmMessage"),
+        confirmText: t("student.offers.decline"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      setProcessingOfferId(offer.id);
+      setProcessingAction("decline");
+      try {
+        await declineOffer(offer.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        const errorMessage = err instanceof Error ? err.message : t("common.error");
+        showError({
+          title: t("common.error"),
+          message: errorMessage,
+        });
+      } finally {
+        setProcessingOfferId(null);
+        setProcessingAction(null);
+      }
     },
-    [declineOffer, t]
+    [declineOffer, t, confirm, showError]
   );
 
   // Filter only pending offers
@@ -484,6 +493,10 @@ export default function StudentOffersScreen() {
           )}
         </ScrollView>
       </Animated.View>
+
+      {/* Modals */}
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

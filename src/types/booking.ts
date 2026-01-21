@@ -472,6 +472,21 @@ export interface StudentLesson extends WithId {
     status: "PENDING" | "APPROVED" | "REJECTED";
     requested_at: ISODateTimeString;
   } | null;
+  /** Associated invoice (if any) */
+  invoice?: {
+    id: string;
+    invoice_number: string;
+    status: string;
+    total_amount: string;
+    issue_date: string;
+  } | null;
+  /** Rating for this lesson (if already rated) */
+  rating?: {
+    id: string;
+    rating: number;
+    feedback: string | null;
+    created_at: string;
+  } | null;
 }
 
 /**

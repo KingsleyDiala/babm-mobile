@@ -14,7 +14,6 @@ import {
   Animated,
   Platform,
   KeyboardAvoidingView,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -56,6 +55,7 @@ import { bookingApi, getStudentBookingEligibility } from "@/api/booking.api";
 import { getErrorMessage } from "@/api/client";
 import { checkStudentEligibility, getPrimaryEligibilityReason } from "@/utils/student-eligibility";
 import { LessonDatePicker } from "@/components/booking/LessonDatePicker";
+import { useFeedback } from "@/hooks/useFeedback";
 
 // Icons for lesson types
 import { Route, ClipboardCheck } from "lucide-react-native";
@@ -219,6 +219,9 @@ export default function NewLessonScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  // Feedback hook
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   // Get URL params (studentId may be passed from student detail screen)
   const { studentId: preselectedStudentId } = useLocalSearchParams<{ studentId?: string }>();
@@ -740,11 +743,10 @@ export default function NewLessonScreen() {
           // Show error with local issue
           const reason = getPrimaryEligibilityReason(localResult, t);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          Alert.alert(
-            t("instructor.lessons.eligibility.title"),
-            reason || t("instructor.lessons.eligibility.cannotBook"),
-            [{ text: t("instructor.lessons.eligibility.understood"), style: "default" }]
-          );
+          showError({
+            title: t("instructor.lessons.eligibility.title"),
+            message: reason || t("instructor.lessons.eligibility.cannotBook"),
+          });
           setCheckingStudentId(null);
           return;
         }
@@ -755,11 +757,12 @@ export default function NewLessonScreen() {
         if (!eligibilityResult.can_book) {
           // Show error from API
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          Alert.alert(
-            t("instructor.lessons.eligibility.title"),
-            eligibilityResult.cannot_book_reason || t("instructor.lessons.eligibility.cannotBook"),
-            [{ text: t("instructor.lessons.eligibility.understood"), style: "default" }]
-          );
+          showError({
+            title: t("instructor.lessons.eligibility.title"),
+            message:
+              eligibilityResult.cannot_book_reason ||
+              t("instructor.lessons.eligibility.cannotBook"),
+          });
           setCheckingStudentId(null);
           return;
         }
@@ -792,12 +795,15 @@ export default function NewLessonScreen() {
         // Handle API error
         const errorMessage = getErrorMessage(error);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        Alert.alert(t("common.error"), errorMessage, [{ text: t("common.ok"), style: "default" }]);
+        showError({
+          title: t("common.error"),
+          message: errorMessage,
+        });
       } finally {
         setCheckingStudentId(null);
       }
     },
-    [t, getDefaultPickupLocation]
+    [t, getDefaultPickupLocation, showError]
   );
 
   // Handle text input focus - scroll the input to the top of the visible area
@@ -850,27 +856,39 @@ export default function NewLessonScreen() {
   // Handle submit
   const handleSubmit = useCallback(async () => {
     if (!selectedStudent) {
-      Alert.alert(t("common.error"), t("instructor.lessons.newLesson.selectStudentError"));
+      showError({
+        title: t("common.error"),
+        message: t("instructor.lessons.newLesson.selectStudentError"),
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     if (!effectiveClassId) {
-      Alert.alert(t("common.error"), t("instructor.lessons.newLesson.noClassError"));
+      showError({
+        title: t("common.error"),
+        message: t("instructor.lessons.newLesson.noClassError"),
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     // Vehicle is required for practice lessons
     if (!selectedVehicle) {
-      Alert.alert(t("common.error"), t("instructor.lessons.newLesson.selectVehicleError"));
+      showError({
+        title: t("common.error"),
+        message: t("instructor.lessons.newLesson.selectVehicleError"),
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     // Require selected product
     if (!selectedProduct) {
-      Alert.alert(t("common.error"), t("instructor.lessons.newLesson.selectLessonTypeError"));
+      showError({
+        title: t("common.error"),
+        message: t("instructor.lessons.newLesson.selectLessonTypeError"),
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
@@ -898,7 +916,10 @@ export default function NewLessonScreen() {
       setShowSuccess(true);
     } catch (err) {
       const errorMessage = getErrorMessage(err);
-      Alert.alert(t("common.error"), errorMessage);
+      showError({
+        title: t("common.error"),
+        message: errorMessage,
+      });
     }
   }, [
     selectedStudent,
@@ -913,6 +934,7 @@ export default function NewLessonScreen() {
     createOffer,
     getDateTimeFromTimeString,
     t,
+    showError,
   ]);
 
   // Check if form is valid - memoized for performance
@@ -1785,6 +1807,8 @@ export default function NewLessonScreen() {
           style={styles.datePickerButton}
         />
       </BottomSheet>
+
+      <FeedbackModalComponent />
     </SafeAreaView>
   );
 }

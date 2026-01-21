@@ -52,6 +52,7 @@ interface LessonCardData {
   indicatorColor?: string;
   startTime?: string;
   endTime?: string;
+  rating?: number;
 }
 
 export default function StudentLessonsScreen() {
@@ -188,10 +189,13 @@ export default function StudentLessonsScreen() {
   const mapStatus = useCallback(
     (
       status: string,
-      isPast: boolean
+      _isPast: boolean
     ): "planned" | "important" | "confirmed" | "pending" | "completed" | "cancelled" => {
-      if (isPast) return "completed";
-      switch (status.toUpperCase()) {
+      const upperStatus = status.toUpperCase();
+      // Map based on actual status only - don't assume completed just because it's past
+      switch (upperStatus) {
+        case "COMPLETED":
+          return "completed";
         case "CONFIRMED":
           return "confirmed";
         case "CANCELLED":
@@ -200,8 +204,10 @@ export default function StudentLessonsScreen() {
           return "planned";
         case "IN_PROGRESS":
           return "important";
-        default:
+        case "PENDING":
           return "pending";
+        default:
+          return "planned";
       }
     },
     []
@@ -265,6 +271,7 @@ export default function StudentLessonsScreen() {
         indicatorColor: getIndicatorColor(lesson.status, lesson.is_past),
         startTime: lesson.start,
         endTime: lesson.end,
+        rating: lesson.rating?.rating,
       };
     },
     [

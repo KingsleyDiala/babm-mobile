@@ -4,19 +4,14 @@
     "slug": "ba-fahrschule",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/logo.png",
+    "icon": "./assets/images/app-icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "scheme": "ba-fahrschule",
     "splash": {
       "image": "./assets/images/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#003D82",
-      "dark": {
-        "image": "./assets/images/splash.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#121212"
-      }
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
@@ -26,13 +21,14 @@
         "NSCameraUsageDescription": "Zum Hochladen von Dokumentenfotos",
         "NSPhotoLibraryUsageDescription": "Zum Auswählen von Dokumentenfotos",
         "NSCalendarsUsageDescription": "Um Fahrstunden in Ihrem Kalender anzuzeigen",
-        "NSCalendarsFullAccessUsageDescription": "Um Fahrstunden in Ihrem Kalender zu synchronisieren"
+        "NSCalendarsFullAccessUsageDescription": "Um Fahrstunden in Ihrem Kalender zu synchronisieren",
+        "NSLocationWhenInUseUsageDescription": "Für Tap to Pay Standortüberprüfung"
       }
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/logo.png",
-        "backgroundColor": "#003D82"
+        "foregroundImage": "./assets/images/app-icon.png",
+        "backgroundColor": "#FFFFFF"
       },
       "package": "com.bafahrschule.mobile",
       "edgeToEdgeEnabled": true,
@@ -50,7 +46,7 @@
       ]
     },
     "web": {
-      "favicon": "./assets/images/logo.png",
+      "favicon": "./assets/images/app-icon.png",
       "bundler": "metro"
     },
     "plugins": [
@@ -58,6 +54,13 @@
       "expo-secure-store",
       "expo-localization",
       "expo-calendar",
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.bafahrschule.mobile",
+          "enableGooglePay": true
+        }
+      ],
       [
         "expo-system-ui",
         {

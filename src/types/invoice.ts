@@ -140,6 +140,14 @@ export const isInvoiceVoided = (invoice: Invoice): boolean => {
 };
 
 /**
+ * Check if invoice can be paid (status allows payment)
+ * Payable statuses: SENT, PARTIALLY_PAID, OVERDUE
+ */
+export const isInvoicePayable = (status: InvoiceStatus): boolean => {
+  return status === "SENT" || status === "PARTIALLY_PAID" || status === "OVERDUE";
+};
+
+/**
  * Get invoice status color
  */
 export const getInvoiceStatusColor = (status: InvoiceStatus): string => {

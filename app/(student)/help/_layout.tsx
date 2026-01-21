@@ -36,6 +36,13 @@ export default function HelpLayout() {
           headerShown: false,
         }}
       />
+      <Stack.Screen
+        name="report-issue"
+        options={{
+          title: t("issueReport.title"),
+          headerShown: false,
+        }}
+      />
     </Stack>
   );
 }

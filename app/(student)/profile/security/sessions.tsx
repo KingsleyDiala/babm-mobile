@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useRef, useEffect } from "react";
-import { View, Text, ScrollView, RefreshControl, Alert, Animated } from "react-native";
+import { View, Text, ScrollView, RefreshControl, Animated } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { AlertTriangle } from "lucide-react-native";
@@ -15,11 +15,17 @@ import { SessionCard, SessionCardSkeletonList } from "@/components/shared";
 import { useActiveSessions } from "@/hooks";
 import { createThemedStyles, useStyles } from "@/styles";
 import { getErrorMessage } from "@/api";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 
 export default function SessionsScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  // Feedback hooks
+  const { showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   const {
     currentSession,
@@ -58,29 +64,30 @@ export default function SessionsScreen() {
   }, [refetch]);
 
   const handleRevokeSession = useCallback(
-    (sessionId: string) => {
-      Alert.alert(t("security.sessions.revokeTitle"), t("security.sessions.revokeMessage"), [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("security.sessions.revoke"),
-          style: "destructive",
-          onPress: async () => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            try {
-              await revoke(sessionId);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            } catch (err) {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert(
-                t("common.error"),
-                getErrorMessage(err) || t("security.sessions.revokeError")
-              );
-            }
-          },
-        },
-      ]);
+    async (sessionId: string) => {
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("security.sessions.revokeTitle"),
+        message: t("security.sessions.revokeMessage"),
+        confirmText: t("security.sessions.revoke"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (!confirmed) return;
+
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      try {
+        await revoke(sessionId);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (err) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: getErrorMessage(err) || t("security.sessions.revokeError"),
+        });
+      }
     },
-    [t, revoke]
+    [t, revoke, confirm, showError]
   );
 
   // Loading state
@@ -183,6 +190,9 @@ export default function SessionsScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

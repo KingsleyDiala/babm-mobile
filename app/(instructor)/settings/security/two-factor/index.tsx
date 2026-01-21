@@ -11,7 +11,6 @@ import {
   Pressable,
   TextInput,
   Animated,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { router } from "expo-router";
@@ -31,11 +30,15 @@ import { useTranslation } from "@/i18n";
 import { ScreenHeader, IconBackground, Button } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTwoFactor } from "@/hooks";
+import { useFeedback } from "@/hooks/useFeedback";
 
 export default function TwoFactorManagementScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  // Feedback hook
+  const { showSuccess, FeedbackModalComponent } = useFeedback();
 
   const { status, isLoading, regenerateCodes, isRegenerating, disable, isDisabling } =
     useTwoFactor();
@@ -119,15 +122,18 @@ export default function TwoFactorManagementScreen() {
       await disable(disablePassword, disableCode);
       setShowDisableModal(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(t("security.twoFactor.disabled"), t("security.twoFactor.disabledMessage"), [
-        { text: t("common.ok"), onPress: () => router.back() },
-      ]);
+      showSuccess({
+        title: t("security.twoFactor.disabled"),
+        message: t("security.twoFactor.disabledMessage"),
+        buttonText: t("common.ok"),
+        onDismiss: () => router.back(),
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : t("common.error");
       setError(message);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
-  }, [disablePassword, disableCode, disable, t]);
+  }, [disablePassword, disableCode, disable, t, showSuccess]);
 
   // View backup codes
   const handleViewBackupCodes = useCallback(() => {
@@ -374,6 +380,8 @@ export default function TwoFactorManagementScreen() {
           </Pressable>
         </Pressable>
       )}
+
+      <FeedbackModalComponent />
     </SafeAreaView>
   );
 }

@@ -11,7 +11,6 @@ import {
   Pressable,
   Animated,
   Animated as RNAnimated,
-  Alert,
   Linking,
   LayoutAnimation,
   Platform,
@@ -65,6 +64,8 @@ import {
   HtmlContent,
   BottomSheet,
 } from "@/components/ui";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import {
@@ -582,6 +583,10 @@ export default function StudentProfileScreen() {
   const locale = getCurrentLocale();
   const dateLocale = locale === "de" ? de : enUS;
 
+  // Feedback hooks
+  const { showInfo, showSuccess, showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+
   const [activeTab, setActiveTab] = useState<ProfileTab>("lessons");
 
   // Fetch students from API
@@ -907,21 +912,22 @@ export default function StudentProfileScreen() {
 
       if (doc.status === "missing") {
         // Document is missing - inform instructor
-        Alert.alert(
-          t("instructor.students.documentDetails.actions.missingTitle"),
-          t("instructor.students.documentDetails.actions.missingMessage", { name: doc.name }),
-          [{ text: t("common.ok"), style: "default" }]
-        );
+        showInfo({
+          title: t("instructor.students.documentDetails.actions.missingTitle"),
+          message: t("instructor.students.documentDetails.actions.missingMessage", {
+            name: doc.name,
+          }),
+        });
         return;
       }
 
       if (doc.isSystemGenerated) {
         // System-generated documents (training record, special drives) - just show info
-        Alert.alert(
-          doc.name,
-          doc.statusText || t("instructor.students.documentDetails.actions.systemGenerated"),
-          [{ text: t("common.ok"), style: "default" }]
-        );
+        showInfo({
+          title: doc.name,
+          message:
+            doc.statusText || t("instructor.students.documentDetails.actions.systemGenerated"),
+        });
         return;
       }
 
@@ -933,16 +939,16 @@ export default function StudentProfileScreen() {
           if (canOpen) {
             await Linking.openURL(signedUrl);
           } else {
-            Alert.alert(
-              t("common.error"),
-              t("instructor.students.documentDetails.errors.cannotOpenFile")
-            );
+            showError({
+              title: t("common.error"),
+              message: t("instructor.students.documentDetails.errors.cannotOpenFile"),
+            });
           }
         } catch {
-          Alert.alert(
-            t("common.error"),
-            t("instructor.students.documentDetails.errors.loadingFile")
-          );
+          showError({
+            title: t("common.error"),
+            message: t("instructor.students.documentDetails.errors.loadingFile"),
+          });
         }
       } else {
         // No file attached - show info about document status
@@ -955,10 +961,10 @@ export default function StudentProfileScreen() {
                 ? t("instructor.students.documentDetails.status.expired")
                 : t("instructor.students.documentDetails.status.pending");
 
-        Alert.alert(doc.name, statusMessage, [{ text: t("common.ok"), style: "default" }]);
+        showInfo({ title: doc.name, message: statusMessage });
       }
     },
-    [t, getComplianceDocumentUrl]
+    [t, getComplianceDocumentUrl, showInfo, showError]
   );
 
   // Animation values
@@ -1137,47 +1143,55 @@ export default function StudentProfileScreen() {
   const handleCallStudent = useCallback(async () => {
     if (!student || !studentPhone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(
-      t("instructor.students.callConfirm", { name: studentName, phone: studentPhone }),
-      "",
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("common.call"),
-          onPress: async () => {
-            const phoneUrl = `tel:${studentPhone.replace(/[^0-9+]/g, "")}`;
-            const canOpen = await Linking.canOpenURL(phoneUrl);
-            if (canOpen) {
-              await Linking.openURL(phoneUrl);
-            } else {
-              Alert.alert(t("instructor.students.phoneAppNotFound"));
-            }
-          },
-        },
-      ]
-    );
-  }, [student, studentName, studentPhone, t]);
+
+    const confirmed = await confirm({
+      type: "info",
+      title: t("instructor.students.call"),
+      message: t("instructor.students.callConfirm", { name: studentName, phone: studentPhone }),
+      confirmText: t("common.call"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      const phoneUrl = `tel:${studentPhone.replace(/[^0-9+]/g, "")}`;
+      const canOpen = await Linking.canOpenURL(phoneUrl);
+      if (canOpen) {
+        await Linking.openURL(phoneUrl);
+      } else {
+        showError({
+          title: t("common.error"),
+          message: t("instructor.students.phoneAppNotFound"),
+        });
+      }
+    }
+  }, [student, studentName, studentPhone, t, confirm, showError]);
 
   // Handle message student
   const handleMessageStudent = useCallback(async () => {
     if (!student || !studentPhone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("instructor.students.messageConfirm", { name: studentName }), "", [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("instructor.students.sendMessage"),
-        onPress: async () => {
-          const smsUrl = `sms:${studentPhone.replace(/[^0-9+]/g, "")}`;
-          const canOpen = await Linking.canOpenURL(smsUrl);
-          if (canOpen) {
-            await Linking.openURL(smsUrl);
-          } else {
-            Alert.alert(t("instructor.students.messageAppNotFound"));
-          }
-        },
-      },
-    ]);
-  }, [student, studentName, studentPhone, t]);
+
+    const confirmed = await confirm({
+      type: "info",
+      title: t("instructor.students.message"),
+      message: t("instructor.students.messageConfirm", { name: studentName }),
+      confirmText: t("instructor.students.sendMessage"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      const smsUrl = `sms:${studentPhone.replace(/[^0-9+]/g, "")}`;
+      const canOpen = await Linking.canOpenURL(smsUrl);
+      if (canOpen) {
+        await Linking.openURL(smsUrl);
+      } else {
+        showError({
+          title: t("common.error"),
+          message: t("instructor.students.messageAppNotFound"),
+        });
+      }
+    }
+  }, [student, studentName, studentPhone, t, confirm, showError]);
 
   // Handle schedule new lesson
   const handleScheduleLesson = useCallback(() => {
@@ -1187,6 +1201,30 @@ export default function StudentProfileScreen() {
       params: { studentId: id },
     });
   }, [router, id]);
+
+  // Handle delete note
+  const handleDeleteNote = useCallback(
+    async (noteId: string) => {
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("instructor.students.notesSection.deleteConfirmTitle"),
+        message: t("instructor.students.notesSection.deleteConfirmMessage"),
+        confirmText: t("instructor.students.notesSection.delete"),
+        cancelText: t("instructor.students.notesSection.cancel"),
+      });
+
+      if (confirmed) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        try {
+          await deleteNote(noteId);
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        } catch {
+          // Error handled by hook
+        }
+      }
+    },
+    [t, confirm, deleteNote]
+  );
 
   // Show skeleton while loading
   if (isStudentsLoading) {
@@ -1872,33 +1910,7 @@ export default function StudentProfileScreen() {
                         setNoteContent(note.content);
                         setIsAddingNote(false);
                       }}
-                      onDelete={() => {
-                        Alert.alert(
-                          t("instructor.students.notesSection.deleteConfirmTitle"),
-                          t("instructor.students.notesSection.deleteConfirmMessage"),
-                          [
-                            {
-                              text: t("instructor.students.notesSection.cancel"),
-                              style: "cancel",
-                            },
-                            {
-                              text: t("instructor.students.notesSection.delete"),
-                              style: "destructive",
-                              onPress: async () => {
-                                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                                try {
-                                  await deleteNote(note.id);
-                                  LayoutAnimation.configureNext(
-                                    LayoutAnimation.Presets.easeInEaseOut
-                                  );
-                                } catch {
-                                  // Error handled by hook
-                                }
-                              },
-                            },
-                          ]
-                        );
-                      }}
+                      onDelete={() => handleDeleteNote(note.id)}
                       isDeleting={isDeleting && deletingNoteId === note.id}
                       dateLocale={dateLocale}
                     />
@@ -1947,12 +1959,12 @@ export default function StudentProfileScreen() {
                   await createNote(noteContent.trim());
                 }
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert(
-                  t("common.success"),
-                  editingNote
+                showSuccess({
+                  title: t("common.success"),
+                  message: editingNote
                     ? t("instructor.students.notesSection.noteUpdated")
-                    : t("instructor.students.notesSection.noteCreated")
-                );
+                    : t("instructor.students.notesSection.noteCreated"),
+                });
                 setIsAddingNote(false);
                 setEditingNote(null);
                 setNoteContent("");
@@ -1962,7 +1974,7 @@ export default function StudentProfileScreen() {
                   ? "instructor.students.notesSection.errorUpdating"
                   : "instructor.students.notesSection.errorCreating";
                 const errorMessage = error instanceof Error ? error.message : t(fallbackKey);
-                Alert.alert(t("common.error"), errorMessage);
+                showError({ title: t("common.error"), message: errorMessage });
               }
             }}
             disabled={!noteContent.trim() || isCreating || isUpdating}
@@ -1979,6 +1991,9 @@ export default function StudentProfileScreen() {
           onChangeText={setNoteContent}
         />
       </BottomSheet>
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

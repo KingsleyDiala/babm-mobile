@@ -11,12 +11,10 @@ import {
   Pressable,
   Animated,
   Linking,
-  Alert,
   LayoutAnimation,
   Platform,
   UIManager,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
   HelpCircle,
@@ -27,11 +25,15 @@ import {
   Shield,
   ExternalLink,
   MessageCircle,
+  Bug,
 } from "lucide-react-native";
+import { useRouter } from "expo-router";
 
 import { useTranslation } from "@/i18n";
 import { ScreenHeader, IconBackground, ScreenContainer } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 
 // Enable LayoutAnimation on Android
@@ -112,6 +114,11 @@ export default function HelpSupportScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const router = useRouter();
+
+  // Feedback hooks
+  const { showError, showInfo, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   const [expandedFaq, setExpandedFaq] = useState<string | null>(null);
 
@@ -167,194 +174,223 @@ export default function HelpSupportScreen() {
   }, []);
 
   // Handle email support
-  const handleEmailSupport = useCallback(() => {
+  const handleEmailSupport = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    Alert.alert(
-      t("helpSupport.openEmail"),
-      t("helpSupport.openEmailConfirm", { email: SUPPORT_EMAIL }),
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("common.open"),
-          onPress: async () => {
-            const url = `mailto:${SUPPORT_EMAIL}`;
-            const canOpen = await Linking.canOpenURL(url);
-            if (canOpen) {
-              await Linking.openURL(url);
-            } else {
-              Alert.alert(t("common.error"), t("helpSupport.emailAppNotFound"));
-            }
-          },
-        },
-      ]
-    );
-  }, [t]);
+    const confirmed = await confirm({
+      type: "info",
+      title: t("helpSupport.openEmail"),
+      message: t("helpSupport.openEmailConfirm", { email: SUPPORT_EMAIL }),
+      confirmText: t("common.open"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      const url = `mailto:${SUPPORT_EMAIL}`;
+      const canOpen = await Linking.canOpenURL(url);
+      if (canOpen) {
+        await Linking.openURL(url);
+      } else {
+        showError({
+          title: t("common.error"),
+          message: t("helpSupport.emailAppNotFound"),
+        });
+      }
+    }
+  }, [t, confirm, showError]);
 
   // Handle phone support
-  const handlePhoneSupport = useCallback(() => {
+  const handlePhoneSupport = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    Alert.alert(
-      t("helpSupport.callSupport"),
-      t("helpSupport.callSupportConfirm", { phone: SUPPORT_PHONE }),
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("helpSupport.call"),
-          onPress: async () => {
-            const url = `tel:${SUPPORT_PHONE.replace(/\s/g, "")}`;
-            const canOpen = await Linking.canOpenURL(url);
-            if (canOpen) {
-              await Linking.openURL(url);
-            } else {
-              Alert.alert(t("common.error"), t("helpSupport.phoneAppNotFound"));
-            }
-          },
-        },
-      ]
-    );
-  }, [t]);
+    const confirmed = await confirm({
+      type: "info",
+      title: t("helpSupport.callSupport"),
+      message: t("helpSupport.callSupportConfirm", { phone: SUPPORT_PHONE }),
+      confirmText: t("helpSupport.call"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      const url = `tel:${SUPPORT_PHONE.replace(/\s/g, "")}`;
+      const canOpen = await Linking.canOpenURL(url);
+      if (canOpen) {
+        await Linking.openURL(url);
+      } else {
+        showError({
+          title: t("common.error"),
+          message: t("helpSupport.phoneAppNotFound"),
+        });
+      }
+    }
+  }, [t, confirm, showError]);
 
   // Handle live chat
   const handleChat = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("helpSupport.liveChat"), t("helpSupport.chatComingSoon"));
-  }, [t]);
+    showInfo({
+      title: t("helpSupport.liveChat"),
+      message: t("helpSupport.chatComingSoon"),
+    });
+  }, [t, showInfo]);
+
+  // Handle report issue
+  const handleReportIssue = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/(instructor)/help-support/report-issue");
+  }, [router]);
 
   // Handle privacy policy
   const handlePrivacy = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("helpSupport.legal.privacyPolicy"), t("helpSupport.legal.privacyOpening"));
-  }, [t]);
+    showInfo({
+      title: t("helpSupport.legal.privacyPolicy"),
+      message: t("helpSupport.legal.privacyOpening"),
+    });
+  }, [t, showInfo]);
 
   // Handle terms of service
   const handleTerms = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("helpSupport.legal.termsOfService"), t("helpSupport.legal.termsOpening"));
-  }, [t]);
+    showInfo({
+      title: t("helpSupport.legal.termsOfService"),
+      message: t("helpSupport.legal.termsOpening"),
+    });
+  }, [t, showInfo]);
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <ScreenContainer scrollable edges={[]}>
       <ScreenHeader title={t("helpSupport.title")} includeSafeArea={false} />
 
-      <ScreenContainer scrollable edges={[]}>
-        {/* Contact Options Section */}
-        <Animated.View style={[styles.section, styles.firstSection, getAnimStyle(0)]}>
-          <Text style={styles.sectionTitle}>{t("helpSupport.contactTitle")}</Text>
-          <Text style={styles.sectionSubtitle}>{t("helpSupport.contactSubtitle")}</Text>
+      {/* Contact Options Section */}
+      <Animated.View style={[styles.section, styles.firstSection, getAnimStyle(0)]}>
+        <Text style={styles.sectionTitle}>{t("helpSupport.contactTitle")}</Text>
+        <Text style={styles.sectionSubtitle}>{t("helpSupport.contactSubtitle")}</Text>
 
-          <View style={styles.contactGrid}>
-            <Pressable
-              style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
-              onPress={handlePhoneSupport}
-            >
-              <IconBackground size="large" color={colors.success} opacity={15}>
-                <Phone size={24} color={colors.success} />
-              </IconBackground>
-              <Text style={styles.contactTitle}>{t("helpSupport.call")}</Text>
-              <Text style={styles.contactSubtitle}>{t("helpSupport.businessHours")}</Text>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
-              onPress={handleEmailSupport}
-            >
-              <IconBackground size="large" color={colors.warning} opacity={15}>
-                <Mail size={24} color={colors.warning} />
-              </IconBackground>
-              <Text style={styles.contactTitle}>{t("helpSupport.email")}</Text>
-              <Text style={styles.contactSubtitle}>{t("helpSupport.available247")}</Text>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
-              onPress={handleChat}
-            >
-              <IconBackground size="large" color={colors.primary} opacity={15}>
-                <MessageCircle size={24} color={colors.primary} />
-              </IconBackground>
-              <Text style={styles.contactTitle}>{t("helpSupport.liveChat")}</Text>
-              <Text style={styles.contactSubtitle}>{t("helpSupport.comingSoon")}</Text>
-            </Pressable>
-          </View>
-        </Animated.View>
-
-        {/* FAQs Section */}
-        <Animated.View style={[styles.section, getAnimStyle(1)]}>
-          <View style={styles.sectionHeaderRow}>
-            <IconBackground size="small" color={colors.info} opacity={15}>
-              <HelpCircle size={18} color={colors.info} />
+        <View style={styles.contactGrid}>
+          <Pressable
+            style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
+            onPress={handlePhoneSupport}
+          >
+            <IconBackground size="large" color={colors.success} opacity={15}>
+              <Phone size={24} color={colors.success} />
             </IconBackground>
-            <Text style={styles.sectionTitleInline}>{t("helpSupport.faqTitle")}</Text>
+            <Text style={styles.contactTitle}>{t("helpSupport.call")}</Text>
+            <Text style={styles.contactSubtitle}>{t("helpSupport.businessHours")}</Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
+            onPress={handleEmailSupport}
+          >
+            <IconBackground size="large" color={colors.warning} opacity={15}>
+              <Mail size={24} color={colors.warning} />
+            </IconBackground>
+            <Text style={styles.contactTitle}>{t("helpSupport.email")}</Text>
+            <Text style={styles.contactSubtitle}>{t("helpSupport.available247")}</Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]}
+            onPress={handleChat}
+          >
+            <IconBackground size="large" color={colors.primary} opacity={15}>
+              <MessageCircle size={24} color={colors.primary} />
+            </IconBackground>
+            <Text style={styles.contactTitle}>{t("helpSupport.liveChat")}</Text>
+            <Text style={styles.contactSubtitle}>{t("helpSupport.comingSoon")}</Text>
+          </Pressable>
+        </View>
+
+        {/* Report Issue Card */}
+        <Pressable
+          style={({ pressed }) => [styles.reportIssueCard, pressed && styles.pressed]}
+          onPress={handleReportIssue}
+        >
+          <IconBackground size="large" color={colors.error} opacity={15}>
+            <Bug size={24} color={colors.error} />
+          </IconBackground>
+          <View style={styles.reportIssueContent}>
+            <Text style={styles.reportIssueTitle}>{t("issueReport.helpCard.title")}</Text>
+            <Text style={styles.reportIssueSubtitle}>{t("issueReport.helpCard.description")}</Text>
           </View>
+          <ExternalLink size={18} color={colors.textSecondary} />
+        </Pressable>
+      </Animated.View>
 
-          <View style={styles.faqCard}>
-            {faqs.map((faq, index) => (
-              <View key={faq.id}>
-                <FAQItem
-                  faq={faq}
-                  isExpanded={expandedFaq === faq.id}
-                  onToggle={() => handleToggleFaq(faq.id)}
-                />
-                {index < faqs.length - 1 && <View style={styles.faqDivider} />}
-              </View>
-            ))}
-          </View>
-        </Animated.View>
+      {/* FAQs Section */}
+      <Animated.View style={[styles.section, getAnimStyle(1)]}>
+        <View style={styles.sectionHeaderRow}>
+          <IconBackground size="small" color={colors.info} opacity={15}>
+            <HelpCircle size={18} color={colors.info} />
+          </IconBackground>
+          <Text style={styles.sectionTitleInline}>{t("helpSupport.faqTitle")}</Text>
+        </View>
 
-        {/* Legal Section */}
-        <Animated.View style={[styles.section, getAnimStyle(2)]}>
-          <Text style={styles.sectionTitle}>{t("helpSupport.legal.title")}</Text>
+        <View style={styles.faqCard}>
+          {faqs.map((faq, index) => (
+            <View key={faq.id}>
+              <FAQItem
+                faq={faq}
+                isExpanded={expandedFaq === faq.id}
+                onToggle={() => handleToggleFaq(faq.id)}
+              />
+              {index < faqs.length - 1 && <View style={styles.faqDivider} />}
+            </View>
+          ))}
+        </View>
+      </Animated.View>
 
-          <View style={styles.legalCard}>
-            <Pressable
-              style={({ pressed }) => [styles.legalItem, pressed && styles.pressed]}
-              onPress={handlePrivacy}
-            >
-              <IconBackground size="small" color={colors.primary} opacity={15}>
-                <Shield size={18} color={colors.primary} />
-              </IconBackground>
-              <View style={styles.legalContent}>
-                <Text style={styles.legalTitle}>{t("helpSupport.legal.privacyPolicy")}</Text>
-                <Text style={styles.legalSubtitle}>{t("helpSupport.legal.privacyDesc")}</Text>
-              </View>
-              <ExternalLink size={18} color={colors.textSecondary} />
-            </Pressable>
+      {/* Legal Section */}
+      <Animated.View style={[styles.section, getAnimStyle(2)]}>
+        <Text style={styles.sectionTitle}>{t("helpSupport.legal.title")}</Text>
 
-            <View style={styles.legalDivider} />
+        <View style={styles.legalCard}>
+          <Pressable
+            style={({ pressed }) => [styles.legalItem, pressed && styles.pressed]}
+            onPress={handlePrivacy}
+          >
+            <IconBackground size="small" color={colors.primary} opacity={15}>
+              <Shield size={18} color={colors.primary} />
+            </IconBackground>
+            <View style={styles.legalContent}>
+              <Text style={styles.legalTitle}>{t("helpSupport.legal.privacyPolicy")}</Text>
+              <Text style={styles.legalSubtitle}>{t("helpSupport.legal.privacyDesc")}</Text>
+            </View>
+            <ExternalLink size={18} color={colors.textSecondary} />
+          </Pressable>
 
-            <Pressable
-              style={({ pressed }) => [styles.legalItem, pressed && styles.pressed]}
-              onPress={handleTerms}
-            >
-              <IconBackground size="small" color={colors.warning} opacity={15}>
-                <FileText size={18} color={colors.warning} />
-              </IconBackground>
-              <View style={styles.legalContent}>
-                <Text style={styles.legalTitle}>{t("helpSupport.legal.termsOfService")}</Text>
-                <Text style={styles.legalSubtitle}>{t("helpSupport.legal.termsDesc")}</Text>
-              </View>
-              <ExternalLink size={18} color={colors.textSecondary} />
-            </Pressable>
-          </View>
-        </Animated.View>
+          <View style={styles.legalDivider} />
 
-        {/* App Version */}
-        <Animated.View style={[styles.versionContainer, getAnimStyle(3)]}>
-          <Text style={styles.versionText}>{t("helpSupport.appName")}</Text>
-          <Text style={styles.versionNumber}>{t("helpSupport.version", { version: "1.0.0" })}</Text>
-        </Animated.View>
-      </ScreenContainer>
-    </SafeAreaView>
+          <Pressable
+            style={({ pressed }) => [styles.legalItem, pressed && styles.pressed]}
+            onPress={handleTerms}
+          >
+            <IconBackground size="small" color={colors.warning} opacity={15}>
+              <FileText size={18} color={colors.warning} />
+            </IconBackground>
+            <View style={styles.legalContent}>
+              <Text style={styles.legalTitle}>{t("helpSupport.legal.termsOfService")}</Text>
+              <Text style={styles.legalSubtitle}>{t("helpSupport.legal.termsDesc")}</Text>
+            </View>
+            <ExternalLink size={18} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+      </Animated.View>
+
+      {/* App Version */}
+      <Animated.View style={[styles.versionContainer, getAnimStyle(3)]}>
+        <Text style={styles.versionText}>{t("helpSupport.appName")}</Text>
+        <Text style={styles.versionNumber}>{t("helpSupport.version", { version: "1.0.0" })}</Text>
+      </Animated.View>
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
+    </ScreenContainer>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   section: {
     marginBottom: 24,
   },
@@ -415,6 +451,34 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.textSecondary,
     marginTop: 4,
     textAlign: "center" as const,
+  },
+  // Report Issue Card
+  reportIssueCard: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  reportIssueContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  reportIssueTitle: {
+    fontSize: 15,
+    fontWeight: "600" as const,
+    color: colors.text,
+  },
+  reportIssueSubtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
   // FAQ Section
   faqCard: {

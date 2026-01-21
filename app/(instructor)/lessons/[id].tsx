@@ -20,7 +20,6 @@ import {
   Platform,
   InputAccessoryView,
   Linking,
-  Alert,
 } from "react-native";
 import {
   useRef,
@@ -81,6 +80,10 @@ import { instructorApi, completeAppointment } from "@/api/instructor.api";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { instructorQueryKeys } from "@/hooks/useInstructorProfile";
+import { useStripeTerminal } from "@/hooks/useStripeTerminal";
+import { TapToPayButton, PaymentSuccessSheet } from "@/components/payment";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -298,17 +301,30 @@ const SignatureCanvas = forwardRef<
   );
 });
 
-// Lesson Completion Sheet with mileage, remarks, and signature
+// Lesson Completion Sheet with mileage, remarks, signature, and optional payment
 function LessonCompletionSheet({
   visible,
   onClose,
   onComplete,
   studentName,
+  studentId,
+  appointmentId,
+  lessonPrice,
+  isPaid,
 }: {
   visible: boolean;
   onClose: () => void;
-  onComplete: (data: { mileage: string; remarks: string; signature: string }) => Promise<void>;
+  onComplete: (data: {
+    mileage: string;
+    remarks: string;
+    signature: string;
+    paymentIntentId?: string;
+  }) => Promise<void>;
   studentName: string;
+  studentId?: string;
+  appointmentId?: string;
+  lessonPrice?: number;
+  isPaid?: boolean;
 }) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
@@ -319,8 +335,24 @@ function LessonCompletionSheet({
   const [remarks, setRemarks] = useState("");
   const [hasSignature, setHasSignature] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [step, setStep] = useState<"info" | "signature">("info");
+  const [step, setStep] = useState<"info" | "signature" | "payment">("info");
   const [isSigning, setIsSigning] = useState(false);
+  const [signaturePng, setSignaturePng] = useState<string | null>(null);
+  const [paymentIntentId, setPaymentIntentId] = useState<string | undefined>(undefined);
+  const [showPaymentSuccess, setShowPaymentSuccess] = useState(false);
+
+  // Check if payment step should be shown
+  const showPaymentOption = !isPaid && lessonPrice && lessonPrice > 0 && studentId;
+
+  // Stripe Terminal for Tap to Pay
+  const {
+    collectPayment,
+    paymentStatus,
+    paymentError,
+    isConnected: isTerminalConnected,
+    initializeTerminal,
+  } = useStripeTerminal({ autoFetchConfig: !!showPaymentOption });
+
   const scrollViewRef = useRef<ScrollView>(null);
   const signatureCanvasRef = useRef<SignatureCanvasRef>(null);
 
@@ -378,6 +410,9 @@ function LessonCompletionSheet({
       setRemarks("");
       setHasSignature(false);
       setIsLoading(false);
+      setSignaturePng(null);
+      setPaymentIntentId(undefined);
+      setShowPaymentSuccess(false);
       onClose();
     });
   }, [slideAnim, backdropAnim, onClose]);
@@ -421,6 +456,9 @@ function LessonCompletionSheet({
         setRemarks("");
         setHasSignature(false);
         setIsLoading(false);
+        setSignaturePng(null);
+        setPaymentIntentId(undefined);
+        setShowPaymentSuccess(false);
       });
     }
   }, [visible, isVisible, slideAnim, backdropAnim]);
@@ -437,17 +475,95 @@ function LessonCompletionSheet({
 
   const handleSwipeComplete = useCallback(async () => {
     // Capture signature as PNG using view-shot
-    const signaturePng = await signatureCanvasRef.current?.captureAsPng();
+    const captured = await signatureCanvasRef.current?.captureAsPng();
 
-    if (!signaturePng) {
+    if (!captured) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       throw new Error("Signature required");
     }
 
-    // Call the actual API via the parent callback with PNG data URI
-    // SwipeToAction handles loading state, parent handles errors
-    await onComplete({ mileage, remarks: sanitizeTextInput(remarks), signature: signaturePng });
-  }, [mileage, remarks, onComplete]);
+    // Save signature for later use
+    setSignaturePng(captured);
+
+    // If payment option is available, go to payment step
+    if (showPaymentOption) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setStep("payment");
+      return;
+    }
+
+    // Otherwise, complete directly
+    await onComplete({ mileage, remarks: sanitizeTextInput(remarks), signature: captured });
+  }, [mileage, remarks, onComplete, showPaymentOption]);
+
+  // Handle final completion (after optional payment)
+  const handleFinalComplete = useCallback(async () => {
+    if (!signaturePng) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      await onComplete({
+        mileage,
+        remarks: sanitizeTextInput(remarks),
+        signature: signaturePng,
+        paymentIntentId,
+      });
+    } catch (error) {
+      setIsLoading(false);
+      throw error;
+    }
+  }, [mileage, remarks, signaturePng, paymentIntentId, onComplete]);
+
+  // Handle skip payment - complete without payment
+  const handleSkipPayment = useCallback(async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await handleFinalComplete();
+  }, [handleFinalComplete]);
+
+  // Handle payment success - store payment intent ID and show success
+  const handlePaymentSuccess = useCallback((intentId: string) => {
+    setPaymentIntentId(intentId);
+    setShowPaymentSuccess(true);
+  }, []);
+
+  // Handle payment success done - proceed to complete
+  const handlePaymentSuccessDone = useCallback(async () => {
+    setShowPaymentSuccess(false);
+    await handleFinalComplete();
+  }, [handleFinalComplete]);
+
+  // Handle collect payment via Tap to Pay
+  const handleCollectPayment = useCallback(async () => {
+    if (!studentId || !lessonPrice) return;
+
+    // Initialize terminal if not connected
+    if (!isTerminalConnected) {
+      await initializeTerminal();
+    }
+
+    const result = await collectPayment({
+      amount: lessonPrice,
+      studentId,
+      appointmentId,
+      description: `Fahrstunde mit ${studentName}`,
+    });
+
+    if (result.success && result.paymentIntentId) {
+      handlePaymentSuccess(result.paymentIntentId);
+    }
+  }, [
+    studentId,
+    lessonPrice,
+    appointmentId,
+    studentName,
+    isTerminalConnected,
+    initializeTerminal,
+    collectPayment,
+    handlePaymentSuccess,
+  ]);
 
   // Handle signing start/end to control scroll
   const handleSigningStart = useCallback(() => {
@@ -495,7 +611,7 @@ function LessonCompletionSheet({
             <X size={24} color={colors.textSecondary} />
           </Pressable>
 
-          {step === "info" ? (
+          {step === "info" && (
             <ScrollView
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
@@ -568,7 +684,9 @@ function LessonCompletionSheet({
                 <ChevronRight size={20} color="#FFFFFF" />
               </Pressable>
             </ScrollView>
-          ) : (
+          )}
+
+          {step === "signature" && (
             <ScrollView
               ref={scrollViewRef}
               showsVerticalScrollIndicator={false}
@@ -632,17 +750,92 @@ function LessonCompletionSheet({
                 )}
               </View>
 
-              {/* Swipe to Complete */}
+              {/* Swipe to Complete (or Continue to Payment) */}
               <View style={styles.swipeActionContainer}>
                 <SwipeToAction
-                  label={t("lessonDetail.completion.swipeToComplete")}
-                  successLabel={t("lessonDetail.completion.completed")}
+                  label={
+                    showPaymentOption
+                      ? t("lessonDetail.payment.swipeToPayment")
+                      : t("lessonDetail.completion.swipeToComplete")
+                  }
+                  successLabel={
+                    showPaymentOption
+                      ? t("lessonDetail.payment.readyForPayment")
+                      : t("lessonDetail.completion.completed")
+                  }
                   onComplete={handleSwipeComplete}
                   variant="primary"
                   isLoading={isLoading}
                   disabled={!hasSignature}
                 />
               </View>
+            </ScrollView>
+          )}
+
+          {step === "payment" && (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.completionScrollContent}
+            >
+              {/* Back button */}
+              <Pressable
+                style={styles.backToInfoButton}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setStep("signature");
+                }}
+              >
+                <Text style={styles.backToInfoText}>← {t("lessonDetail.completion.back")}</Text>
+              </Pressable>
+
+              {/* Icon */}
+              <View style={[styles.completionIcon, { backgroundColor: colors.primary + "15" }]}>
+                <CreditCard size={36} color={colors.primary} />
+              </View>
+
+              {/* Title */}
+              <Text style={styles.completionTitle}>{t("lessonDetail.payment.collectPayment")}</Text>
+              <Text style={styles.completionSubtitle}>
+                {t("lessonDetail.payment.tapToPayDescription")}
+              </Text>
+
+              {/* Payment Amount */}
+              <View style={styles.paymentAmountContainer}>
+                <Text style={styles.paymentAmountLabel}>{t("lessonDetail.payment.amount")}</Text>
+                <Text style={styles.paymentAmountValue}>
+                  {lessonPrice?.toLocaleString("de-DE", {
+                    style: "currency",
+                    currency: "EUR",
+                  })}
+                </Text>
+              </View>
+
+              {/* Tap to Pay Button */}
+              <TapToPayButton
+                status={paymentStatus}
+                amount={lessonPrice || 0}
+                isConnected={isTerminalConnected}
+                onPress={handleCollectPayment}
+                disabled={paymentStatus !== "idle" && paymentStatus !== "failed"}
+                style={{ marginVertical: 24 }}
+              />
+
+              {/* Payment Error */}
+              {paymentError && (
+                <View style={styles.paymentErrorContainer}>
+                  <AlertTriangle size={16} color={colors.error} />
+                  <Text style={styles.paymentErrorText}>{paymentError}</Text>
+                </View>
+              )}
+
+              {/* Skip Payment Button */}
+              <Pressable
+                style={styles.skipPaymentButton}
+                onPress={handleSkipPayment}
+                disabled={isLoading}
+              >
+                <Text style={styles.skipPaymentText}>{t("lessonDetail.payment.skipPayment")}</Text>
+              </Pressable>
             </ScrollView>
           )}
         </Animated.View>
@@ -654,6 +847,17 @@ function LessonCompletionSheet({
           </InputAccessoryView>
         )}
       </KeyboardAvoidingView>
+
+      {/* Payment Success Sheet */}
+      <PaymentSuccessSheet
+        visible={showPaymentSuccess}
+        onClose={() => setShowPaymentSuccess(false)}
+        amountCaptured={lessonPrice || 0}
+        paymentIntentId={paymentIntentId}
+        studentName={studentName}
+        description={`Fahrstunde mit ${studentName}`}
+        onDone={handlePaymentSuccessDone}
+      />
     </Modal>
   );
 }
@@ -1279,6 +1483,10 @@ export default function LessonDetailScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
+  // Feedback hooks
+  const { showError, showWarning, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+
   const instructorId = user?.entityId || "";
 
   // Fetch lesson data
@@ -1419,37 +1627,42 @@ export default function LessonDetailScreen() {
   }, []);
 
   // Handle call student
-  const handleCallStudent = useCallback(() => {
+  const handleCallStudent = useCallback(async () => {
     if (lessonDisplay?.studentPhone) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       const phoneNumber = lessonDisplay.studentPhone.replace(/\s/g, "");
-      Alert.alert(
-        t("lessonDetail.callStudent"),
-        t("lessonDetail.callStudentConfirm", { name: lessonDisplay.studentName }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.call"),
-            onPress: () => {
-              Linking.openURL(`tel:${phoneNumber}`).catch(() => {
-                Alert.alert(t("common.error"), t("lessonDetail.callError"));
-              });
-            },
-          },
-        ]
-      );
+
+      const confirmed = await confirm({
+        type: "info",
+        title: t("lessonDetail.callStudent"),
+        message: t("lessonDetail.callStudentConfirm", { name: lessonDisplay.studentName }),
+        confirmText: t("common.call"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        Linking.openURL(`tel:${phoneNumber}`).catch(() => {
+          showError({
+            title: t("common.error"),
+            message: t("lessonDetail.callError"),
+          });
+        });
+      }
     }
-  }, [lessonDisplay?.studentPhone, lessonDisplay?.studentName, t]);
+  }, [lessonDisplay?.studentPhone, lessonDisplay?.studentName, t, confirm, showError]);
 
   // Handle email student
   const handleEmailStudent = useCallback(() => {
     if (lessonDisplay?.studentEmail) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       Linking.openURL(`mailto:${lessonDisplay.studentEmail}`).catch(() => {
-        Alert.alert(t("common.error"), t("lessonDetail.emailError"));
+        showError({
+          title: t("common.error"),
+          message: t("lessonDetail.emailError"),
+        });
       });
     }
-  }, [lessonDisplay?.studentEmail, t]);
+  }, [lessonDisplay?.studentEmail, t, showError]);
 
   // Handle contact - navigate to student profile
   const handleContact = useCallback(() => {
@@ -1519,17 +1732,23 @@ export default function LessonDetailScreen() {
         // Show error feedback with actual error message from backend
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         const errorMessage = getErrorMessage(error);
-        Alert.alert(t("common.error"), errorMessage || t("lessonDetail.completion.errorMessage"));
+        showError({
+          title: t("common.error"),
+          message: errorMessage || t("lessonDetail.completion.errorMessage"),
+        });
         throw error; // Re-throw so the sheet can handle loading state
       }
     },
-    [lessonDisplay?.id, instructorId, queryClient, refetch, t]
+    [lessonDisplay?.id, instructorId, queryClient, refetch, t, showError]
   );
 
   // Handle view map - opens native maps app with pickup location
   const handleViewMap = useCallback(() => {
     if (!lessonDisplay?.hasPickupLocation) {
-      Alert.alert(t("lessonDetail.noLocationTitle"), t("lessonDetail.noLocationMessage"));
+      showWarning({
+        title: t("lessonDetail.noLocationTitle"),
+        message: t("lessonDetail.noLocationMessage"),
+      });
       return;
     }
 
@@ -1549,11 +1768,14 @@ export default function LessonDetailScreen() {
       } else {
         // Fallback to Google Maps web URL
         Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${address}`).catch(() => {
-          Alert.alert(t("common.error"), t("lessonDetail.mapError"));
+          showError({
+            title: t("common.error"),
+            message: t("lessonDetail.mapError"),
+          });
         });
       }
     });
-  }, [lessonDisplay, t]);
+  }, [lessonDisplay, t, showWarning, showError]);
 
   // Loading state
   if (isLoading) {
@@ -1900,6 +2122,10 @@ export default function LessonDetailScreen() {
         onClose={() => setShowCompletionSheet(false)}
         onComplete={handleComplete}
         studentName={lessonDisplay.studentName}
+        studentId={lessonDisplay.studentId}
+        appointmentId={lessonDisplay.id}
+        lessonPrice={lessonDisplay.price}
+        isPaid={lessonDisplay.isPaid}
       />
 
       {/* No-Show Sheet */}
@@ -1909,6 +2135,9 @@ export default function LessonDetailScreen() {
         onConfirm={handleNoShowConfirm}
         studentName={lessonDisplay.studentName}
       />
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }
@@ -2717,5 +2946,47 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.text,
     flex: 1,
     textAlign: "right",
+  },
+
+  // Payment Step Styles
+  paymentAmountContainer: {
+    alignItems: "center",
+    marginVertical: 20,
+    padding: 20,
+    backgroundColor: colors.background,
+    borderRadius: 16,
+  },
+  paymentAmountLabel: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginBottom: 8,
+  },
+  paymentAmountValue: {
+    fontSize: 36,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  paymentErrorContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.error + "15",
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 16,
+  },
+  paymentErrorText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.error,
+  },
+  skipPaymentButton: {
+    paddingVertical: 16,
+    alignItems: "center",
+  },
+  skipPaymentText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.textSecondary,
   },
 }));

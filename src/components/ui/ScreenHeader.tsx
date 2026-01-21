@@ -24,6 +24,8 @@ interface ScreenHeaderProps {
   includeSafeArea?: boolean;
   /** Background style: 'transparent' or 'filled' (default: 'transparent') */
   variant?: "transparent" | "filled";
+  /** Align back button to screen edge without left padding (default: false) */
+  backButtonEdge?: boolean;
 }
 
 export function ScreenHeader({
@@ -33,6 +35,7 @@ export function ScreenHeader({
   rightAction,
   includeSafeArea = true,
   variant = "transparent",
+  backButtonEdge = false,
 }: ScreenHeaderProps) {
   const styles = useHeaderStyles();
   const { colors } = useStyles();
@@ -55,10 +58,11 @@ export function ScreenHeader({
         styles.container,
         { paddingTop: safeAreaPadding, minHeight: 56 + safeAreaPadding },
         variant === "filled" && styles.filledContainer,
+        backButtonEdge && styles.containerEdge,
       ]}
     >
       {/* Left: Back Button */}
-      <View style={styles.leftContainer}>
+      <View style={[styles.leftContainer, backButtonEdge && styles.leftContainerEdge]}>
         {showBackButton && (
           <Pressable
             style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
@@ -95,6 +99,9 @@ const useHeaderStyles = createThemedStyles((colors) => ({
     paddingBottom: 8,
     backgroundColor: "transparent",
   },
+  containerEdge: {
+    paddingLeft: 0,
+  },
   filledContainer: {
     backgroundColor: colors.background,
   },
@@ -102,6 +109,10 @@ const useHeaderStyles = createThemedStyles((colors) => ({
     width: 48,
     alignItems: "flex-start",
     justifyContent: "center",
+  },
+  leftContainerEdge: {
+    width: 40,
+    marginLeft: 0,
   },
   centerContainer: {
     flex: 1,

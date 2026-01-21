@@ -1,6 +1,6 @@
 /**
  * Root Layout
- * Sets up all providers: Theme, Query, Jotai, Navigation, Offline Support
+ * Sets up all providers: Theme, Query, Jotai, Navigation, Offline Support, Stripe
  *
  * Provider hierarchy (outermost to innermost):
  * 1. GestureHandlerRootView - Required for gesture-based navigation
@@ -8,12 +8,13 @@
  * 3. PersistQueryClientProvider - Server state with offline persistence
  * 4. SafeAreaProvider - Safe area insets
  * 5. ThemeProvider - Dark/light mode
- * 6. LanguageInitializer - i18n locale setup
- * 7. AuthInitializer - Auth state restoration
- * 8. NetworkSyncHandler - Offline mutation sync
- * 9. PushNotificationInitializer - Push notification registration
- * 10. BiometricGate - Biometric lock screen overlay
- * 11. LessonRatingGate - Lesson rating prompt for students
+ * 6. StripeProvider - Stripe SDK initialization
+ * 7. LanguageInitializer - i18n locale setup
+ * 8. AuthInitializer - Auth state restoration
+ * 9. NetworkSyncHandler - Offline mutation sync
+ * 10. PushNotificationInitializer - Push notification registration
+ * 11. BiometricGate - Biometric lock screen overlay
+ * 12. LessonRatingGate - Lesson rating prompt for students
  */
 
 import { useEffect, useState, useRef, useCallback, useMemo, type ReactNode, type JSX } from "react";
@@ -45,6 +46,7 @@ import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useBiometricAuth } from "@/hooks/useBiometricAuth";
 import { BiometricLockScreen } from "@/components/BiometricLockScreen";
 import { LessonRatingGate } from "@/components/student";
+import { StripeProvider } from "@/providers";
 import { tokenManager } from "@/api";
 import { useAtomValue } from "jotai";
 import { languagePreferenceAtom } from "@/store";
@@ -406,19 +408,21 @@ export default function RootLayout(): JSX.Element {
         <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <SafeAreaProvider>
             <ThemeProvider>
-              <LanguageInitializer>
-                <AuthInitializer>
-                  <NetworkSyncHandler>
-                    <PushNotificationInitializer>
-                      <BiometricGate>
-                        <LessonRatingGate>
-                          <NavigationStack />
-                        </LessonRatingGate>
-                      </BiometricGate>
-                    </PushNotificationInitializer>
-                  </NetworkSyncHandler>
-                </AuthInitializer>
-              </LanguageInitializer>
+              <StripeProvider>
+                <LanguageInitializer>
+                  <AuthInitializer>
+                    <NetworkSyncHandler>
+                      <PushNotificationInitializer>
+                        <BiometricGate>
+                          <LessonRatingGate>
+                            <NavigationStack />
+                          </LessonRatingGate>
+                        </BiometricGate>
+                      </PushNotificationInitializer>
+                    </NetworkSyncHandler>
+                  </AuthInitializer>
+                </LanguageInitializer>
+              </StripeProvider>
             </ThemeProvider>
           </SafeAreaProvider>
         </PersistQueryClientProvider>

@@ -14,7 +14,7 @@
  * - platformUpdates (system announcements)
  */
 
-import { View, Text, Switch, Animated, Pressable, ActivityIndicator, Alert } from "react-native";
+import { View, Text, Switch, Animated, Pressable, ActivityIndicator } from "react-native";
 import { useRef, useEffect, memo, useCallback } from "react";
 import * as Haptics from "expo-haptics";
 import {
@@ -38,6 +38,7 @@ import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/ani
 import { useCalendarSync, useNotificationPreferences } from "@/hooks";
 import { getErrorMessage } from "@/api";
 import type { NotificationChannel, ChannelPreferences } from "@/api/notification-preferences.api";
+import { useFeedback } from "@/hooks/useFeedback";
 
 // ============================================================
 // Skeleton Components
@@ -349,11 +350,16 @@ export default function NotificationsScreen() {
   // Track if animation has run
   const animationRan = useRef(false);
 
-  // Store t and preferences in refs for stable callbacks
+  // Feedback hook for error modals
+  const { showError, FeedbackModalComponent } = useFeedback();
+
+  // Store t, preferences and showError in refs for stable callbacks
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
   const tRef = useRef(t);
   tRef.current = t;
+  const showErrorRef = useRef(showError);
+  showErrorRef.current = showError;
 
   // Run staggered animations only once when we have data
   useEffect(() => {
@@ -382,7 +388,10 @@ export default function NotificationsScreen() {
       } catch (error) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         const errorMessage = getErrorMessage(error);
-        Alert.alert(tRef.current("common.error"), errorMessage);
+        showErrorRef.current({
+          title: tRef.current("common.error"),
+          message: errorMessage,
+        });
       }
     },
     [toggleMasterChannel]
@@ -401,7 +410,10 @@ export default function NotificationsScreen() {
       } catch (error) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         const errorMessage = getErrorMessage(error);
-        Alert.alert(tRef.current("common.error"), errorMessage);
+        showErrorRef.current({
+          title: tRef.current("common.error"),
+          message: errorMessage,
+        });
       }
     },
     [updateChannelPreference]
@@ -592,6 +604,7 @@ export default function NotificationsScreen() {
           </>
         )}
       </NotificationSection>
+      <FeedbackModalComponent />
     </ScreenContainer>
   );
 }

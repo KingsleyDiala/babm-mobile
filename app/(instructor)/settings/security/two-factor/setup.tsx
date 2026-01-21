@@ -12,7 +12,6 @@ import {
   Image,
   TextInput,
   Animated,
-  Alert,
   LayoutAnimation,
   Platform,
   UIManager,
@@ -37,6 +36,7 @@ import { useTranslation } from "@/i18n";
 import { ScreenHeader, Button } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTwoFactor } from "@/hooks";
+import { useFeedback } from "@/hooks/useFeedback";
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -59,6 +59,9 @@ export default function TwoFactorSetupScreen() {
 
   const { setupState, initSetup, isInitializing, verifyAndEnable, isVerifying, resetSetup } =
     useTwoFactor();
+
+  // Feedback hook
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   // Local state
   const [step, setStep] = useState<SetupStep>("intro");
@@ -132,9 +135,12 @@ export default function TwoFactorSetupScreen() {
       animateTransition("qr");
     } catch (err) {
       const message = err instanceof Error ? err.message : t("common.error");
-      Alert.alert(t("common.error"), message);
+      showError({
+        title: t("common.error"),
+        message,
+      });
     }
-  }, [initSetup, animateTransition, t]);
+  }, [initSetup, animateTransition, t, showError]);
 
   // Copy manual entry key
   const handleCopyKey = useCallback(async () => {
@@ -406,6 +412,8 @@ export default function TwoFactorSetupScreen() {
           {renderCurrentStep()}
         </Animated.View>
       </ScrollView>
+
+      <FeedbackModalComponent />
     </SafeAreaView>
   );
 }

@@ -4,7 +4,7 @@
  */
 
 import { useState, useCallback, useMemo } from "react";
-import { View, Text, ScrollView, Pressable, Linking, Alert, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Pressable, Linking, RefreshControl } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSetAtom } from "jotai";
@@ -36,6 +36,8 @@ import {
   MessageCircle,
   CalendarPlus,
   Star,
+  Receipt,
+  Wallet,
   type LucideIcon,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
@@ -52,12 +54,16 @@ import {
   SkeletonText,
   SkeletonBox,
   BottomSheet,
+  InvoicePDFViewer,
 } from "@/components/ui";
 import { CancellationModal } from "@/components/lessons";
-import { LessonRatingSheet } from "@/components/student";
+import { LessonRatingSheet, ViewRatingSheet } from "@/components/student";
 import { useStudentLessonDetail, useStudentLessons } from "@/hooks/useStudentLessons";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { createRating, skipRating } from "@/api";
 import { getLocalizedLessonTypeLabel } from "@/types/booking";
+import { isInvoicePayable, getInvoiceStatusColor, type InvoiceStatus } from "@/types/invoice";
 import { prefillBookingAtom } from "@/store";
 import type { LessonType } from "@/types/common";
 import { getDateLocale } from "@/utils/date";
@@ -212,9 +218,15 @@ export default function LessonDetailScreen() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [showRatingSheet, setShowRatingSheet] = useState(false);
+  const [showViewRatingSheet, setShowViewRatingSheet] = useState(false);
+  const [showInvoiceViewer, setShowInvoiceViewer] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [isSubmittingRating, setIsSubmittingRating] = useState(false);
   const [isSkippingRating, setIsSkippingRating] = useState(false);
+
+  // Feedback and confirmation hooks
+  const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Fetch lesson detail
   const { lesson, isLoading, error, refetch } = useStudentLessonDetail(id);
@@ -239,53 +251,55 @@ export default function LessonDetailScreen() {
     router.back();
   };
 
-  const handleCall = useCallback(() => {
+  const handleCall = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (lesson?.instructor?.telephone) {
       const instructorName = `${lesson.instructor.first_name} ${lesson.instructor.last_name}`;
       const phone = lesson.instructor.telephone;
-      Alert.alert(
-        t("student.lessons.detail.contact.callTitle"),
-        t("student.lessons.detail.contact.callMessage", { name: instructorName }),
-        [
-          {
-            text: t("common.cancel"),
-            style: "cancel",
-          },
-          {
-            text: t("student.lessons.detail.contact.callConfirm"),
-            onPress: () => Linking.openURL(`tel:${phone}`),
-          },
-        ]
-      );
-    } else {
-      Alert.alert(t("common.error"), t("student.lessons.detail.errors.noPhone"));
-    }
-  }, [lesson?.instructor, t]);
 
-  const handleEmail = useCallback(() => {
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.lessons.detail.contact.callTitle"),
+        message: t("student.lessons.detail.contact.callMessage", { name: instructorName }),
+        confirmText: t("student.lessons.detail.contact.callConfirm"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        Linking.openURL(`tel:${phone}`);
+      }
+    } else {
+      showError({
+        title: t("common.error"),
+        message: t("student.lessons.detail.errors.noPhone"),
+      });
+    }
+  }, [lesson?.instructor, t, confirm, showError]);
+
+  const handleEmail = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (lesson?.instructor?.email) {
       const instructorName = `${lesson.instructor.first_name} ${lesson.instructor.last_name}`;
       const email = lesson.instructor.email;
-      Alert.alert(
-        t("student.lessons.detail.contact.emailTitle"),
-        t("student.lessons.detail.contact.emailMessage", { name: instructorName }),
-        [
-          {
-            text: t("common.cancel"),
-            style: "cancel",
-          },
-          {
-            text: t("student.lessons.detail.contact.emailConfirm"),
-            onPress: () => Linking.openURL(`mailto:${email}`),
-          },
-        ]
-      );
+
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.lessons.detail.contact.emailTitle"),
+        message: t("student.lessons.detail.contact.emailMessage", { name: instructorName }),
+        confirmText: t("student.lessons.detail.contact.emailConfirm"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        Linking.openURL(`mailto:${email}`);
+      }
     } else {
-      Alert.alert(t("common.error"), t("student.lessons.detail.errors.noEmail"));
+      showError({
+        title: t("common.error"),
+        message: t("student.lessons.detail.errors.noEmail"),
+      });
     }
-  }, [lesson?.instructor, t]);
+  }, [lesson?.instructor, t, confirm, showError]);
 
   // Handle open map - opens native maps app with pickup location
   const handleOpenMap = useCallback(() => {
@@ -310,11 +324,14 @@ export default function LessonDetailScreen() {
       } else {
         // Fallback to Google Maps web URL
         Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${address}`).catch(() => {
-          Alert.alert(t("common.error"), t("student.lessons.detail.errors.mapError"));
+          showError({
+            title: t("common.error"),
+            message: t("student.lessons.detail.errors.mapError"),
+          });
         });
       }
     });
-  }, [lesson?.pickup_location, t]);
+  }, [lesson?.pickup_location, t, showError]);
 
   const handleCancelConfirm = (reason: string) => {
     if (!lesson) return;
@@ -365,35 +382,63 @@ export default function LessonDetailScreen() {
     setShowMoreOptions(true);
   }, []);
 
-  // Handle contact instructor
-  const handleContactInstructor = useCallback(() => {
+  // Handle contact instructor - ask user preference
+  const handleContactInstructor = useCallback(async () => {
     if (!lesson?.instructor) return;
     setShowMoreOptions(false);
-    // Show options for call or email
-    setTimeout(() => {
-      Alert.alert(
-        t("student.lessons.detail.options.contactInstructor"),
-        t("student.lessons.detail.options.contactInstructorDescription"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.lessons.detail.actions.call"),
-            onPress: handleCall,
-          },
-          {
-            text: t("student.lessons.detail.actions.email"),
-            onPress: handleEmail,
-          },
-        ]
-      );
-    }, 300);
-  }, [lesson?.instructor, t, handleCall, handleEmail]);
+
+    // Wait for sheet to close before showing confirmation
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    // Ask if user wants to call
+    const wantsToCall = await confirm({
+      type: "info",
+      title: t("student.lessons.detail.options.contactInstructor"),
+      message: t("student.lessons.detail.contact.callOption"),
+      confirmText: t("student.lessons.detail.actions.call"),
+      cancelText: t("student.lessons.detail.contact.otherOptions"),
+    });
+
+    if (wantsToCall) {
+      handleCall();
+      return;
+    }
+
+    // Ask if user wants to email
+    const wantsToEmail = await confirm({
+      type: "info",
+      title: t("student.lessons.detail.options.contactInstructor"),
+      message: t("student.lessons.detail.contact.emailOption"),
+      confirmText: t("student.lessons.detail.actions.email"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (wantsToEmail) {
+      handleEmail();
+    }
+  }, [lesson?.instructor, t, handleCall, handleEmail, confirm]);
 
   // Handle rate lesson
   const handleRateLesson = useCallback(() => {
     setShowMoreOptions(false);
     setTimeout(() => setShowRatingSheet(true), 300);
   }, []);
+
+  // Handle view invoice
+  const handleViewInvoice = useCallback(() => {
+    setShowMoreOptions(false);
+    setTimeout(() => setShowInvoiceViewer(true), 300);
+  }, []);
+
+  // Handle pay invoice - navigate to payment screen
+  const handlePayInvoice = useCallback(() => {
+    if (!lesson?.invoice) return;
+    setShowMoreOptions(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setTimeout(() => {
+      router.push(`/(student)/payments/pay-invoice?invoiceId=${lesson.invoice?.id ?? ""}` as never);
+    }, 300);
+  }, [lesson?.invoice]);
 
   // Handle submit rating
   const handleSubmitRating = useCallback(
@@ -407,16 +452,24 @@ export default function LessonDetailScreen() {
           feedback,
         });
         setShowRatingSheet(false);
-        Alert.alert(t("common.success"), t("rating.success"));
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("rating.success"),
+        });
         // Refetch to update any rating status
         refetch();
       } catch {
-        Alert.alert(t("common.error"), t("rating.error.submissionFailed"));
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: t("rating.error.submissionFailed"),
+        });
       } finally {
         setIsSubmittingRating(false);
       }
     },
-    [lesson, t, refetch]
+    [lesson, t, refetch, showSuccess, showError]
   );
 
   // Handle skip rating
@@ -425,9 +478,9 @@ export default function LessonDetailScreen() {
     setIsSkippingRating(true);
     try {
       await skipRating({ appointment_id: lesson.id });
-      setShowRatingSheet(false);
+      // Don't set showRatingSheet here - let onClose handle animated close
     } catch {
-      setShowRatingSheet(false);
+      // Error is handled silently, onClose will be called by the sheet
     } finally {
       setIsSkippingRating(false);
     }
@@ -444,8 +497,13 @@ export default function LessonDetailScreen() {
 
   // Check if lesson can be rated (completed, has instructor, not yet rated)
   const canRate = useMemo(() => {
-    return lesson?.status === "COMPLETED" && lesson?.instructor;
-  }, [lesson?.status, lesson?.instructor]);
+    return lesson?.status === "COMPLETED" && lesson?.instructor && !lesson?.rating;
+  }, [lesson?.status, lesson?.instructor, lesson?.rating]);
+
+  // Check if lesson has already been rated
+  const hasRating = useMemo(() => {
+    return lesson?.rating !== null && lesson?.rating !== undefined;
+  }, [lesson?.rating]);
 
   // Memoized more options based on lesson state
   const moreOptions = useMemo((): MoreOptionItem[] => {
@@ -476,7 +534,29 @@ export default function LessonDetailScreen() {
       });
     }
 
-    // Rate Lesson - available for completed lessons with instructor
+    // View Invoice - available when lesson has an invoice
+    if (lesson?.invoice) {
+      options.push({
+        icon: Receipt,
+        label: t("student.lessons.detail.options.viewInvoice"),
+        description: t("student.lessons.detail.options.viewInvoiceDescription"),
+        onPress: handleViewInvoice,
+        color: colors.success,
+      });
+
+      // Pay Invoice - available when invoice status allows payment
+      if (isInvoicePayable(lesson.invoice.status as InvoiceStatus)) {
+        options.push({
+          icon: Wallet,
+          label: t("student.lessons.detail.options.payInvoice"),
+          description: t("student.lessons.detail.options.payInvoiceDescription"),
+          onPress: handlePayInvoice,
+          color: colors.primary,
+        });
+      }
+    }
+
+    // Rate Lesson - available for completed lessons with instructor (not yet rated)
     if (canRate) {
       options.push({
         icon: Star,
@@ -484,6 +564,22 @@ export default function LessonDetailScreen() {
         description: t("student.lessons.detail.options.rateLessonDescription"),
         onPress: handleRateLesson,
         color: colors.warning,
+      });
+    }
+
+    // View Rating - shown for already rated lessons
+    if (hasRating && lesson?.rating) {
+      options.push({
+        icon: Star,
+        label: t("student.lessons.detail.options.viewRating"),
+        description: t("student.lessons.detail.options.viewRatingDescription", {
+          rating: lesson.rating.rating,
+        }),
+        onPress: () => {
+          setShowMoreOptions(false);
+          setTimeout(() => setShowViewRatingSheet(true), 300);
+        },
+        color: colors.success,
       });
     }
 
@@ -507,10 +603,13 @@ export default function LessonDetailScreen() {
     lesson,
     canCancel,
     canRate,
+    hasRating,
     colors,
     t,
     handleBookAgain,
     handleContactInstructor,
+    handleViewInvoice,
+    handlePayInvoice,
     handleRateLesson,
   ]);
 
@@ -709,6 +808,141 @@ export default function LessonDetailScreen() {
             )}
           </View>
         </View>
+
+        {/* Quick Rating Card - For already-rated lessons */}
+        {hasRating && lesson.rating && (
+          <Pressable
+            style={({ pressed }) => [styles.ratingCard, pressed && styles.ratingCardPressed]}
+            onPress={() => setShowViewRatingSheet(true)}
+          >
+            <View style={styles.ratingCardHeader}>
+              <View style={styles.ratingStarsRow}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star
+                    key={star}
+                    size={20}
+                    color="#F59E0B"
+                    fill={star <= (lesson.rating?.rating ?? 0) ? "#F59E0B" : "transparent"}
+                    strokeWidth={1.5}
+                  />
+                ))}
+              </View>
+              <Text style={styles.ratingValue}>{lesson.rating.rating}/5</Text>
+            </View>
+            {lesson.rating.feedback && (
+              <Text style={styles.ratingFeedbackPreview} numberOfLines={2}>
+                "{lesson.rating.feedback}"
+              </Text>
+            )}
+            <View style={styles.ratingCardFooter}>
+              <Text style={styles.ratingViewMore}>
+                {t("student.lessons.detail.rating.viewDetails")}
+              </Text>
+              <ChevronRight size={16} color={colors.primary} />
+            </View>
+          </Pressable>
+        )}
+
+        {/* Payment Status Card */}
+        {lesson.invoice && (
+          <View style={styles.paymentCard}>
+            <View style={styles.paymentCardHeader}>
+              <View style={styles.paymentCardTitleRow}>
+                <View
+                  style={[
+                    styles.paymentIcon,
+                    {
+                      backgroundColor: `${getInvoiceStatusColor(lesson.invoice.status as InvoiceStatus)}15`,
+                    },
+                  ]}
+                >
+                  <Receipt
+                    size={18}
+                    color={getInvoiceStatusColor(lesson.invoice.status as InvoiceStatus)}
+                  />
+                </View>
+                <Text style={styles.paymentCardTitle}>
+                  {t("student.lessons.detail.payment.title")}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.paymentStatusBadge,
+                  {
+                    backgroundColor: `${getInvoiceStatusColor(lesson.invoice.status as InvoiceStatus)}15`,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.paymentStatusText,
+                    { color: getInvoiceStatusColor(lesson.invoice.status as InvoiceStatus) },
+                  ]}
+                >
+                  {t(`student.lessons.detail.payment.status.${lesson.invoice.status}`)}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.paymentCardDivider} />
+
+            <View style={styles.paymentDetails}>
+              <View style={styles.paymentDetailRow}>
+                <Text style={styles.paymentDetailLabel}>
+                  {t("student.lessons.detail.payment.invoiceNumber")}
+                </Text>
+                <Text style={styles.paymentDetailValue}>{lesson.invoice.invoice_number}</Text>
+              </View>
+              <View style={styles.paymentDetailRow}>
+                <Text style={styles.paymentDetailLabel}>
+                  {t("student.lessons.detail.payment.amount")}
+                </Text>
+                <Text style={styles.paymentDetailValue}>
+                  {Number(lesson.invoice.total_amount).toFixed(2)} €
+                </Text>
+              </View>
+              <View style={styles.paymentDetailRow}>
+                <Text style={styles.paymentDetailLabel}>
+                  {t("student.lessons.detail.payment.issueDate")}
+                </Text>
+                <Text style={styles.paymentDetailValue}>
+                  {format(parseISO(lesson.invoice.issue_date), "dd.MM.yyyy", {
+                    locale: dateLocale,
+                  })}
+                </Text>
+              </View>
+            </View>
+
+            {isInvoicePayable(lesson.invoice.status as InvoiceStatus) && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.payNowButton,
+                  pressed && styles.payNowButtonPressed,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  router.push(
+                    `/(student)/payments/pay-invoice?invoiceId=${lesson.invoice?.id ?? ""}` as never
+                  );
+                }}
+              >
+                <Wallet size={18} color="#FFFFFF" />
+                <Text style={styles.payNowButtonText}>
+                  {t("student.lessons.detail.payment.payNow")}
+                </Text>
+              </Pressable>
+            )}
+
+            {lesson.invoice.status === "PAID" && (
+              <View style={styles.paidBanner}>
+                <CheckCircle size={16} color={colors.success} />
+                <Text style={styles.paidBannerText}>
+                  {t("student.lessons.detail.payment.paidMessage")}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Time & Location Card */}
         <View style={styles.card}>
@@ -945,6 +1179,26 @@ export default function LessonDetailScreen() {
           isSkipping={isSkippingRating}
         />
       )}
+
+      {/* View Rating Sheet */}
+      <ViewRatingSheet
+        visible={showViewRatingSheet}
+        lesson={lesson}
+        onClose={() => setShowViewRatingSheet(false)}
+      />
+
+      {/* Invoice PDF Viewer */}
+      {lesson?.invoice && (
+        <InvoicePDFViewer
+          visible={showInvoiceViewer}
+          invoice={lesson.invoice}
+          onClose={() => setShowInvoiceViewer(false)}
+        />
+      )}
+
+      {/* Feedback and Confirmation Modals */}
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </View>
   );
 }
@@ -1297,5 +1551,159 @@ const useDetailStyles = createThemedStyles((colors) => ({
   optionDescription: {
     fontSize: 13,
     color: colors.textSecondary,
+  },
+
+  // Quick Rating Card Styles
+  ratingCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#F59E0B30",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  ratingCardPressed: {
+    opacity: 0.8,
+    backgroundColor: colors.surface,
+  },
+  ratingCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  ratingStarsRow: {
+    flexDirection: "row",
+    gap: 4,
+  },
+  ratingValue: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  ratingFeedbackPreview: {
+    fontSize: 14,
+    fontStyle: "italic",
+    color: colors.textSecondary,
+    lineHeight: 20,
+    marginBottom: 12,
+  },
+  ratingCardFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  ratingViewMore: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.primary,
+    marginRight: 4,
+  },
+
+  // Payment Status Card Styles
+  paymentCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  paymentCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  paymentCardTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  paymentIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paymentCardTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  paymentStatusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  paymentStatusText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  paymentCardDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 14,
+  },
+  paymentDetails: {
+    gap: 10,
+  },
+  paymentDetailRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  paymentDetailLabel: {
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  paymentDetailValue: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.text,
+  },
+  payNowButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 14,
+    marginTop: 16,
+  },
+  payNowButtonPressed: {
+    opacity: 0.8,
+  },
+  payNowButtonText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  paidBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: `${colors.success}10`,
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 14,
+  },
+  paidBannerText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.success,
+    flex: 1,
   },
 }));

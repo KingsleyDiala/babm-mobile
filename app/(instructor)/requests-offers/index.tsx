@@ -20,7 +20,6 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
@@ -70,6 +69,8 @@ import type {
   InstructorLessonOffer,
 } from "@/types/booking";
 import type { RescheduleRequest, AdminRequest } from "@/api/booking.api";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -447,6 +448,13 @@ interface ChangesContentProps {
   contentAnim: Animated.Value;
   onWithdraw: (id: string) => Promise<void>;
   isWithdrawing: boolean;
+  confirm: (options: {
+    type: "danger" | "warning" | "info";
+    title: string;
+    message: string;
+    confirmText: string;
+    cancelText: string;
+  }) => Promise<boolean>;
 }
 
 function ChangesContent({
@@ -454,32 +462,30 @@ function ChangesContent({
   contentAnim,
   onWithdraw,
   isWithdrawing,
+  confirm,
 }: ChangesContentProps) {
   const { t } = useTranslation();
 
   const handleWithdraw = useCallback(
-    (reschedule: RescheduleRequest) => {
-      Alert.alert(
-        t("instructor.reschedules.withdrawTitle"),
-        t("instructor.reschedules.withdrawConfirm"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.confirm"),
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await onWithdraw(reschedule.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              }
-            },
-          },
-        ]
-      );
+    async (reschedule: RescheduleRequest) => {
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("instructor.reschedules.withdrawTitle"),
+        message: t("instructor.reschedules.withdrawConfirm"),
+        confirmText: t("common.confirm"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        try {
+          await onWithdraw(reschedule.id);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        }
+      }
     },
-    [onWithdraw, t]
+    [onWithdraw, t, confirm]
   );
 
   // Return null when empty - parent handles consolidated empty state
@@ -792,6 +798,13 @@ interface AdminContentProps {
   onReject: (id: string, reason?: string) => Promise<void>;
   isProcessing: boolean;
   processingId: string | null;
+  confirm: (options: {
+    type: "danger" | "warning" | "info";
+    title: string;
+    message: string;
+    confirmText: string;
+    cancelText: string;
+  }) => Promise<boolean>;
 }
 
 function AdminContent({
@@ -801,56 +814,52 @@ function AdminContent({
   onReject,
   isProcessing,
   processingId,
+  confirm,
 }: AdminContentProps) {
   const { t } = useTranslation();
 
   const handleApprove = useCallback(
-    (request: AdminRequest) => {
-      Alert.alert(
-        t("instructor.adminRequests.approveTitle"),
-        t("instructor.adminRequests.approveConfirm"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.approve"),
-            onPress: async () => {
-              try {
-                await onApprove(request.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              }
-            },
-          },
-        ]
-      );
+    async (request: AdminRequest) => {
+      const confirmed = await confirm({
+        type: "info",
+        title: t("instructor.adminRequests.approveTitle"),
+        message: t("instructor.adminRequests.approveConfirm"),
+        confirmText: t("common.approve"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        try {
+          await onApprove(request.id);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        }
+      }
     },
-    [onApprove, t]
+    [onApprove, t, confirm]
   );
 
   const handleReject = useCallback(
-    (request: AdminRequest) => {
-      Alert.alert(
-        t("instructor.adminRequests.rejectTitle"),
-        t("instructor.adminRequests.rejectConfirm"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.reject"),
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await onReject(request.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              }
-            },
-          },
-        ]
-      );
+    async (request: AdminRequest) => {
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("instructor.adminRequests.rejectTitle"),
+        message: t("instructor.adminRequests.rejectConfirm"),
+        confirmText: t("common.reject"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        try {
+          await onReject(request.id);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        }
+      }
     },
-    [onReject, t]
+    [onReject, t, confirm]
   );
 
   // If no admin requests, return null - RequestsContent handles the combined empty state
@@ -1349,6 +1358,10 @@ export default function RequestsOffersScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  // Feedback hooks
+  const { showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Deep link params
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -2009,10 +2022,13 @@ export default function RequestsOffersScreen() {
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : t("instructor.requests.approveError");
-        Alert.alert(t("common.error"), errorMessage);
+        showError({
+          title: t("common.error"),
+          message: errorMessage,
+        });
       }
     },
-    [selectedRequest, approve, t]
+    [selectedRequest, approve, t, showError]
   );
 
   const handleReject = useCallback(
@@ -2025,10 +2041,13 @@ export default function RequestsOffersScreen() {
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : t("instructor.requests.rejectError");
-        Alert.alert(t("common.error"), errorMessage);
+        showError({
+          title: t("common.error"),
+          message: errorMessage,
+        });
       }
     },
-    [selectedRequest, reject, t]
+    [selectedRequest, reject, t, showError]
   );
 
   const handleCreateOffer = useCallback(() => {
@@ -2039,80 +2058,72 @@ export default function RequestsOffersScreen() {
   // Student transfer request handlers
   const handleApproveStudentRequest = useCallback(
     async (requestId: string) => {
-      Alert.alert(
-        t("instructor.studentRequests.approveConfirmTitle"),
-        t("instructor.studentRequests.approveConfirmMessage"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.confirm"),
-            onPress: async () => {
-              try {
-                await approveStudentRequest(requestId);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "info",
+        title: t("instructor.studentRequests.approveConfirmTitle"),
+        message: t("instructor.studentRequests.approveConfirmMessage"),
+        confirmText: t("common.confirm"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        try {
+          await approveStudentRequest(requestId);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        }
+      }
       // Return a promise to satisfy the type
       return {} as StudentInstructorRequest;
     },
-    [approveStudentRequest, t]
+    [approveStudentRequest, t, confirm]
   );
 
   const handleRejectStudentRequest = useCallback(
-    (requestId: string) => {
-      Alert.alert(
-        t("instructor.studentRequests.rejectConfirmTitle"),
-        t("instructor.studentRequests.rejectConfirmMessage"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.confirm"),
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await rejectStudentRequest(requestId, { rejection_reason: "OTHER" });
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              }
-            },
-          },
-        ]
-      );
+    async (requestId: string) => {
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("instructor.studentRequests.rejectConfirmTitle"),
+        message: t("instructor.studentRequests.rejectConfirmMessage"),
+        confirmText: t("common.confirm"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        try {
+          await rejectStudentRequest(requestId, { rejection_reason: "OTHER" });
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        }
+      }
     },
-    [rejectStudentRequest, t]
+    [rejectStudentRequest, t, confirm]
   );
 
   const handleCancelStudentRequest = useCallback(
     async (requestId: string) => {
-      Alert.alert(
-        t("instructor.studentRequests.cancelConfirmTitle"),
-        t("instructor.studentRequests.cancelConfirmMessage"),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.confirm"),
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await cancelStudentRequest(requestId);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              }
-            },
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("instructor.studentRequests.cancelConfirmTitle"),
+        message: t("instructor.studentRequests.cancelConfirmMessage"),
+        confirmText: t("common.confirm"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        try {
+          await cancelStudentRequest(requestId);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        }
+      }
       // Return a promise to satisfy the type
       return {} as StudentInstructorRequest;
     },
-    [cancelStudentRequest, t]
+    [cancelStudentRequest, t, confirm]
   );
 
   const handleDateSelect = useCallback(
@@ -2412,6 +2423,7 @@ export default function RequestsOffersScreen() {
                 onReject={rejectAdminRequest}
                 isProcessing={isApprovingAdmin || isRejectingAdmin}
                 processingId={processingAdminRequestId}
+                confirm={confirm}
               />
               <IncomingStudentTransfersContent
                 requests={currentIncomingStudentRequests}
@@ -2443,6 +2455,7 @@ export default function RequestsOffersScreen() {
                 contentAnim={contentAnim}
                 onWithdraw={withdrawReschedule}
                 isWithdrawing={isWithdrawing}
+                confirm={confirm}
               />
               <OutgoingStudentTransfersContent
                 requests={currentOutgoingStudentRequests}
@@ -2492,6 +2505,9 @@ export default function RequestsOffersScreen() {
         onApprove={handleApprove}
         onReject={handleReject}
       />
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

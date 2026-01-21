@@ -3,8 +3,18 @@
  * Display student invoices with status filtering and PDF download
  */
 
-import { View, Text, Pressable, Animated, Alert } from "react-native";
-import { useRef, useEffect, useCallback, useState } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  Animated,
+  ScrollView,
+  LayoutAnimation,
+  Platform,
+  UIManager,
+} from "react-native";
+import { useRef, useEffect, useCallback, useState, useMemo } from "react";
+import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { format, parseISO } from "date-fns";
 import { de, enUS } from "date-fns/locale";
@@ -15,19 +25,36 @@ import {
   Clock,
   AlertCircle,
   XCircle,
-  Download,
   Calendar,
   Wallet,
   CreditCard,
+  ChevronRight,
 } from "lucide-react-native";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
-import { ScreenContainer, ScreenHeader, IconBackground, EmptyState } from "@/components/ui";
+import {
+  ScreenContainer,
+  ScreenHeader,
+  IconBackground,
+  EmptyState,
+  InvoicePDFViewer,
+} from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useStudentInvoices } from "@/hooks";
 import type { Invoice, InvoiceStatus, InvoiceType } from "@/types/invoice";
 import { formatCurrency } from "@/types/invoice";
+
+// Enable LayoutAnimation for Android
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+// Filter options type
+type InvoiceFilter = "all" | "unpaid" | "paid" | "overdue";
+
+// Filter configuration
+const FILTER_OPTIONS: InvoiceFilter[] = ["all", "unpaid", "paid", "overdue"];
 
 /**
  * Invoice Card Skeleton
@@ -75,19 +102,74 @@ export default function InvoicesScreen() {
   const dateLocale = locale === "de" ? de : enUS;
 
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [pdfViewerVisible, setPdfViewerVisible] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<InvoiceFilter>("all");
 
   // Fetch invoices
   const {
     invoices,
     unpaidInvoices,
+    paidInvoices,
     overdueInvoices,
     totalCount,
     isLoading,
     isFetching,
     refetch,
-    downloadInvoice,
-    isDownloading,
   } = useStudentInvoices({ limit: 50 });
+
+  // Filter invoices based on active filter
+  const filteredInvoices = useMemo(() => {
+    switch (activeFilter) {
+      case "unpaid":
+        return unpaidInvoices;
+      case "paid":
+        return paidInvoices;
+      case "overdue":
+        return overdueInvoices;
+      default:
+        return invoices;
+    }
+  }, [activeFilter, invoices, unpaidInvoices, paidInvoices, overdueInvoices]);
+
+  // Get count for each filter
+  const getFilterCount = useCallback(
+    (filter: InvoiceFilter): number => {
+      switch (filter) {
+        case "unpaid":
+          return unpaidInvoices.length;
+        case "paid":
+          return paidInvoices.length;
+        case "overdue":
+          return overdueInvoices.length;
+        default:
+          return invoices.length;
+      }
+    },
+    [invoices.length, unpaidInvoices.length, paidInvoices.length, overdueInvoices.length]
+  );
+
+  // Handle filter change with animation
+  const handleFilterChange = useCallback(
+    (filter: InvoiceFilter) => {
+      if (filter === activeFilter) return;
+
+      Haptics.selectionAsync();
+      LayoutAnimation.configureNext({
+        duration: 250,
+        create: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+        update: { type: LayoutAnimation.Types.easeInEaseOut },
+        delete: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+      });
+      setActiveFilter(filter);
+    },
+    [activeFilter]
+  );
 
   // Animation values for staggered entry
   const cardAnimations = useRef<Animated.Value[]>([]).current;
@@ -226,27 +308,39 @@ export default function InvoicesScreen() {
     };
   };
 
-  // Invoice card press handler
-  const handleInvoicePress = useCallback(
-    async (invoice: Invoice) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setSelectedInvoice(invoice);
+  // Invoice card press handler - Opens PDF preview modal
+  const handleInvoicePress = useCallback((invoice: Invoice) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedInvoice(invoice);
+    setPdfViewerVisible(true);
+  }, []);
 
-      try {
-        await downloadInvoice(invoice);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch (error) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        Alert.alert(
-          locale === "de" ? "Fehler" : "Error",
-          error instanceof Error ? error.message : t("invoices.downloadFailed")
-        );
-      } finally {
-        setSelectedInvoice(null);
-      }
-    },
-    [downloadInvoice, locale, t]
-  );
+  // Close PDF viewer modal
+  const handleClosePdfViewer = useCallback(() => {
+    setPdfViewerVisible(false);
+    // Delay clearing selected invoice for smooth animation
+    setTimeout(() => setSelectedInvoice(null), 300);
+  }, []);
+
+  // Navigate to payment screen for a specific invoice
+  const handlePayNow = useCallback((invoiceId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push({
+      pathname: "/(student)/payments/pay-invoice",
+      params: { invoiceId },
+    });
+  }, []);
+
+  // Navigate to payment screen with all unpaid invoices for batch payment
+  const handlePayAllInvoices = useCallback(() => {
+    if (unpaidInvoices.length === 0) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const invoiceIds = unpaidInvoices.map((inv) => inv.id).join(",");
+    router.push({
+      pathname: "/(student)/payments/pay-invoice",
+      params: { invoiceIds },
+    });
+  }, [unpaidInvoices]);
 
   // Combined refresh handler
   const handleRefresh = useCallback(() => {
@@ -261,7 +355,14 @@ export default function InvoicesScreen() {
 
   return (
     <ScreenContainer scrollable edges={[]} refreshing={isRefreshing} onRefresh={handleRefresh}>
-      <ScreenHeader title={t("invoices.title")} includeSafeArea={false} />
+      {/* PDF Preview Modal */}
+      <InvoicePDFViewer
+        visible={pdfViewerVisible}
+        invoice={selectedInvoice}
+        onClose={handleClosePdfViewer}
+      />
+
+      <ScreenHeader title={t("invoices.title")} includeSafeArea={false} backButtonEdge />
 
       {/* Summary Section */}
       {!isLoading && invoices.length > 0 && (
@@ -289,7 +390,91 @@ export default function InvoicesScreen() {
                 </View>
               )}
             </View>
+
+            {/* Pay All Button - shown when there are multiple unpaid invoices */}
+            {unpaidInvoices.length > 1 && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.payAllButton,
+                  pressed && styles.payAllButtonPressed,
+                ]}
+                onPress={handlePayAllInvoices}
+              >
+                <CreditCard size={18} color="#FFFFFF" />
+                <Text style={styles.payAllButtonText}>
+                  {t("invoices.payAllInvoices", { count: unpaidInvoices.length })}
+                </Text>
+                <ChevronRight size={18} color="#FFFFFF" />
+              </Pressable>
+            )}
           </View>
+        </View>
+      )}
+
+      {/* Filter Chips */}
+      {!isLoading && invoices.length > 0 && (
+        <View style={styles.filterSection}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScrollContent}
+          >
+            {FILTER_OPTIONS.map((filter) => {
+              const isActive = activeFilter === filter;
+              const count = getFilterCount(filter);
+              const filterColor =
+                filter === "overdue"
+                  ? colors.error
+                  : filter === "unpaid"
+                    ? colors.warning
+                    : filter === "paid"
+                      ? colors.success
+                      : colors.primary;
+
+              return (
+                <Pressable
+                  key={filter}
+                  style={({ pressed }) => [
+                    styles.filterChip,
+                    isActive && [
+                      styles.filterChipActive,
+                      { backgroundColor: filterColor + "15", borderColor: filterColor },
+                    ],
+                    pressed && styles.filterChipPressed,
+                  ]}
+                  onPress={() => handleFilterChange(filter)}
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      isActive && [styles.filterChipTextActive, { color: filterColor }],
+                    ]}
+                  >
+                    {t(`invoices.filter.${filter}`)}
+                  </Text>
+                  {count > 0 && (
+                    <View
+                      style={[
+                        styles.filterChipBadge,
+                        isActive
+                          ? { backgroundColor: filterColor }
+                          : { backgroundColor: colors.textSecondary + "30" },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipBadgeText,
+                          isActive && styles.filterChipBadgeTextActive,
+                        ]}
+                      >
+                        {count}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
       )}
 
@@ -320,18 +505,33 @@ export default function InvoicesScreen() {
       {/* Invoice List */}
       {(invoices.length > 0 || isLoading) && (
         <View style={[styles.section, styles.firstSection]}>
-          <Text style={styles.sectionTitle}>{t("invoices.allInvoices")}</Text>
+          <Text style={styles.sectionTitle}>
+            {activeFilter === "all"
+              ? t("invoices.allInvoices")
+              : t(`invoices.filter.${activeFilter}`)}
+            {!isLoading && filteredInvoices.length > 0 && ` (${filteredInvoices.length})`}
+          </Text>
+
+          {/* Empty filter state */}
+          {!isLoading && filteredInvoices.length === 0 && activeFilter !== "all" && (
+            <View style={styles.emptyFilterState}>
+              <Text style={styles.emptyFilterText}>
+                {locale === "de"
+                  ? `Keine ${t(`invoices.filter.${activeFilter}`).toLowerCase()}en Rechnungen`
+                  : `No ${t(`invoices.filter.${activeFilter}`).toLowerCase()} invoices`}
+              </Text>
+            </View>
+          )}
 
           <View style={styles.invoiceList}>
             {isLoading
               ? Array.from({ length: 4 }).map((_, index) => <InvoiceCardSkeleton key={index} />)
-              : invoices.map((invoice, index) => {
+              : filteredInvoices.map((invoice, index) => {
                   const statusConfig = getStatusConfig(invoice.status);
                   const StatusIcon = statusConfig.icon;
                   const iconColor = getInvoiceIconColor(invoice.status);
                   const isOverdue = invoice.status === "OVERDUE";
-                  const isCurrentlyDownloading =
-                    isDownloading && selectedInvoice?.id === invoice.id;
+                  const isSelected = selectedInvoice?.id === invoice.id;
 
                   return (
                     <Animated.View key={invoice.id} style={getAnimStyle(index)}>
@@ -339,10 +539,10 @@ export default function InvoicesScreen() {
                         style={({ pressed }) => [
                           styles.invoiceCard,
                           isOverdue && styles.invoiceCardOverdue,
+                          isSelected && styles.invoiceCardSelected,
                           pressed && styles.invoiceCardPressed,
                         ]}
                         onPress={() => handleInvoicePress(invoice)}
-                        disabled={isDownloading}
                       >
                         <IconBackground size="medium" color={iconColor} opacity={15}>
                           {getInvoiceIcon(invoice.invoice_type, iconColor)}
@@ -393,12 +593,37 @@ export default function InvoicesScreen() {
                             )}
                         </View>
 
-                        {isCurrentlyDownloading ? (
-                          <View style={styles.downloadingIndicator}>
-                            <Text style={styles.downloadingText}>...</Text>
-                          </View>
-                        ) : (
-                          <Download size={20} color={colors.textSecondary} />
+                        {/* Pay Now button for unpaid invoices */}
+                        {(invoice.status === "SENT" || invoice.status === "OVERDUE") && (
+                          <Pressable
+                            style={({ pressed }) => [
+                              styles.payNowButton,
+                              isOverdue && styles.payNowButtonOverdue,
+                              pressed && styles.payNowButtonPressed,
+                            ]}
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              handlePayNow(invoice.id);
+                            }}
+                          >
+                            <Text
+                              style={[
+                                styles.payNowButtonText,
+                                isOverdue && styles.payNowButtonTextOverdue,
+                              ]}
+                            >
+                              {t("invoices.payNow")}
+                            </Text>
+                            <ChevronRight
+                              size={16}
+                              color={isOverdue ? colors.error : colors.primary}
+                            />
+                          </Pressable>
+                        )}
+
+                        {/* PDF icon for paid/void invoices */}
+                        {invoice.status !== "SENT" && invoice.status !== "OVERDUE" && (
+                          <FileText size={20} color={colors.textSecondary} />
                         )}
                       </Pressable>
                     </Animated.View>
@@ -432,6 +657,66 @@ const useScreenStyles = createThemedStyles((colors) => ({
     alignItems: "center" as const,
     paddingTop: 100,
   },
+  // Filter Styles
+  filterSection: {
+    marginTop: 12,
+    marginBottom: 8,
+    marginHorizontal: -16, // Extend to edges
+  },
+  filterScrollContent: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  filterChip: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 6,
+  },
+  filterChipActive: {
+    borderWidth: 1.5,
+  },
+  filterChipPressed: {
+    opacity: 0.7,
+  },
+  filterChipText: {
+    fontSize: 14,
+    fontWeight: "500" as const,
+    color: colors.textSecondary,
+  },
+  filterChipTextActive: {
+    fontWeight: "600" as const,
+  },
+  filterChipBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+    paddingHorizontal: 6,
+  },
+  filterChipBadgeText: {
+    fontSize: 11,
+    fontWeight: "600" as const,
+    color: colors.textSecondary,
+  },
+  filterChipBadgeTextActive: {
+    color: "#FFFFFF",
+  },
+  emptyFilterState: {
+    paddingVertical: 32,
+    alignItems: "center" as const,
+  },
+  emptyFilterText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    textAlign: "center" as const,
+  },
   summarySection: {
     marginTop: 8,
     marginBottom: 8,
@@ -462,6 +747,28 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 24,
     fontWeight: "700" as const,
     color: colors.text,
+  },
+  // Pay All Button
+  payAllButton: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    marginTop: 16,
+    gap: 8,
+  },
+  payAllButtonPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
+  },
+  payAllButtonText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600" as const,
+    flex: 1,
   },
   alertSection: {
     backgroundColor: colors.error + "10",
@@ -505,6 +812,11 @@ const useScreenStyles = createThemedStyles((colors) => ({
   invoiceCardOverdue: {
     borderWidth: 1,
     borderColor: colors.error + "40",
+  },
+  invoiceCardSelected: {
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary + "08",
   },
   invoiceCardPressed: {
     opacity: 0.7,
@@ -567,15 +879,35 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "600" as const,
     color: colors.warning,
   },
-  downloadingIndicator: {
-    width: 20,
-    height: 20,
-    justifyContent: "center" as const,
+  // Pay Now Button Styles
+  payNowButton: {
+    flexDirection: "row" as const,
     alignItems: "center" as const,
+    justifyContent: "center" as const,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: colors.primary + "15",
+    borderWidth: 1,
+    borderColor: colors.primary + "30",
+    gap: 4,
+    minWidth: 80,
   },
-  downloadingText: {
-    fontSize: 14,
-    color: colors.textSecondary,
+  payNowButtonOverdue: {
+    backgroundColor: colors.error + "15",
+    borderColor: colors.error + "30",
+  },
+  payNowButtonPressed: {
+    opacity: 0.7,
+    transform: [{ scale: 0.98 }],
+  },
+  payNowButtonText: {
+    fontSize: 13,
+    fontWeight: "600" as const,
+    color: colors.primary,
+  },
+  payNowButtonTextOverdue: {
+    color: colors.error,
   },
   // Skeleton Styles
   skeletonIcon: {

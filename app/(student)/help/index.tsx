@@ -11,7 +11,6 @@ import {
   Pressable,
   Animated,
   Linking,
-  Alert,
   LayoutAnimation,
   Platform,
   UIManager,
@@ -26,12 +25,16 @@ import {
   FileText,
   Shield,
   ExternalLink,
+  Bug,
 } from "lucide-react-native";
+import { useRouter } from "expo-router";
 
 import { useTranslation } from "@/i18n";
 import { ScreenContainer, ScreenHeader, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -114,6 +117,11 @@ export default function HelpScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const router = useRouter();
+
+  // Feedback hooks
+  const { showError, showInfo, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   const [expandedFaq, setExpandedFaq] = useState<string | null>(null);
 
@@ -168,54 +176,78 @@ export default function HelpScreen() {
     setExpandedFaq((prev) => (prev === faqId ? null : faqId));
   }, []);
 
-  const handleCall = useCallback(() => {
+  const handleCall = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("student.profile.callConfirmTitle"), t("student.profile.callConfirmMessage"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("student.profile.callNow"),
-        onPress: () => {
-          Linking.openURL("tel:+4930123456789").catch(() => {
-            Alert.alert(t("common.error"), t("student.help.callError"));
-          });
-        },
-      },
-    ]);
-  }, [t]);
+    const confirmed = await confirm({
+      type: "info",
+      title: t("student.profile.callConfirmTitle"),
+      message: t("student.profile.callConfirmMessage"),
+      confirmText: t("student.profile.callNow"),
+      cancelText: t("common.cancel"),
+    });
 
-  const handleEmail = useCallback(() => {
+    if (confirmed) {
+      Linking.openURL("tel:+4930123456789").catch(() => {
+        showError({
+          title: t("common.error"),
+          message: t("student.help.callError"),
+        });
+      });
+    }
+  }, [t, confirm, showError]);
+
+  const handleEmail = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("student.profile.emailConfirmTitle"), t("student.profile.emailConfirmMessage"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("student.profile.emailNow"),
-        onPress: () => {
-          Linking.openURL("mailto:support@fahrschule.de").catch(() => {
-            Alert.alert(t("common.error"), t("student.help.emailError"));
-          });
-        },
-      },
-    ]);
-  }, [t]);
+    const confirmed = await confirm({
+      type: "info",
+      title: t("student.profile.emailConfirmTitle"),
+      message: t("student.profile.emailConfirmMessage"),
+      confirmText: t("student.profile.emailNow"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      Linking.openURL("mailto:support@fahrschule.de").catch(() => {
+        showError({
+          title: t("common.error"),
+          message: t("student.help.emailError"),
+        });
+      });
+    }
+  }, [t, confirm, showError]);
 
   const handleChat = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("student.help.liveChat"), t("student.help.chatOpening"));
-  }, [t]);
+    showInfo({
+      title: t("student.help.liveChat"),
+      message: t("student.help.comingSoon"),
+    });
+  }, [t, showInfo]);
+
+  const handleReportIssue = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/(student)/help/report-issue");
+  }, [router]);
 
   const handlePrivacy = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("student.help.privacyPolicy"), t("student.help.privacyOpening"));
-  }, [t]);
+    showInfo({
+      title: t("student.help.privacyPolicy"),
+      message: t("student.help.privacyOpening"),
+    });
+  }, [t, showInfo]);
 
   const handleTerms = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert(t("student.help.terms"), t("student.help.termsOpening"));
-  }, [t]);
+    showInfo({
+      title: t("student.help.terms"),
+      message: t("student.help.termsOpening"),
+    });
+  }, [t, showInfo]);
 
   return (
     <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title={t("student.profile.help")} />
+      <ScreenHeader title={t("student.profile.help")} includeSafeArea={false} />
 
       {/* Contact Options Section */}
       <Animated.View style={[styles.section, styles.firstSection, getAnimStyle(0)]}>
@@ -253,9 +285,24 @@ export default function HelpScreen() {
               <MessageCircle size={24} color={colors.primary} />
             </IconBackground>
             <Text style={styles.contactTitle}>{t("student.help.liveChat")}</Text>
-            <Text style={styles.contactSubtitle}>{t("student.help.instantHelp")}</Text>
+            <Text style={styles.contactSubtitle}>{t("student.help.comingSoon")}</Text>
           </Pressable>
         </View>
+
+        {/* Report Issue Card */}
+        <Pressable
+          style={({ pressed }) => [styles.reportIssueCard, pressed && styles.pressed]}
+          onPress={handleReportIssue}
+        >
+          <IconBackground size="large" color={colors.error} opacity={15}>
+            <Bug size={24} color={colors.error} />
+          </IconBackground>
+          <View style={styles.reportIssueContent}>
+            <Text style={styles.reportIssueTitle}>{t("issueReport.helpCard.title")}</Text>
+            <Text style={styles.reportIssueSubtitle}>{t("issueReport.helpCard.description")}</Text>
+          </View>
+          <ExternalLink size={18} color={colors.textSecondary} />
+        </Pressable>
       </Animated.View>
 
       {/* FAQs Section */}
@@ -323,6 +370,9 @@ export default function HelpScreen() {
         <Text style={styles.versionText}>{t("student.help.appName")}</Text>
         <Text style={styles.versionNumber}>{t("student.help.version", { version: "1.0.0" })}</Text>
       </Animated.View>
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </ScreenContainer>
   );
 }
@@ -332,7 +382,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     marginBottom: 24,
   },
   firstSection: {
-    marginTop: 38,
+    marginTop: 8,
   },
   sectionHeaderRow: {
     flexDirection: "row" as const,
@@ -388,6 +438,34 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.textSecondary,
     marginTop: 4,
     textAlign: "center" as const,
+  },
+  // Report Issue Card
+  reportIssueCard: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  reportIssueContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  reportIssueTitle: {
+    fontSize: 15,
+    fontWeight: "600" as const,
+    color: colors.text,
+  },
+  reportIssueSubtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
   // FAQ Section
   faqCard: {

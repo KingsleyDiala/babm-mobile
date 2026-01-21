@@ -7,7 +7,7 @@
 
 import { useRef, useEffect, useMemo } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Pressable, Animated } from "react-native";
-import { Clock, MapPin, RotateCcw } from "lucide-react-native";
+import { Clock, MapPin, RotateCcw, Star } from "lucide-react-native";
 import { useTranslation } from "@/i18n";
 import { Avatar, Badge } from "@/components/ui";
 import { useStyles } from "@/styles";
@@ -51,6 +51,8 @@ interface StudentLessonData {
   startTime?: string;
   /** ISO end time for ongoing detection */
   endTime?: string;
+  /** Rating value (1-5) if lesson has been rated */
+  rating?: number;
 }
 
 interface StudentLessonCardProps {
@@ -182,6 +184,11 @@ export function StudentLessonCard({
       fontWeight: fontWeight.semibold,
       color: ONGOING_COLOR,
     },
+    ratingStars: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+    },
     content: {
       flex: 1,
       padding: spacing[4],
@@ -245,9 +252,10 @@ export function StudentLessonCard({
       color: colors.text,
       flex: 1,
     },
-    bookAgainRow: {
+    footerRow: {
       flexDirection: "row",
-      justifyContent: "flex-end",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginTop: spacing[3],
       paddingTop: spacing[3],
       borderTopWidth: 1,
@@ -291,17 +299,15 @@ export function StudentLessonCard({
             <Text style={styles.timeText}>{lesson.timeRange}</Text>
           </View>
 
-          {/* Badges row: Type + Duration + Status (if important) + Ongoing */}
+          {/* Badges row: Type + Duration + Status + Ongoing */}
           <View style={styles.badgesRow}>
             <Badge label={lesson.type} variant="info" size="sm" />
             <Badge label={lesson.duration} variant="default" size="sm" />
-            {lesson.status === "important" && (
-              <Badge
-                label={statusLabelMap[lesson.status]}
-                variant={statusVariantMap[lesson.status]}
-                size="sm"
-              />
-            )}
+            <Badge
+              label={statusLabelMap[lesson.status]}
+              variant={statusVariantMap[lesson.status]}
+              size="sm"
+            />
             {isOngoing && (
               <View style={styles.ongoingBadge}>
                 <Animated.View style={[styles.ongoingDot, { opacity: pulseAnim }]} />
@@ -329,22 +335,42 @@ export function StudentLessonCard({
             </Text>
           </View>
 
-          {/* Book Again button for past lessons */}
-          {isPastLesson && onBookAgain && (
-            <View style={styles.bookAgainRow}>
-              <Pressable
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  onBookAgain();
-                }}
-                style={({ pressed }) => [
-                  styles.bookAgainButton,
-                  pressed && styles.bookAgainButtonPressed,
-                ]}
-              >
-                <RotateCcw size={iconSizes.sm} color={colors.primary} />
-                <Text style={styles.bookAgainText}>{t("student.lessons.bookAgain")}</Text>
-              </Pressable>
+          {/* Footer row - Rating stars (left) + Book Again button (right) for past lessons */}
+          {isPastLesson && ((lesson.rating !== undefined && lesson.rating > 0) || onBookAgain) && (
+            <View style={styles.footerRow}>
+              {/* Rating stars on the left */}
+              {lesson.rating !== undefined && lesson.rating > 0 ? (
+                <View style={styles.ratingStars}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      size={18}
+                      color="#F59E0B"
+                      fill={star <= (lesson.rating ?? 0) ? "#F59E0B" : "transparent"}
+                      strokeWidth={1.5}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <View />
+              )}
+
+              {/* Book Again button on the right */}
+              {onBookAgain && (
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    onBookAgain();
+                  }}
+                  style={({ pressed }) => [
+                    styles.bookAgainButton,
+                    pressed && styles.bookAgainButtonPressed,
+                  ]}
+                >
+                  <RotateCcw size={iconSizes.sm} color={colors.primary} />
+                  <Text style={styles.bookAgainText}>{t("student.lessons.bookAgain")}</Text>
+                </Pressable>
+              )}
             </View>
           )}
         </View>

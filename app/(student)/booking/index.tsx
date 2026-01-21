@@ -21,7 +21,6 @@ import {
   RefreshControl,
   StyleSheet,
   Pressable,
-  Alert,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -38,11 +37,14 @@ import {
   GraduationCap,
   Check,
   FileText,
+  Receipt,
+  Ban,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { useStyles, spacing } from "@/styles";
 import { Button, EmptyState, SuccessScreen, SkeletonLayouts, Skeleton } from "@/components/ui";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import {
   LessonTypeCard,
   InstructorSelectCard,
@@ -202,6 +204,9 @@ export default function BookingScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
 
+  // Confirmation hook
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+
   // Selected date state (local for datetime step)
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
@@ -260,7 +265,7 @@ export default function BookingScreen() {
   const {
     canBook,
     cannotBookReason,
-    documentsSigned,
+    blockingReasonType,
     isLoading: eligibilityLoading,
   } = useStudentBookingEligibility();
 
@@ -518,25 +523,26 @@ export default function BookingScreen() {
     setSelectedDate(null);
   }, [resetBooking]);
 
-  const handleClose = useCallback(() => {
+  const handleClose = useCallback(async () => {
     // If in the middle of booking, confirm before closing
     if (step !== "lesson-type") {
-      Alert.alert(t("student.booking.cancelTitle"), t("student.booking.cancelMessage"), [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("common.confirm"),
-          style: "destructive",
-          onPress: () => {
-            resetBooking();
-            router.back();
-          },
-        },
-      ]);
+      const confirmed = await confirm({
+        type: "warning",
+        title: t("student.booking.cancelTitle"),
+        message: t("student.booking.cancelMessage"),
+        confirmText: t("common.confirm"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        resetBooking();
+        router.back();
+      }
     } else {
       resetBooking();
       router.back();
     }
-  }, [step, resetBooking, t]);
+  }, [step, resetBooking, t, confirm]);
 
   // Get available count for calendar - count actual available slots
   const getAvailableCount = useCallback(
@@ -645,10 +651,76 @@ export default function BookingScreen() {
 
   // Show blocking state if student cannot book (documents not signed or booking restricted)
   if (showEligibilityBlock) {
+    // Navigation handlers for different blocking reasons
     const handleGoToDocuments = () => {
       resetBooking();
       router.replace("/(student)/profile/documents");
     };
+
+    const handleGoToInvoices = () => {
+      resetBooking();
+      router.replace("/(student)/profile/invoices");
+    };
+
+    const handleContactSchool = () => {
+      // Navigate to contact/support screen or show contact info
+      resetBooking();
+      router.replace("/(student)/(tabs)/more");
+    };
+
+    // Get appropriate content based on blocking reason type
+    const getBlockingContent = () => {
+      switch (blockingReasonType) {
+        case "documents":
+          return {
+            icon: <FileText size={48} color={colors.warning} />,
+            title: t("student.booking.documentsRequired"),
+            description: cannotBookReason || t("student.booking.signDocumentsFirst"),
+            buttonTitle: t("student.booking.goToDocuments"),
+            onPress: handleGoToDocuments,
+            showButton: true,
+          };
+        case "invoices":
+          return {
+            icon: <Receipt size={48} color={colors.error} />,
+            title: t("student.booking.invoicesOverdue"),
+            description: cannotBookReason || t("student.booking.invoicesOverdueDescription"),
+            buttonTitle: t("student.booking.goToInvoices"),
+            onPress: handleGoToInvoices,
+            showButton: true,
+          };
+        case "no_class":
+          return {
+            icon: <GraduationCap size={48} color={colors.warning} />,
+            title: t("student.booking.noClassAssigned"),
+            description: cannotBookReason || t("student.booking.noClassAssignedDescription"),
+            buttonTitle: t("student.booking.contactSchool"),
+            onPress: handleContactSchool,
+            showButton: true,
+          };
+        case "admin_restriction":
+          return {
+            icon: <Ban size={48} color={colors.error} />,
+            title: t("student.booking.adminRestriction"),
+            description: cannotBookReason || t("student.booking.adminRestrictionDescription"),
+            buttonTitle: t("student.booking.contactSchool"),
+            onPress: handleContactSchool,
+            showButton: true,
+          };
+        default:
+          // Fallback for unknown reasons
+          return {
+            icon: <AlertTriangle size={48} color={colors.warning} />,
+            title: t("student.booking.cannotBook"),
+            description: cannotBookReason || t("student.booking.adminRestrictionDescription"),
+            buttonTitle: t("student.booking.contactSchool"),
+            onPress: handleContactSchool,
+            showButton: true,
+          };
+      }
+    };
+
+    const blockingContent = getBlockingContent();
 
     return (
       <SafeAreaView
@@ -679,19 +751,15 @@ export default function BookingScreen() {
           ]}
         >
           <EmptyState
-            icon={<FileText size={48} color={colors.warning} />}
-            title={
-              !documentsSigned
-                ? t("student.booking.documentsRequired")
-                : t("student.booking.cannotBook")
-            }
-            description={cannotBookReason || t("student.booking.signDocumentsFirst")}
+            icon={blockingContent.icon}
+            title={blockingContent.title}
+            description={blockingContent.description}
             asCard={false}
           />
-          {!documentsSigned && (
+          {blockingContent.showButton && (
             <Button
-              title={t("student.booking.goToDocuments")}
-              onPress={handleGoToDocuments}
+              title={blockingContent.buttonTitle}
+              onPress={blockingContent.onPress}
               style={{ marginTop: spacing[4] }}
             />
           )}
@@ -1136,6 +1204,9 @@ export default function BookingScreen() {
           )}
         </Animated.View>
       </KeyboardAvoidingView>
+
+      {/* Modal */}
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

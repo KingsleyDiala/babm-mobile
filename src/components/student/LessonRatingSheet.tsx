@@ -8,6 +8,7 @@
  * - Instructor info display
  * - Animated feedback label transitions
  * - Skip (Later) and Submit actions
+ * - Animated success celebration after submission
  */
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
@@ -23,6 +24,7 @@ import {
 import { format, parseISO } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 import * as Haptics from "expo-haptics";
+import { Check, Star } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
@@ -63,6 +65,7 @@ export interface LessonRatingSheetProps {
 const MIN_FEEDBACK_LENGTH = 20;
 const MAX_FEEDBACK_LENGTH = 500;
 const LOW_RATING_THRESHOLD = 3; // Ratings below this require feedback
+const SUCCESS_DISPLAY_DURATION = 2500; // How long to show success view
 
 const LAYOUT_ANIMATION_CONFIG = {
   duration: 300,
@@ -98,16 +101,36 @@ export function LessonRatingSheet({
   // State
   const [rating, setRating] = useState(0);
   const [feedback, setFeedback] = useState("");
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [submittedRating, setSubmittedRating] = useState(0);
   const feedbackAnim = useRef(new Animated.Value(0)).current;
+
+  // Success animation values
+  const successScaleAnim = useRef(new Animated.Value(0)).current;
+  const successOpacityAnim = useRef(new Animated.Value(0)).current;
+  const checkmarkScaleAnim = useRef(new Animated.Value(0)).current;
+  const starsAnim = useRef([
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
 
   // Reset state when sheet closes or lesson changes
   useEffect(() => {
     if (!visible) {
       setRating(0);
       setFeedback("");
+      setShowSuccess(false);
+      setSubmittedRating(0);
       feedbackAnim.setValue(0);
+      successScaleAnim.setValue(0);
+      successOpacityAnim.setValue(0);
+      checkmarkScaleAnim.setValue(0);
+      starsAnim.forEach((anim) => anim.setValue(0));
     }
-  }, [visible, feedbackAnim]);
+  }, [visible, feedbackAnim, successScaleAnim, successOpacityAnim, checkmarkScaleAnim, starsAnim]);
 
   // Animate feedback section when rating changes
   useEffect(() => {
@@ -170,28 +193,171 @@ export function LessonRatingSheet({
     Haptics.selectionAsync();
   }, []);
 
+  // Play success animation sequence
+  const playSuccessAnimation = useCallback(() => {
+    // Reset all animations first
+    successScaleAnim.setValue(0);
+    successOpacityAnim.setValue(0);
+    checkmarkScaleAnim.setValue(0);
+    starsAnim.forEach((anim) => anim.setValue(0));
+
+    // Start main container animation
+    Animated.parallel([
+      // Fade in the success view
+      Animated.timing(successOpacityAnim, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      // Scale up the success view
+      Animated.spring(successScaleAnim, {
+        toValue: 1,
+        friction: 8,
+        tension: 40,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      // Animate checkmark with bounce
+      Animated.spring(checkmarkScaleAnim, {
+        toValue: 1,
+        friction: 5,
+        tension: 100,
+        useNativeDriver: true,
+      }).start();
+
+      // Animate stars in sequence with stagger
+      Animated.stagger(
+        100,
+        starsAnim.map((anim) =>
+          Animated.spring(anim, {
+            toValue: 1,
+            friction: 6,
+            tension: 80,
+            useNativeDriver: true,
+          })
+        )
+      ).start();
+    });
+  }, [successScaleAnim, successOpacityAnim, checkmarkScaleAnim, starsAnim]);
+
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;
 
     try {
       await onSubmit(rating, feedback.trim() || undefined);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      // Store the submitted rating and show success view
+      setSubmittedRating(rating);
+      setShowSuccess(true);
+      playSuccessAnimation();
+
+      // Auto-close after delay
+      setTimeout(() => {
+        onClose();
+      }, SUCCESS_DISPLAY_DURATION);
     } catch {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
-  }, [canSubmit, onSubmit, rating, feedback]);
+  }, [canSubmit, onSubmit, rating, feedback, playSuccessAnimation, onClose]);
 
   const handleSkip = useCallback(async () => {
     try {
       await onSkip();
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      // Close with animation after skip completes
+      onClose();
     } catch {
-      // Skip silently
+      // Close even on error
+      onClose();
     }
-  }, [onSkip]);
+  }, [onSkip, onClose]);
+
+  // Get success message based on rating
+  const getSuccessMessage = useCallback(
+    (ratingValue: number) => {
+      if (ratingValue === 5) return t("rating.success.excellent");
+      if (ratingValue === 4) return t("rating.success.good");
+      if (ratingValue === 3) return t("rating.success.okay");
+      return t("rating.success.thanks");
+    },
+    [t]
+  );
 
   // Don't render if no lesson
   if (!lesson || !lessonInfo) return null;
+
+  // Success View
+  const successContent = (
+    <Animated.View
+      style={[
+        styles.successContainer,
+        {
+          opacity: successOpacityAnim,
+          transform: [{ scale: successScaleAnim }],
+        },
+      ]}
+    >
+      {/* Animated Checkmark Circle */}
+      <Animated.View
+        style={[
+          styles.checkmarkCircle,
+          {
+            transform: [
+              {
+                scale: checkmarkScaleAnim.interpolate({
+                  inputRange: [0, 0.5, 1],
+                  outputRange: [0, 1.2, 1],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <Check size={40} color="#fff" strokeWidth={3} />
+      </Animated.View>
+
+      {/* Thank You Text */}
+      <Text style={styles.successTitle}>{t("rating.success.title")}</Text>
+      <Text style={styles.successMessage}>{getSuccessMessage(submittedRating)}</Text>
+
+      {/* Animated Stars Row */}
+      <View style={styles.successStarsRow}>
+        {starsAnim.map((anim, index) => (
+          <Animated.View
+            key={index}
+            style={{
+              transform: [
+                {
+                  scale: anim.interpolate({
+                    inputRange: [0, 0.5, 1],
+                    outputRange: [0, 1.3, 1],
+                  }),
+                },
+                {
+                  rotate: anim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ["-180deg", "0deg"],
+                  }),
+                },
+              ],
+              opacity: anim,
+            }}
+          >
+            <Star
+              size={28}
+              fill={index < submittedRating ? colors.warning : "transparent"}
+              color={index < submittedRating ? colors.warning : colors.border}
+              strokeWidth={1.5}
+            />
+          </Animated.View>
+        ))}
+      </View>
+
+      {/* Subtitle */}
+      <Text style={styles.successSubtitle}>{t("rating.success.subtitle")}</Text>
+    </Animated.View>
+  );
 
   // Footer with action buttons
   const footerContent = (
@@ -219,83 +385,95 @@ export function LessonRatingSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={t("rating.title")}
-      footer={footerContent}
+      title={showSuccess ? undefined : t("rating.title")}
+      footer={showSuccess ? undefined : footerContent}
       testID="lesson-rating-sheet"
     >
-      {/* Lesson Info */}
-      <View style={styles.lessonInfo}>
-        <Avatar source={lessonInfo.instructorImage} name={lessonInfo.instructorName} size="lg" />
-        <View style={styles.lessonDetails}>
-          <Text style={styles.lessonType}>{lessonInfo.type}</Text>
-          <Text style={styles.lessonDate}>{lessonInfo.date}</Text>
-          <Text style={styles.lessonInstructor}>
-            {t("rating.lessonWith", { name: lessonInfo.instructorName })}
-          </Text>
-        </View>
-      </View>
-
-      {/* Star Rating */}
-      <View style={styles.ratingSection}>
-        <Text style={styles.ratingLabel}>{t("rating.rateLabel")}</Text>
-        <StarRatingInput
-          value={rating}
-          onChange={handleRatingChange}
-          starSize={44}
-          style={styles.starRating}
-          testID="star-rating-input"
-        />
-      </View>
-
-      {/* Feedback Input - shows after rating is selected */}
-      {rating > 0 && (
-        <Animated.View
-          style={[
-            styles.feedbackSection,
-            {
-              opacity: feedbackAnim,
-              transform: [
-                {
-                  translateY: feedbackAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [10, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          <View style={styles.feedbackHeader}>
-            <Text style={styles.feedbackLabel}>
-              {feedbackLabel}
-              {feedbackRequired && <Text style={styles.required}> *</Text>}
-            </Text>
-            {feedbackRequired && feedback.length < MIN_FEEDBACK_LENGTH && (
-              <Text style={styles.minChars}>
-                {t("rating.minChars", { count: MIN_FEEDBACK_LENGTH })}
+      {showSuccess ? (
+        successContent
+      ) : (
+        <>
+          {/* Lesson Info */}
+          <View style={styles.lessonInfo}>
+            <Avatar
+              source={lessonInfo.instructorImage}
+              name={lessonInfo.instructorName}
+              size="lg"
+            />
+            <View style={styles.lessonDetails}>
+              <Text style={styles.lessonType}>{lessonInfo.type}</Text>
+              <Text style={styles.lessonDate}>{lessonInfo.date}</Text>
+              <Text style={styles.lessonInstructor}>
+                {t("rating.lessonWith", { name: lessonInfo.instructorName })}
               </Text>
-            )}
+            </View>
           </View>
 
-          <TextInput
-            style={[
-              styles.feedbackInput,
-              { borderColor: feedbackRequired && !feedbackValid ? colors.error : colors.border },
-            ]}
-            placeholder={feedbackPlaceholder}
-            placeholderTextColor={colors.textSecondary}
-            value={feedback}
-            onChangeText={setFeedback}
-            multiline
-            maxLength={MAX_FEEDBACK_LENGTH}
-            textAlignVertical="top"
-            testID="feedback-input"
-          />
+          {/* Star Rating */}
+          <View style={styles.ratingSection}>
+            <Text style={styles.ratingLabel}>{t("rating.rateLabel")}</Text>
+            <StarRatingInput
+              value={rating}
+              onChange={handleRatingChange}
+              starSize={44}
+              style={styles.starRating}
+              testID="star-rating-input"
+            />
+          </View>
 
-          <Text style={styles.charCount}>
-            {t("rating.charCount", { current: feedback.length, max: MAX_FEEDBACK_LENGTH })}
-          </Text>
-        </Animated.View>
+          {/* Feedback Input - shows after rating is selected */}
+          {rating > 0 && (
+            <Animated.View
+              style={[
+                styles.feedbackSection,
+                {
+                  opacity: feedbackAnim,
+                  transform: [
+                    {
+                      translateY: feedbackAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [10, 0],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <View style={styles.feedbackHeader}>
+                <Text style={styles.feedbackLabel}>
+                  {feedbackLabel}
+                  {feedbackRequired && <Text style={styles.required}> *</Text>}
+                </Text>
+                {feedbackRequired && feedback.length < MIN_FEEDBACK_LENGTH && (
+                  <Text style={styles.minChars}>
+                    {t("rating.minChars", { count: MIN_FEEDBACK_LENGTH })}
+                  </Text>
+                )}
+              </View>
+
+              <TextInput
+                style={[
+                  styles.feedbackInput,
+                  {
+                    borderColor: feedbackRequired && !feedbackValid ? colors.error : colors.border,
+                  },
+                ]}
+                placeholder={feedbackPlaceholder}
+                placeholderTextColor={colors.textSecondary}
+                value={feedback}
+                onChangeText={setFeedback}
+                multiline
+                maxLength={MAX_FEEDBACK_LENGTH}
+                textAlignVertical="top"
+                testID="feedback-input"
+              />
+
+              <Text style={styles.charCount}>
+                {t("rating.charCount", { current: feedback.length, max: MAX_FEEDBACK_LENGTH })}
+              </Text>
+            </Animated.View>
+          )}
+        </>
       )}
     </BottomSheet>
   );
@@ -388,6 +566,53 @@ const useSheetStyles = createThemedStyles((colors) => ({
   },
   submitButton: {
     flex: 2,
+  },
+  // Success view styles
+  successContainer: {
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    paddingVertical: spacing[8],
+    paddingHorizontal: spacing[4],
+  },
+  checkmarkCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: colors.success,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    marginBottom: spacing[6],
+    // Shadow for depth
+    shadowColor: colors.success,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  successTitle: {
+    fontSize: 24,
+    fontWeight: "700" as const,
+    color: colors.text,
+    marginBottom: spacing[2],
+    textAlign: "center" as const,
+  },
+  successMessage: {
+    fontSize: 16,
+    color: colors.textSecondary,
+    textAlign: "center" as const,
+    marginBottom: spacing[6],
+  },
+  successStarsRow: {
+    flexDirection: "row" as const,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+    gap: spacing[2],
+    marginBottom: spacing[6],
+  },
+  successSubtitle: {
+    fontSize: 14,
+    color: colors.textTertiary,
+    textAlign: "center" as const,
   },
 }));
 

@@ -83,6 +83,7 @@ export { usePriceCalculation } from "./usePriceCalculation";
 export {
   useStudentBookingEligibility,
   bookingEligibilityQueryKeys,
+  type BookingBlockReasonType,
   type UseStudentBookingEligibilityOptions,
   type UseStudentBookingEligibilityReturn,
 } from "./useStudentBookingEligibility";
@@ -238,3 +239,30 @@ export {
   companySettingsQueryKeys,
   type UseCompanySettingsReturn,
 } from "./useCompanySettings";
+
+// Issue report hook
+export { useIssueReport } from "./useIssueReport";
+
+// Feedback hook
+export { useFeedback, type FeedbackOptions, type UseFeedbackReturn } from "./useFeedback";
+
+// Confirmation hook
+export {
+  useConfirmation,
+  type ConfirmationOptions,
+  type UseConfirmationReturn,
+} from "./useConfirmation";
+
+// Stripe payment hooks
+// NOTE: useStripeTerminal is NOT exported here because it requires native modules
+// that aren't available in Expo Go. Import it directly when using within StripeTerminalProvider:
+// import { useStripeTerminal } from "@/hooks/useStripeTerminal";
+export { useStripeEnabled, usePaymentAmountDisplay } from "./useStripeConfig";
+export type { TerminalConnectionStatus, PaymentCollectionStatus } from "./useStripeTerminal.types";
+export {
+  useStudentPaymentMethods,
+  usePayableInvoices,
+  usePayInvoice,
+  useSetupPaymentMethod,
+  useStudentPayments,
+} from "./useStudentPayments";

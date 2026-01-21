@@ -100,6 +100,7 @@ export const studentScreens: StackScreenConfig[] = [
   { name: "requests-offers" },
   { name: "instructor/[id]" },
   { name: "booking/index", options: screenOptionPresets.modal },
+  { name: "payments" },
 ];
 
 /**
@@ -127,4 +128,9 @@ export const rootScreens: StackScreenConfig[] = [
   { name: "(auth)", options: { gestureEnabled: true } },
   { name: "(student)", options: { gestureEnabled: false } },
   { name: "(instructor)", options: { gestureEnabled: false } },
+  // Stripe 3DS redirect handlers - these screens handle deep links from Stripe
+  { name: "stripe-redirect", options: { headerShown: false, animation: "none" } },
+  { name: "safepay", options: { headerShown: false, animation: "none" } },
+  // Not found handler - catches any unmatched routes
+  { name: "+not-found", options: { headerShown: false } },
 ];

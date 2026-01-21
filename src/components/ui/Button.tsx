@@ -81,7 +81,7 @@ export function Button({
   textStyle,
   testID,
 }: ButtonProps) {
-  const { colors, palette } = useStyles();
+  const { colors } = useStyles();
   const styles = useButtonStyles();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
@@ -129,7 +129,7 @@ export function Button({
             backgroundColor: disabled ? colors.disabled : colorValue,
           },
           text: {
-            color: palette.common.white,
+            color: "#FFFFFF",
           },
         };
       case "outline":
@@ -213,8 +213,7 @@ export function Button({
   const sizeStyles = getSizeStyles();
 
   // Get the appropriate loading indicator color
-  const loadingColor =
-    variant === "solid" ? palette.common.white : (variantStyles.text.color as string);
+  const loadingColor = variant === "solid" ? "#FFFFFF" : (variantStyles.text.color as string);
 
   return (
     <Pressable
@@ -223,15 +222,14 @@ export function Button({
       onPressOut={handlePressOut}
       disabled={disabled || loading}
       testID={testID}
+      style={[fullWidth && styles.fullWidth, style]}
     >
       <Animated.View
         style={[
           styles.baseContainer,
           sizeStyles.container,
           variantStyles.container,
-          fullWidth && styles.fullWidth,
           { transform: [{ scale: scaleAnim }] },
-          style,
         ]}
       >
         {loading ? (

@@ -11,7 +11,6 @@ import {
   Pressable,
   Animated,
   RefreshControl,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { useState, useRef, useEffect, useCallback } from "react";
@@ -59,6 +58,7 @@ import {
 } from "@/components/ui";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
 import { createThemedStyles, useStyles } from "@/styles";
+import { useFeedback } from "@/hooks/useFeedback";
 
 export default function InstructorProfileScreen() {
   const styles = useScreenStyles();
@@ -67,6 +67,9 @@ export default function InstructorProfileScreen() {
   const { logout } = useAuth();
   const { profile, isLoading, isRefetching, refetch, fullName, studentCount } =
     useInstructorProfile();
+
+  // Feedback hook
+  const { showError, showWarning, FeedbackModalComponent } = useFeedback();
 
   // Fetch instructor success rate from API
   const { data: successRateData, refetch: refetchSuccessRate } = useQuery({
@@ -105,7 +108,10 @@ export default function InstructorProfileScreen() {
     // Request permissions
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permissionResult.granted) {
-      Alert.alert(t("common.permissionRequired"), t("instructor.profile.galleryPermissionMessage"));
+      showWarning({
+        title: t("common.permissionRequired"),
+        message: t("instructor.profile.galleryPermissionMessage"),
+      });
       return;
     }
 
@@ -124,7 +130,10 @@ export default function InstructorProfileScreen() {
     // Check file size (max 5MB)
     const MAX_SIZE = 5 * 1024 * 1024; // 5MB
     if (asset.fileSize && asset.fileSize > MAX_SIZE) {
-      Alert.alert(t("common.error"), t("instructor.profile.imageTooLarge"));
+      showError({
+        title: t("common.error"),
+        message: t("instructor.profile.imageTooLarge"),
+      });
       return;
     }
 
@@ -148,11 +157,14 @@ export default function InstructorProfileScreen() {
     } catch (error) {
       console.error("Image upload failed:", error);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), t("instructor.profile.imageUploadFailed"));
+      showError({
+        title: t("common.error"),
+        message: t("instructor.profile.imageUploadFailed"),
+      });
     } finally {
       setIsUploadingImage(false);
     }
-  }, [profile?.id, t, refetch]);
+  }, [profile?.id, t, refetch, showWarning, showError]);
 
   // Animation values for staggered entry
   const headerFadeAnim = useRef(new Animated.Value(0)).current;
@@ -769,6 +781,8 @@ export default function InstructorProfileScreen() {
           </View>
         </View>
       </BottomSheet>
+
+      <FeedbackModalComponent />
     </SafeAreaView>
   );
 }

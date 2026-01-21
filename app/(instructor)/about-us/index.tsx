@@ -10,7 +10,6 @@ import {
   ScrollView,
   Pressable,
   Animated,
-  Alert,
   Linking,
   Platform,
   ActivityIndicator,
@@ -38,6 +37,7 @@ import { ScreenHeader } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useCompanySettings } from "@/hooks";
+import { useFeedback } from "@/hooks/useFeedback";
 
 // App configuration
 const APP_CONFIG = {
@@ -59,6 +59,9 @@ export default function AboutUsScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  // Feedback hook
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   // Fetch company settings from database
   const { companySettings, isLoading } = useCompanySettings();
@@ -141,9 +144,12 @@ export default function AboutUsScreen() {
     if (canOpen) {
       await Linking.openURL(phoneUrl);
     } else {
-      Alert.alert(t("errors.generic"), t("helpSupport.phoneAppNotFound"));
+      showError({
+        title: t("errors.generic"),
+        message: t("helpSupport.phoneAppNotFound"),
+      });
     }
-  }, [t, companyInfo.phone]);
+  }, [t, companyInfo.phone, showError]);
 
   // Handle email
   const handleEmail = useCallback(async () => {
@@ -153,9 +159,12 @@ export default function AboutUsScreen() {
     if (canOpen) {
       await Linking.openURL(emailUrl);
     } else {
-      Alert.alert(t("errors.generic"), t("helpSupport.emailAppNotFound"));
+      showError({
+        title: t("errors.generic"),
+        message: t("helpSupport.emailAppNotFound"),
+      });
     }
-  }, [t, companyInfo.email]);
+  }, [t, companyInfo.email, showError]);
 
   // Handle website
   const handleWebsite = useCallback(async () => {
@@ -369,6 +378,8 @@ export default function AboutUsScreen() {
           <Text style={styles.allRights}>{t("aboutUs.allRightsReserved")}</Text>
         </Animated.View>
       </ScrollView>
+
+      <FeedbackModalComponent />
     </SafeAreaView>
   );
 }

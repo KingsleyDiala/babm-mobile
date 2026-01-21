@@ -549,7 +549,7 @@ export default function PersonalInfoScreen() {
                 icon={CreditCard}
                 iconColor={colors.primary}
                 label={t("student.profile.totalAmount")}
-                value={formatCurrency(profile?.total)}
+                value={formatCurrency(profile?.paid)}
               />
               <View style={styles.divider} />
               <InfoField
