@@ -22,7 +22,11 @@
         "NSPhotoLibraryUsageDescription": "Zum Auswählen von Dokumentenfotos",
         "NSCalendarsUsageDescription": "Um Fahrstunden in Ihrem Kalender anzuzeigen",
         "NSCalendarsFullAccessUsageDescription": "Um Fahrstunden in Ihrem Kalender zu synchronisieren",
-        "NSLocationWhenInUseUsageDescription": "Für Tap to Pay Standortüberprüfung"
+        "NSLocationWhenInUseUsageDescription": "Für Tap to Pay Standortüberprüfung",
+        "NFCReaderUsageDescription": "Für Tap to Pay Zahlungen mit NFC"
+      },
+      "entitlements": {
+        "com.apple.developer.proximity-reader.payment.acceptance": true
       }
     },
     "android": {
@@ -61,6 +65,7 @@
           "enableGooglePay": true
         }
       ],
+      "@stripe/stripe-terminal-react-native",
       [
         "expo-system-ui",
         {

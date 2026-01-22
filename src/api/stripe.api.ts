@@ -29,11 +29,19 @@ import type {
   SetupIntent,
   SetupIntentResponse,
   CreateSetupIntentRequest,
+  // SEPA types
+  SepaSetupIntent,
+  CreateSepaSetupIntentRequest,
+  SyncSepaSetupIntentResult,
+  AllPaymentMethodsResponse,
   PayableInvoice,
   PayableInvoicesResponse,
   PayInvoiceRequest,
   PayInvoiceResult,
   PayInvoiceResponse,
+  PaymentSheetParams,
+  PaymentSheetResponse,
+  CreatePaymentSheetRequest,
 } from "@/types/stripe";
 
 // ============================================
@@ -235,10 +243,40 @@ export const getPaymentMethods = async (customerId: string): Promise<SavedPaymen
  * @param studentId - Student ID
  * @returns List of saved payment methods
  */
+/**
+ * Get saved payment methods for student (legacy - cards only)
+ * @deprecated Use getAllStudentPaymentMethods instead
+ */
 export const getStudentPaymentMethods = async (
   studentId: string
 ): Promise<SavedPaymentMethod[]> => {
-  const response = await apiClient.get<PaymentMethodsResponse>(
+  const response = await apiClient.get<AllPaymentMethodsResponse>(
+    `/stripe/students/${studentId}/payment-methods`
+  );
+  // For backward compatibility, return only cards mapped to old format
+  return response.data.data.cards.map((card) => ({
+    id: card.id,
+    stripePaymentMethodId: card.stripePaymentMethodId,
+    cardBrand: card.cardBrand,
+    cardLast4: card.cardLast4,
+    cardExpMonth: card.cardExpMonth,
+    cardExpYear: card.cardExpYear,
+    status: "ACTIVE" as const,
+    isDefault: card.isDefault,
+    nickname: null,
+    createdAt: card.createdAt,
+  }));
+};
+
+/**
+ * Get all saved payment methods for student (cards + SEPA bank accounts)
+ * @param studentId - Student ID
+ * @returns Object with cards array and sepaBankAccounts array
+ */
+export const getAllStudentPaymentMethods = async (
+  studentId: string
+): Promise<AllPaymentMethodsResponse["data"]> => {
+  const response = await apiClient.get<AllPaymentMethodsResponse>(
     `/stripe/students/${studentId}/payment-methods`
   );
   return response.data.data;
@@ -311,6 +349,51 @@ export const syncSetupIntent = async (
 };
 
 // ============================================
+// SEPA SETUP INTENTS (Save Bank Account)
+// ============================================
+
+/**
+ * Create SEPA setup intent for saving a bank account
+ * @param params - SEPA setup intent parameters with consent and account holder name
+ * @returns Setup intent with client secret
+ */
+export const createSepaSetupIntent = async (
+  params: CreateSepaSetupIntentRequest
+): Promise<SepaSetupIntent> => {
+  const response = await apiClient.post<{ success: boolean; data: SepaSetupIntent }>(
+    "/stripe/sepa/setup-intents",
+    params
+  );
+  return response.data.data;
+};
+
+/**
+ * Sync a confirmed SEPA setup intent's payment method to our database
+ * Call this after confirmSetupIntent succeeds to ensure the bank account is saved
+ * @param setupIntentId - The Stripe setup intent ID (seti_xxx)
+ * @param studentId - The student ID
+ * @returns Sync result with bank account details
+ */
+export const syncSepaSetupIntent = async (
+  setupIntentId: string,
+  studentId: string
+): Promise<SyncSepaSetupIntentResult> => {
+  const response = await apiClient.post<{ success: boolean; data: SyncSepaSetupIntentResult }>(
+    `/stripe/sepa/setup-intents/${setupIntentId}/sync`,
+    { studentId }
+  );
+  return response.data.data;
+};
+
+/**
+ * Delete a saved SEPA bank account
+ * @param bankAccountId - The bank account ID to delete
+ */
+export const deleteSepaBankAccount = async (bankAccountId: string): Promise<void> => {
+  await apiClient.delete(`/stripe/sepa/bank-accounts/${bankAccountId}`);
+};
+
+// ============================================
 // STUDENT PAYMENTS
 // ============================================
 
@@ -348,6 +431,24 @@ export const payInvoice = async (
 ): Promise<PayInvoiceResult> => {
   const response = await apiClient.post<PayInvoiceResponse>(
     `/stripe/students/${studentId}/pay-invoice`,
+    params
+  );
+  return response.data.data;
+};
+
+/**
+ * Create Payment Sheet params for mobile Payment Sheet
+ * Supports all enabled payment methods (cards, SEPA, Apple Pay, Google Pay, etc.)
+ * @param studentId - Student ID
+ * @param params - Payment details (amount, invoices, description)
+ * @returns Payment Sheet params for initializing Stripe Payment Sheet
+ */
+export const createPaymentSheet = async (
+  studentId: string,
+  params: CreatePaymentSheetRequest
+): Promise<PaymentSheetParams> => {
+  const response = await apiClient.post<PaymentSheetResponse>(
+    `/stripe/students/${studentId}/payment-sheet`,
     params
   );
   return response.data.data;
@@ -420,6 +521,7 @@ export const stripeApi = {
   // Payment Methods
   getPaymentMethods,
   getStudentPaymentMethods,
+  getAllStudentPaymentMethods,
   deletePaymentMethod,
   setDefaultPaymentMethod,
 
@@ -427,9 +529,15 @@ export const stripeApi = {
   createSetupIntent,
   syncSetupIntent,
 
+  // SEPA Setup Intents (Save Bank Account)
+  createSepaSetupIntent,
+  syncSepaSetupIntent,
+  deleteSepaBankAccount,
+
   // Student Payments
   getPayableInvoices,
   payInvoice,
+  createPaymentSheet,
 
   // Pay Now Links
   createPayNowLink,

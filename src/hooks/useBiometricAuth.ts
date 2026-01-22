@@ -11,15 +11,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus } from "react-native";
-import { useAtom } from "jotai";
-import { biometricEnabledAtom } from "@/store";
+import { useAtom, useAtomValue } from "jotai";
+import { biometricEnabledAtom, isAuthenticatedAtom } from "@/store";
 import {
   biometricService,
   BiometricAvailability,
   BiometricAuthResult,
   BiometricType,
 } from "@/services/biometric-auth";
-import { useAuth } from "./useAuth";
+import { hasCheckedColdStart, markColdStartChecked } from "@/services/biometric-state";
 import { useTranslation } from "@/i18n";
 import { logger } from "@/utils/logger";
 
@@ -77,7 +77,8 @@ export interface UseBiometricAuthReturn {
  */
 export function useBiometricAuth(): UseBiometricAuthReturn {
   const { t, locale } = useTranslation();
-  const { isAuthenticated } = useAuth();
+  // Use atom directly to avoid require cycle with useAuth
+  const isAuthenticated = useAtomValue(isAuthenticatedAtom);
 
   // Jotai state for UI reactivity
   const [isEnabled, setIsEnabled] = useAtom(biometricEnabledAtom);
@@ -118,6 +119,43 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
     syncEnabledState();
   }, [isEnabled, setIsEnabled]);
 
+  // Check if biometric lock is needed on cold start (app first opens)
+  // On cold start, ALWAYS prompt for biometric when enabled - this is a security requirement
+  // The needsReauth() check is only for background->foreground transitions
+  // Uses module-level flag in biometric-state service to prevent double-prompting
+  useEffect(() => {
+    // Only run once globally, and only if user is authenticated and biometric is enabled
+    if (hasCheckedColdStart() || !isAuthenticated || !isEnabled) {
+      return;
+    }
+
+    const checkOnColdStart = async () => {
+      // Set flag immediately to prevent other hook instances from triggering
+      markColdStartChecked();
+
+      // On cold start, always require biometric authentication for security
+      // This is different from background->foreground which uses needsReauth() time check
+      logger.info("Biometric authentication required on app launch (cold start)");
+      setIsLocked(true);
+
+      // Automatically prompt for biometric
+      const result = await biometricService.authenticate(t("security.biometric.unlockPrompt"), {
+        fallbackLabel: t("security.biometric.usePasscode"),
+        cancelLabel: t("common.cancel"),
+      });
+
+      if (result.success) {
+        setIsLocked(false);
+        logger.info("Biometric unlock successful on app launch");
+      } else if (result.cancelled) {
+        // User cancelled - keep locked, they can tap to retry
+        logger.debug("User cancelled biometric prompt on app launch");
+      }
+    };
+
+    checkOnColdStart();
+  }, [isAuthenticated, isEnabled, t]);
+
   /**
    * Perform biometric authentication
    */
@@ -130,9 +168,9 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
       setIsAuthenticating(true);
       try {
         const result = await biometricService.authenticate(
-          promptMessage || t("biometric.authenticatePrompt"),
+          promptMessage || t("security.biometric.authenticatePrompt"),
           {
-            fallbackLabel: t("biometric.usePasscode"),
+            fallbackLabel: t("security.biometric.usePasscode"),
             cancelLabel: t("common.cancel"),
           }
         );
@@ -160,7 +198,7 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
     }
 
     // Require successful biometric auth to enable
-    const result = await authenticate(t("biometric.enablePrompt"));
+    const result = await authenticate(t("security.biometric.enablePrompt"));
 
     if (result.success) {
       await biometricService.setEnabled(true);
@@ -207,7 +245,7 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
           setIsLocked(true);
 
           // Automatically prompt for biometric
-          const result = await authenticate(t("biometric.unlockPrompt"));
+          const result = await authenticate(t("security.biometric.unlockPrompt"));
 
           if (result.success) {
             setIsLocked(false);

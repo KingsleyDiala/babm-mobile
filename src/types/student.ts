@@ -227,11 +227,14 @@ export interface CreditTransaction {
 
 /**
  * Training progress for a class
+ * Each entry can represent a specific training type (e.g., THEORY, PRACTICAL, HIGHWAY)
  */
 export interface TrainingProgress {
   id: string;
   class_id: string;
   class?: ClassSummary;
+  /** Training type (e.g., THEORY, PRACTICAL, SPECIAL_HIGHWAY) */
+  type?: TrainingHoursType | string;
   mandatory_hours: number;
   completed_hours: number;
   theory_hours_completed?: number;
@@ -243,6 +246,8 @@ export interface TrainingProgress {
   status: TrainingProgressStatus;
   created_at: string;
   updated_at?: string;
+  /** Whether this progress entry is archived */
+  archived_at?: string | null;
 }
 
 /**

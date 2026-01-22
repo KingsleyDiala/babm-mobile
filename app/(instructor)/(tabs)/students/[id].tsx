@@ -16,6 +16,7 @@ import {
   Platform,
   UIManager,
   TextInput,
+  InteractionManager,
 } from "react-native";
 import { Swipeable } from "react-native-gesture-handler";
 import * as ExpoClipboard from "expo-clipboard";
@@ -48,9 +49,22 @@ import {
   Pencil,
   Trash2,
   StickyNote,
+  MapPin,
+  Cake,
+  Timer,
+  BarChart3,
+  XCircle,
+  UserX,
 } from "lucide-react-native";
 import Svg, { Circle } from "react-native-svg";
-import { format, parseISO, differenceInMinutes, differenceInDays } from "date-fns";
+import {
+  format,
+  parseISO,
+  differenceInMinutes,
+  differenceInDays,
+  differenceInYears,
+  differenceInMonths,
+} from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
@@ -73,6 +87,7 @@ import {
   useInstructorLessons,
   useInstructorStudentDocuments,
   useInstructorStudentNotes,
+  useStudentClassesProgress,
 } from "@/hooks";
 import type { InstructorStudentNote } from "@/types";
 import type { ComplianceDocument } from "@/types/compliance-document";
@@ -507,6 +522,47 @@ function NoteItem({
   return noteContent;
 }
 
+// Animated Progress Bar Component
+interface AnimatedProgressBarProps {
+  progress: number;
+  color: string;
+  height?: number;
+  borderRadius?: number;
+}
+
+function AnimatedProgressBar({
+  progress,
+  color,
+  height = 8,
+  borderRadius = 4,
+}: AnimatedProgressBarProps) {
+  const animatedWidth = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    // Animate to target progress with spring effect
+    Animated.spring(animatedWidth, {
+      toValue: Math.min(progress, 100),
+      useNativeDriver: false, // width animation requires useNativeDriver: false
+      tension: 50,
+      friction: 8,
+    }).start();
+  }, [progress, animatedWidth]);
+
+  return (
+    <Animated.View
+      style={{
+        height,
+        borderRadius,
+        backgroundColor: color,
+        width: animatedWidth.interpolate({
+          inputRange: [0, 100],
+          outputRange: ["0%", "100%"],
+        }),
+      }}
+    />
+  );
+}
+
 // Skeleton Loading Component
 function StudentProfileSkeleton() {
   const styles = useScreenStyles();
@@ -623,6 +679,20 @@ export default function StudentProfileScreen() {
     studentId: id || "",
     enabled: !!id,
   });
+
+  // Fetch class-based training progress for this student
+  const {
+    classBreakdowns,
+    isLoading: isProgressLoading,
+    getStatusColor,
+    overallProgress: trainingOverallProgress,
+  } = useStudentClassesProgress({
+    studentId: id || "",
+    enabled: !!id,
+  });
+
+  // State for selected class in training progress
+  const [selectedClassIndex, setSelectedClassIndex] = useState(0);
 
   // Note editing state
   const [isAddingNote, setIsAddingNote] = useState(false);
@@ -1059,6 +1129,109 @@ export default function StudentProfileScreen() {
     return Math.max(totalHours - completedHours, 0);
   }, [totalHours, completedHours]);
 
+  // Calculate student age from birthday
+  const studentAge = useMemo(() => {
+    if (!student?.birthday) return null;
+    try {
+      const birthDate = parseISO(student.birthday);
+      return differenceInYears(new Date(), birthDate);
+    } catch {
+      return null;
+    }
+  }, [student?.birthday]);
+
+  // Format birthday with age
+  const formattedBirthday = useMemo(() => {
+    if (!student?.birthday) return "";
+    try {
+      const birthDate = parseISO(student.birthday);
+      const formattedDate = format(birthDate, "d. MMMM yyyy", { locale: dateLocale });
+      return studentAge !== null
+        ? `${formattedDate} (${studentAge} ${t("instructor.students.personalInfo.yearsOld")})`
+        : formattedDate;
+    } catch {
+      return "";
+    }
+  }, [student?.birthday, dateLocale, studentAge, t]);
+
+  // Format full address
+  const formattedAddress = useMemo(() => {
+    if (!student) return "";
+    const parts = [student.address, student.postcode, student.city].filter(Boolean);
+    return parts.join(", ");
+  }, [student]);
+
+  // Calculate learning duration
+  const learningDuration = useMemo(() => {
+    const startDate = student?.registered_at || student?.registration_date || student?.created_at;
+    if (!startDate) return "";
+    try {
+      const start = parseISO(startDate);
+      const now = new Date();
+      const months = differenceInMonths(now, start);
+      const years = Math.floor(months / 12);
+      const remainingMonths = months % 12;
+
+      if (years > 0 && remainingMonths > 0) {
+        return t("instructor.students.personalInfo.durationYearsMonths", {
+          years,
+          months: remainingMonths,
+        });
+      } else if (years > 0) {
+        return t("instructor.students.personalInfo.durationYears", { years });
+      } else if (remainingMonths > 0) {
+        return t("instructor.students.personalInfo.durationMonths", { months: remainingMonths });
+      } else {
+        return t("instructor.students.personalInfo.durationLessThanMonth");
+      }
+    } catch {
+      return "";
+    }
+  }, [student?.registered_at, student?.registration_date, student?.created_at, t]);
+
+  // Calculate attendance statistics from raw lessons data
+  const attendanceStats = useMemo(() => {
+    if (!lessons.length) {
+      return {
+        totalLessons: 0,
+        completedLessons: 0,
+        cancelledLessons: 0,
+        noShowLessons: 0,
+        attendanceRate: 0,
+        cancellationRate: 0,
+      };
+    }
+
+    // Filter lessons for this student and count by status
+    const studentAppointments = lessons.filter((l) => l.student_id === id);
+    const completedLessons = studentAppointments.filter((l) => l.status === "COMPLETED").length;
+    const cancelledLessons = studentAppointments.filter((l) => l.status === "CANCELLED").length;
+    const noShowLessons = studentAppointments.filter((l) => l.status === "NO_SHOW").length;
+
+    // Total scheduled lessons (excluding planned/pending future lessons for rate calculation)
+    const pastOrCompletedLessons = completedLessons + cancelledLessons + noShowLessons;
+
+    // Calculate rates
+    const attendanceRate =
+      pastOrCompletedLessons > 0
+        ? Math.round((completedLessons / pastOrCompletedLessons) * 100)
+        : 100; // 100% if no past lessons
+
+    const cancellationRate =
+      pastOrCompletedLessons > 0
+        ? Math.round(((cancelledLessons + noShowLessons) / pastOrCompletedLessons) * 100)
+        : 0;
+
+    return {
+      totalLessons: studentAppointments.length,
+      completedLessons,
+      cancelledLessons,
+      noShowLessons,
+      attendanceRate,
+      cancellationRate,
+    };
+  }, [lessons, id]);
+
   // Entry animations
   useEffect(() => {
     if (student) {
@@ -1416,6 +1589,70 @@ export default function StudentProfileScreen() {
           </View>
         </Animated.View>
 
+        {/* Personal Info Card */}
+        <Animated.View
+          style={[
+            styles.personalInfoCard,
+            {
+              opacity: contactCardAnim,
+              transform: [{ translateY: contactCardTranslate }],
+            },
+          ]}
+        >
+          <Text style={styles.personalInfoCardTitle}>
+            {t("instructor.students.personalInfo.title")}
+          </Text>
+
+          {/* Date of Birth */}
+          <View style={styles.personalInfoRow}>
+            <View style={[styles.personalInfoIcon, { backgroundColor: colors.warning + "15" }]}>
+              <Cake size={18} color={colors.warning} />
+            </View>
+            <View style={styles.personalInfoContent}>
+              <Text style={styles.personalInfoLabel}>
+                {t("instructor.students.personalInfo.dateOfBirth")}
+              </Text>
+              <Text style={styles.personalInfoValue}>
+                {formattedBirthday || t("instructor.students.personalInfo.notProvided")}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.personalInfoDivider} />
+
+          {/* Address */}
+          <View style={styles.personalInfoRow}>
+            <View style={[styles.personalInfoIcon, { backgroundColor: colors.info + "15" }]}>
+              <MapPin size={18} color={colors.info} />
+            </View>
+            <View style={styles.personalInfoContent}>
+              <Text style={styles.personalInfoLabel}>
+                {t("instructor.students.personalInfo.address")}
+              </Text>
+              <Text style={styles.personalInfoValue}>
+                {formattedAddress || t("instructor.students.personalInfo.notProvided")}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.personalInfoDivider} />
+
+          {/* Learning Duration */}
+          <View style={styles.personalInfoRow}>
+            <View style={[styles.personalInfoIcon, { backgroundColor: colors.success + "15" }]}>
+              <Timer size={18} color={colors.success} />
+            </View>
+            <View style={styles.personalInfoContent}>
+              <Text style={styles.personalInfoLabel}>
+                {t("instructor.students.personalInfo.learningDuration")}
+              </Text>
+              <Text style={styles.personalInfoValue}>
+                {learningDuration || t("instructor.students.personalInfo.notProvided")}
+              </Text>
+            </View>
+          </View>
+        </Animated.View>
+
         {/* Performance Summary Card */}
         <Animated.View
           style={[
@@ -1669,6 +1906,284 @@ export default function StudentProfileScreen() {
                   <Text style={styles.nextLessonText}>{t("instructor.students.noNextLesson")}</Text>
                 </View>
               )}
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* Training Progress Card */}
+        <Animated.View
+          style={[
+            styles.trainingProgressCard,
+            {
+              opacity: progressCardAnim,
+              transform: [{ translateY: progressCardTranslate }],
+            },
+          ]}
+        >
+          {/* Header */}
+          <View style={styles.trainingProgressHeader}>
+            <Text style={styles.trainingProgressTitle}>
+              {t("instructor.students.trainingProgress.title")}
+            </Text>
+            <View style={styles.trainingOverallBadge}>
+              <Text style={styles.trainingOverallText}>{trainingOverallProgress}%</Text>
+            </View>
+          </View>
+
+          {/* Class Selector Tabs */}
+          {classBreakdowns.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.classTabsContainer}
+              contentContainerStyle={styles.classTabsContent}
+            >
+              {classBreakdowns.map((cls, index) => {
+                const isSelected = selectedClassIndex === index;
+                const classComplete = cls.overallProgress >= 100;
+                return (
+                  <Pressable
+                    key={cls.classId}
+                    style={[styles.classTab, isSelected && styles.classTabSelected]}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      LayoutAnimation.configureNext({
+                        duration: 250,
+                        update: { type: LayoutAnimation.Types.spring, springDamping: 0.85 },
+                      });
+                      setSelectedClassIndex(index);
+                    }}
+                  >
+                    <Text style={[styles.classTabText, isSelected && styles.classTabTextSelected]}>
+                      {cls.className}
+                    </Text>
+                    {isSelected && (
+                      <View
+                        style={[
+                          styles.classStatusBadge,
+                          { backgroundColor: getStatusColor(classComplete) + "20" },
+                        ]}
+                      >
+                        <Text
+                          style={[styles.classStatusText, { color: getStatusColor(classComplete) }]}
+                        >
+                          {cls.overallProgress}%
+                        </Text>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+
+          {/* Training Breakdown for Selected Class */}
+          {classBreakdowns.length > 0 ? (
+            <View style={styles.trainingList}>
+              {(() => {
+                const selectedClass = classBreakdowns[selectedClassIndex] || classBreakdowns[0];
+                if (!selectedClass || selectedClass.entries.length === 0) {
+                  return (
+                    <View style={styles.trainingEmptyState}>
+                      <Text style={styles.trainingEmptyText}>
+                        {t("instructor.students.trainingProgress.noData")}
+                      </Text>
+                    </View>
+                  );
+                }
+
+                return selectedClass.entries.map((entry) => {
+                  // Skip entries with 0 mandatory hours
+                  if (entry.mandatoryHours === 0) return null;
+
+                  const statusColor = getStatusColor(entry.isComplete);
+
+                  return (
+                    <View key={entry.id} style={styles.trainingRow}>
+                      {/* Top Row: Status Dot + Name + Hours */}
+                      <View style={styles.trainingRowTop}>
+                        <View style={styles.trainingRowLeft}>
+                          <View
+                            style={[styles.trainingStatusDot, { backgroundColor: statusColor }]}
+                          />
+                          <Text style={styles.trainingTypeName}>{entry.typeName}</Text>
+                        </View>
+                        <Text style={styles.trainingHours}>
+                          {entry.completedHours}/{entry.mandatoryHours}h
+                        </Text>
+                      </View>
+
+                      {/* Full Width Animated Progress Bar */}
+                      <View style={styles.trainingProgressBar}>
+                        <AnimatedProgressBar
+                          progress={entry.progress}
+                          color={statusColor}
+                          height={8}
+                          borderRadius={4}
+                        />
+                      </View>
+                    </View>
+                  );
+                });
+              })()}
+            </View>
+          ) : isProgressLoading ? (
+            <View style={styles.trainingEmptyState}>
+              <Text style={styles.trainingEmptyText}>{t("common.loading")}</Text>
+            </View>
+          ) : (
+            <View style={styles.trainingEmptyState}>
+              <Text style={styles.trainingEmptyText}>
+                {t("instructor.students.trainingProgress.noData")}
+              </Text>
+            </View>
+          )}
+
+          {/* Summary Stats Row */}
+          {classBreakdowns.length > 0 &&
+            (() => {
+              const selectedClass = classBreakdowns[selectedClassIndex] || classBreakdowns[0];
+              if (!selectedClass) return null;
+
+              const classComplete = selectedClass.overallProgress >= 100;
+
+              return (
+                <View style={styles.trainingSummaryRow}>
+                  <View style={styles.trainingSummaryItem}>
+                    <Text style={styles.trainingSummaryValue}>{selectedClass.totalCompleted}h</Text>
+                    <Text style={styles.trainingSummaryLabel}>
+                      {t("instructor.students.trainingProgress.completed")}
+                    </Text>
+                  </View>
+                  <View style={styles.trainingSummaryDivider} />
+                  <View style={styles.trainingSummaryItem}>
+                    <Text style={styles.trainingSummaryValue}>{selectedClass.totalMandatory}h</Text>
+                    <Text style={styles.trainingSummaryLabel}>
+                      {t("instructor.students.trainingProgress.mandatory")}
+                    </Text>
+                  </View>
+                  <View style={styles.trainingSummaryDivider} />
+                  <View style={styles.trainingSummaryItem}>
+                    <Text
+                      style={[
+                        styles.trainingSummaryValue,
+                        {
+                          color: getStatusColor(classComplete),
+                        },
+                      ]}
+                    >
+                      {selectedClass.overallProgress}%
+                    </Text>
+                    <Text style={styles.trainingSummaryLabel}>
+                      {t("instructor.students.trainingProgress.progress")}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })()}
+        </Animated.View>
+
+        {/* Attendance Statistics Card */}
+        <Animated.View
+          style={[
+            styles.attendanceCard,
+            {
+              opacity: progressCardAnim,
+              transform: [{ translateY: progressCardTranslate }],
+            },
+          ]}
+        >
+          <View style={styles.attendanceHeader}>
+            <BarChart3 size={20} color={colors.primary} />
+            <Text style={styles.attendanceCardTitle}>
+              {t("instructor.students.attendanceStats.title")}
+            </Text>
+          </View>
+
+          {/* Attendance Rate Bar */}
+          <View style={styles.attendanceRateSection}>
+            <View style={styles.attendanceRateHeader}>
+              <Text style={styles.attendanceRateLabel}>
+                {t("instructor.students.attendanceStats.attendanceRate")}
+              </Text>
+              <Text
+                style={[
+                  styles.attendanceRateValue,
+                  {
+                    color:
+                      attendanceStats.attendanceRate >= 80
+                        ? colors.success
+                        : attendanceStats.attendanceRate >= 60
+                          ? colors.warning
+                          : colors.error,
+                  },
+                ]}
+              >
+                {attendanceStats.attendanceRate}%
+              </Text>
+            </View>
+            <View style={styles.attendanceProgressBar}>
+              <View
+                style={[
+                  styles.attendanceProgressFill,
+                  {
+                    width: `${attendanceStats.attendanceRate}%`,
+                    backgroundColor:
+                      attendanceStats.attendanceRate >= 80
+                        ? colors.success
+                        : attendanceStats.attendanceRate >= 60
+                          ? colors.warning
+                          : colors.error,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
+          {/* Stats Grid */}
+          <View style={styles.attendanceGrid}>
+            {/* Completed */}
+            <View style={styles.attendanceStat}>
+              <View style={[styles.attendanceStatIcon, { backgroundColor: colors.success + "15" }]}>
+                <CheckCircle size={18} color={colors.success} />
+              </View>
+              <Text style={styles.attendanceStatValue}>{attendanceStats.completedLessons}</Text>
+              <Text style={styles.attendanceStatLabel}>
+                {t("instructor.students.attendanceStats.completed")}
+              </Text>
+            </View>
+
+            {/* Cancelled */}
+            <View style={styles.attendanceStat}>
+              <View style={[styles.attendanceStatIcon, { backgroundColor: colors.warning + "15" }]}>
+                <XCircle size={18} color={colors.warning} />
+              </View>
+              <Text style={styles.attendanceStatValue}>{attendanceStats.cancelledLessons}</Text>
+              <Text style={styles.attendanceStatLabel}>
+                {t("instructor.students.attendanceStats.cancelled")}
+              </Text>
+            </View>
+
+            {/* No-Shows */}
+            <View style={styles.attendanceStat}>
+              <View style={[styles.attendanceStatIcon, { backgroundColor: colors.error + "15" }]}>
+                <UserX size={18} color={colors.error} />
+              </View>
+              <Text style={styles.attendanceStatValue}>{attendanceStats.noShowLessons}</Text>
+              <Text style={styles.attendanceStatLabel}>
+                {t("instructor.students.attendanceStats.noShows")}
+              </Text>
+            </View>
+
+            {/* Total */}
+            <View style={styles.attendanceStat}>
+              <View style={[styles.attendanceStatIcon, { backgroundColor: colors.primary + "15" }]}>
+                <Calendar size={18} color={colors.primary} />
+              </View>
+              <Text style={styles.attendanceStatValue}>{attendanceStats.totalLessons}</Text>
+              <Text style={styles.attendanceStatLabel}>
+                {t("instructor.students.attendanceStats.total")}
+              </Text>
             </View>
           </View>
         </Animated.View>
@@ -1952,6 +2467,7 @@ export default function StudentProfileScreen() {
             onPress={async () => {
               if (!noteContent.trim()) return;
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              const wasEditing = !!editingNote;
               try {
                 if (editingNote) {
                   await updateNote(editingNote.id, noteContent.trim());
@@ -1959,22 +2475,37 @@ export default function StudentProfileScreen() {
                   await createNote(noteContent.trim());
                 }
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                showSuccess({
-                  title: t("common.success"),
-                  message: editingNote
-                    ? t("instructor.students.notesSection.noteUpdated")
-                    : t("instructor.students.notesSection.noteCreated"),
-                });
+                // Close BottomSheet first
                 setIsAddingNote(false);
                 setEditingNote(null);
                 setNoteContent("");
+                // Wait for BottomSheet Modal to fully close (280ms animation + buffer)
+                // Then use InteractionManager to ensure all pending work is done
+                setTimeout(() => {
+                  InteractionManager.runAfterInteractions(() => {
+                    showSuccess({
+                      title: t("common.success"),
+                      message: wasEditing
+                        ? t("instructor.students.notesSection.noteUpdated")
+                        : t("instructor.students.notesSection.noteCreated"),
+                    });
+                  });
+                }, 400);
               } catch (error) {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                const fallbackKey = editingNote
+                const fallbackKey = wasEditing
                   ? "instructor.students.notesSection.errorUpdating"
                   : "instructor.students.notesSection.errorCreating";
                 const errorMessage = error instanceof Error ? error.message : t(fallbackKey);
-                showError({ title: t("common.error"), message: errorMessage });
+                // Close BottomSheet first
+                setIsAddingNote(false);
+                setEditingNote(null);
+                setNoteContent("");
+                setTimeout(() => {
+                  InteractionManager.runAfterInteractions(() => {
+                    showError({ title: t("common.error"), message: errorMessage });
+                  });
+                }, 400);
               }
             }}
             disabled={!noteContent.trim() || isCreating || isUpdating}
@@ -2102,6 +2633,58 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontSize: 15,
     color: colors.text,
     fontWeight: "500",
+  },
+
+  // Personal Info Card
+  personalInfoCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  personalInfoCardTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 16,
+  },
+  personalInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 4,
+  },
+  personalInfoIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  personalInfoContent: {
+    flex: 1,
+  },
+  personalInfoLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: 2,
+  },
+  personalInfoValue: {
+    fontSize: 15,
+    color: colors.text,
+    fontWeight: "500",
+  },
+  personalInfoDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 12,
+    marginLeft: 54,
   },
 
   // Performance Summary Card
@@ -2252,6 +2835,249 @@ const useScreenStyles = createThemedStyles((colors) => ({
   nextLessonText: {
     fontSize: 12,
     color: colors.textSecondary,
+  },
+
+  // Training Progress Card
+  trainingProgressCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  trainingProgressHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  trainingProgressTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  trainingOverallBadge: {
+    backgroundColor: colors.primary + "15",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  trainingOverallText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+
+  // Class Tabs
+  classTabsContainer: {
+    marginBottom: 16,
+    marginHorizontal: -4,
+  },
+  classTabsContent: {
+    paddingHorizontal: 4,
+    gap: 8,
+  },
+  classTab: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: colors.background,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  classTabSelected: {
+    backgroundColor: colors.primary + "15",
+  },
+  classTabText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  classTabTextSelected: {
+    color: colors.primary,
+    fontWeight: "600",
+  },
+  classStatusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  classStatusText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+
+  // Training List
+  trainingList: {
+    gap: 16,
+  },
+  trainingRow: {
+    gap: 10,
+  },
+  trainingRowTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  trainingRowLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  trainingStatusDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  trainingTypeName: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.text,
+    flex: 1,
+  },
+  trainingHours: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
+  trainingProgressBar: {
+    height: 8,
+    backgroundColor: colors.border,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  trainingProgressFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+
+  // Training Empty State
+  trainingEmptyState: {
+    padding: 20,
+    alignItems: "center",
+  },
+  trainingEmptyText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+
+  // Training Summary Row
+  trainingSummaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  trainingSummaryItem: {
+    alignItems: "center",
+    flex: 1,
+  },
+  trainingSummaryValue: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  trainingSummaryLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  trainingSummaryDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: colors.border,
+  },
+
+  // Attendance Statistics Card
+  attendanceCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  attendanceHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 16,
+  },
+  attendanceCardTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  attendanceRateSection: {
+    marginBottom: 16,
+  },
+  attendanceRateHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  attendanceRateLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  attendanceRateValue: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  attendanceProgressBar: {
+    height: 10,
+    backgroundColor: colors.border,
+    borderRadius: 5,
+    overflow: "hidden",
+  },
+  attendanceProgressFill: {
+    height: "100%",
+    borderRadius: 5,
+  },
+  attendanceGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  attendanceStat: {
+    alignItems: "center",
+    flex: 1,
+  },
+  attendanceStatIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  attendanceStatValue: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.text,
+    marginBottom: 4,
+  },
+  attendanceStatLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+    color: colors.textSecondary,
+    textAlign: "center",
   },
 
   // Tabs

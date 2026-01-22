@@ -44,6 +44,22 @@ export {
   studentInstructorsQueryKeys,
   type UseStudentInstructorsReturn,
 } from "./useStudentInstructors";
+export {
+  useStudentClassesProgress,
+  studentClassesProgressQueryKeys,
+  type ClassTrainingBreakdown,
+  type UseStudentClassesProgressOptions,
+  type UseStudentClassesProgressReturn,
+} from "./useStudentClassesProgress";
+export {
+  useStudentProgress,
+  type UseStudentProgressReturn,
+  type SkillStatus,
+  type SkillProgress,
+  type Milestone,
+  type FocusArea,
+  type MilestoneIconType,
+} from "./useStudentProgress";
 
 // Navigation hooks
 export { useNestedStackOptions } from "./useNestedStackOptions";
@@ -243,6 +259,9 @@ export {
 // Issue report hook
 export { useIssueReport } from "./useIssueReport";
 
+// Shake detector hook
+export { useShakeDetector, type ShakeDetectorOptions } from "./useShakeDetector";
+
 // Feedback hook
 export { useFeedback, type FeedbackOptions, type UseFeedbackReturn } from "./useFeedback";
 
@@ -258,11 +277,13 @@ export {
 // that aren't available in Expo Go. Import it directly when using within StripeTerminalProvider:
 // import { useStripeTerminal } from "@/hooks/useStripeTerminal";
 export { useStripeEnabled, usePaymentAmountDisplay } from "./useStripeConfig";
+export { useRequireStripeEnabled } from "./useRequireStripeEnabled";
 export type { TerminalConnectionStatus, PaymentCollectionStatus } from "./useStripeTerminal.types";
 export {
   useStudentPaymentMethods,
   usePayableInvoices,
   usePayInvoice,
   useSetupPaymentMethod,
+  useSepaSetupPaymentMethod,
   useStudentPayments,
 } from "./useStudentPayments";

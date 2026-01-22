@@ -13,6 +13,8 @@ import { useMemo, memo, type JSX } from "react";
 import { Stack } from "expo-router";
 import { useTheme } from "@/hooks/useTheme";
 import { AuthGuard } from "@/components/ui";
+import { ShakeReportProvider } from "@/components/shake-report";
+import { StripeTerminalProvider } from "@/providers";
 import {
   createBaseScreenOptions,
   instructorScreens,
@@ -41,18 +43,26 @@ const InstructorNavigationStack = memo(function InstructorNavigationStack(): JSX
 
 /**
  * Instructor Layout Component
- * Wraps the instructor navigation with authentication guard
+ * Wraps the instructor navigation with authentication guard and Stripe Terminal
  *
  * @remarks
  * All instructor routes are protected by AuthGuard which:
  * - Redirects unauthenticated users to login
  * - Redirects students to their dashboard
  * - Shows loading state while checking auth
+ *
+ * StripeTerminalProvider enables Tap-to-Pay NFC functionality for:
+ * - Lesson completion payment collection
+ * - In-person payment processing
  */
 export default function InstructorLayout(): JSX.Element {
   return (
     <AuthGuard requiredRole="instructor">
-      <InstructorNavigationStack />
+      <ShakeReportProvider>
+        <StripeTerminalProvider>
+          <InstructorNavigationStack />
+        </StripeTerminalProvider>
+      </ShakeReportProvider>
     </AuthGuard>
   );
 }

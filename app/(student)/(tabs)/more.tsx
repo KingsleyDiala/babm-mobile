@@ -42,6 +42,7 @@ import { useTranslation, setLocale, type Locale } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
 import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
+import { useStripeEnabled } from "@/hooks/useStripeConfig";
 import { Avatar, BottomSheet, Button, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
 
@@ -358,6 +359,8 @@ export default function StudentMoreScreen() {
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
   // Only show badge for offers (requires student action), not requests (waiting on instructor)
   const { count: offersCount } = useStudentLessonOffersCount();
+  // Check if Stripe payments are enabled
+  const { isEnabled: isStripeEnabled } = useStripeEnabled();
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
@@ -517,6 +520,7 @@ export default function StudentMoreScreen() {
   const appVersion = Constants.expoConfig?.version || "1.0.0";
 
   // ACCOUNT section items
+  // Filter out Payment Methods when Stripe is disabled
   const accountItems = [
     {
       icon: User,
@@ -539,13 +543,18 @@ export default function StudentMoreScreen() {
       onPress: () => router.push("/(student)/profile/invoices"),
       iconColor: colors.info,
     },
-    {
-      icon: CreditCard,
-      label: t("more.paymentMethods.title"),
-      subtitle: t("more.paymentMethods.subtitle"),
-      onPress: () => router.push("/(student)/profile/payment-methods"),
-      iconColor: colors.success,
-    },
+    // Only show Payment Methods when Stripe is enabled
+    ...(isStripeEnabled
+      ? [
+          {
+            icon: CreditCard,
+            label: t("more.paymentMethods.title"),
+            subtitle: t("more.paymentMethods.subtitle"),
+            onPress: () => router.push("/(student)/profile/payment-methods"),
+            iconColor: colors.success,
+          },
+        ]
+      : []),
     {
       icon: Shield,
       label: t("security.title"),

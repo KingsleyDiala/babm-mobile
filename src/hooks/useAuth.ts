@@ -25,6 +25,8 @@ import { tokenManager, logoutFromServer } from "@/api";
 import { removePushTokenFromBackend } from "@/services/push-notification";
 import { calendarSyncService } from "@/services/calendar-sync";
 import { notificationPreferencesStorage } from "@/services/notification-preferences-storage";
+import { biometricService } from "@/services/biometric-auth";
+import { resetBiometricState } from "@/services/biometric-state";
 import { logger } from "@/utils/logger";
 import type { UserType, AccountRole } from "@/types";
 
@@ -160,6 +162,9 @@ export function useAuth(): UseAuthReturn {
       calendarSyncService.clearStateOnLogout();
       // Clear notification preferences from local storage (so next user doesn't see previous settings)
       await notificationPreferencesStorage.clear();
+      // Clear biometric settings (each user should explicitly enable)
+      await biometricService.setEnabled(false);
+      resetBiometricState();
       // Call API to clear server session
       await logoutFromServer();
       // Clear tokens from secure storage
@@ -173,6 +178,9 @@ export function useAuth(): UseAuthReturn {
       logger.error("Logout error", err);
       // Still clear state even if token/API clear fails
       await notificationPreferencesStorage.clear();
+      // Still clear biometric settings even on error
+      await biometricService.setEnabled(false).catch(() => {});
+      resetBiometricState();
       clearAuthAction();
       router.replace("/(auth)/login");
     }

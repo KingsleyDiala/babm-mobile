@@ -100,14 +100,33 @@ export function StripeProvider({ children }: StripeProviderProps): React.JSX.Ele
 
   useEffect(() => {
     if (error) {
-      // Extract meaningful error message
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : typeof error === "object" && error !== null
-            ? JSON.stringify(error)
-            : String(error);
-      logger.error("Failed to fetch Stripe config", { context: { errorMessage } });
+      // Extract meaningful error message from various error formats
+      let errorMessage = "Unknown error";
+
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      } else if (typeof error === "object" && error !== null) {
+        // Handle Axios/API error structure
+        const axiosError = error as {
+          response?: { data?: { message?: string }; status?: number };
+          message?: string;
+        };
+        if (axiosError.response?.data?.message) {
+          errorMessage = axiosError.response.data.message;
+        } else if (axiosError.message) {
+          errorMessage = axiosError.message;
+        } else {
+          try {
+            errorMessage = JSON.stringify(error);
+          } catch {
+            errorMessage = "Error object could not be stringified";
+          }
+        }
+      } else {
+        errorMessage = String(error);
+      }
+
+      logger.error("Failed to fetch Stripe config", undefined, { context: { errorMessage } });
       setIsReady(true); // Allow app to continue even if Stripe fails
     }
   }, [error]);

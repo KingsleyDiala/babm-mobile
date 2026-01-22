@@ -194,8 +194,9 @@ export function useStudentBookingEligibility(
     queryKey: bookingEligibilityQueryKeys.student(),
     queryFn: getStudentBookingInfo,
     enabled,
-    staleTime: 30_000, // Consider data fresh for 30 seconds
+    staleTime: 0, // Always fetch fresh data - eligibility can change rapidly (e.g., after paying invoices)
     gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    refetchOnMount: "always", // Critical: always check API when booking screen opens
   });
 
   const bookingInfo = query.data;

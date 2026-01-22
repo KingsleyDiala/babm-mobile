@@ -22,7 +22,7 @@ export function BiometricLockScreen({ onUnlock }: BiometricLockScreenProps) {
   const { biometricType, biometricTypeName, isAuthenticating, authenticate } = useBiometricAuth();
 
   const handleAuthenticate = async () => {
-    const result = await authenticate(t("biometric.unlockPrompt"));
+    const result = await authenticate(t("security.biometric.unlockPrompt"));
     if (result.success) {
       onUnlock();
     }
@@ -58,12 +58,12 @@ export function BiometricLockScreen({ onUnlock }: BiometricLockScreenProps) {
 
           {/* Title */}
           <Text style={[textStyles.h3, styles.title, { color: colors.text }]}>
-            {t("biometric.appLocked")}
+            {t("security.biometric.appLocked")}
           </Text>
 
           {/* Description */}
           <Text style={[textStyles.body, styles.description, { color: colors.textSecondary }]}>
-            {t("biometric.unlockDescription", { type: biometricTypeName })}
+            {t("security.biometric.unlockDescription", { type: biometricTypeName })}
           </Text>
 
           {/* Authenticate Button */}
@@ -83,7 +83,7 @@ export function BiometricLockScreen({ onUnlock }: BiometricLockScreenProps) {
                   <Fingerprint size={20} color="white" style={styles.buttonIcon} />
                 )}
                 <Text style={[textStyles.button, styles.buttonText]}>
-                  {t("biometric.unlockButton", { type: biometricTypeName })}
+                  {t("security.biometric.unlockButton", { type: biometricTypeName })}
                 </Text>
               </>
             )}

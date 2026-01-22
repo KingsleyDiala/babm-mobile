@@ -20,6 +20,8 @@ import {
   Platform,
   InputAccessoryView,
   Linking,
+  Share,
+  Alert,
 } from "react-native";
 import {
   useRef,
@@ -340,6 +342,7 @@ function LessonCompletionSheet({
   const [signaturePng, setSignaturePng] = useState<string | null>(null);
   const [paymentIntentId, setPaymentIntentId] = useState<string | undefined>(undefined);
   const [showPaymentSuccess, setShowPaymentSuccess] = useState(false);
+  const [translatedPaymentError, setTranslatedPaymentError] = useState<string | null>(null);
 
   // Check if payment step should be shown
   const showPaymentOption = !isPaid && lessonPrice && lessonPrice > 0 && studentId;
@@ -511,9 +514,10 @@ function LessonCompletionSheet({
         signature: signaturePng,
         paymentIntentId,
       });
-    } catch (error) {
+    } catch {
+      // Error feedback is already shown by onComplete (handleComplete)
+      // Just reset loading state - don't re-throw to avoid unhandled rejections
       setIsLoading(false);
-      throw error;
     }
   }, [mileage, remarks, signaturePng, paymentIntentId, onComplete]);
 
@@ -535,9 +539,66 @@ function LessonCompletionSheet({
     await handleFinalComplete();
   }, [handleFinalComplete]);
 
+  // Handle share payment confirmation
+  const handleSharePaymentConfirmation = useCallback(async () => {
+    if (!paymentIntentId || !lessonPrice) return;
+
+    const amountFormatted = new Intl.NumberFormat("de-DE", {
+      style: "currency",
+      currency: "EUR",
+    }).format(lessonPrice / 100);
+
+    const timestamp = new Date().toLocaleString("de-DE", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+    const shortReference = paymentIntentId.replace("pi_", "").slice(0, 8).toUpperCase();
+
+    const message = `${t("payment.shareConfirmation.title")}\n\n${t("payment.shareConfirmation.amount")}: ${amountFormatted}\n${t("payment.shareConfirmation.student")}: ${studentName}\n${t("payment.shareConfirmation.description")}: ${t("payment.shareConfirmation.drivingLesson")}\n${t("payment.shareConfirmation.date")}: ${timestamp}\n${t("payment.shareConfirmation.method")}: Tap to Pay (NFC)\n${t("payment.shareConfirmation.reference")}: ${shortReference}`;
+
+    try {
+      await Share.share({
+        message,
+        title: t("payment.shareConfirmation.title"),
+      });
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {
+      // User cancelled or error - ignore
+    }
+  }, [paymentIntentId, lessonPrice, studentName, t]);
+
+  // Handle view receipt - show alert with receipt details for now
+  // TODO: Implement PDF receipt generation on backend
+  const handleViewReceipt = useCallback(() => {
+    if (!paymentIntentId || !lessonPrice) return;
+
+    const amountFormatted = new Intl.NumberFormat("de-DE", {
+      style: "currency",
+      currency: "EUR",
+    }).format(lessonPrice / 100);
+
+    const timestamp = new Date().toLocaleString("de-DE", {
+      dateStyle: "long",
+      timeStyle: "short",
+    });
+
+    const shortReference = paymentIntentId.replace("pi_", "").slice(0, 8).toUpperCase();
+
+    Alert.alert(
+      t("payment.receipt.title"),
+      `${t("payment.receipt.amount")}: ${amountFormatted}\n${t("payment.receipt.student")}: ${studentName}\n${t("payment.receipt.date")}: ${timestamp}\n${t("payment.receipt.reference")}: ${shortReference}\n\n${t("payment.receipt.emailNote")}`,
+      [{ text: t("common.ok") }]
+    );
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, [paymentIntentId, lessonPrice, studentName, t]);
+
   // Handle collect payment via Tap to Pay
   const handleCollectPayment = useCallback(async () => {
     if (!studentId || !lessonPrice) return;
+
+    // Clear any previous error
+    setTranslatedPaymentError(null);
 
     // Initialize terminal if not connected
     if (!isTerminalConnected) {
@@ -553,6 +614,13 @@ function LessonCompletionSheet({
 
     if (result.success && result.paymentIntentId) {
       handlePaymentSuccess(result.paymentIntentId);
+    } else if (!result.success && result.errorCode) {
+      // Translate error using error code for i18n support
+      const translatedError = t(`lessonDetail.payment.terminalErrors.${result.errorCode}`);
+      setTranslatedPaymentError(translatedError);
+    } else if (!result.success && result.error) {
+      // Fallback to raw error message if no error code
+      setTranslatedPaymentError(result.error);
     }
   }, [
     studentId,
@@ -563,6 +631,7 @@ function LessonCompletionSheet({
     initializeTerminal,
     collectPayment,
     handlePaymentSuccess,
+    t,
   ]);
 
   // Handle signing start/end to control scroll
@@ -820,11 +889,13 @@ function LessonCompletionSheet({
                 style={{ marginVertical: 24 }}
               />
 
-              {/* Payment Error */}
-              {paymentError && (
+              {/* Payment Error - show translated error if available, fallback to paymentError */}
+              {(translatedPaymentError || paymentError) && (
                 <View style={styles.paymentErrorContainer}>
                   <AlertTriangle size={16} color={colors.error} />
-                  <Text style={styles.paymentErrorText}>{paymentError}</Text>
+                  <Text style={styles.paymentErrorText}>
+                    {translatedPaymentError || paymentError}
+                  </Text>
                 </View>
               )}
 
@@ -857,6 +928,8 @@ function LessonCompletionSheet({
         studentName={studentName}
         description={`Fahrstunde mit ${studentName}`}
         onDone={handlePaymentSuccessDone}
+        onViewReceipt={handleViewReceipt}
+        onShare={handleSharePaymentConfirmation}
       />
     </Modal>
   );
@@ -1484,7 +1557,7 @@ export default function LessonDetailScreen() {
   const queryClient = useQueryClient();
 
   // Feedback hooks
-  const { showError, showWarning, FeedbackModalComponent } = useFeedback();
+  const { showSuccess, showError, showWarning, FeedbackModalComponent } = useFeedback();
   const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   const instructorId = user?.entityId || "";
@@ -1546,6 +1619,25 @@ export default function LessonDetailScreen() {
       ? `${lesson.student.first_name} ${lesson.student.last_name}`
       : t("lessonDetail.unknownStudent");
 
+    // Format payment details if available
+    const paymentDetails = lesson.payment_details
+      ? {
+          paymentType: lesson.payment_details.payment_type,
+          paymentIntentId: lesson.payment_details.payment_intent_id,
+          paidAt: lesson.payment_details.paid_at
+            ? format(parseISO(lesson.payment_details.paid_at), "dd.MM.yyyy HH:mm", { locale: de })
+            : null,
+          amountPaid:
+            typeof lesson.payment_details.amount_paid === "string"
+              ? parseFloat(lesson.payment_details.amount_paid)
+              : lesson.payment_details.amount_paid,
+          shortReference: lesson.payment_details.payment_intent_id
+            .replace("pi_", "")
+            .slice(0, 8)
+            .toUpperCase(),
+        }
+      : null;
+
     return {
       id: lesson.id,
       studentName,
@@ -1583,6 +1675,7 @@ export default function LessonDetailScreen() {
       isCancelled,
       isNoShow,
       minutesUntilStart,
+      paymentDetails,
     };
   }, [lesson, t]);
 
@@ -1701,25 +1794,30 @@ export default function LessonDetailScreen() {
     setShowCompletionSheet(true);
   }, []);
 
-  // Handle completion with data
+  // Handle completion with data (including optional payment intent ID)
   const handleComplete = useCallback(
-    async (data: { mileage: string; remarks: string; signature: string }) => {
+    async (data: {
+      mileage: string;
+      remarks: string;
+      signature: string;
+      paymentIntentId?: string;
+    }) => {
       if (!lessonDisplay?.id) return;
 
       try {
         // data.signature is now a PNG data URI from react-native-view-shot
         // Format: data:image/png;base64,<base64data>
 
-        // Call the completion API
+        // Call the completion API with optional payment intent ID for reconciliation
         await completeAppointment(lessonDisplay.id, {
           vehicle_mileage: data.mileage || undefined,
           instructor_notes: data.remarks || undefined,
           signatureBase64: data.signature,
+          paymentIntentId: data.paymentIntentId,
         });
 
         // Close the completion sheet first for immediate visual feedback
         setShowCompletionSheet(false);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
         // Invalidate appointments cache and refetch to update the UI immediately
         await queryClient.invalidateQueries({
@@ -1728,9 +1826,14 @@ export default function LessonDetailScreen() {
 
         // Refetch the current lesson data to show updated status
         await refetch();
+
+        // Show success feedback with haptic (haptics enabled by default in useFeedback)
+        showSuccess({
+          title: t("lessonDetail.completion.successTitle"),
+          message: t("lessonDetail.completion.successMessage"),
+        });
       } catch (error) {
         // Show error feedback with actual error message from backend
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         const errorMessage = getErrorMessage(error);
         showError({
           title: t("common.error"),
@@ -1739,7 +1842,7 @@ export default function LessonDetailScreen() {
         throw error; // Re-throw so the sheet can handle loading state
       }
     },
-    [lessonDisplay?.id, instructorId, queryClient, refetch, t, showError]
+    [lessonDisplay?.id, instructorId, queryClient, refetch, t, showSuccess, showError]
   );
 
   // Handle view map - opens native maps app with pickup location
@@ -2028,6 +2131,127 @@ export default function LessonDetailScreen() {
                     {t("lessonDetail.instructorNotes")}: {lessonDisplay.instructorNotes}
                   </Text>
                 )}
+              </View>
+            </View>
+          )}
+        </Animated.View>
+
+        {/* Payment Status Card - Always shown */}
+        <Animated.View style={[styles.infoCard, styles.paymentCard, { opacity: routeCardAnim }]}>
+          <Text style={styles.cardTitle}>{t("lessonDetail.paymentStatus")}</Text>
+
+          {/* Payment Status Row */}
+          <View style={styles.infoRow}>
+            <View style={styles.infoIconContainer}>
+              <Euro size={18} color={lessonDisplay.isPaid ? colors.success : colors.warning} />
+            </View>
+            <View style={styles.infoContent}>
+              <Text style={styles.infoLabel}>{t("lessonDetail.status")}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View
+                  style={[
+                    styles.paymentStatusBadge,
+                    {
+                      backgroundColor: lessonDisplay.isPaid
+                        ? colors.success + "20"
+                        : colors.warning + "20",
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.paymentStatusText,
+                      { color: lessonDisplay.isPaid ? colors.success : colors.warning },
+                    ]}
+                  >
+                    {lessonDisplay.isPaid ? t("lessonDetail.paid") : t("lessonDetail.unpaid")}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          {/* Show payment details if paid via Stripe */}
+          {lessonDisplay.isPaid && lessonDisplay.paymentDetails && (
+            <>
+              {/* Payment Method */}
+              <View style={styles.infoRow}>
+                <View style={styles.infoIconContainer}>
+                  <CreditCard size={18} color={colors.success} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoLabel}>{t("lessonDetail.paymentMethod")}</Text>
+                  <Text style={styles.infoValue}>
+                    {lessonDisplay.paymentDetails.paymentType === "TAP_TO_PAY"
+                      ? t("lessonDetail.tapToPay")
+                      : lessonDisplay.paymentDetails.paymentType === "ONLINE"
+                        ? t("lessonDetail.onlinePayment")
+                        : lessonDisplay.paymentDetails.paymentType === "CARD"
+                          ? t("lessonDetail.cardPayment")
+                          : lessonDisplay.paymentDetails.paymentType === "SEPA"
+                            ? t("lessonDetail.sepaPayment")
+                            : lessonDisplay.paymentDetails.paymentType}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Payment Date */}
+              {lessonDisplay.paymentDetails.paidAt && (
+                <View style={styles.infoRow}>
+                  <View style={styles.infoIconContainer}>
+                    <Clock size={18} color={colors.success} />
+                  </View>
+                  <View style={styles.infoContent}>
+                    <Text style={styles.infoLabel}>{t("lessonDetail.paidAt")}</Text>
+                    <Text style={styles.infoValue}>{lessonDisplay.paymentDetails.paidAt}</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Amount Paid */}
+              <View style={styles.infoRow}>
+                <View style={styles.infoIconContainer}>
+                  <Euro size={18} color={colors.success} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoLabel}>{t("lessonDetail.amountPaid")}</Text>
+                  <Text style={[styles.infoValue, { color: colors.success }]}>
+                    {lessonDisplay.paymentDetails.amountPaid.toFixed(2)} €
+                  </Text>
+                </View>
+              </View>
+
+              {/* Reference */}
+              <View style={styles.infoRow}>
+                <View style={styles.infoIconContainer}>
+                  <FileText size={18} color={colors.textSecondary} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoLabel}>{t("lessonDetail.paymentReference")}</Text>
+                  <Text
+                    style={[
+                      styles.infoValue,
+                      { fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace" },
+                    ]}
+                  >
+                    {lessonDisplay.paymentDetails.shortReference}
+                  </Text>
+                </View>
+              </View>
+            </>
+          )}
+
+          {/* Show lesson price for unpaid lessons */}
+          {!lessonDisplay.isPaid && lessonDisplay.price && (
+            <View style={styles.infoRow}>
+              <View style={styles.infoIconContainer}>
+                <CreditCard size={18} color={colors.warning} />
+              </View>
+              <View style={styles.infoContent}>
+                <Text style={styles.infoLabel}>{t("lessonDetail.amountDue")}</Text>
+                <Text style={[styles.infoValue, { color: colors.warning }]}>
+                  {lessonDisplay.price} €
+                </Text>
               </View>
             </View>
           )}
@@ -2335,6 +2559,18 @@ const useScreenStyles = createThemedStyles((colors) => ({
   paymentBadgeText: {
     fontSize: 11,
     fontWeight: "600",
+  },
+  paymentStatusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  paymentStatusText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  paymentCard: {
+    marginTop: 16,
   },
 
   // Info Card

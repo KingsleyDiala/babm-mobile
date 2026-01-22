@@ -15,7 +15,6 @@ import {
   Plus,
   MoreHorizontal,
   Bell,
-  Settings,
   TrendingUp,
   TrendingDown,
   MessageSquare,
@@ -381,7 +380,6 @@ export default function InstructorHomeScreen() {
   const weekEntryAnim = useRef(new Animated.Value(0)).current;
   const dashboardStatsEntryAnim = useRef(new Animated.Value(0)).current;
   const quickActionsEntryAnim = useRef(new Animated.Value(0)).current;
-  const quickActionsSecondaryEntryAnim = useRef(new Animated.Value(0)).current;
   const upcomingEntryAnim = useRef(new Animated.Value(0)).current;
 
   // Run entrance animations with bottom-to-top slide
@@ -392,7 +390,6 @@ export default function InstructorHomeScreen() {
       weekEntryAnim,
       dashboardStatsEntryAnim,
       quickActionsEntryAnim,
-      quickActionsSecondaryEntryAnim,
       upcomingEntryAnim,
     ];
 
@@ -412,7 +409,6 @@ export default function InstructorHomeScreen() {
     weekEntryAnim,
     dashboardStatsEntryAnim,
     quickActionsEntryAnim,
-    quickActionsSecondaryEntryAnim,
     upcomingEntryAnim,
   ]);
 
@@ -982,34 +978,6 @@ export default function InstructorHomeScreen() {
           </Pressable>
         </Animated.View>
 
-        {/* Quick Actions - Row 2 */}
-        <Animated.View
-          style={[
-            styles.quickActionsSecondary,
-            getEntryAnimatedStyle(quickActionsSecondaryEntryAnim),
-          ]}
-        >
-          <Pressable
-            style={styles.quickActionCardSmall}
-            onPress={debounce(() => navigateWithHaptic("/(instructor)/requests-offers"))}
-          >
-            <View style={[styles.quickActionIconSmall, { backgroundColor: colors.error }]}>
-              <Bell size={22} color="#FFFFFF" />
-            </View>
-            <Text style={styles.quickActionLabelSmall}>{t("instructor.home.requests")}</Text>
-          </Pressable>
-
-          <Pressable
-            style={styles.quickActionCardSmall}
-            onPress={debounce(() => navigateWithHaptic("/(instructor)/settings/booking"))}
-          >
-            <View style={[styles.quickActionIconSmall, { backgroundColor: colors.success }]}>
-              <Settings size={22} color="#FFFFFF" />
-            </View>
-            <Text style={styles.quickActionLabelSmall}>{t("instructor.home.bookingSettings")}</Text>
-          </Pressable>
-        </Animated.View>
-
         {/* Lessons for Selected Day */}
         <Animated.View style={[styles.upcomingSection, getEntryAnimatedStyle(upcomingEntryAnim)]}>
           <View style={styles.upcomingHeader}>
@@ -1394,41 +1362,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   trendText: {
     fontSize: 10,
     fontWeight: "600",
-  },
-
-  quickActionsSecondary: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginBottom: 24,
-    gap: 16,
-  },
-  quickActionCardSmall: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  quickActionIconSmall: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quickActionLabelSmall: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.text,
-    flex: 1,
   },
 
   // Upcoming Lessons

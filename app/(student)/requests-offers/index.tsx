@@ -676,6 +676,10 @@ export default function RequestsOffersScreen() {
       try {
         await cancelRequest(request.id);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("student.requests.cancelSuccessMessage"),
+        });
       } catch (err) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         const errorMessage = err instanceof Error ? err.message : t("common.error");
@@ -685,7 +689,7 @@ export default function RequestsOffersScreen() {
         });
       }
     },
-    [cancelRequest, t, confirm, showError]
+    [cancelRequest, t, confirm, showSuccess, showError]
   );
 
   const handleAcceptOffer = useCallback(
@@ -743,6 +747,10 @@ export default function RequestsOffersScreen() {
       try {
         await declineOffer(offer.id);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("student.offers.declineSuccessMessage"),
+        });
       } catch (err) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         showError({
@@ -754,7 +762,7 @@ export default function RequestsOffersScreen() {
         setProcessingAction(null);
       }
     },
-    [declineOffer, t, confirm, showError]
+    [declineOffer, t, confirm, showSuccess, showError]
   );
 
   const handleApproveReschedule = useCallback(
@@ -812,6 +820,10 @@ export default function RequestsOffersScreen() {
       try {
         await rejectReschedule(request.id);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("student.reschedule.rejectSuccessMessage"),
+        });
       } catch (err) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         showError({
@@ -823,7 +835,7 @@ export default function RequestsOffersScreen() {
         setProcessingRescheduleAction(null);
       }
     },
-    [rejectReschedule, t, confirm, showError]
+    [rejectReschedule, t, confirm, showSuccess, showError]
   );
 
   const handleApproveAdminRequest = useCallback(
@@ -881,6 +893,10 @@ export default function RequestsOffersScreen() {
       try {
         await rejectAdminRequest(request.id);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("student.adminRequests.rejectSuccessMessage"),
+        });
       } catch (err) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         showError({
@@ -892,7 +908,7 @@ export default function RequestsOffersScreen() {
         setProcessingAdminAction(null);
       }
     },
-    [rejectAdminRequest, t, confirm, showError]
+    [rejectAdminRequest, t, confirm, showSuccess, showError]
   );
 
   const handleBookNow = useCallback(() => {

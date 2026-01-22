@@ -18,6 +18,16 @@ import type {
 } from "@/types/instructor";
 
 /**
+ * Payment details for a Stripe payment
+ */
+export interface PaymentDetails {
+  payment_type: "TAP_TO_PAY" | "ONLINE" | "CARD" | "SEPA" | string;
+  payment_intent_id: string;
+  paid_at: string | null;
+  amount_paid: number | string;
+}
+
+/**
  * Instructor appointment with student and vehicle info
  */
 export interface InstructorAppointment {
@@ -42,6 +52,8 @@ export interface InstructorAppointment {
   signature_id?: string | null;
   /** When the lesson was signed */
   signed_at?: string | null;
+  /** Payment details if paid via Stripe (Tap to Pay, online, etc.) */
+  payment_details?: PaymentDetails | null;
   student?: {
     id: string;
     first_name: string;
@@ -250,6 +262,8 @@ export interface CompleteAppointmentInput {
   instructor_notes?: string;
   /** Signature image as base64 data URI */
   signatureBase64: string;
+  /** Stripe payment intent ID for payment reconciliation (optional) */
+  paymentIntentId?: string;
 }
 
 /**
@@ -275,6 +289,9 @@ export const completeAppointment = async (
   }
   if (data.instructor_notes) {
     formData.append("instructor_notes", data.instructor_notes);
+  }
+  if (data.paymentIntentId) {
+    formData.append("payment_intent_id", data.paymentIntentId);
   }
 
   // Handle signature data URI - React Native needs actual file paths, not data URIs
@@ -790,4 +807,39 @@ export const deleteStudentNote = async (
     `/fahrschule/instructors/${instructorId}/students/${studentId}/notes/${noteId}`
   );
   return response.data.message;
+};
+
+// ============================================================================
+// Student Transfer Request API
+// ============================================================================
+
+/**
+ * Student transfer request counts for dashboard display
+ */
+export interface StudentRequestCounts {
+  /** Incoming requests (from other instructors wanting your students) */
+  incoming: {
+    pending: number;
+    total: number;
+  };
+  /** Outgoing requests (you requesting other instructors' students) */
+  outgoing: {
+    pending: number;
+    total: number;
+  };
+}
+
+/**
+ * Get student transfer request counts for an instructor
+ * Used for dashboard badges and counts
+ * @param instructorId - Instructor ID
+ * @returns Counts for incoming and outgoing student transfer requests
+ */
+export const getStudentRequestCounts = async (
+  instructorId: string
+): Promise<StudentRequestCounts> => {
+  const response = await apiClient.get<{ success: boolean; data: StudentRequestCounts }>(
+    `/fahrschule/instructors/${instructorId}/student-requests/counts`
+  );
+  return response.data.data;
 };

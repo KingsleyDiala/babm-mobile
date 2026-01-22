@@ -455,6 +455,7 @@ interface ChangesContentProps {
     confirmText: string;
     cancelText: string;
   }) => Promise<boolean>;
+  showSuccess: (options: { title: string; message: string }) => void;
 }
 
 function ChangesContent({
@@ -463,6 +464,7 @@ function ChangesContent({
   onWithdraw,
   isWithdrawing,
   confirm,
+  showSuccess,
 }: ChangesContentProps) {
   const { t } = useTranslation();
 
@@ -480,12 +482,16 @@ function ChangesContent({
         try {
           await onWithdraw(reschedule.id);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          showSuccess({
+            title: t("common.success"),
+            message: t("instructor.reschedules.withdrawSuccessMessage"),
+          });
         } catch {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
       }
     },
-    [onWithdraw, t, confirm]
+    [onWithdraw, t, confirm, showSuccess]
   );
 
   // Return null when empty - parent handles consolidated empty state
@@ -805,6 +811,7 @@ interface AdminContentProps {
     confirmText: string;
     cancelText: string;
   }) => Promise<boolean>;
+  showSuccess: (options: { title: string; message: string }) => void;
 }
 
 function AdminContent({
@@ -815,6 +822,7 @@ function AdminContent({
   isProcessing,
   processingId,
   confirm,
+  showSuccess,
 }: AdminContentProps) {
   const { t } = useTranslation();
 
@@ -832,12 +840,16 @@ function AdminContent({
         try {
           await onApprove(request.id);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          showSuccess({
+            title: t("common.success"),
+            message: t("instructor.adminRequests.approveSuccessMessage"),
+          });
         } catch {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
       }
     },
-    [onApprove, t, confirm]
+    [onApprove, t, confirm, showSuccess]
   );
 
   const handleReject = useCallback(
@@ -854,12 +866,16 @@ function AdminContent({
         try {
           await onReject(request.id);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          showSuccess({
+            title: t("common.success"),
+            message: t("instructor.adminRequests.rejectSuccessMessage"),
+          });
         } catch {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
       }
     },
-    [onReject, t, confirm]
+    [onReject, t, confirm, showSuccess]
   );
 
   // If no admin requests, return null - RequestsContent handles the combined empty state
@@ -1360,13 +1376,15 @@ export default function RequestsOffersScreen() {
   const { t } = useTranslation();
 
   // Feedback hooks
-  const { showError, FeedbackModalComponent } = useFeedback();
+  const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
   const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Deep link params
   const params = useLocalSearchParams<{ tab?: string }>();
   const getInitialTab = (): TopTabType => {
     if (params.tab === "outgoing") return "outgoing";
+    // Handle "student-requests" deep link - defaults to incoming where pending requests appear
+    if (params.tab === "student-requests") return "incoming";
     return "incoming";
   };
   const initialTab = getInitialTab();
@@ -2019,6 +2037,11 @@ export default function RequestsOffersScreen() {
         await approve({ requestId: selectedRequest.id, data });
         setShowApprovalModal(false);
         setSelectedRequest(null);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("instructor.requests.approveSuccessMessage"),
+        });
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : t("instructor.requests.approveError");
@@ -2028,7 +2051,7 @@ export default function RequestsOffersScreen() {
         });
       }
     },
-    [selectedRequest, approve, t, showError]
+    [selectedRequest, approve, t, showSuccess, showError]
   );
 
   const handleReject = useCallback(
@@ -2038,6 +2061,11 @@ export default function RequestsOffersScreen() {
         await reject({ requestId: selectedRequest.id, data });
         setShowApprovalModal(false);
         setSelectedRequest(null);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showSuccess({
+          title: t("common.success"),
+          message: t("instructor.requests.rejectSuccessMessage"),
+        });
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : t("instructor.requests.rejectError");
@@ -2047,7 +2075,7 @@ export default function RequestsOffersScreen() {
         });
       }
     },
-    [selectedRequest, reject, t, showError]
+    [selectedRequest, reject, t, showSuccess, showError]
   );
 
   const handleCreateOffer = useCallback(() => {
@@ -2070,6 +2098,10 @@ export default function RequestsOffersScreen() {
         try {
           await approveStudentRequest(requestId);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          showSuccess({
+            title: t("common.success"),
+            message: t("instructor.studentRequests.approveSuccessMessage"),
+          });
         } catch {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
@@ -2077,7 +2109,7 @@ export default function RequestsOffersScreen() {
       // Return a promise to satisfy the type
       return {} as StudentInstructorRequest;
     },
-    [approveStudentRequest, t, confirm]
+    [approveStudentRequest, t, confirm, showSuccess]
   );
 
   const handleRejectStudentRequest = useCallback(
@@ -2094,12 +2126,16 @@ export default function RequestsOffersScreen() {
         try {
           await rejectStudentRequest(requestId, { rejection_reason: "OTHER" });
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          showSuccess({
+            title: t("common.success"),
+            message: t("instructor.studentRequests.rejectSuccessMessage"),
+          });
         } catch {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
       }
     },
-    [rejectStudentRequest, t, confirm]
+    [rejectStudentRequest, t, confirm, showSuccess]
   );
 
   const handleCancelStudentRequest = useCallback(
@@ -2116,6 +2152,10 @@ export default function RequestsOffersScreen() {
         try {
           await cancelStudentRequest(requestId);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          showSuccess({
+            title: t("common.success"),
+            message: t("instructor.studentRequests.cancelSuccessMessage"),
+          });
         } catch {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
@@ -2123,7 +2163,7 @@ export default function RequestsOffersScreen() {
       // Return a promise to satisfy the type
       return {} as StudentInstructorRequest;
     },
-    [cancelStudentRequest, t, confirm]
+    [cancelStudentRequest, t, confirm, showSuccess]
   );
 
   const handleDateSelect = useCallback(
@@ -2424,6 +2464,7 @@ export default function RequestsOffersScreen() {
                 isProcessing={isApprovingAdmin || isRejectingAdmin}
                 processingId={processingAdminRequestId}
                 confirm={confirm}
+                showSuccess={showSuccess}
               />
               <IncomingStudentTransfersContent
                 requests={currentIncomingStudentRequests}
@@ -2456,6 +2497,7 @@ export default function RequestsOffersScreen() {
                 onWithdraw={withdrawReschedule}
                 isWithdrawing={isWithdrawing}
                 confirm={confirm}
+                showSuccess={showSuccess}
               />
               <OutgoingStudentTransfersContent
                 requests={currentOutgoingStudentRequests}

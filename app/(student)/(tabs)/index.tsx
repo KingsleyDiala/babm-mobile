@@ -37,6 +37,7 @@ import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
 import { useStudentRequests } from "@/hooks/useStudentRequests";
 import { useStudentInstructors } from "@/hooks/useStudentInstructors";
 import { useScreenEntryAnimation } from "@/hooks/useScreenEntryAnimation";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { createThemedStyles, useStyles } from "@/styles";
 import {
   Avatar,
@@ -129,6 +130,9 @@ export default function StudentDashboard() {
   const insets = useSafeAreaInsets();
 
   const [refreshing, setRefreshing] = useState(false);
+
+  // Confirmation modal hook
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Data hooks
   const {
@@ -238,48 +242,40 @@ export default function StudentDashboard() {
   );
 
   const handleCallInstructor = useCallback(
-    (phone: string, name: string) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      Alert.alert(
-        t("student.dashboard.callConfirmTitle"),
-        t("student.dashboard.callConfirmMessage", { name }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.dashboard.call"),
-            onPress: () => {
-              const phoneNumber = phone.replace(/\s/g, "");
-              Linking.openURL(`tel:${phoneNumber}`).catch(() => {
-                Alert.alert(t("common.error"), t("student.instructorDetail.callError"));
-              });
-            },
-          },
-        ]
-      );
+    async (phone: string, name: string) => {
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.dashboard.callConfirmTitle"),
+        message: t("student.dashboard.callConfirmMessage", { name }),
+        confirmText: t("student.dashboard.call"),
+      });
+
+      if (confirmed) {
+        const phoneNumber = phone.replace(/\s/g, "");
+        Linking.openURL(`tel:${phoneNumber}`).catch(() => {
+          Alert.alert(t("common.error"), t("student.instructorDetail.callError"));
+        });
+      }
     },
-    [t]
+    [confirm, t]
   );
 
   const handleMessageInstructor = useCallback(
-    (email: string, name: string) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Alert.alert(
-        t("student.dashboard.messageConfirmTitle"),
-        t("student.dashboard.messageConfirmMessage", { name }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("student.dashboard.message"),
-            onPress: () => {
-              Linking.openURL(`mailto:${email}`).catch(() => {
-                Alert.alert(t("common.error"), t("student.instructorDetail.messageError"));
-              });
-            },
-          },
-        ]
-      );
+    async (email: string, name: string) => {
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.dashboard.messageConfirmTitle"),
+        message: t("student.dashboard.messageConfirmMessage", { name }),
+        confirmText: t("student.dashboard.message"),
+      });
+
+      if (confirmed) {
+        Linking.openURL(`mailto:${email}`).catch(() => {
+          Alert.alert(t("common.error"), t("student.instructorDetail.messageError"));
+        });
+      }
     },
-    [t]
+    [confirm, t]
   );
 
   const handleViewAllLessons = useCallback(() => {
@@ -478,6 +474,9 @@ export default function StudentDashboard() {
           )}
         </Animated.View>
       </ScrollView>
+
+      {/* Confirmation Modal */}
+      <ConfirmationModalComponent />
     </View>
   );
 }

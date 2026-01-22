@@ -38,7 +38,6 @@ import { getInitials } from "@/utils";
 
 // Constants
 const MAX_LESSONS_DISPLAYED = 5;
-const MILLISECONDS_PER_YEAR = 1000 * 60 * 60 * 24 * 365;
 
 // Day order for sorting (Monday first, Sunday last)
 const DAY_ORDER: Record<string, number> = {
@@ -61,17 +60,6 @@ const DAY_TRANSLATION_KEYS: Record<string, string> = {
   SATURDAY: "common.days.saturday",
   SUNDAY: "common.days.sunday",
 } as const;
-
-/**
- * Calculate years active from active_since date
- */
-function calculateYearsActive(activeSince?: string | null): number | null {
-  if (!activeSince) return null;
-  const startDate = new Date(activeSince);
-  const now = new Date();
-  const years = Math.floor((now.getTime() - startDate.getTime()) / MILLISECONDS_PER_YEAR);
-  return years > 0 ? years : 1;
-}
 
 /**
  * Format time string (HH:MM:SS to HH:MM)
@@ -160,11 +148,10 @@ export default function InstructorDetailScreen() {
   }, [isLoading, instructor, fadeAnim, slideAnim]);
 
   // Derived values - memoized for stable references
-  const { fullName, initials, yearsActive, trainingClasses, imageUrl, availability } = useMemo(
+  const { fullName, initials, trainingClasses, imageUrl, availability } = useMemo(
     () => ({
       fullName: instructor ? `${instructor.first_name} ${instructor.last_name}` : "",
       initials: instructor ? getInitials(`${instructor.first_name} ${instructor.last_name}`) : "",
-      yearsActive: instructor ? calculateYearsActive(instructor.active_since) : null,
       trainingClasses: instructor?.training_classes ?? [],
       imageUrl: instructor?.image?.url,
       availability: instructor?.availability ?? [],
@@ -371,16 +358,6 @@ export default function InstructorDetailScreen() {
                 {trainingClasses.map((cls) => (
                   <Badge key={cls} label={cls} variant="primary" size="sm" />
                 ))}
-              </View>
-            )}
-
-            {/* Years active */}
-            {yearsActive !== null && (
-              <View style={styles.yearsRow}>
-                <Calendar size={14} color={colors.textSecondary} />
-                <Text style={styles.yearsText}>
-                  {t("student.dashboard.yearsActive", { years: yearsActive })}
-                </Text>
               </View>
             )}
           </View>
@@ -683,16 +660,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
     justifyContent: "center",
     gap: spacing[2],
     marginTop: spacing[3],
-  },
-  yearsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[1],
-    marginTop: spacing[2],
-  },
-  yearsText: {
-    fontSize: 13,
-    color: colors.textSecondary,
   },
 
   // Contact buttons

@@ -16,7 +16,6 @@ import {
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import * as LocalAuthentication from "expo-local-authentication";
 import {
   Key,
   Shield,
@@ -30,7 +29,7 @@ import {
 import { useTranslation } from "@/i18n";
 import { ScreenHeader, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
-import { useAuth, useTwoFactor } from "@/hooks";
+import { useAuth, useTwoFactor, useBiometricAuth } from "@/hooks";
 import { logoutAllDevices } from "@/api";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
@@ -44,23 +43,25 @@ export default function SecurityScreen() {
   // 2FA hook
   const { status: twoFactorStatus, isLoading: is2FALoading } = useTwoFactor();
 
+  // Biometric auth hook - handles persistence automatically
+  const {
+    isEnabled: biometricEnabled,
+    isAvailable: biometricAvailable,
+    isEnrolled: biometricEnrolled,
+    enableBiometric,
+    disableBiometric,
+  } = useBiometricAuth();
+
   // Feedback and confirmation hooks
   const { showError, FeedbackModalComponent } = useFeedback();
   const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Toggle states
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
-  const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
 
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
-
-  // Check biometric availability
-  useEffect(() => {
-    checkBiometricAvailability();
-  }, []);
 
   // Entrance animation
   useEffect(() => {
@@ -78,33 +79,22 @@ export default function SecurityScreen() {
     ]).start();
   }, [fadeAnim, slideAnim]);
 
-  const checkBiometricAvailability = async () => {
-    const hasHardware = await LocalAuthentication.hasHardwareAsync();
-    const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-    setBiometricAvailable(hasHardware && isEnrolled);
-  };
-
   const handleBiometricToggle = useCallback(
     async (value: boolean) => {
       if (value) {
-        // Authenticate to enable
-        const result = await LocalAuthentication.authenticateAsync({
-          promptMessage: t("security.biometric.authenticateToEnable"),
-          fallbackLabel: t("security.biometric.usePasscode"),
-        });
-
-        if (result.success) {
+        // enableBiometric handles authentication and persistence
+        const success = await enableBiometric();
+        if (success) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          setBiometricEnabled(true);
         } else {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
       } else {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        setBiometricEnabled(false);
+        await disableBiometric();
       }
     },
-    [t]
+    [enableBiometric, disableBiometric]
   );
 
   const handleTwoFactorPress = useCallback(() => {
@@ -192,7 +182,7 @@ export default function SecurityScreen() {
                 <View style={styles.menuContent}>
                   <Text style={styles.menuLabel}>{t("security.biometric.title")}</Text>
                   <Text style={styles.menuSubtitle}>
-                    {biometricAvailable
+                    {biometricAvailable && biometricEnrolled
                       ? t("security.biometric.description")
                       : t("security.biometric.notAvailable")}
                   </Text>
@@ -202,7 +192,7 @@ export default function SecurityScreen() {
                   onValueChange={handleBiometricToggle}
                   trackColor={{ false: colors.border, true: colors.primary }}
                   thumbColor="#FFFFFF"
-                  disabled={!biometricAvailable}
+                  disabled={!biometricAvailable || !biometricEnrolled}
                 />
               </View>
 

@@ -1,6 +1,6 @@
 /**
  * Payment Methods Screen
- * Manage payment methods with credit cards
+ * Manage payment methods with credit cards and bank accounts (SEPA)
  * Connected to real Stripe API
  */
 
@@ -11,6 +11,7 @@ import * as Haptics from "expo-haptics";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CreditCard,
+  Building2,
   Plus,
   ChevronRight,
   Check,
@@ -19,16 +20,22 @@ import {
   Star,
 } from "lucide-react-native";
 
-import { ScreenContainer, ScreenHeader, IconBackground, BottomSheet } from "@/components/ui";
+import {
+  ScreenContainer,
+  ScreenHeader,
+  IconBackground,
+  BottomSheet,
+  LoadingScreen,
+} from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { useTranslation } from "@/i18n";
-import { useAuth } from "@/hooks";
+import { useAuth, useRequireStripeEnabled } from "@/hooks";
 import { stripeApi } from "@/api/stripe.api";
 import { stripeQueryKeys, formatCardExpiry, getCardBrandLabel } from "@/types/stripe";
-import type { SavedPaymentMethod } from "@/types/stripe";
+import type { SavedPaymentMethod, SavedSepaBankAccount } from "@/types/stripe";
 
 /**
  * Skeleton loading state for payment method card
@@ -74,6 +81,9 @@ export default function PaymentMethodsScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
+  // Protect this screen - redirect if Stripe is disabled
+  const { isAllowed, isChecking } = useRequireStripeEnabled();
+
   // Get student ID from auth
   const studentId = user?.entityId ?? "";
 
@@ -84,25 +94,53 @@ export default function PaymentMethodsScreen() {
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [showActionSheet, setShowActionSheet] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<SavedPaymentMethod | null>(null);
+  const [selectedBankAccount, setSelectedBankAccount] = useState<SavedSepaBankAccount | null>(null);
 
   // Animation values for staggered entry
   const cardAnimations = useRef<Animated.Value[]>([]).current;
 
-  // Fetch payment methods from API
+  // Fetch all payment methods (cards + SEPA bank accounts) from API
   const {
-    data: paymentMethods = [],
+    data: allPaymentMethods,
     isLoading,
     isRefetching,
     error,
     refetch,
   } = useQuery({
     queryKey: stripeQueryKeys.studentPaymentMethods(studentId),
-    queryFn: () => stripeApi.getStudentPaymentMethods(studentId),
+    queryFn: () => stripeApi.getAllStudentPaymentMethods(studentId),
     enabled: !!studentId,
     staleTime: 30_000,
   });
 
-  // Delete mutation
+  // Extract cards and bank accounts from response
+  const cards = useMemo(() => {
+    if (!allPaymentMethods) return [];
+    // Map SavedCard to SavedPaymentMethod for backward compatibility
+    return allPaymentMethods.cards.map(
+      (card): SavedPaymentMethod => ({
+        id: card.id,
+        stripePaymentMethodId: card.stripePaymentMethodId,
+        cardBrand: card.cardBrand,
+        cardLast4: card.cardLast4,
+        cardExpMonth: card.cardExpMonth,
+        cardExpYear: card.cardExpYear,
+        status: "ACTIVE",
+        isDefault: card.isDefault,
+        nickname: null,
+        createdAt: card.createdAt,
+      })
+    );
+  }, [allPaymentMethods]);
+
+  const bankAccounts = useMemo(() => {
+    return allPaymentMethods?.sepaBankAccounts ?? [];
+  }, [allPaymentMethods]);
+
+  // Legacy alias for backward compatibility with existing code
+  const paymentMethods = cards;
+
+  // Delete card mutation
   const deleteMutation = useMutation({
     mutationFn: (paymentMethodId: string) => stripeApi.deletePaymentMethod(paymentMethodId),
     onSuccess: () => {
@@ -117,6 +155,26 @@ export default function PaymentMethodsScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showError({
         title: t("student.profile.paymentMethods.deleteError"),
+        message: err instanceof Error ? err.message : "",
+      });
+    },
+  });
+
+  // Delete SEPA bank account mutation
+  const deleteBankAccountMutation = useMutation({
+    mutationFn: (bankAccountId: string) => stripeApi.deleteSepaBankAccount(bankAccountId),
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showSuccess({
+        title: t("student.profile.paymentMethods.deleteBankAccountSuccess"),
+        message: "",
+      });
+      queryClient.invalidateQueries({ queryKey: stripeQueryKeys.studentPaymentMethods(studentId) });
+    },
+    onError: (err) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showError({
+        title: t("student.profile.paymentMethods.deleteBankAccountError"),
         message: err instanceof Error ? err.message : "",
       });
     },
@@ -173,7 +231,7 @@ export default function PaymentMethodsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, paymentMethods.length]);
 
-  const handleAddPaymentMethod = useCallback(() => {
+  const handleAddCard = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowAddSheet(false);
     // Navigate to saved cards screen with add card flag
@@ -181,6 +239,13 @@ export default function PaymentMethodsScreen() {
       pathname: "/(student)/payments/saved-cards",
       params: { addCard: "true" },
     });
+  }, []);
+
+  const handleAddBankAccount = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowAddSheet(false);
+    // Navigate to add bank account screen
+    router.push("/(student)/profile/add-bank-account");
   }, []);
 
   const handleSetDefault = useCallback(async () => {
@@ -233,8 +298,46 @@ export default function PaymentMethodsScreen() {
   const openActionSheet = useCallback((method: SavedPaymentMethod) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedMethod(method);
+    setSelectedBankAccount(null);
     setShowActionSheet(true);
   }, []);
+
+  const openBankAccountActionSheet = useCallback((bankAccount: SavedSepaBankAccount) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedBankAccount(bankAccount);
+    setSelectedMethod(null);
+    setShowActionSheet(true);
+  }, []);
+
+  const handleDeleteBankAccount = useCallback(async () => {
+    if (!selectedBankAccount) return;
+
+    // Store the bank account to delete before closing the sheet
+    const bankAccountToDelete = selectedBankAccount;
+
+    // Close the action sheet first
+    setShowActionSheet(false);
+    setSelectedBankAccount(null);
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+
+    // Wait for sheet to animate out before showing confirmation
+    setTimeout(async () => {
+      const confirmed = await confirm({
+        type: "danger",
+        title: t("student.profile.paymentMethods.deleteBankAccountTitle"),
+        message: t("student.profile.paymentMethods.deleteBankAccountMessage", {
+          last4: bankAccountToDelete.ibanLast4,
+        }),
+        confirmText: t("common.delete"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        await deleteBankAccountMutation.mutateAsync(bankAccountToDelete.id);
+      }
+    }, 350);
+  }, [selectedBankAccount, confirm, t, deleteBankAccountMutation]);
 
   const getAnimStyle = useCallback(
     (index: number) => {
@@ -264,8 +367,8 @@ export default function PaymentMethodsScreen() {
     [t]
   );
 
-  // Memoize the content to avoid re-renders
-  const renderContent = useMemo(() => {
+  // Memoize card list content
+  const renderCardsContent = useMemo(() => {
     if (error) {
       return (
         <View style={styles.emptyState}>
@@ -291,14 +394,8 @@ export default function PaymentMethodsScreen() {
 
     if (paymentMethods.length === 0) {
       return (
-        <View style={styles.emptyState}>
-          <IconBackground size="large" color={colors.textSecondary} opacity={10}>
-            <CreditCard size={28} color={colors.textSecondary} />
-          </IconBackground>
-          <Text style={styles.emptyTitle}>{t("student.profile.paymentMethods.emptyTitle")}</Text>
-          <Text style={styles.emptySubtitle}>
-            {t("student.profile.paymentMethods.emptyDescription")}
-          </Text>
+        <View style={styles.emptyStateSmall}>
+          <Text style={styles.emptySubtitle}>{t("student.profile.paymentMethods.noCards")}</Text>
         </View>
       );
     }
@@ -348,6 +445,79 @@ export default function PaymentMethodsScreen() {
     refetch,
   ]);
 
+  // Memoize bank accounts content
+  const renderBankAccountsContent = useMemo(() => {
+    if (isLoading) {
+      return (
+        <View style={styles.cardList}>
+          <PaymentCardSkeleton />
+        </View>
+      );
+    }
+
+    if (bankAccounts.length === 0) {
+      return (
+        <View style={styles.emptyStateSmall}>
+          <Text style={styles.emptySubtitle}>
+            {t("student.profile.paymentMethods.noBankAccounts")}
+          </Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.cardList}>
+        {bankAccounts.map((bankAccount) => (
+          <Pressable
+            key={bankAccount.id}
+            style={styles.paymentCard}
+            onPress={() => openBankAccountActionSheet(bankAccount)}
+          >
+            <IconBackground size="medium" color={colors.primary} opacity={15}>
+              <Building2 size={22} color={colors.primary} />
+            </IconBackground>
+
+            <View style={styles.paymentInfo}>
+              <View style={styles.paymentHeader}>
+                <Text style={styles.paymentName}>
+                  {bankAccount.bankName || t("student.profile.paymentMethods.bankAccount")} ****
+                  {bankAccount.ibanLast4}
+                </Text>
+                {bankAccount.isDefault && (
+                  <View style={styles.defaultBadge}>
+                    <Check size={12} color={colors.success} />
+                    <Text style={styles.defaultText}>
+                      {t("student.profile.paymentMethods.default")}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <Text style={styles.paymentSubtitle}>
+                {t("student.profile.paymentMethods.sepaDirectDebit")}
+              </Text>
+            </View>
+
+            <MoreVertical size={20} color={colors.textSecondary} />
+          </Pressable>
+        ))}
+      </View>
+    );
+  }, [isLoading, bankAccounts, colors, styles, t, openBankAccountActionSheet]);
+
+  // =============================================
+  // EARLY RETURNS - Must be after all hooks
+  // =============================================
+
+  // Show loading while checking Stripe status
+  if (isChecking) {
+    return <LoadingScreen />;
+  }
+
+  // If not allowed, the hook will redirect; render null to prevent flicker
+  if (!isAllowed) {
+    return null;
+  }
+
   return (
     <ScreenContainer scrollable edges={[]} refreshing={isRefetching} onRefresh={refetch}>
       <ScreenHeader
@@ -356,10 +526,18 @@ export default function PaymentMethodsScreen() {
         backButtonEdge
       />
 
-      {/* Payment Methods List */}
+      {/* Cards Section */}
       <View style={[styles.section, styles.firstSection]}>
-        <Text style={styles.sectionTitle}>{t("student.profile.paymentMethods.sectionTitle")}</Text>
-        {renderContent}
+        <Text style={styles.sectionTitle}>{t("student.profile.paymentMethods.cardsTitle")}</Text>
+        {renderCardsContent}
+      </View>
+
+      {/* Bank Accounts Section */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>
+          {t("student.profile.paymentMethods.bankAccountsTitle")}
+        </Text>
+        {renderBankAccountsContent}
       </View>
 
       {/* Add Payment Method Button */}
@@ -394,7 +572,8 @@ export default function PaymentMethodsScreen() {
             {t("student.profile.paymentMethods.addSheetSubtitle")}
           </Text>
 
-          <Pressable style={styles.sheetOption} onPress={handleAddPaymentMethod}>
+          {/* Add Card Option */}
+          <Pressable style={styles.sheetOption} onPress={handleAddCard}>
             <IconBackground size="medium" color={colors.primary} opacity={15}>
               <CreditCard size={22} color={colors.primary} />
             </IconBackground>
@@ -408,20 +587,39 @@ export default function PaymentMethodsScreen() {
             </View>
             <ChevronRight size={20} color={colors.textSecondary} />
           </Pressable>
+
+          {/* Add Bank Account Option */}
+          <Pressable style={styles.sheetOption} onPress={handleAddBankAccount}>
+            <IconBackground size="medium" color={colors.primary} opacity={15}>
+              <Building2 size={22} color={colors.primary} />
+            </IconBackground>
+            <View style={styles.sheetOptionContent}>
+              <Text style={styles.sheetOptionTitle}>
+                {t("student.profile.paymentMethods.bankAccountOption")}
+              </Text>
+              <Text style={styles.sheetOptionSubtitle}>
+                {t("student.profile.paymentMethods.bankAccountOptionSubtitle")}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={colors.textSecondary} />
+          </Pressable>
         </View>
       </BottomSheet>
 
-      {/* Action Sheet for Selected Payment Method */}
+      {/* Action Sheet for Selected Payment Method (Card or Bank Account) */}
       <BottomSheet
         visible={showActionSheet}
         onClose={() => {
           setShowActionSheet(false);
           setSelectedMethod(null);
+          setSelectedBankAccount(null);
         }}
         title={
           selectedMethod
             ? `${getCardBrandLabel(selectedMethod.cardBrand)} ****${selectedMethod.cardLast4}`
-            : ""
+            : selectedBankAccount
+              ? `${selectedBankAccount.bankName || t("student.profile.paymentMethods.bankAccount")} ****${selectedBankAccount.ibanLast4}`
+              : ""
         }
         showHandle
       >
@@ -430,6 +628,7 @@ export default function PaymentMethodsScreen() {
             {t("student.profile.paymentMethods.actionsTitle")}
           </Text>
 
+          {/* Set Default - only for cards that aren't default */}
           {selectedMethod && !selectedMethod.isDefault && (
             <Pressable
               style={styles.sheetOption}
@@ -450,23 +649,47 @@ export default function PaymentMethodsScreen() {
             </Pressable>
           )}
 
-          <Pressable
-            style={styles.sheetOption}
-            onPress={handleDeleteMethod}
-            disabled={deleteMutation.isPending}
-          >
-            <IconBackground size="medium" color={colors.error} opacity={15}>
-              <Trash2 size={22} color={colors.error} />
-            </IconBackground>
-            <View style={styles.sheetOptionContent}>
-              <Text style={[styles.sheetOptionTitle, { color: colors.error }]}>
-                {t("student.profile.paymentMethods.delete")}
-              </Text>
-              <Text style={styles.sheetOptionSubtitle}>
-                {t("student.profile.paymentMethods.deleteSubtitle")}
-              </Text>
-            </View>
-          </Pressable>
+          {/* Delete Card */}
+          {selectedMethod && (
+            <Pressable
+              style={styles.sheetOption}
+              onPress={handleDeleteMethod}
+              disabled={deleteMutation.isPending}
+            >
+              <IconBackground size="medium" color={colors.error} opacity={15}>
+                <Trash2 size={22} color={colors.error} />
+              </IconBackground>
+              <View style={styles.sheetOptionContent}>
+                <Text style={[styles.sheetOptionTitle, { color: colors.error }]}>
+                  {t("student.profile.paymentMethods.delete")}
+                </Text>
+                <Text style={styles.sheetOptionSubtitle}>
+                  {t("student.profile.paymentMethods.deleteSubtitle")}
+                </Text>
+              </View>
+            </Pressable>
+          )}
+
+          {/* Delete Bank Account */}
+          {selectedBankAccount && (
+            <Pressable
+              style={styles.sheetOption}
+              onPress={handleDeleteBankAccount}
+              disabled={deleteBankAccountMutation.isPending}
+            >
+              <IconBackground size="medium" color={colors.error} opacity={15}>
+                <Trash2 size={22} color={colors.error} />
+              </IconBackground>
+              <View style={styles.sheetOptionContent}>
+                <Text style={[styles.sheetOptionTitle, { color: colors.error }]}>
+                  {t("student.profile.paymentMethods.deleteBankAccount")}
+                </Text>
+                <Text style={styles.sheetOptionSubtitle}>
+                  {t("student.profile.paymentMethods.deleteBankAccountSubtitle")}
+                </Text>
+              </View>
+            </Pressable>
+          )}
         </View>
       </BottomSheet>
       <FeedbackModalComponent />
@@ -578,6 +801,12 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.textSecondary,
     textAlign: "center" as const,
     paddingHorizontal: 32,
+  },
+  emptyStateSmall: {
+    alignItems: "center" as const,
+    paddingVertical: 20,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
   },
   retryButton: {
     marginTop: 16,

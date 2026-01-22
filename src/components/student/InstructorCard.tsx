@@ -15,13 +15,13 @@ import {
   Pressable,
   GestureResponderEvent,
 } from "react-native";
-import { Phone, MessageCircle, Calendar } from "lucide-react-native";
+import { Phone, MessageCircle } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { Badge } from "@/components/ui";
 import { useStyles, spacing, borderRadius, shadows } from "@/styles";
 import type { StudentInstructor } from "@/types/student";
-import { getInitials, calculateYearsActive, formatFullName } from "./shared";
+import { getInitials, formatFullName } from "./shared";
 
 // ============================================================================
 // Types
@@ -73,11 +73,6 @@ export function InstructorCard({
   const initials = useMemo(
     () => getInitials(instructor.first_name, instructor.last_name),
     [instructor.first_name, instructor.last_name]
-  );
-
-  const yearsActive = useMemo(
-    () => calculateYearsActive(instructor.active_since),
-    [instructor.active_since]
   );
 
   const trainingClasses = useMemo(
@@ -153,16 +148,6 @@ export function InstructorCard({
               <Badge label={`+${remainingBadgeCount}`} variant="default" size="sm" />
             )}
           </View>
-
-          {/* Years active */}
-          {yearsActive !== null && (
-            <View style={styles.yearsRow}>
-              <Calendar size={12} color={colors.textSecondary} />
-              <Text style={[styles.yearsText, { color: colors.textSecondary }]}>
-                {t("student.dashboard.yearsActive", { years: yearsActive })}
-              </Text>
-            </View>
-          )}
         </View>
       </View>
 
@@ -248,16 +233,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing[1],
     flexWrap: "wrap",
-    marginBottom: spacing[1],
-  },
-  yearsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 2,
-  },
-  yearsText: {
-    fontSize: 12,
   },
   actionsRow: {
     flexDirection: "row",

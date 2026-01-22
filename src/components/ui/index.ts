@@ -40,6 +40,7 @@ export { NotificationSettingItem } from "./NotificationSettingItem";
 
 // Loading components
 export { Skeleton, SkeletonText, SkeletonAvatar, SkeletonBox, SkeletonLayouts } from "./Skeleton";
+export { LoadingScreen } from "./LoadingScreen";
 
 // Navigation components
 export { ScreenHeader } from "./ScreenHeader";

@@ -44,6 +44,28 @@ export type StripeRefundDestination = "CARD" | "BALANCE";
 // ============================================
 
 /**
+ * Stripe fee rates for different payment methods
+ */
+export interface StripeFeeRates {
+  card: { percentage: number; fixed: number };
+  sepa: { percentage: number; fixed: number };
+  klarna: { percentage: number; fixed: number };
+  paypal: { percentage: number; fixed: number };
+}
+
+/**
+ * Fee breakdown for payments (when student absorbs fees)
+ */
+export interface FeeBreakdown {
+  /** Original invoice amount in cents */
+  invoiceAmount: number;
+  /** Calculated fee in cents (0 if company absorbs) */
+  fee: number;
+  /** Total amount to charge in cents (invoiceAmount + fee) */
+  totalAmount: number;
+}
+
+/**
  * Stripe configuration from backend
  */
 export interface StripeConfig {
@@ -51,6 +73,30 @@ export interface StripeConfig {
   testMode: boolean;
   publishableKey: string | null;
   terminalLocationId: string | null;
+  /**
+   * Fee absorption configuration - who pays Stripe transaction fees
+   * "company" = company absorbs fees, student pays only invoice amount (default)
+   * "student" = student absorbs fees, pays invoice amount + Stripe processing fees
+   */
+  feeAbsorbedBy: "company" | "student";
+  /**
+   * Fee rates for client-side calculation (only relevant when student absorbs)
+   * Card: 1.5% + €0.25, SEPA: €0.35 flat
+   */
+  feeRates?: StripeFeeRates;
+  // Payment method toggles (admin-configurable)
+  /** Whether Apple Pay is enabled */
+  applePayEnabled: boolean;
+  /** Whether Google Pay is enabled */
+  googlePayEnabled: boolean;
+  /** Whether card payments are enabled */
+  cardEnabled: boolean;
+  /** Whether SEPA Direct Debit is enabled */
+  sepaEnabled: boolean;
+  /** Whether Klarna/Online Banking is enabled */
+  klarnaEnabled: boolean;
+  /** Whether PayPal is enabled */
+  paypalEnabled: boolean;
 }
 
 // ============================================
@@ -221,6 +267,87 @@ export interface CreateSetupIntentRequest {
 }
 
 // ============================================
+// SEPA SETUP INTENT TYPES (for saving bank accounts)
+// ============================================
+
+/**
+ * SEPA setup intent for saving a bank account
+ */
+export interface SepaSetupIntent {
+  id: string;
+  clientSecret: string;
+  customerId: string;
+}
+
+/**
+ * Create SEPA setup intent request
+ */
+export interface CreateSepaSetupIntentRequest {
+  studentId: string;
+  /** Account holder name (required for SEPA mandate) */
+  accountHolderName: string;
+  /** Consent acknowledgment */
+  consent: {
+    given: true;
+    ipAddress?: string;
+    userAgent?: string;
+  };
+}
+
+/**
+ * Sync SEPA setup intent result
+ */
+export interface SyncSepaSetupIntentResult {
+  success: boolean;
+  bankAccountId?: string;
+  ibanLast4?: string;
+  bankName?: string;
+  isNew: boolean;
+}
+
+/**
+ * Saved SEPA bank account
+ */
+export interface SavedSepaBankAccount {
+  id: string;
+  type: "sepa_debit";
+  stripePaymentMethodId: string;
+  ibanLast4: string;
+  bankName: string | null;
+  country: string;
+  accountHolderName: string;
+  mandateStatus: string | null;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+/**
+ * Saved card payment method (with type discriminator)
+ */
+export interface SavedCard {
+  id: string;
+  type: "card";
+  stripePaymentMethodId: string;
+  cardBrand: string;
+  cardLast4: string;
+  cardExpMonth: number;
+  cardExpYear: number;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+/**
+ * All payment methods response (cards + SEPA bank accounts)
+ */
+export interface AllPaymentMethodsResponse {
+  success: boolean;
+  data: {
+    cards: SavedCard[];
+    sepaBankAccounts: SavedSepaBankAccount[];
+  };
+}
+
+// ============================================
 // PAYABLE INVOICE TYPES
 // ============================================
 
@@ -249,6 +376,8 @@ export interface PayInvoiceRequest {
   paymentMethodId: string;
   /** Amount to pay (must equal sum of invoice balances) */
   amount: number;
+  /** Payment method type for fee calculation (default: card) */
+  paymentMethodType?: PaymentMethodType;
 }
 
 /**
@@ -261,6 +390,61 @@ export interface PayInvoiceResult {
   invoicesPaid: string[];
   /** Client secret for 3D Secure/authentication (optional - only when requires_action) */
   clientSecret?: string;
+  /** Fee breakdown (when student absorbs fees) */
+  feeBreakdown?: FeeBreakdown;
+}
+
+// ============================================
+// PAYMENT SHEET TYPES (for all payment methods)
+// ============================================
+
+/**
+ * Payment Sheet params returned from backend
+ * Contains all data needed to initialize Stripe Payment Sheet
+ * Supports all enabled payment methods (cards, SEPA, Apple Pay, Google Pay, etc.)
+ */
+export interface PaymentSheetParams {
+  /** PaymentIntent client secret */
+  paymentIntent: string;
+  /** Ephemeral key secret for the customer */
+  ephemeralKey: string;
+  /** Stripe customer ID */
+  customer: string;
+  /** Our internal PaymentIntent ID */
+  paymentIntentId: string;
+  /** Amount in EUR */
+  amount: number;
+  /** Fee breakdown (when student absorbs fees) */
+  feeBreakdown?: FeeBreakdown;
+}
+
+/**
+ * Payment method type for fee calculation
+ * Note: Klarna and PayPal are redirect-based methods that don't support setup_future_usage
+ */
+export type PaymentMethodType = "card" | "sepa" | "klarna" | "paypal";
+
+/**
+ * Create Payment Sheet request
+ */
+export interface CreatePaymentSheetRequest {
+  /** Amount in EUR (e.g., 100.50) */
+  amount: number;
+  /** Invoice IDs being paid (optional) */
+  invoiceIds?: string[];
+  /** Description shown to customer (optional) */
+  description?: string;
+  /** Payment method type for fee calculation (default: card) */
+  paymentMethodType?: PaymentMethodType;
+}
+
+/**
+ * Payment Sheet response
+ */
+export interface PaymentSheetResponse {
+  success: boolean;
+  message?: string;
+  data: PaymentSheetParams;
 }
 
 // ============================================
@@ -489,4 +673,89 @@ export const formatAmount = (amount: number): string => {
     style: "currency",
     currency: "EUR",
   }).format(amount);
+};
+
+// ============================================
+// FEE CALCULATION UTILITIES
+// ============================================
+
+/**
+ * Default Stripe fee rates (EU pricing)
+ * Card (including Apple Pay, Google Pay): 1.5% + €0.25
+ * SEPA Direct Debit: €0.35 flat
+ * Klarna: ~1.4% + €0.25 (varies by country, using card-like rate)
+ * PayPal: ~1.5% + €0.25 (varies by country, using card-like rate)
+ */
+export const DEFAULT_FEE_RATES: StripeFeeRates = {
+  card: { percentage: 1.5, fixed: 25 }, // 1.5% + €0.25 (in cents)
+  sepa: { percentage: 0, fixed: 35 }, // €0.35 flat (in cents)
+  klarna: { percentage: 1.5, fixed: 25 }, // Similar to card fees
+  paypal: { percentage: 1.5, fixed: 25 }, // Similar to card fees
+};
+
+/**
+ * Calculate Stripe fee for a given amount and payment method
+ * @param amountInCents - Invoice amount in cents
+ * @param methodType - Payment method type (card or sepa)
+ * @param feeRates - Fee rates from config (optional, uses defaults if not provided)
+ * @returns Fee amount in cents
+ */
+export const calculateStripeFee = (
+  amountInCents: number,
+  methodType: PaymentMethodType = "card",
+  feeRates: StripeFeeRates = DEFAULT_FEE_RATES
+): number => {
+  const rates = feeRates[methodType];
+  const percentageFee = Math.round((amountInCents * rates.percentage) / 100);
+  return percentageFee + rates.fixed;
+};
+
+/**
+ * Calculate fee breakdown for a payment
+ * @param invoiceAmountInCents - Invoice amount in cents
+ * @param methodType - Payment method type (card or sepa)
+ * @param feeAbsorbedBy - Who absorbs the fee (company or student)
+ * @param feeRates - Fee rates from config (optional)
+ * @returns Fee breakdown object
+ */
+export const calculateFeeBreakdown = (
+  invoiceAmountInCents: number,
+  methodType: PaymentMethodType = "card",
+  feeAbsorbedBy: "company" | "student" = "company",
+  feeRates: StripeFeeRates = DEFAULT_FEE_RATES
+): FeeBreakdown => {
+  if (feeAbsorbedBy === "company") {
+    return {
+      invoiceAmount: invoiceAmountInCents,
+      fee: 0,
+      totalAmount: invoiceAmountInCents,
+    };
+  }
+
+  const fee = calculateStripeFee(invoiceAmountInCents, methodType, feeRates);
+  return {
+    invoiceAmount: invoiceAmountInCents,
+    fee,
+    totalAmount: invoiceAmountInCents + fee,
+  };
+};
+
+/**
+ * Format fee for display (e.g., "1,5% + 0,25 €" or "0,35 €")
+ * @param methodType - Payment method type
+ * @param feeRates - Fee rates from config
+ * @returns Formatted fee string
+ */
+export const formatFeeRate = (
+  methodType: PaymentMethodType,
+  feeRates: StripeFeeRates = DEFAULT_FEE_RATES
+): string => {
+  const rates = feeRates[methodType];
+  const fixedEur = (rates.fixed / 100).toFixed(2).replace(".", ",");
+
+  if (rates.percentage > 0) {
+    const percentStr = rates.percentage.toString().replace(".", ",");
+    return `${percentStr}% + ${fixedEur} €`;
+  }
+  return `${fixedEur} €`;
 };

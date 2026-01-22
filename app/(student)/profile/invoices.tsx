@@ -41,7 +41,7 @@ import {
 } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
-import { useStudentInvoices } from "@/hooks";
+import { useStudentInvoices, useStripeEnabled } from "@/hooks";
 import type { Invoice, InvoiceStatus, InvoiceType } from "@/types/invoice";
 import { formatCurrency } from "@/types/invoice";
 
@@ -104,6 +104,9 @@ export default function InvoicesScreen() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [pdfViewerVisible, setPdfViewerVisible] = useState(false);
   const [activeFilter, setActiveFilter] = useState<InvoiceFilter>("all");
+
+  // Check if Stripe payments are enabled
+  const { isEnabled: isStripeEnabled } = useStripeEnabled();
 
   // Fetch invoices
   const {
@@ -391,8 +394,8 @@ export default function InvoicesScreen() {
               )}
             </View>
 
-            {/* Pay All Button - shown when there are multiple unpaid invoices */}
-            {unpaidInvoices.length > 1 && (
+            {/* Pay All Button - shown when there are multiple unpaid invoices and Stripe is enabled */}
+            {isStripeEnabled && unpaidInvoices.length > 1 && (
               <Pressable
                 style={({ pressed }) => [
                   styles.payAllButton,
@@ -593,38 +596,41 @@ export default function InvoicesScreen() {
                             )}
                         </View>
 
-                        {/* Pay Now button for unpaid invoices */}
-                        {(invoice.status === "SENT" || invoice.status === "OVERDUE") && (
-                          <Pressable
-                            style={({ pressed }) => [
-                              styles.payNowButton,
-                              isOverdue && styles.payNowButtonOverdue,
-                              pressed && styles.payNowButtonPressed,
-                            ]}
-                            onPress={(e) => {
-                              e.stopPropagation();
-                              handlePayNow(invoice.id);
-                            }}
-                          >
-                            <Text
-                              style={[
-                                styles.payNowButtonText,
-                                isOverdue && styles.payNowButtonTextOverdue,
+                        {/* Pay Now button for unpaid invoices - only shown when Stripe is enabled */}
+                        {isStripeEnabled &&
+                          (invoice.status === "SENT" || invoice.status === "OVERDUE") && (
+                            <Pressable
+                              style={({ pressed }) => [
+                                styles.payNowButton,
+                                isOverdue && styles.payNowButtonOverdue,
+                                pressed && styles.payNowButtonPressed,
                               ]}
+                              onPress={(e) => {
+                                e.stopPropagation();
+                                handlePayNow(invoice.id);
+                              }}
                             >
-                              {t("invoices.payNow")}
-                            </Text>
-                            <ChevronRight
-                              size={16}
-                              color={isOverdue ? colors.error : colors.primary}
-                            />
-                          </Pressable>
-                        )}
+                              <Text
+                                style={[
+                                  styles.payNowButtonText,
+                                  isOverdue && styles.payNowButtonTextOverdue,
+                                ]}
+                              >
+                                {t("invoices.payNow")}
+                              </Text>
+                              <ChevronRight
+                                size={16}
+                                color={isOverdue ? colors.error : colors.primary}
+                              />
+                            </Pressable>
+                          )}
 
-                        {/* PDF icon for paid/void invoices */}
-                        {invoice.status !== "SENT" && invoice.status !== "OVERDUE" && (
+                        {/* PDF icon for paid/void invoices, or unpaid when Stripe is disabled */}
+                        {(invoice.status !== "SENT" && invoice.status !== "OVERDUE") ||
+                        (!isStripeEnabled &&
+                          (invoice.status === "SENT" || invoice.status === "OVERDUE")) ? (
                           <FileText size={20} color={colors.textSecondary} />
-                        )}
+                        ) : null}
                       </Pressable>
                     </Animated.View>
                   );

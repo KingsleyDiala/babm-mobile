@@ -492,6 +492,7 @@
       "cancelConfirmMessage": "Are you sure you want to cancel this booking request?",
       "requestCancelled": "Request cancelled",
       "cancelFailed": "Cancellation failed",
+      "cancelSuccessMessage": "Your booking request has been successfully cancelled.",
       "noRequests": "No Requests",
       "noRequestsDesc": "You haven't sent any booking requests yet. Book your first driving lesson now!",
       "bookNow": "Book Now",
@@ -651,7 +652,8 @@
       "acceptConfirmMessage": "Do you want to accept this lesson offer? The lesson will be added to your schedule.",
       "acceptSuccessMessage": "The lesson offer has been accepted and added to your schedule.",
       "declineConfirmTitle": "Decline Offer?",
-      "declineConfirmMessage": "Are you sure you want to decline this lesson offer?"
+      "declineConfirmMessage": "Are you sure you want to decline this lesson offer?",
+      "declineSuccessMessage": "The lesson offer has been successfully declined."
     },
     "requestsOffers": {
       "title": "Requests",
@@ -706,6 +708,7 @@
       "rejectConfirmTitle": "Decline Appointment",
       "rejectConfirmMessage": "Are you sure you want to decline this appointment?",
       "approveSuccessMessage": "Appointment confirmed successfully!",
+      "rejectSuccessMessage": "The appointment has been successfully declined.",
       "instructorApproval": "Instructor Approval",
       "yourApproval": "Your Approval",
       "waitingForInstructor": "Waiting for instructor confirmation",
@@ -723,6 +726,7 @@
       "rejectConfirmTitle": "Decline Schedule Change",
       "rejectConfirmMessage": "Do you want to decline this schedule change? The original appointment will be kept.",
       "approveSuccessMessage": "Schedule change confirmed! Your appointment has been updated.",
+      "rejectSuccessMessage": "The schedule change has been successfully declined.",
       "infoBanner": "Your instructor wants to reschedule appointments. Please respond within 24 hours.",
       "noReschedulesDesc": "Reschedule requests from your instructors will appear here."
     },
@@ -860,8 +864,12 @@
       "paymentMethods": {
         "title": "Payment Methods",
         "sectionTitle": "Your Payment Methods",
+        "cardsTitle": "Cards",
+        "bankAccountsTitle": "Bank Accounts",
         "emptyTitle": "No Payment Methods",
         "emptyDescription": "Add a card to make payments.",
+        "noCards": "No cards saved",
+        "noBankAccounts": "No bank accounts saved",
         "addTitle": "Add Payment Method",
         "addSubtitle": "Card or bank account",
         "addSheetTitle": "Add Payment Method",
@@ -872,6 +880,10 @@
         "cardOptionSubtitle": "Visa, Mastercard, American Express",
         "bankOption": "Bank Account (SEPA)",
         "bankOptionSubtitle": "Direct debit from your bank account",
+        "bankAccountOption": "Bank Account (SEPA)",
+        "bankAccountOptionSubtitle": "Direct debit from your bank account",
+        "bankAccount": "Bank Account",
+        "sepaDirectDebit": "SEPA Direct Debit",
         "default": "Default",
         "expires": "Expires {{date}}",
         "actionsTitle": "Actions for this payment method",
@@ -884,6 +896,12 @@
         "deleteTitle": "Delete Payment Method",
         "deleteMessage": "Are you sure you want to delete {{name}} ****{{lastFour}}?",
         "deleteSubtitle": "Remove this payment method",
+        "deleteBankAccount": "Delete Bank Account",
+        "deleteBankAccountSubtitle": "Remove this bank account",
+        "deleteBankAccountTitle": "Remove Bank Account",
+        "deleteBankAccountMessage": "Are you sure you want to remove the bank account ending in ****{{last4}}?",
+        "deleteBankAccountSuccess": "Bank account removed",
+        "deleteBankAccountError": "Failed to remove bank account",
         "loadError": "Failed to load payment methods",
         "deleteError": "Failed to delete payment method",
         "deleteSuccess": "Payment method deleted",
@@ -1010,7 +1028,18 @@
       "pendingRequests": "Requests",
       "activeStudents": "Active Students",
       "weeklyHours": "Weekly Hours",
-      "unreadNotifications": "Unread"
+      "unreadNotifications": "Unread",
+      "lessonTypeOverview": "Day Overview",
+      "lessonTypeBreakdown": {
+        "practical": "Practical",
+        "theory": "Theory",
+        "exam": "Exam",
+        "special": "Special",
+        "total": "Total"
+      },
+      "hours": "hrs",
+      "minutes": "min",
+      "lessons": "lessons"
     },
     "notifications": {
       "title": "Notifications",
@@ -1132,7 +1161,11 @@
       "appointments": "appointments",
       "unknownStudent": "Unknown Student",
       "singleDay": "Single Day",
-      "dateRange": "Date Range"
+      "dateRange": "Date Range",
+      "listView": "List",
+      "timelineView": "Timeline",
+      "goToToday": "Go to Today",
+      "noAppointmentsTimeline": "No appointments for this day"
     },
     "students": {
       "title": "My Students",
@@ -1322,6 +1355,53 @@
           "overpaid": "Credit: {{amount}}",
           "noBalance": "No outstanding balance"
         }
+      },
+      "personalInfo": {
+        "title": "Personal Information",
+        "dateOfBirth": "Date of Birth",
+        "address": "Address",
+        "learningDuration": "Training Duration",
+        "yearsOld": "years old",
+        "notProvided": "Not provided",
+        "durationYearsMonths": "{{years}} year(s), {{months}} month(s)",
+        "durationYears": "{{years}} year(s)",
+        "durationMonths": "{{months}} month(s)",
+        "durationLessThanMonth": "Less than 1 month"
+      },
+      "specialDrives": {
+        "title": "Special Drives",
+        "highway": "Highway Drives",
+        "overland": "Rural Drives",
+        "night": "Night Drives",
+        "completed": "Completed",
+        "required": "Required",
+        "progress": "{{completed}}/{{required}} completed"
+      },
+      "trainingProgress": {
+        "title": "Training Progress",
+        "noData": "No training data available",
+        "totalHours": "Total",
+        "lessons": "Lessons",
+        "examReady": "Exam Ready",
+        "theory": "Theory",
+        "practical": "Practical",
+        "special": "Special Drives",
+        "completed": "Completed",
+        "mandatory": "Mandatory",
+        "progress": "Progress",
+        "status": {
+          "inProgress": "In Progress",
+          "completed": "Completed",
+          "paused": "Paused"
+        }
+      },
+      "attendanceStats": {
+        "title": "Attendance Statistics",
+        "attendanceRate": "Attendance Rate",
+        "completed": "Completed",
+        "cancelled": "Cancelled",
+        "noShows": "No-Shows",
+        "total": "Total"
       }
     },
     "lessons": {
@@ -1485,7 +1565,9 @@
       "selectRejectReason": "Select rejection reason",
       "customRejectReason": "Custom reason",
       "customRejectReasonPlaceholder": "Please describe the reason for rejection...",
-      "customReasonMinLength": "Minimum {{min}} characters required"
+      "customReasonMinLength": "Minimum {{min}} characters required",
+      "approveSuccessMessage": "The booking request has been successfully approved.",
+      "rejectSuccessMessage": "The booking request has been successfully rejected."
     },
     "requestsOffers": {
       "title": "Requests",
@@ -1509,7 +1591,8 @@
       "withdrawConfirm": "Are you sure you want to withdraw this schedule change?",
       "withdraw": "Withdraw",
       "originalTime": "Original",
-      "newTime": "New"
+      "newTime": "New",
+      "withdrawSuccessMessage": "The schedule change has been successfully withdrawn."
     },
     "offers": {
       "myOffers": "My Offers",
@@ -1548,6 +1631,7 @@
       "rejectConfirmTitle": "Decline Appointment",
       "rejectConfirmMessage": "Are you sure you want to decline this appointment?",
       "approveSuccessMessage": "Appointment confirmed successfully!",
+      "rejectSuccessMessage": "The appointment has been successfully declined.",
       "studentApproval": "Student Approval",
       "yourApproval": "Your Approval",
       "instructorApproval": "Instructor Approval",
@@ -1690,7 +1774,13 @@
         "CANCELLED": "Withdrawn",
         "ESCALATED": "Escalated"
       },
-      "escalatedNote": "This request was escalated to administration because no response was received within 7 days."
+      "escalatedNote": "This request was escalated to administration because no response was received within 7 days.",
+      "approveSuccessMessage": "The request has been successfully approved. The student has been transferred.",
+      "rejectSuccessMessage": "The request has been successfully rejected.",
+      "cancelSuccessMessage": "The request has been successfully withdrawn.",
+      "filterAll": "All",
+      "filterAssigned": "Assigned",
+      "filterUnassigned": "Unassigned"
     },
     "availability": {
       "title": "Availability",
@@ -2158,6 +2248,17 @@
     "paymentStatus": "Payment Status",
     "paid": "Paid",
     "unpaid": "Unpaid",
+    "paymentDetails": "Payment Details",
+    "paymentMethod": "Payment Method",
+    "tapToPay": "Tap to Pay (NFC)",
+    "onlinePayment": "Online Payment",
+    "cardPayment": "Card Payment",
+    "sepaPayment": "SEPA Direct Debit",
+    "paidAt": "Paid At",
+    "amountPaid": "Amount Paid",
+    "paymentReference": "Reference",
+    "status": "Status",
+    "amountDue": "Amount Due",
     "class": "Class",
     "tapToOpenMaps": "Tap to open in Maps",
     "openInMaps": "Open in Maps",
@@ -2196,7 +2297,9 @@
       "remarksField": "Remarks",
       "swipeToComplete": "Swipe to Complete",
       "completed": "Completed!",
-      "errorMessage": "Could not complete the lesson. Please try again."
+      "errorMessage": "Could not complete the lesson. Please try again.",
+      "successTitle": "Lesson Completed!",
+      "successMessage": "The lesson has been successfully completed and signed."
     },
     "payment": {
       "collectPayment": "Collect Payment",
@@ -2216,7 +2319,33 @@
       "receiptId": "Receipt No.",
       "done": "Done",
       "viewReceipt": "View Receipt",
-      "share": "Share"
+      "share": "Share",
+      "shareConfirmation": {
+        "title": "Payment Confirmation",
+        "amount": "Amount",
+        "student": "Student",
+        "description": "Description",
+        "drivingLesson": "Driving Lesson",
+        "date": "Date",
+        "method": "Payment Method",
+        "reference": "Reference"
+      },
+      "receipt": {
+        "title": "Payment Receipt",
+        "amount": "Amount",
+        "student": "Student",
+        "date": "Date",
+        "reference": "Reference",
+        "emailNote": "A detailed receipt will be automatically sent to the student via email."
+      },
+      "terminalErrors": {
+        "notAvailableExpoGo": "Tap to Pay requires a development build. It is not available in Expo Go.",
+        "nativeModulesFailed": "Stripe Terminal failed to load. Please ensure the app is built with native modules.",
+        "notEnabled": "Stripe payments are not enabled",
+        "noReadersFound": "No Tap to Pay reader found. Please enable NFC.",
+        "connectionFailed": "Terminal connection failed. Please try again.",
+        "readerNotAvailable": "Reader not available"
+      }
     },
     "cancelSheet": {
       "title": "Cancel Lesson",
@@ -2713,11 +2842,16 @@
     "allPaid": "All invoices paid!",
     "paymentMethods": "Payment Methods",
     "savedCards": "Saved Cards",
+    "savedBankAccounts": "Saved Bank Accounts",
     "manage": "Manage",
     "moreCards": "+{{count}} more",
     "addCard": "Add Card",
     "addFirstCard": "Add First Card",
     "addNewCard": "Add New Card",
+    "newSepaAccount": "New Bank Account",
+    "sofort": "Sofort / Online Banking",
+    "klarna": "Klarna / Online Banking",
+    "paypal": "PayPal",
     "cardEnding": "ending in {{last4}}",
     "expires": "Expires",
     "default": "Default",
@@ -2763,10 +2897,23 @@
     "paymentFailed": "Payment Failed",
     "paymentFailedText": "The payment could not be processed. Please try again.",
     "paymentComplete": "Payment Complete",
+    "paymentProcessing": "Payment Processing",
     "paymentSuccess": "Payment Successful!",
+    "paymentSubmitted": "Payment Submitted",
     "paymentSuccessText": "You successfully paid {{amount}}.",
+    "paymentProcessingText": "Your SEPA Direct Debit has been submitted and is currently being processed.",
+    "statusProcessing": "Processing",
+    "statusComplete": "Complete",
     "paymentDetails": "Payment Details",
     "invoicesPaid": "Invoices Paid",
+    "invoicesSubmitted": "Invoices Submitted",
+    "oneInvoice": "1 Invoice",
+    "multipleInvoices": "{{count}} Invoices",
+    "paymentMethod": "Payment Method",
+    "expectedSettlement": "Expected Settlement",
+    "threeFiveBusinessDays": "3-5 Business Days",
+    "sepaProcessingTitle": "Processing Time",
+    "sepaProcessingText": "SEPA Direct Debits take 3-5 business days to process. The amount will be debited from your account after successful processing. You will receive a confirmation once the payment is complete.",
     "invoice": "Invoice",
     "invoices": "Invoices",
     "amount": "Amount",
@@ -2774,6 +2921,9 @@
     "noPaymentMethods": "No Saved Cards",
     "addCardToPayText": "Tap to add a card",
     "securityNote": "Your payment is secured by Stripe. We never store your full card details.",
+    "authenticateToPayment": "Authenticate to confirm payment",
+    "authenticationFailed": "Authentication Failed",
+    "authenticationFailedMessage": "Payment authentication failed. Please try again.",
     "invoiceNotFound": "Invoice Not Found",
     "invoiceNotFoundText": "The requested invoice could not be found.",
     "invoiceNumber": "Invoice No.",
@@ -2818,6 +2968,74 @@
     "deleteCardError": {
       "title": "Removal Failed",
       "message": "Unable to remove card. Please try again."
-    }
+    },
+    "payWithOtherMethods": "Pay with other methods",
+    "otherMethodsSubtext": "Apple Pay, Google Pay, SEPA, new card",
+    "paymentSheetInitFailed": "Unable to initialize payment. Please try again.",
+    "paymentForInvoice": "Payment for invoice",
+    "paymentForInvoices": "Payment for {{count}} invoices",
+    "transactionFee": "Transaction fee",
+    "fee": "fee",
+    "invoiceAmount": "Invoice amount",
+    "estimatedArrival": "Estimated arrival",
+    "arrivalInstant": "Instant",
+    "arrival3to5days": "3-5 business days",
+    "otherPaymentMethods": "Other payment methods",
+    "selectPaymentMethodSubtitle": "Choose your preferred payment method",
+    "card": "Card",
+    "sepa": {
+      "title": "SEPA Direct Debit",
+      "subtitle": "Pay directly from your bank account",
+      "iban": "IBAN",
+      "ibanPlaceholder": "DE89 3704 0044 0532 0130 00",
+      "ibanHint": "Enter your German IBAN (starts with DE)",
+      "ibanRequired": "Please enter an IBAN",
+      "ibanTooShort": "The IBAN is too short",
+      "ibanTooLong": "The IBAN is too long",
+      "ibanInvalidCountry": "The IBAN must start with a country code",
+      "ibanInvalid": "The entered IBAN is invalid",
+      "accountHolder": "Account Holder",
+      "accountHolderPlaceholder": "John Doe",
+      "mandateTitle": "SEPA Direct Debit Mandate",
+      "mandateText": "By signing this mandate form, you authorize BABM Driving School to send instructions to your bank to debit your account in accordance with those instructions. As part of your rights, you are entitled to a refund from your bank under the terms and conditions of your agreement with your bank.",
+      "mandateAccept": "I accept the SEPA Direct Debit mandate and authorize the debit",
+      "processingNote": "SEPA Direct Debits are processed within 3-5 business days. The amount will be debited from your account after successful processing."
+    },
+    "addBankAccount": "Add Bank Account",
+    "addBankAccountErrorTitle": "Could Not Save Bank Account",
+    "addBankAccountErrorText": "There was a problem saving your bank account. Please try again.",
+    "addBankAccountSuccessTitle": "Bank Account Saved",
+    "addBankAccountSuccessText": "Your bank account has been saved successfully for future payments.",
+    "sepaDirectDebit": "SEPA Direct Debit",
+    "sepaInfoText": "Save your bank account to pay quickly and securely via direct debit. SEPA direct debits are processed within 3-5 business days.",
+    "accountHolderName": "Account Holder",
+    "accountHolderNamePlaceholder": "John Doe",
+    "iban": "IBAN",
+    "ibanHint": "Enter your IBAN (e.g. DE89 3704 0044 0532 0130 00)",
+    "ibanTooShort": "The IBAN is too short",
+    "ibanTooLong": "The IBAN is too long",
+    "ibanInvalidCountry": "The IBAN must start with a valid country code",
+    "ibanInvalidCheckDigits": "The IBAN check digits are invalid",
+    "ibanInvalidFormat": "The IBAN format is invalid",
+    "ibanInvalidGerman": "German IBANs must be 22 characters long",
+    "ibanInvalid": "The entered IBAN is invalid",
+    "sepaMandate": "SEPA Direct Debit Mandate",
+    "sepaMandateText": "I authorize the driving school to debit payments from my account via direct debit. I also instruct my bank to honor the direct debits. I can request a refund of the debited amount within eight weeks from the debit date.",
+    "sepaConsentText": "I accept the SEPA Direct Debit mandate and agree to have my bank account saved for future payments.",
+    "sepaSecurityText": "Your bank details are securely stored by Stripe, our PCI-compliant payment processor. We never have direct access to your full IBAN.",
+    "saveBankAccount": "Save Bank Account"
+  },
+  "shakeReport": {
+    "title": "Report an Issue",
+    "subtitle": "Shake detected! How can we help?",
+    "options": {
+      "reportIssue": "Report a Bug",
+      "reportIssueDesc": "Describe the problem you encountered",
+      "screenshotReport": "Screenshot & Report",
+      "screenshotReportDesc": "Take a photo to help explain the issue",
+      "quickFeedback": "Quick Feedback",
+      "quickFeedbackDesc": "Share your thoughts or suggestions"
+    },
+    "dismissHint": "Tap outside to dismiss"
   }
 }

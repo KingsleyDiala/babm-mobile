@@ -126,9 +126,9 @@ const fallbackStripeResult: UseStripeResult = {
   confirmSetupIntent: fallbackConfirmSetupIntent,
 };
 
-import { ScreenHeader, Button, BottomSheet } from "@/components/ui";
+import { ScreenHeader, Button, BottomSheet, LoadingScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
-import { useAuth, useFeedback, useConfirmation } from "@/hooks";
+import { useAuth, useFeedback, useConfirmation, useRequireStripeEnabled } from "@/hooks";
 import { useStudentPaymentMethods, useSetupPaymentMethod } from "@/hooks";
 import { useTranslation } from "@/i18n";
 import { getCardBrandLabel, formatCardExpiry } from "@/types/stripe";
@@ -493,6 +493,9 @@ export default function SavedCardsScreen() {
   const { user } = useAuth();
   const studentId = user?.entityId || null;
 
+  // Protect screen - redirect if Stripe is disabled
+  const { isAllowed, isChecking } = useRequireStripeEnabled();
+
   // Feedback hook for showing success/error modals
   const { showSuccess, showError, showWarning, FeedbackModalComponent } = useFeedback();
 
@@ -773,6 +776,20 @@ export default function SavedCardsScreen() {
 
   const isProcessing = isCreating || isConfirmingSetup;
   const canSubmit = consentGiven && cardDetails?.complete && !isProcessing;
+
+  // =============================================
+  // EARLY RETURNS - Must be after all hooks
+  // =============================================
+
+  // Show loading while checking Stripe status
+  if (isChecking) {
+    return <LoadingScreen />;
+  }
+
+  // If not allowed, the hook will redirect; render null to prevent flicker
+  if (!isAllowed) {
+    return null;
+  }
 
   return (
     <View style={styles.container}>

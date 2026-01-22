@@ -5,7 +5,7 @@
  */
 
 import { useEffect } from "react";
-import { router } from "expo-router";
+import { router, useRootNavigationState } from "expo-router";
 import { View, Text, ActivityIndicator, StyleSheet } from "react-native";
 import { ShieldAlert } from "lucide-react-native";
 
@@ -51,9 +51,15 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
   const { colors } = useStyles();
   const { t } = useTranslation();
 
+  // Check if navigation is ready before attempting any navigation
+  const rootNavigationState = useRootNavigationState();
+  const navigationReady =
+    rootNavigationState?.key !== null && rootNavigationState?.key !== undefined;
+
   useEffect(() => {
-    // Only redirect when we're done loading
-    if (isLoading) return undefined;
+    // Wait for navigation to be ready and auth to finish loading
+    // CRITICAL: Don't redirect until navigation is ready - prevents "route not found" errors
+    if (!navigationReady || isLoading) return undefined;
 
     // If not authenticated, redirect to login
     if (!isAuthenticated) {
@@ -79,10 +85,10 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     }
 
     return undefined;
-  }, [isLoading, isAuthenticated, user?.userType, requiredRole]);
+  }, [navigationReady, isLoading, isAuthenticated, user?.userType, requiredRole]);
 
-  // Show loading spinner while checking auth state
-  if (isLoading) {
+  // Show loading spinner while checking auth state or waiting for navigation
+  if (isLoading || !navigationReady) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />

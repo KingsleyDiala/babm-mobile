@@ -88,11 +88,13 @@ export function ViewRatingSheet({ visible, lesson, onClose }: ViewRatingSheetPro
     return t("student.lessons.detail.rating.veryPoor");
   }, [ratingInfo, t]);
 
-  // Don't render if no lesson or rating
-  if (!lesson || !lessonInfo || !ratingInfo) return null;
-
   // Footer with close button
-  const footerContent = <Button title={t("common.close")} variant="solid" onPress={onClose} />;
+  const footerContent = (
+    <Button title={t("common.close")} variant="solid" onPress={onClose} fullWidth />
+  );
+
+  // Check if we have required data for rendering content
+  const hasData = lesson && lessonInfo && ratingInfo;
 
   return (
     <BottomSheet
@@ -102,49 +104,57 @@ export function ViewRatingSheet({ visible, lesson, onClose }: ViewRatingSheetPro
       footer={footerContent}
       testID="view-rating-sheet"
     >
-      {/* Lesson Info */}
-      <View style={styles.lessonInfo}>
-        <Avatar name={lessonInfo.instructorName} size="lg" />
-        <View style={styles.lessonDetails}>
-          <Text style={styles.lessonType}>{lessonInfo.type}</Text>
-          <Text style={styles.lessonDate}>{lessonInfo.date}</Text>
-          <Text style={styles.lessonInstructor}>
-            {t("rating.lessonWith", { name: lessonInfo.instructorName })}
-          </Text>
-        </View>
-      </View>
+      {hasData ? (
+        <>
+          {/* Lesson Info */}
+          <View style={styles.lessonInfo}>
+            <Avatar name={lessonInfo.instructorName} size="lg" />
+            <View style={styles.lessonDetails}>
+              <Text style={styles.lessonType}>{lessonInfo.type}</Text>
+              <Text style={styles.lessonDate}>{lessonInfo.date}</Text>
+              <Text style={styles.lessonInstructor}>
+                {t("rating.lessonWith", { name: lessonInfo.instructorName })}
+              </Text>
+            </View>
+          </View>
 
-      {/* Rating Display */}
-      <View style={styles.ratingSection}>
-        <View style={styles.ratingHeader}>
-          <StarRating rating={ratingInfo.rating} size="lg" />
-          <Text style={styles.ratingValue}>{ratingInfo.rating}/5</Text>
-        </View>
-        <Text style={styles.ratingDescription}>{ratingDescription}</Text>
-      </View>
+          {/* Rating Display */}
+          <View style={styles.ratingSection}>
+            <View style={styles.ratingHeader}>
+              <StarRating rating={ratingInfo.rating} size="lg" />
+              <Text style={styles.ratingValue}>{ratingInfo.rating}/5</Text>
+            </View>
+            <Text style={styles.ratingDescription}>{ratingDescription}</Text>
+          </View>
 
-      {/* Feedback (if provided) */}
-      {ratingInfo.feedback && (
-        <View style={styles.feedbackSection}>
-          <View style={styles.feedbackHeader}>
-            <MessageSquare size={18} color={colors.textSecondary} />
-            <Text style={styles.feedbackLabel}>
-              {t("student.lessons.detail.rating.yourFeedback")}
+          {/* Feedback (if provided) */}
+          {ratingInfo.feedback && (
+            <View style={styles.feedbackSection}>
+              <View style={styles.feedbackHeader}>
+                <MessageSquare size={18} color={colors.textSecondary} />
+                <Text style={styles.feedbackLabel}>
+                  {t("student.lessons.detail.rating.yourFeedback")}
+                </Text>
+              </View>
+              <View style={styles.feedbackContent}>
+                <Text style={styles.feedbackText}>{ratingInfo.feedback}</Text>
+              </View>
+            </View>
+          )}
+
+          {/* Rated Date */}
+          <View style={styles.ratedAtSection}>
+            <Calendar size={14} color={colors.textSecondary} />
+            <Text style={styles.ratedAtText}>
+              {t("student.lessons.detail.rating.ratedOn", { date: ratingInfo.ratedAt })}
             </Text>
           </View>
-          <View style={styles.feedbackContent}>
-            <Text style={styles.feedbackText}>{ratingInfo.feedback}</Text>
-          </View>
+        </>
+      ) : (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyText}>{t("common.noData")}</Text>
         </View>
       )}
-
-      {/* Rated Date */}
-      <View style={styles.ratedAtSection}>
-        <Calendar size={14} color={colors.textSecondary} />
-        <Text style={styles.ratedAtText}>
-          {t("student.lessons.detail.rating.ratedOn", { date: ratingInfo.ratedAt })}
-        </Text>
-      </View>
     </BottomSheet>
   );
 }
@@ -237,6 +247,16 @@ const useSheetStyles = createThemedStyles((colors) => ({
   ratedAtText: {
     fontSize: 13,
     color: colors.textSecondary,
+  },
+  emptyState: {
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    paddingVertical: spacing[8],
+  },
+  emptyText: {
+    fontSize: 15,
+    color: colors.textSecondary,
+    textAlign: "center" as const,
   },
 }));
 

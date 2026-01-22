@@ -481,7 +481,7 @@ export default function PaymentsScreen() {
           <Text style={styles.balanceLabel}>{t("payments.openBalance")}</Text>
           <Text style={styles.balanceAmount}>{formatAmount(totalBalance)}</Text>
           <Text style={styles.balanceSubtext}>
-            {payableInvoices.length} {t("payments.openInvoices")}
+            {t("payments.openInvoices", { count: payableInvoices.length })}
           </Text>
         </View>
 

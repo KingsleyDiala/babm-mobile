@@ -38,11 +38,19 @@ let SDKTerminalProvider: React.ComponentType<{
 // Only try to load Stripe Terminal SDK if not in Expo Go
 if (!isExpoGo) {
   try {
+    logger.info("[StripeTerminal] Attempting to load Stripe Terminal SDK...");
     const terminalModule = require("@stripe/stripe-terminal-react-native");
     SDKTerminalProvider = terminalModule.StripeTerminalProvider;
-  } catch {
-    logger.info("Stripe Terminal native modules not available - running without Terminal SDK");
+    logger.info("[StripeTerminal] SDK loaded successfully", {
+      context: { hasProvider: !!SDKTerminalProvider },
+    });
+  } catch (error) {
+    logger.error("[StripeTerminal] Failed to load native modules", {
+      context: { error: error instanceof Error ? error.message : String(error) },
+    });
   }
+} else {
+  logger.info("[StripeTerminal] Running in Expo Go - SDK not available");
 }
 
 /**
@@ -65,11 +73,17 @@ export function StripeTerminalProvider({
    * Called by SDK when it needs a new connection token
    */
   const fetchConnectionToken = useCallback(async (): Promise<string> => {
+    logger.info("[StripeTerminal] Fetching connection token...", {
+      context: { locationId: locationId || "none" },
+    });
     try {
       const tokenResponse = await stripeApi.getTerminalConnectionToken(locationId);
+      logger.info("[StripeTerminal] Connection token fetched successfully");
       return tokenResponse.secret;
     } catch (error) {
-      logger.error("Failed to fetch terminal connection token", { context: { error } });
+      logger.error("[StripeTerminal] Failed to fetch connection token", {
+        context: { error: error instanceof Error ? error.message : String(error) },
+      });
       throw error;
     }
   }, [locationId]);

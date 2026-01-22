@@ -65,7 +65,6 @@ export interface LessonRatingSheetProps {
 const MIN_FEEDBACK_LENGTH = 20;
 const MAX_FEEDBACK_LENGTH = 500;
 const LOW_RATING_THRESHOLD = 3; // Ratings below this require feedback
-const SUCCESS_DISPLAY_DURATION = 2500; // How long to show success view
 
 const LAYOUT_ANIMATION_CONFIG = {
   duration: 300,
@@ -252,14 +251,11 @@ export function LessonRatingSheet({
       setShowSuccess(true);
       playSuccessAnimation();
 
-      // Auto-close after delay
-      setTimeout(() => {
-        onClose();
-      }, SUCCESS_DISPLAY_DURATION);
+      // User will close manually - no auto-close
     } catch {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
-  }, [canSubmit, onSubmit, rating, feedback, playSuccessAnimation, onClose]);
+  }, [canSubmit, onSubmit, rating, feedback, playSuccessAnimation]);
 
   const handleSkip = useCallback(async () => {
     try {
@@ -381,12 +377,17 @@ export function LessonRatingSheet({
     </View>
   );
 
+  // Success footer with Done button
+  const successFooterContent = (
+    <Button title={t("common.done")} variant="solid" onPress={onClose} fullWidth />
+  );
+
   return (
     <BottomSheet
       visible={visible}
       onClose={onClose}
       title={showSuccess ? undefined : t("rating.title")}
-      footer={showSuccess ? undefined : footerContent}
+      footer={showSuccess ? successFooterContent : footerContent}
       testID="lesson-rating-sheet"
     >
       {showSuccess ? (

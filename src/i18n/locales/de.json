@@ -496,6 +496,7 @@
       "cancelConfirmMessage": "Sind Sie sicher, dass Sie diese Buchungsanfrage stornieren möchten?",
       "requestCancelled": "Anfrage storniert",
       "cancelFailed": "Stornierung fehlgeschlagen",
+      "cancelSuccessMessage": "Ihre Buchungsanfrage wurde erfolgreich storniert.",
       "noRequests": "Keine Anfragen",
       "noRequestsDesc": "Sie haben noch keine Buchungsanfragen gesendet. Buchen Sie jetzt Ihre erste Fahrstunde!",
       "bookNow": "Jetzt buchen",
@@ -522,7 +523,8 @@
       "acceptConfirmMessage": "Möchten Sie den Termin am {{date}} um {{time}} Uhr annehmen?",
       "acceptSuccessMessage": "Der Termin wurde erfolgreich angenommen und zu Ihren Fahrstunden hinzugefügt.",
       "declineConfirmTitle": "Termin ablehnen?",
-      "declineConfirmMessage": "Möchten Sie dieses Terminangebot wirklich ablehnen?"
+      "declineConfirmMessage": "Möchten Sie dieses Terminangebot wirklich ablehnen?",
+      "declineSuccessMessage": "Das Terminangebot wurde erfolgreich abgelehnt."
     },
     "requestsOffers": {
       "title": "Anfragen",
@@ -577,6 +579,7 @@
       "rejectConfirmTitle": "Termin ablehnen",
       "rejectConfirmMessage": "Möchten Sie diesen Termin wirklich ablehnen?",
       "approveSuccessMessage": "Termin erfolgreich bestätigt!",
+      "rejectSuccessMessage": "Der Termin wurde erfolgreich abgelehnt.",
       "instructorApproval": "Fahrlehrer-Bestätigung",
       "yourApproval": "Ihre Bestätigung",
       "waitingForInstructor": "Wartet auf Bestätigung des Fahrlehrers",
@@ -594,6 +597,7 @@
       "rejectConfirmTitle": "Terminänderung ablehnen",
       "rejectConfirmMessage": "Möchten Sie die Terminänderung ablehnen? Der ursprüngliche Termin bleibt bestehen.",
       "approveSuccessMessage": "Terminänderung bestätigt! Ihr Termin wurde aktualisiert.",
+      "rejectSuccessMessage": "Die Terminänderung wurde erfolgreich abgelehnt.",
       "infoBanner": "Ihr Fahrlehrer möchte Termine verschieben. Bitte bestätigen oder lehnen Sie innerhalb von 24 Stunden ab.",
       "noReschedulesDesc": "Hier erscheinen Terminänderungsanfragen Ihrer Fahrlehrer."
     },
@@ -864,8 +868,12 @@
       "paymentMethods": {
         "title": "Zahlungsmethoden",
         "sectionTitle": "Ihre Zahlungsmethoden",
+        "cardsTitle": "Karten",
+        "bankAccountsTitle": "Bankkonten",
         "emptyTitle": "Keine Zahlungsmethoden",
         "emptyDescription": "Fügen Sie eine Karte hinzu, um Zahlungen zu tätigen.",
+        "noCards": "Keine Karten gespeichert",
+        "noBankAccounts": "Keine Bankkonten gespeichert",
         "addTitle": "Zahlungsmethode hinzufügen",
         "addSubtitle": "Karte oder Bankkonto",
         "addSheetTitle": "Zahlungsmethode hinzufügen",
@@ -876,6 +884,10 @@
         "cardOptionSubtitle": "Visa, Mastercard, American Express",
         "bankOption": "Bankkonto (SEPA)",
         "bankOptionSubtitle": "Lastschrift von Ihrem Bankkonto",
+        "bankAccountOption": "Bankkonto (SEPA)",
+        "bankAccountOptionSubtitle": "Lastschrift von Ihrem Bankkonto",
+        "bankAccount": "Bankkonto",
+        "sepaDirectDebit": "SEPA-Lastschrift",
         "default": "Standard",
         "expires": "Läuft ab {{date}}",
         "actionsTitle": "Aktionen für diese Zahlungsmethode",
@@ -888,6 +900,12 @@
         "deleteTitle": "Zahlungsmethode löschen",
         "deleteMessage": "Möchten Sie {{name}} ****{{lastFour}} wirklich löschen?",
         "deleteSubtitle": "Diese Zahlungsmethode entfernen",
+        "deleteBankAccount": "Bankkonto löschen",
+        "deleteBankAccountSubtitle": "Dieses Bankkonto entfernen",
+        "deleteBankAccountTitle": "Bankkonto entfernen",
+        "deleteBankAccountMessage": "Möchten Sie das Bankkonto mit den Endziffern ****{{last4}} wirklich entfernen?",
+        "deleteBankAccountSuccess": "Bankkonto entfernt",
+        "deleteBankAccountError": "Bankkonto konnte nicht entfernt werden",
         "loadError": "Zahlungsmethoden konnten nicht geladen werden",
         "deleteError": "Zahlungsmethode konnte nicht gelöscht werden",
         "deleteSuccess": "Zahlungsmethode gelöscht",
@@ -1014,7 +1032,18 @@
       "pendingRequests": "Anfragen",
       "activeStudents": "Aktive Schüler",
       "weeklyHours": "Wochenstunden",
-      "unreadNotifications": "Ungelesen"
+      "unreadNotifications": "Ungelesen",
+      "lessonTypeOverview": "Tagesübersicht",
+      "lessonTypeBreakdown": {
+        "practical": "Praxis",
+        "theory": "Theorie",
+        "exam": "Prüfung",
+        "special": "Sonder",
+        "total": "Gesamt"
+      },
+      "hours": "Std.",
+      "minutes": "Min.",
+      "lessons": "Stunden"
     },
     "notifications": {
       "title": "Benachrichtigungen",
@@ -1136,7 +1165,11 @@
       "appointments": "Termine",
       "unknownStudent": "Unbekannter Schüler",
       "singleDay": "Einzelner Tag",
-      "dateRange": "Datumsbereich"
+      "dateRange": "Datumsbereich",
+      "listView": "Liste",
+      "timelineView": "Zeitleiste",
+      "goToToday": "Zu Heute",
+      "noAppointmentsTimeline": "Keine Termine für diesen Tag"
     },
     "students": {
       "title": "Meine Schüler",
@@ -1326,6 +1359,53 @@
           "overpaid": "Guthaben: {{amount}}",
           "noBalance": "Keine offenen Beträge"
         }
+      },
+      "personalInfo": {
+        "title": "Persönliche Informationen",
+        "dateOfBirth": "Geburtsdatum",
+        "address": "Adresse",
+        "learningDuration": "Ausbildungsdauer",
+        "yearsOld": "Jahre",
+        "notProvided": "Nicht angegeben",
+        "durationYearsMonths": "{{years}} Jahr(e), {{months}} Monat(e)",
+        "durationYears": "{{years}} Jahr(e)",
+        "durationMonths": "{{months}} Monat(e)",
+        "durationLessThanMonth": "Weniger als 1 Monat"
+      },
+      "specialDrives": {
+        "title": "Sonderfahrten",
+        "highway": "Autobahnfahrten",
+        "overland": "Überlandfahrten",
+        "night": "Nachtfahrten",
+        "completed": "Abgeschlossen",
+        "required": "Erforderlich",
+        "progress": "{{completed}}/{{required}} abgeschlossen"
+      },
+      "trainingProgress": {
+        "title": "Ausbildungsfortschritt",
+        "noData": "Keine Ausbildungsdaten verfügbar",
+        "totalHours": "Gesamt",
+        "lessons": "Lektionen",
+        "examReady": "Prüfungsbereit",
+        "theory": "Theorie",
+        "practical": "Praxis",
+        "special": "Sonderfahrten",
+        "completed": "Absolviert",
+        "mandatory": "Pflicht",
+        "progress": "Fortschritt",
+        "status": {
+          "inProgress": "In Bearbeitung",
+          "completed": "Abgeschlossen",
+          "paused": "Pausiert"
+        }
+      },
+      "attendanceStats": {
+        "title": "Anwesenheitsstatistik",
+        "attendanceRate": "Anwesenheitsquote",
+        "completed": "Absolviert",
+        "cancelled": "Abgesagt",
+        "noShows": "Nicht erschienen",
+        "total": "Gesamt"
       }
     },
     "lessons": {
@@ -1489,7 +1569,9 @@
       "selectRejectReason": "Ablehnungsgrund auswählen",
       "customRejectReason": "Individueller Grund",
       "customRejectReasonPlaceholder": "Bitte beschreiben Sie den Grund für die Ablehnung...",
-      "customReasonMinLength": "Mindestens {{min}} Zeichen erforderlich"
+      "customReasonMinLength": "Mindestens {{min}} Zeichen erforderlich",
+      "approveSuccessMessage": "Die Buchungsanfrage wurde erfolgreich genehmigt.",
+      "rejectSuccessMessage": "Die Buchungsanfrage wurde erfolgreich abgelehnt."
     },
     "requestsOffers": {
       "title": "Anfragen",
@@ -1513,7 +1595,8 @@
       "withdrawConfirm": "Möchten Sie diese Terminänderung wirklich zurückziehen?",
       "withdraw": "Zurückziehen",
       "originalTime": "Ursprünglich",
-      "newTime": "Neu"
+      "newTime": "Neu",
+      "withdrawSuccessMessage": "Die Terminänderung wurde erfolgreich zurückgezogen."
     },
     "offers": {
       "myOffers": "Meine Angebote",
@@ -1552,6 +1635,7 @@
       "rejectConfirmTitle": "Termin ablehnen",
       "rejectConfirmMessage": "Möchten Sie diesen Termin wirklich ablehnen?",
       "approveSuccessMessage": "Termin erfolgreich bestätigt!",
+      "rejectSuccessMessage": "Der Termin wurde erfolgreich abgelehnt.",
       "studentApproval": "Schüler-Bestätigung",
       "yourApproval": "Ihre Bestätigung",
       "instructorApproval": "Fahrlehrer-Bestätigung",
@@ -1694,7 +1778,13 @@
         "CANCELLED": "Zurückgezogen",
         "ESCALATED": "Eskaliert"
       },
-      "escalatedNote": "Diese Anfrage wurde an die Verwaltung eskaliert, da keine Antwort innerhalb von 7 Tagen erfolgte."
+      "escalatedNote": "Diese Anfrage wurde an die Verwaltung eskaliert, da keine Antwort innerhalb von 7 Tagen erfolgte.",
+      "approveSuccessMessage": "Die Anfrage wurde erfolgreich genehmigt. Der Schüler wurde übertragen.",
+      "rejectSuccessMessage": "Die Anfrage wurde erfolgreich abgelehnt.",
+      "cancelSuccessMessage": "Die Anfrage wurde erfolgreich zurückgezogen.",
+      "filterAll": "Alle",
+      "filterAssigned": "Zugewiesen",
+      "filterUnassigned": "Nicht zugewiesen"
     },
     "availability": {
       "title": "Verfügbarkeit",
@@ -2173,6 +2263,17 @@
     "paymentStatus": "Zahlungsstatus",
     "paid": "Bezahlt",
     "unpaid": "Unbezahlt",
+    "paymentDetails": "Zahlungsdetails",
+    "paymentMethod": "Zahlungsart",
+    "tapToPay": "Tap to Pay (NFC)",
+    "onlinePayment": "Online-Zahlung",
+    "cardPayment": "Kartenzahlung",
+    "sepaPayment": "SEPA-Lastschrift",
+    "paidAt": "Bezahlt am",
+    "amountPaid": "Betrag bezahlt",
+    "paymentReference": "Referenz",
+    "status": "Status",
+    "amountDue": "Offener Betrag",
     "class": "Klasse",
     "tapToOpenMaps": "Tippen um in Karten zu öffnen",
     "openInMaps": "In Karten öffnen",
@@ -2211,7 +2312,9 @@
       "remarksField": "Anmerkungen",
       "swipeToComplete": "Zum Abschließen wischen",
       "completed": "Abgeschlossen!",
-      "errorMessage": "Die Fahrstunde konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+      "errorMessage": "Die Fahrstunde konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      "successTitle": "Fahrstunde abgeschlossen!",
+      "successMessage": "Die Fahrstunde wurde erfolgreich abgeschlossen und unterschrieben."
     },
     "payment": {
       "collectPayment": "Zahlung einziehen",
@@ -2231,7 +2334,33 @@
       "receiptId": "Beleg-Nr.",
       "done": "Fertig",
       "viewReceipt": "Beleg anzeigen",
-      "share": "Teilen"
+      "share": "Teilen",
+      "shareConfirmation": {
+        "title": "Zahlungsbestätigung",
+        "amount": "Betrag",
+        "student": "Schüler",
+        "description": "Beschreibung",
+        "drivingLesson": "Fahrstunde",
+        "date": "Datum",
+        "method": "Zahlungsart",
+        "reference": "Referenz"
+      },
+      "receipt": {
+        "title": "Zahlungsbeleg",
+        "amount": "Betrag",
+        "student": "Schüler",
+        "date": "Datum",
+        "reference": "Referenz",
+        "emailNote": "Ein detaillierter Beleg wird automatisch per E-Mail an den Schüler gesendet."
+      },
+      "terminalErrors": {
+        "notAvailableExpoGo": "Tap to Pay erfordert einen Development Build. Es ist nicht in Expo Go verfügbar.",
+        "nativeModulesFailed": "Stripe Terminal konnte nicht geladen werden. Bitte stellen Sie sicher, dass die App mit nativen Modulen gebaut wurde.",
+        "notEnabled": "Stripe-Zahlungen sind nicht aktiviert",
+        "noReadersFound": "Kein Tap to Pay-Leser gefunden. Bitte aktivieren Sie NFC.",
+        "connectionFailed": "Terminal-Verbindung fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "readerNotAvailable": "Leser nicht verfügbar"
+      }
     },
     "cancelSheet": {
       "title": "Fahrstunde absagen",
@@ -2718,11 +2847,16 @@
     "allPaid": "Alle Rechnungen bezahlt!",
     "paymentMethods": "Zahlungsmethoden",
     "savedCards": "Gespeicherte Karten",
+    "savedBankAccounts": "Gespeicherte Bankkonten",
     "manage": "Verwalten",
     "moreCards": "+{{count}} weitere",
     "addCard": "Karte hinzufügen",
     "addFirstCard": "Erste Karte hinzufügen",
     "addNewCard": "Neue Karte hinzufügen",
+    "newSepaAccount": "Neues Bankkonto",
+    "sofort": "Sofort / Online-Banking",
+    "klarna": "Klarna / Online-Banking",
+    "paypal": "PayPal",
     "cardEnding": "endet auf {{last4}}",
     "expires": "Gültig bis",
     "default": "Standard",
@@ -2768,10 +2902,23 @@
     "paymentFailed": "Zahlung fehlgeschlagen",
     "paymentFailedText": "Die Zahlung konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.",
     "paymentComplete": "Zahlung abgeschlossen",
+    "paymentProcessing": "Zahlung wird verarbeitet",
     "paymentSuccess": "Zahlung erfolgreich!",
+    "paymentSubmitted": "Zahlung eingereicht",
     "paymentSuccessText": "Sie haben erfolgreich {{amount}} bezahlt.",
+    "paymentProcessingText": "Ihre SEPA-Lastschrift wurde eingereicht und wird derzeit verarbeitet.",
+    "statusProcessing": "Wird verarbeitet",
+    "statusComplete": "Abgeschlossen",
     "paymentDetails": "Zahlungsdetails",
     "invoicesPaid": "Bezahlte Rechnungen",
+    "invoicesSubmitted": "Eingereichte Rechnungen",
+    "oneInvoice": "1 Rechnung",
+    "multipleInvoices": "{{count}} Rechnungen",
+    "paymentMethod": "Zahlungsmethode",
+    "expectedSettlement": "Voraussichtliche Abwicklung",
+    "threeFiveBusinessDays": "3-5 Werktage",
+    "sepaProcessingTitle": "Verarbeitungszeit",
+    "sepaProcessingText": "SEPA-Lastschriften benötigen 3-5 Werktage zur Verarbeitung. Der Betrag wird nach erfolgreicher Verarbeitung von Ihrem Konto abgebucht. Sie erhalten eine Bestätigung, sobald die Zahlung abgeschlossen ist.",
     "invoice": "Rechnung",
     "invoices": "Rechnungen",
     "amount": "Betrag",
@@ -2779,6 +2926,9 @@
     "noPaymentMethods": "Keine Karten gespeichert",
     "addCardToPayText": "Tippen Sie, um eine Karte hinzuzufügen",
     "securityNote": "Ihre Zahlung wird durch Stripe gesichert. Wir speichern niemals Ihre vollständigen Kartendaten.",
+    "authenticateToPayment": "Authentifizieren Sie sich, um die Zahlung zu bestätigen",
+    "authenticationFailed": "Authentifizierung fehlgeschlagen",
+    "authenticationFailedMessage": "Die Zahlungsauthentifizierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "invoiceNotFound": "Rechnung nicht gefunden",
     "invoiceNotFoundText": "Die angeforderte Rechnung konnte nicht gefunden werden.",
     "invoiceNumber": "Rechnungsnr.",
@@ -2823,6 +2973,74 @@
     "deleteCardError": {
       "title": "Fehler beim Entfernen",
       "message": "Die Karte konnte nicht entfernt werden. Bitte versuchen Sie es erneut."
-    }
+    },
+    "payWithOtherMethods": "Mit anderen Methoden bezahlen",
+    "otherMethodsSubtext": "Apple Pay, Google Pay, SEPA, neue Karte",
+    "paymentSheetInitFailed": "Zahlung konnte nicht initialisiert werden. Bitte versuchen Sie es erneut.",
+    "paymentForInvoice": "Zahlung für Rechnung",
+    "paymentForInvoices": "Zahlung für {{count}} Rechnungen",
+    "transactionFee": "Transaktionsgebühr",
+    "fee": "Gebühr",
+    "invoiceAmount": "Rechnungsbetrag",
+    "estimatedArrival": "Geschätzte Ankunft",
+    "arrivalInstant": "Sofort",
+    "arrival3to5days": "3-5 Werktage",
+    "otherPaymentMethods": "Weitere Zahlungsmethoden",
+    "selectPaymentMethodSubtitle": "Wählen Sie Ihre bevorzugte Zahlungsmethode",
+    "card": "Karte",
+    "sepa": {
+      "title": "SEPA Lastschrift",
+      "subtitle": "Zahlen Sie direkt von Ihrem Bankkonto",
+      "iban": "IBAN",
+      "ibanPlaceholder": "DE89 3704 0044 0532 0130 00",
+      "ibanHint": "Geben Sie Ihre deutsche IBAN ein (beginnt mit DE)",
+      "ibanRequired": "Bitte geben Sie eine IBAN ein",
+      "ibanTooShort": "Die IBAN ist zu kurz",
+      "ibanTooLong": "Die IBAN ist zu lang",
+      "ibanInvalidCountry": "Die IBAN muss mit einem Ländercode beginnen",
+      "ibanInvalid": "Die eingegebene IBAN ist ungültig",
+      "accountHolder": "Kontoinhaber",
+      "accountHolderPlaceholder": "Max Mustermann",
+      "mandateTitle": "SEPA-Lastschriftmandat",
+      "mandateText": "Ich ermächtige die BABM Fahrschule, Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die von der BABM Fahrschule auf mein Konto gezogenen Lastschriften einzulösen.",
+      "mandateAccept": "Ich akzeptiere das SEPA-Lastschriftmandat und stimme der Abbuchung zu",
+      "processingNote": "SEPA-Lastschriften werden innerhalb von 3-5 Werktagen verarbeitet. Der Betrag wird nach erfolgreicher Verarbeitung von Ihrem Konto abgebucht."
+    },
+    "addBankAccount": "Bankkonto hinzufügen",
+    "addBankAccountErrorTitle": "Bankkonto konnte nicht gespeichert werden",
+    "addBankAccountErrorText": "Beim Speichern Ihres Bankkontos ist ein Problem aufgetreten. Bitte versuchen Sie es erneut.",
+    "addBankAccountSuccessTitle": "Bankkonto gespeichert",
+    "addBankAccountSuccessText": "Ihr Bankkonto wurde erfolgreich für zukünftige Zahlungen gespeichert.",
+    "sepaDirectDebit": "SEPA-Lastschrift",
+    "sepaInfoText": "Speichern Sie Ihr Bankkonto, um schnell und sicher per Lastschrift zu bezahlen. SEPA-Lastschriften werden innerhalb von 3-5 Werktagen verarbeitet.",
+    "accountHolderName": "Kontoinhaber",
+    "accountHolderNamePlaceholder": "Max Mustermann",
+    "iban": "IBAN",
+    "ibanHint": "Geben Sie Ihre IBAN ein (z.B. DE89 3704 0044 0532 0130 00)",
+    "ibanTooShort": "Die IBAN ist zu kurz",
+    "ibanTooLong": "Die IBAN ist zu lang",
+    "ibanInvalidCountry": "Die IBAN muss mit einem gültigen Ländercode beginnen",
+    "ibanInvalidCheckDigits": "Die Prüfziffern der IBAN sind ungültig",
+    "ibanInvalidFormat": "Das Format der IBAN ist ungültig",
+    "ibanInvalidGerman": "Deutsche IBANs müssen 22 Zeichen lang sein",
+    "ibanInvalid": "Die eingegebene IBAN ist ungültig",
+    "sepaMandate": "SEPA-Lastschriftmandat",
+    "sepaMandateText": "Ich ermächtige die Fahrschule, Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die Lastschriften einzulösen. Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen.",
+    "sepaConsentText": "Ich akzeptiere das SEPA-Lastschriftmandat und stimme zu, dass mein Bankkonto für zukünftige Zahlungen gespeichert wird.",
+    "sepaSecurityText": "Ihre Bankdaten werden sicher bei Stripe, unserem PCI-konformen Zahlungsanbieter, gespeichert. Wir haben niemals direkten Zugriff auf Ihre vollständige IBAN.",
+    "saveBankAccount": "Bankkonto speichern"
+  },
+  "shakeReport": {
+    "title": "Problem melden",
+    "subtitle": "Schütteln erkannt! Wie können wir helfen?",
+    "options": {
+      "reportIssue": "Fehler melden",
+      "reportIssueDesc": "Beschreiben Sie das aufgetretene Problem",
+      "screenshotReport": "Screenshot & Melden",
+      "screenshotReportDesc": "Machen Sie ein Foto zur Erklärung",
+      "quickFeedback": "Schnelles Feedback",
+      "quickFeedbackDesc": "Teilen Sie Ihre Gedanken oder Vorschläge"
+    },
+    "dismissHint": "Außen tippen zum Schließen"
   }
 }

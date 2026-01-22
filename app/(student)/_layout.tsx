@@ -13,6 +13,7 @@ import { useMemo, memo, type JSX } from "react";
 import { Stack } from "expo-router";
 import { useTheme } from "@/hooks/useTheme";
 import { AuthGuard } from "@/components/ui";
+import { ShakeReportProvider } from "@/components/shake-report";
 import {
   createBaseScreenOptions,
   studentScreens,
@@ -52,7 +53,9 @@ const StudentNavigationStack = memo(function StudentNavigationStack(): JSX.Eleme
 export default function StudentLayout(): JSX.Element {
   return (
     <AuthGuard requiredRole="student">
-      <StudentNavigationStack />
+      <ShakeReportProvider>
+        <StudentNavigationStack />
+      </ShakeReportProvider>
     </AuthGuard>
   );
 }

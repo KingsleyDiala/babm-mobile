@@ -25,8 +25,11 @@ import { X, Share2 } from "lucide-react-native";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
 import { tokenManager } from "@/api/token-manager";
+import { apiClient } from "@/api/client";
+import { useAuth } from "@/hooks/useAuth";
 import type { Invoice } from "@/types/invoice";
 import Constants from "expo-constants";
+import { logger } from "@/utils/logger";
 
 /**
  * Minimal invoice data required for PDF preview
@@ -55,6 +58,7 @@ export function InvoicePDFViewer({ visible, invoice, onClose }: InvoicePDFViewer
   const { colors } = useStyles();
   const styles = useInvoicePDFViewerStyles();
   const { t } = useTranslation();
+  const { user } = useAuth();
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -173,23 +177,44 @@ export function InvoicePDFViewer({ visible, invoice, onClose }: InvoicePDFViewer
       setError(null);
 
       try {
-        // Get auth token
+        // Get student ID from user (entityId is the student ID)
+        const studentId = user?.entityId;
+        if (!studentId) {
+          throw new Error("No student ID available");
+        }
+
+        // Make a lightweight authenticated request through apiClient first
+        // This ensures the token gets refreshed if expired (apiClient has refresh interceptor)
+        // We use GET on a fast endpoint to trigger token refresh if needed
+        logger.debug("Ensuring fresh auth token for PDF download");
+        try {
+          await apiClient.get(`/fahrschule/students/${studentId}/profile`);
+        } catch (profileError) {
+          // If profile fetch fails, the token refresh likely failed too
+          // Log but continue - we'll get a 401 on PDF download which will show proper error
+          logger.warn("Profile prefetch failed, token may be expired", {
+            context: { error: profileError },
+          });
+        }
+
+        // Now get the (potentially refreshed) token
         const token = await tokenManager.getAccessToken();
         if (!token) {
           throw new Error("No auth token available");
         }
 
-        // Construct PDF URL
+        // Construct PDF URL using student-specific endpoint
         const apiUrl =
           Constants.expoConfig?.extra?.apiUrl ||
           process.env.EXPO_PUBLIC_API_URL ||
           "http://localhost:8000/api/v1";
-        const pdfUrl = `${apiUrl}/fahrschule/invoices/${invoice.id}/pdf`;
+        const pdfUrl = `${apiUrl}/fahrschule/students/${studentId}/invoices/${invoice.id}/pdf`;
 
         // Download using react-native-blob-util
         const fileName = `${invoice.invoice_number.replace(/[^a-zA-Z0-9]/g, "_")}.pdf`;
         const filePath = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${fileName}`;
 
+        logger.debug("Downloading PDF", { context: { invoiceId: invoice.id } });
         const response = await ReactNativeBlobUtil.config({
           fileCache: true,
           path: filePath,
@@ -209,7 +234,7 @@ export function InvoicePDFViewer({ visible, invoice, onClose }: InvoicePDFViewer
           throw new Error(`Failed to download PDF: ${statusCode}`);
         }
       } catch (err) {
-        console.error("Failed to download PDF:", err);
+        logger.error("Failed to download PDF", err instanceof Error ? err : new Error(String(err)));
         if (isMounted) {
           setError(t("invoices.downloadFailed"));
           setIsLoading(false);
@@ -222,7 +247,7 @@ export function InvoicePDFViewer({ visible, invoice, onClose }: InvoicePDFViewer
     return () => {
       isMounted = false;
     };
-  }, [invoice, visible, t]);
+  }, [invoice, visible, t, user?.entityId]);
 
   // Handle share/download
   const handleShare = useCallback(async () => {

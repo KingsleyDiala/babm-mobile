@@ -3,6 +3,7 @@
  * Calendar view with lessons, filter tabs, and FAB
  * Features: Smooth animations, haptic feedback, LayoutAnimation, modern month/year picker
  * Enhanced: Swipe gestures, multi-day selection, date range filtering
+ * NEW: Timeline view with week strip and hourly time slots
  */
 
 import {
@@ -34,8 +35,20 @@ import {
   ChevronDown,
   X,
   Calendar,
+  List,
+  LayoutGrid,
 } from "lucide-react-native";
-import { parseISO, isSameDay, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import {
+  parseISO,
+  isSameDay,
+  isWithinInterval,
+  startOfDay,
+  endOfDay,
+  addDays,
+  subDays,
+  startOfWeek,
+  format,
+} from "date-fns";
 
 import { useTranslation } from "@/i18n";
 import { isLessonOngoing } from "@/utils/date-helpers";
@@ -52,8 +65,20 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
+// View mode types
+type ViewMode = "list" | "timeline";
+
 // Filter types
 type LessonFilter = "all" | "ongoing" | "upcoming" | "completed" | "cancelled" | "unsigned";
+
+// Timeline constants
+const HOUR_HEIGHT = 60; // Height of each hour slot in pixels
+const TIMELINE_START_HOUR = 6; // Start at 6:00 AM
+const TIMELINE_END_HOUR = 22; // End at 10:00 PM
+const TIME_LABELS_WIDTH = 60; // Width of time labels column
+const EVENTS_COLUMN_WIDTH = SCREEN_WIDTH - TIME_LABELS_WIDTH - 32; // Available width for events (minus padding)
+const LESSON_HORIZONTAL_GAP = 4; // Gap between overlapping lessons
+const LESSON_VERTICAL_GAP = 3; // Gap between consecutive lessons (visual separation)
 
 // Selection mode for calendar
 type SelectionMode = "single" | "range";
@@ -686,6 +711,639 @@ function CalendarView({
 // Ongoing indicator colors
 const ONGOING_INDICATOR_COLOR = "#3498DB"; // Blue color for ongoing
 
+// Animated Day Item Component with smooth press feedback
+function AnimatedDayItem({
+  date,
+  isSelected,
+  isToday,
+  hasLessons,
+  dayName,
+  onPress,
+}: {
+  date: Date;
+  isSelected: boolean;
+  isToday: boolean;
+  hasLessons: boolean;
+  dayName: string;
+  onPress: () => void;
+}) {
+  const styles = useScreenStyles();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const opacityAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.parallel([
+      Animated.spring(scaleAnim, {
+        toValue: 0.9,
+        friction: 10,
+        tension: 120,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 0.8,
+        duration: 80,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.parallel([
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 60,
+        useNativeDriver: true,
+      }),
+      Animated.spring(opacityAnim, {
+        toValue: 1,
+        friction: 8,
+        tension: 50,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  return (
+    <Pressable onPressIn={handlePressIn} onPressOut={handlePressOut} onPress={onPress}>
+      <Animated.View
+        style={[
+          styles.weekDayItem,
+          isSelected && styles.weekDayItemSelected,
+          isToday && !isSelected && styles.weekDayItemToday,
+          { transform: [{ scale: scaleAnim }], opacity: opacityAnim },
+        ]}
+      >
+        <Text style={[styles.weekDayName, isSelected && styles.weekDayNameSelected]}>
+          {dayName}
+        </Text>
+        <Text
+          style={[
+            styles.weekDayNumber,
+            isSelected && styles.weekDayNumberSelected,
+            isToday && !isSelected && styles.weekDayNumberToday,
+          ]}
+        >
+          {date.getDate()}
+        </Text>
+        {hasLessons && (
+          <View style={[styles.weekDayDot, isSelected && styles.weekDayDotSelected]} />
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// Week Strip Component for Timeline View
+function WeekStrip({
+  selectedDate,
+  onSelectDate,
+  lessonsOnDates,
+  onPrevWeek,
+  onNextWeek,
+}: {
+  selectedDate: Date;
+  onSelectDate: (date: Date) => void;
+  lessonsOnDates: Set<string>;
+  onPrevWeek: () => void;
+  onNextWeek: () => void;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+
+  // Get week days starting from Monday
+  const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 });
+  const weekDays = useMemo(() => {
+    return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  }, [weekStart]);
+
+  // Swipe animation
+  const slideAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  // Title animation for month changes
+  const titleFadeAnim = useRef(new Animated.Value(1)).current;
+
+  // Nav button animations
+  const prevButtonScale = useRef(new Animated.Value(1)).current;
+  const nextButtonScale = useRef(new Animated.Value(1)).current;
+
+  // Animate title when week changes
+  useEffect(() => {
+    titleFadeAnim.setValue(0.5);
+    Animated.timing(titleFadeAnim, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [weekStart, titleFadeAnim]);
+
+  // Pan responder for swipe navigation
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return (
+          Math.abs(gestureState.dx) > Math.abs(gestureState.dy) && Math.abs(gestureState.dx) > 20
+        );
+      },
+      onPanResponderMove: (_, gestureState) => {
+        const clampedDx = Math.max(-80, Math.min(80, gestureState.dx));
+        slideAnim.setValue(clampedDx);
+        fadeAnim.setValue(1 - Math.abs(clampedDx) / 160);
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        const threshold = 40;
+        if (gestureState.dx > threshold || gestureState.vx > 0.5) {
+          // Swipe right - previous week
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          Animated.parallel([
+            Animated.timing(slideAnim, {
+              toValue: SCREEN_WIDTH,
+              duration: 200,
+              useNativeDriver: true,
+            }),
+            Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
+          ]).start(() => {
+            onPrevWeek();
+            slideAnim.setValue(-SCREEN_WIDTH);
+            Animated.parallel([
+              Animated.spring(slideAnim, {
+                toValue: 0,
+                friction: 12,
+                tension: 60,
+                useNativeDriver: true,
+              }),
+              Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+            ]).start();
+          });
+        } else if (gestureState.dx < -threshold || gestureState.vx < -0.5) {
+          // Swipe left - next week
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          Animated.parallel([
+            Animated.timing(slideAnim, {
+              toValue: -SCREEN_WIDTH,
+              duration: 200,
+              useNativeDriver: true,
+            }),
+            Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
+          ]).start(() => {
+            onNextWeek();
+            slideAnim.setValue(SCREEN_WIDTH);
+            Animated.parallel([
+              Animated.spring(slideAnim, {
+                toValue: 0,
+                friction: 12,
+                tension: 60,
+                useNativeDriver: true,
+              }),
+              Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+            ]).start();
+          });
+        } else {
+          // Snap back
+          Animated.parallel([
+            Animated.spring(slideAnim, {
+              toValue: 0,
+              friction: 10,
+              tension: 80,
+              useNativeDriver: true,
+            }),
+            Animated.timing(fadeAnim, { toValue: 1, duration: 150, useNativeDriver: true }),
+          ]).start();
+        }
+      },
+    })
+  ).current;
+
+  const today = new Date();
+
+  const hasLessonsOnDate = (date: Date) => {
+    const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    return lessonsOnDates.has(dateKey);
+  };
+
+  // Handle prev button press with smooth animation
+  const handlePrevPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Animated.sequence([
+      Animated.timing(prevButtonScale, { toValue: 0.88, duration: 60, useNativeDriver: true }),
+      Animated.spring(prevButtonScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 80,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    // Animate week change with smoother spring
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: SCREEN_WIDTH / 3,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, { toValue: 0.4, duration: 120, useNativeDriver: true }),
+    ]).start(() => {
+      onPrevWeek();
+      slideAnim.setValue(-SCREEN_WIDTH / 3);
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          friction: 12,
+          tension: 50,
+          useNativeDriver: true,
+        }),
+        Animated.spring(fadeAnim, { toValue: 1, friction: 10, tension: 60, useNativeDriver: true }),
+      ]).start();
+    });
+  }, [onPrevWeek, prevButtonScale, slideAnim, fadeAnim]);
+
+  // Handle next button press with smooth animation
+  const handleNextPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Animated.sequence([
+      Animated.timing(nextButtonScale, { toValue: 0.88, duration: 60, useNativeDriver: true }),
+      Animated.spring(nextButtonScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 80,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    // Animate week change with smoother spring
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: -SCREEN_WIDTH / 3,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, { toValue: 0.4, duration: 120, useNativeDriver: true }),
+    ]).start(() => {
+      onNextWeek();
+      slideAnim.setValue(SCREEN_WIDTH / 3);
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          friction: 12,
+          tension: 50,
+          useNativeDriver: true,
+        }),
+        Animated.spring(fadeAnim, { toValue: 1, friction: 10, tension: 60, useNativeDriver: true }),
+      ]).start();
+    });
+  }, [onNextWeek, nextButtonScale, slideAnim, fadeAnim]);
+
+  return (
+    <View style={styles.weekStripContainer} {...panResponder.panHandlers}>
+      {/* Week Navigation */}
+      <View style={styles.weekStripHeader}>
+        <Pressable onPress={handlePrevPress}>
+          <Animated.View
+            style={[styles.weekNavButton, { transform: [{ scale: prevButtonScale }] }]}
+          >
+            <ChevronLeft size={20} color={colors.text} />
+          </Animated.View>
+        </Pressable>
+        <Animated.Text style={[styles.weekStripTitle, { opacity: titleFadeAnim }]}>
+          {format(weekStart, "MMMM yyyy")}
+        </Animated.Text>
+        <Pressable onPress={handleNextPress}>
+          <Animated.View
+            style={[styles.weekNavButton, { transform: [{ scale: nextButtonScale }] }]}
+          >
+            <ChevronRight size={20} color={colors.text} />
+          </Animated.View>
+        </Pressable>
+      </View>
+
+      {/* Week Days */}
+      <Animated.View
+        style={[
+          styles.weekStripDays,
+          { transform: [{ translateX: slideAnim }], opacity: fadeAnim },
+        ]}
+      >
+        {weekDays.map((date) => {
+          const isSelected = isSameDay(date, selectedDate);
+          const isToday = isSameDay(date, today);
+          const hasLessons = hasLessonsOnDate(date);
+          const dayName = DAY_NAMES[date.getDay()] ?? "";
+
+          return (
+            <AnimatedDayItem
+              key={date.toISOString()}
+              date={date}
+              isSelected={isSelected}
+              isToday={isToday}
+              hasLessons={hasLessons}
+              dayName={dayName}
+              onPress={() => {
+                Haptics.selectionAsync();
+                onSelectDate(date);
+              }}
+            />
+          );
+        })}
+      </Animated.View>
+    </View>
+  );
+}
+
+// Timeline View Component with hourly slots
+function TimelineView({
+  selectedDate,
+  lessons,
+  onLessonPress,
+}: {
+  selectedDate: Date;
+  lessons: InstructorAppointment[];
+  onLessonPress: (lesson: InstructorAppointment) => void;
+}) {
+  const styles = useScreenStyles();
+  const { colors } = useStyles();
+  const { t } = useTranslation();
+  const scrollViewRef = useRef<ScrollView>(null);
+
+  // Filter lessons for selected date
+  const dayLessons = useMemo(() => {
+    return lessons.filter((lesson) => {
+      const lessonDate = parseISO(lesson.start);
+      return isSameDay(lessonDate, selectedDate);
+    });
+  }, [lessons, selectedDate]);
+
+  // Calculate overlapping columns for lessons
+  const lessonColumns = useMemo(() => {
+    if (dayLessons.length === 0) return new Map<string, { column: number; totalColumns: number }>();
+
+    // Sort lessons by start time
+    const sortedLessons = [...dayLessons].sort(
+      (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()
+    );
+
+    // Track columns and their end times
+    const columns: number[] = []; // Array of end times for each column
+    const lessonColumnMap = new Map<string, { column: number; totalColumns: number }>();
+
+    // First pass: assign columns
+    for (const lesson of sortedLessons) {
+      const startTime = new Date(lesson.start).getTime();
+      const endTime = new Date(lesson.end).getTime();
+
+      // Find the first available column (one that ends before this lesson starts)
+      let assignedColumn = -1;
+      for (let i = 0; i < columns.length; i++) {
+        const columnEndTime = columns[i];
+        if (columnEndTime !== undefined && columnEndTime <= startTime) {
+          assignedColumn = i;
+          columns[i] = endTime;
+          break;
+        }
+      }
+
+      // No available column, create a new one
+      if (assignedColumn === -1) {
+        assignedColumn = columns.length;
+        columns.push(endTime);
+      }
+
+      lessonColumnMap.set(lesson.id, { column: assignedColumn, totalColumns: 1 });
+    }
+
+    // Second pass: determine total columns for each time slot
+    for (const lesson of sortedLessons) {
+      const lessonStart = new Date(lesson.start).getTime();
+      const lessonEnd = new Date(lesson.end).getTime();
+
+      // Count overlapping lessons
+      let maxOverlap = 1;
+      for (const otherLesson of sortedLessons) {
+        if (otherLesson.id === lesson.id) continue;
+        const otherStart = new Date(otherLesson.start).getTime();
+        const otherEnd = new Date(otherLesson.end).getTime();
+
+        // Check if lessons overlap
+        if (lessonStart < otherEnd && lessonEnd > otherStart) {
+          const otherColumn = lessonColumnMap.get(otherLesson.id);
+          if (otherColumn) {
+            maxOverlap = Math.max(maxOverlap, otherColumn.column + 1);
+          }
+        }
+      }
+
+      const current = lessonColumnMap.get(lesson.id);
+      if (current) {
+        lessonColumnMap.set(lesson.id, {
+          ...current,
+          totalColumns: Math.max(maxOverlap, current.column + 1),
+        });
+      }
+    }
+
+    // Third pass: normalize total columns for overlapping groups
+    for (const lesson of sortedLessons) {
+      const lessonStart = new Date(lesson.start).getTime();
+      const lessonEnd = new Date(lesson.end).getTime();
+      const current = lessonColumnMap.get(lesson.id);
+      if (!current) continue;
+
+      let groupMaxColumns = current.totalColumns;
+      for (const otherLesson of sortedLessons) {
+        const otherStart = new Date(otherLesson.start).getTime();
+        const otherEnd = new Date(otherLesson.end).getTime();
+
+        if (lessonStart < otherEnd && lessonEnd > otherStart) {
+          const other = lessonColumnMap.get(otherLesson.id);
+          if (other) {
+            groupMaxColumns = Math.max(groupMaxColumns, other.totalColumns);
+          }
+        }
+      }
+
+      lessonColumnMap.set(lesson.id, { ...current, totalColumns: groupMaxColumns });
+    }
+
+    return lessonColumnMap;
+  }, [dayLessons]);
+
+  // Generate hour slots
+  const hourSlots = useMemo(() => {
+    return Array.from(
+      { length: TIMELINE_END_HOUR - TIMELINE_START_HOUR },
+      (_, i) => TIMELINE_START_HOUR + i
+    );
+  }, []);
+
+  // Calculate position for a lesson
+  const getLessonPosition = (lesson: InstructorAppointment) => {
+    const startTime = parseISO(lesson.start);
+    const endTime = parseISO(lesson.end);
+
+    const startHour = startTime.getHours() + startTime.getMinutes() / 60;
+    const endHour = endTime.getHours() + endTime.getMinutes() / 60;
+
+    const top = (startHour - TIMELINE_START_HOUR) * HOUR_HEIGHT;
+    const rawHeight = (endHour - startHour) * HOUR_HEIGHT;
+    // Subtract vertical gap to create visual separation between consecutive lessons
+    const height = rawHeight - LESSON_VERTICAL_GAP;
+
+    return { top: Math.max(0, top), height: Math.max(30, height) };
+  };
+
+  // Scroll to current time on mount
+  useEffect(() => {
+    const now = new Date();
+    if (isSameDay(selectedDate, now)) {
+      const currentHour = now.getHours();
+      if (currentHour >= TIMELINE_START_HOUR && currentHour < TIMELINE_END_HOUR) {
+        const scrollPosition = (currentHour - TIMELINE_START_HOUR - 1) * HOUR_HEIGHT;
+        setTimeout(() => {
+          scrollViewRef.current?.scrollTo({ y: Math.max(0, scrollPosition), animated: true });
+        }, 300);
+      }
+    }
+  }, [selectedDate]);
+
+  // Current time indicator - memoize the now date to prevent re-renders
+  const now = useMemo(() => new Date(), []);
+  const isToday = isSameDay(selectedDate, now);
+  const currentTimePosition = useMemo(() => {
+    if (!isToday) return null;
+    const currentHour = now.getHours() + now.getMinutes() / 60;
+    if (currentHour < TIMELINE_START_HOUR || currentHour > TIMELINE_END_HOUR) return null;
+    return (currentHour - TIMELINE_START_HOUR) * HOUR_HEIGHT;
+  }, [isToday, now]);
+
+  return (
+    <ScrollView
+      ref={scrollViewRef}
+      style={styles.timelineScrollView}
+      contentContainerStyle={styles.timelineContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.timelineContainer}>
+        {/* Time Labels Column */}
+        <View style={styles.timeLabelsColumn}>
+          {hourSlots.map((hour) => (
+            <View key={hour} style={[styles.timeLabelSlot, { height: HOUR_HEIGHT }]}>
+              <Text style={styles.timeLabel}>{hour.toString().padStart(2, "0")}:00</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Events Column */}
+        <View style={styles.eventsColumn}>
+          {/* Hour Grid Lines */}
+          {hourSlots.map((hour) => (
+            <View
+              key={hour}
+              style={[styles.hourGridLine, { top: (hour - TIMELINE_START_HOUR) * HOUR_HEIGHT }]}
+            />
+          ))}
+
+          {/* Current Time Indicator */}
+          {currentTimePosition !== null && (
+            <View style={[styles.currentTimeIndicator, { top: currentTimePosition }]}>
+              <View style={styles.currentTimeDot} />
+              <View style={styles.currentTimeLine} />
+            </View>
+          )}
+
+          {/* Lesson Blocks */}
+          {dayLessons.map((lesson) => {
+            const position = getLessonPosition(lesson);
+            const type = lesson.type.toUpperCase();
+            const typeColor = LESSON_TYPE_COLORS[type] || { bg: colors.primary, text: "#FFFFFF" };
+            const studentName = lesson.student
+              ? `${lesson.student.first_name} ${lesson.student.last_name}`
+              : t("instructor.schedule.unknownStudent");
+
+            const startTime = new Date(lesson.start).toLocaleTimeString("de-DE", {
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+            const endTime = new Date(lesson.end).toLocaleTimeString("de-DE", {
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+
+            const lessonIsOngoing = isLessonOngoing(lesson.start, lesson.end);
+
+            // Get column positioning for overlapping lessons (pixel-based)
+            const columnInfo = lessonColumns.get(lesson.id);
+            const totalColumns = columnInfo?.totalColumns || 1;
+            const columnIndex = columnInfo?.column || 0;
+            // Calculate pixel-based width and position
+            const columnWidth =
+              (EVENTS_COLUMN_WIDTH - (totalColumns - 1) * LESSON_HORIZONTAL_GAP) / totalColumns;
+            const leftOffset = columnIndex * (columnWidth + LESSON_HORIZONTAL_GAP);
+
+            return (
+              <Pressable
+                key={lesson.id}
+                style={[
+                  styles.timelineLesson,
+                  {
+                    top: position.top,
+                    height: position.height,
+                    backgroundColor: typeColor.bg,
+                    // Dynamic pixel-based positioning for overlapping lessons
+                    left: leftOffset,
+                    width: columnWidth,
+                  },
+                  lessonIsOngoing && styles.timelineLessonOngoing,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  onLessonPress(lesson);
+                }}
+              >
+                <Text
+                  style={[styles.timelineLessonStudent, { color: typeColor.text }]}
+                  numberOfLines={1}
+                >
+                  {studentName}
+                </Text>
+                <Text
+                  style={[styles.timelineLessonTime, { color: typeColor.text + "CC" }]}
+                  numberOfLines={1}
+                >
+                  {startTime} - {endTime}
+                </Text>
+                {position.height > 50 && (
+                  <Text
+                    style={[styles.timelineLessonType, { color: typeColor.text + "99" }]}
+                    numberOfLines={1}
+                  >
+                    {LESSON_TYPE_LABELS[type] || lesson.type}
+                  </Text>
+                )}
+                {lessonIsOngoing && (
+                  <View style={styles.timelineLessonOngoingBadge}>
+                    <View style={styles.timelineLessonOngoingDot} />
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+
+          {/* Empty State */}
+          {dayLessons.length === 0 && (
+            <View style={styles.timelineEmptyState}>
+              <Calendar size={32} color={colors.textSecondary} />
+              <Text style={styles.timelineEmptyText}>
+                {t("instructor.schedule.noAppointmentsTimeline")}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
 // Lesson Card Component - Uses real API data
 function LessonCard({ lesson, index }: { lesson: InstructorAppointment; index: number }) {
   const styles = useScreenStyles();
@@ -865,11 +1523,47 @@ export default function ScheduleScreen() {
   });
   const [activeFilter, setActiveFilter] = useState<LessonFilter>("upcoming");
   const [showMonthPicker, setShowMonthPicker] = useState(false);
-  const [isCalendarExpanded, setIsCalendarExpanded] = useState(true);
+  const [isCalendarExpanded, setIsCalendarExpanded] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [timelineSelectedDate, setTimelineSelectedDate] = useState(new Date());
 
-  // Animation for calendar collapse/expand
-  const calendarHeightAnim = useRef(new Animated.Value(1)).current;
-  const chevronRotateAnim = useRef(new Animated.Value(0)).current;
+  // Animation for view mode slide transition (0 = list, 1 = timeline)
+  const viewSlideAnim = useRef(new Animated.Value(0)).current;
+
+  // Animation for toggle indicator position (0 = list, 1 = timeline)
+  const toggleIndicatorAnim = useRef(new Animated.Value(0)).current;
+
+  // Animation for today button visibility (visual effects - native driver)
+  const todayButtonAnim = useRef(new Animated.Value(0)).current;
+
+  // Animation for today button height (layout - non-native driver)
+  const todayButtonHeightAnim = useRef(new Animated.Value(0)).current;
+
+  // Animation for today button press feedback
+  const todayButtonPressAnim = useRef(new Animated.Value(1)).current;
+
+  // Today button press handlers
+  const handleTodayButtonPressIn = useCallback(() => {
+    Animated.spring(todayButtonPressAnim, {
+      toValue: 0.95,
+      friction: 10,
+      tension: 100,
+      useNativeDriver: true,
+    }).start();
+  }, [todayButtonPressAnim]);
+
+  const handleTodayButtonPressOut = useCallback(() => {
+    Animated.spring(todayButtonPressAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 60,
+      useNativeDriver: true,
+    }).start();
+  }, [todayButtonPressAnim]);
+
+  // Animation for calendar collapse/expand (start collapsed - 0 height, chevron rotated)
+  const calendarHeightAnim = useRef(new Animated.Value(0)).current;
+  const chevronRotateAnim = useRef(new Animated.Value(1)).current;
 
   // Fetch lessons for a wide date range (3 months before and after current month)
   const startDate = useMemo(() => {
@@ -1153,11 +1847,117 @@ export default function ScheduleScreen() {
     setCurrentDate(date);
   }, []);
 
-  // Handle filter change
+  // Handle filter change with smooth animation
   const handleFilterChange = useCallback((filter: LessonFilter) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    // Use smoother spring animation
+    LayoutAnimation.configureNext({
+      duration: 280,
+      create: {
+        type: LayoutAnimation.Types.spring,
+        springDamping: 0.85,
+        property: LayoutAnimation.Properties.opacity,
+      },
+      update: { type: LayoutAnimation.Types.spring, springDamping: 0.85 },
+      delete: {
+        type: LayoutAnimation.Types.spring,
+        springDamping: 0.85,
+        property: LayoutAnimation.Properties.opacity,
+      },
+    });
     setActiveFilter(filter);
+  }, []);
+
+  // Handle view mode toggle with smooth slide animation
+  const handleViewModeChange = useCallback(
+    (mode: ViewMode) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+      // Animate slide transition and toggle indicator together
+      const targetValue = mode === "timeline" ? 1 : 0;
+      Animated.parallel([
+        Animated.spring(viewSlideAnim, {
+          toValue: targetValue,
+          friction: 20,
+          tension: 80,
+          useNativeDriver: true,
+        }),
+        Animated.spring(toggleIndicatorAnim, {
+          toValue: targetValue,
+          friction: 12,
+          tension: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+
+      // Smooth layout transition for other elements
+      LayoutAnimation.configureNext({
+        duration: 250,
+        create: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+        update: { type: LayoutAnimation.Types.easeInEaseOut },
+      });
+
+      setViewMode(mode);
+    },
+    [viewSlideAnim, toggleIndicatorAnim]
+  );
+
+  // Handle timeline date selection with smooth animation
+  const handleTimelineDateSelect = useCallback((date: Date) => {
+    // Use a smoother spring animation configuration
+    LayoutAnimation.configureNext({
+      duration: 300,
+      create: {
+        type: LayoutAnimation.Types.spring,
+        springDamping: 0.8,
+        property: LayoutAnimation.Properties.opacity,
+      },
+      update: { type: LayoutAnimation.Types.spring, springDamping: 0.8 },
+      delete: {
+        type: LayoutAnimation.Types.spring,
+        springDamping: 0.8,
+        property: LayoutAnimation.Properties.opacity,
+      },
+    });
+    setTimelineSelectedDate(date);
+  }, []);
+
+  // Handle timeline week navigation
+  const handleTimelinePrevWeek = useCallback(() => {
+    setTimelineSelectedDate((prev) => subDays(prev, 7));
+  }, []);
+
+  const handleTimelineNextWeek = useCallback(() => {
+    setTimelineSelectedDate((prev) => addDays(prev, 7));
+  }, []);
+
+  // Handle lesson press from timeline
+  const handleLessonPress = useCallback((lesson: InstructorAppointment) => {
+    router.push(`/(instructor)/lessons/${lesson.id}`);
+  }, []);
+
+  // Go to today button handler with smooth animation
+  const handleGoToToday = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    // Use a smoother spring animation
+    LayoutAnimation.configureNext({
+      duration: 300,
+      create: {
+        type: LayoutAnimation.Types.spring,
+        springDamping: 0.8,
+        property: LayoutAnimation.Properties.opacity,
+      },
+      update: { type: LayoutAnimation.Types.spring, springDamping: 0.8 },
+      delete: {
+        type: LayoutAnimation.Types.spring,
+        springDamping: 0.8,
+        property: LayoutAnimation.Properties.opacity,
+      },
+    });
+    setTimelineSelectedDate(new Date());
   }, []);
 
   // Toggle calendar expanded/collapsed
@@ -1218,20 +2018,35 @@ export default function ScheduleScreen() {
     }
   }, [selection]);
 
+  // Animate today button visibility based on whether we're viewing today
+  useEffect(() => {
+    const shouldShowTodayButton =
+      viewMode === "timeline" && !isSameDay(timelineSelectedDate, new Date());
+    // Run both animations in parallel
+    Animated.parallel([
+      // Visual animation (opacity, scale, translateY) - native driver
+      Animated.spring(todayButtonAnim, {
+        toValue: shouldShowTodayButton ? 1 : 0,
+        friction: 10,
+        tension: 60,
+        useNativeDriver: true,
+      }),
+      // Height animation - non-native driver for layout
+      Animated.timing(todayButtonHeightAnim, {
+        toValue: shouldShowTodayButton ? 1 : 0,
+        duration: 250,
+        useNativeDriver: false,
+      }),
+    ]).start();
+  }, [viewMode, timelineSelectedDate, todayButtonAnim, todayButtonHeightAnim]);
+
+  // Scroll position tracking for sticky header
+  const scrollY = useRef(new Animated.Value(0)).current;
+
   return (
     <SafeAreaView style={styles.container} edges={[]}>
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 8 }]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing || isFetching}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
-      >
+      {/* Fixed Header Section */}
+      <View style={[styles.stickyHeader, { paddingTop: insets.top }]}>
         {/* Header with Avatar */}
         <Animated.View style={[styles.header, { opacity: headerAnim }]}>
           <View style={styles.headerContent}>
@@ -1250,166 +2065,364 @@ export default function ScheduleScreen() {
           </View>
         </Animated.View>
 
-        {/* Calendar Toggle Button */}
-        <Animated.View style={[styles.calendarToggleContainer, { opacity: calendarAnim }]}>
-          <Pressable style={styles.calendarToggleButton} onPress={toggleCalendar}>
-            <View style={styles.calendarToggleLeft}>
-              <Calendar size={18} color={colors.primary} />
-              <Text style={styles.calendarToggleText}>
-                {MONTH_NAMES[currentDate.getMonth()]} {currentDate.getFullYear()}
-              </Text>
-            </View>
+        {/* View Mode Toggle - Full Width with Sliding Indicator */}
+        <Animated.View style={[styles.viewToggleContainer, { opacity: headerAnim }]}>
+          <View style={styles.viewToggle}>
+            {/* Animated Sliding Indicator */}
             <Animated.View
-              style={{
-                transform: [
-                  {
-                    rotate: chevronRotateAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: ["0deg", "180deg"],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <ChevronDown size={20} color={colors.textSecondary} />
-            </Animated.View>
-          </Pressable>
-        </Animated.View>
-
-        {/* Calendar - Collapsible */}
-        {/* Outer view for maxHeight animation (non-native driver) */}
-        <Animated.View
-          style={{
-            maxHeight: calendarHeightAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, 500], // Max height when expanded
-            }),
-            overflow: "hidden",
-          }}
-        >
-          {/* Inner view for opacity animation (native driver) */}
-          <Animated.View
-            style={[
-              styles.calendarWrapper,
-              {
-                opacity: calendarAnim,
-              },
-            ]}
-          >
-            <CalendarView
-              currentDate={currentDate}
-              selection={selection}
-              onSelectDate={handleDateSelect}
-              onPrevMonth={handlePrevMonth}
-              onNextMonth={handleNextMonth}
-              onOpenPicker={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowMonthPicker(true);
-              }}
-              lessonsOnDates={lessonDates}
+              style={[
+                styles.viewToggleIndicator,
+                {
+                  transform: [
+                    {
+                      translateX: toggleIndicatorAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, (SCREEN_WIDTH - 32 - 8) / 2], // Half width minus padding
+                      }),
+                    },
+                  ],
+                },
+              ]}
             />
-          </Animated.View>
-        </Animated.View>
-
-        {/* Selection Controls - Only show when calendar is expanded */}
-        {isCalendarExpanded && (
-          <Animated.View style={[styles.selectionControls, { opacity: calendarAnim }]}>
-            {/* Mode Toggle */}
-            <Pressable style={styles.modeToggle} onPress={toggleSelectionMode}>
-              <Calendar
-                size={16}
-                color={selection.mode === "range" ? colors.primary : colors.textSecondary}
-              />
-              <Text
-                style={[
-                  styles.modeToggleText,
-                  selection.mode === "range" && styles.modeToggleTextActive,
-                ]}
+            {/* List Button */}
+            <Pressable style={styles.viewToggleButton} onPress={() => handleViewModeChange("list")}>
+              <Animated.View
+                style={{
+                  opacity: toggleIndicatorAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 0.7],
+                  }),
+                }}
               >
-                {selection.mode === "single"
-                  ? t("instructor.schedule.singleDay")
-                  : t("instructor.schedule.dateRange")}
+                <List size={18} color={viewMode === "list" ? "#FFFFFF" : colors.textSecondary} />
+              </Animated.View>
+              <Text
+                style={[styles.viewToggleText, viewMode === "list" && styles.viewToggleTextActive]}
+              >
+                {t("instructor.schedule.listView")}
               </Text>
             </Pressable>
+            {/* Timeline Button */}
+            <Pressable
+              style={styles.viewToggleButton}
+              onPress={() => handleViewModeChange("timeline")}
+            >
+              <Animated.View
+                style={{
+                  opacity: toggleIndicatorAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.7, 1],
+                  }),
+                }}
+              >
+                <LayoutGrid
+                  size={18}
+                  color={viewMode === "timeline" ? "#FFFFFF" : colors.textSecondary}
+                />
+              </Animated.View>
+              <Text
+                style={[
+                  styles.viewToggleText,
+                  viewMode === "timeline" && styles.viewToggleTextActive,
+                ]}
+              >
+                {t("instructor.schedule.timelineView")}
+              </Text>
+            </Pressable>
+          </View>
+        </Animated.View>
 
-            {/* Selection Label and Clear */}
-            {selectionLabel && (
-              <View style={styles.selectionLabelContainer}>
-                <Text style={styles.selectionLabelText}>{selectionLabel}</Text>
-                <Pressable style={styles.clearButton} onPress={clearSelection}>
-                  <X size={14} color={colors.textSecondary} />
-                </Pressable>
-              </View>
-            )}
-          </Animated.View>
-        )}
-
-        {/* Filter Tabs with counts */}
-        <Animated.View style={{ opacity: filterAnim }}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterContainer}
+        {/* Today Button - animates in/out smoothly with collapsing space */}
+        <Animated.View
+          style={[
+            styles.todayButtonContainer,
+            {
+              maxHeight: todayButtonHeightAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, 60], // Collapse to 0 when hidden
+              }),
+              paddingBottom: todayButtonHeightAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, 8],
+              }),
+            },
+          ]}
+        >
+          <Animated.View
+            style={{
+              opacity: todayButtonAnim,
+              transform: [
+                {
+                  translateY: todayButtonAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-10, 0],
+                  }),
+                },
+                {
+                  scale: todayButtonAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.9, 1],
+                  }),
+                },
+              ],
+            }}
+            pointerEvents={
+              viewMode === "timeline" && !isSameDay(timelineSelectedDate, new Date())
+                ? "auto"
+                : "none"
+            }
           >
-            {filters.map((filter) => {
-              const count = filterCounts[filter.key];
-              return (
-                <Pressable
-                  key={filter.key}
-                  style={[styles.filterTab, activeFilter === filter.key && styles.filterTabActive]}
-                  onPress={() => handleFilterChange(filter.key)}
+            <Pressable
+              onPress={handleGoToToday}
+              onPressIn={handleTodayButtonPressIn}
+              onPressOut={handleTodayButtonPressOut}
+            >
+              <Animated.View
+                style={[styles.todayButton, { transform: [{ scale: todayButtonPressAnim }] }]}
+              >
+                <Calendar size={14} color={colors.primary} />
+                <Text style={styles.todayButtonText}>{t("instructor.schedule.goToToday")}</Text>
+              </Animated.View>
+            </Pressable>
+          </Animated.View>
+        </Animated.View>
+      </View>
+
+      {/* Scrollable Content Area */}
+      <Animated.ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: true,
+        })}
+        scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || isFetching}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        {/* Conditional rendering based on view mode with slide animation */}
+        {viewMode === "list" ? (
+          <Animated.View
+            style={{
+              transform: [
+                {
+                  translateX: viewSlideAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, -SCREEN_WIDTH],
+                  }),
+                },
+              ],
+              opacity: viewSlideAnim.interpolate({
+                inputRange: [0, 0.5, 1],
+                outputRange: [1, 0.5, 0],
+              }),
+            }}
+          >
+            {/* Calendar Toggle Button */}
+            <Animated.View style={[styles.calendarToggleContainer, { opacity: calendarAnim }]}>
+              <Pressable style={styles.calendarToggleButton} onPress={toggleCalendar}>
+                <View style={styles.calendarToggleLeft}>
+                  <Calendar size={18} color={colors.primary} />
+                  <Text style={styles.calendarToggleText}>
+                    {MONTH_NAMES[currentDate.getMonth()]} {currentDate.getFullYear()}
+                  </Text>
+                </View>
+                <Animated.View
+                  style={{
+                    transform: [
+                      {
+                        rotate: chevronRotateAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ["0deg", "180deg"],
+                        }),
+                      },
+                    ],
+                  }}
                 >
+                  <ChevronDown size={20} color={colors.textSecondary} />
+                </Animated.View>
+              </Pressable>
+            </Animated.View>
+
+            {/* Calendar - Collapsible */}
+            {/* Outer view for maxHeight animation (non-native driver) */}
+            <Animated.View
+              style={{
+                maxHeight: calendarHeightAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, 500], // Max height when expanded
+                }),
+                overflow: "hidden",
+              }}
+            >
+              {/* Inner view for opacity animation (native driver) */}
+              <Animated.View
+                style={[
+                  styles.calendarWrapper,
+                  {
+                    opacity: calendarAnim,
+                  },
+                ]}
+              >
+                <CalendarView
+                  currentDate={currentDate}
+                  selection={selection}
+                  onSelectDate={handleDateSelect}
+                  onPrevMonth={handlePrevMonth}
+                  onNextMonth={handleNextMonth}
+                  onOpenPicker={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setShowMonthPicker(true);
+                  }}
+                  lessonsOnDates={lessonDates}
+                />
+              </Animated.View>
+            </Animated.View>
+
+            {/* Selection Controls - Only show when calendar is expanded */}
+            {isCalendarExpanded && (
+              <Animated.View style={[styles.selectionControls, { opacity: calendarAnim }]}>
+                {/* Mode Toggle */}
+                <Pressable style={styles.modeToggle} onPress={toggleSelectionMode}>
+                  <Calendar
+                    size={16}
+                    color={selection.mode === "range" ? colors.primary : colors.textSecondary}
+                  />
                   <Text
                     style={[
-                      styles.filterTabText,
-                      activeFilter === filter.key && styles.filterTabTextActive,
+                      styles.modeToggleText,
+                      selection.mode === "range" && styles.modeToggleTextActive,
                     ]}
                   >
-                    {filter.label}
+                    {selection.mode === "single"
+                      ? t("instructor.schedule.singleDay")
+                      : t("instructor.schedule.dateRange")}
                   </Text>
-                  {count > 0 && (
-                    <View
+                </Pressable>
+
+                {/* Selection Label and Clear */}
+                {selectionLabel && (
+                  <View style={styles.selectionLabelContainer}>
+                    <Text style={styles.selectionLabelText}>{selectionLabel}</Text>
+                    <Pressable style={styles.clearButton} onPress={clearSelection}>
+                      <X size={14} color={colors.textSecondary} />
+                    </Pressable>
+                  </View>
+                )}
+              </Animated.View>
+            )}
+
+            {/* Filter Tabs with counts */}
+            <Animated.View style={{ opacity: filterAnim }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterContainer}
+              >
+                {filters.map((filter) => {
+                  const count = filterCounts[filter.key];
+                  return (
+                    <Pressable
+                      key={filter.key}
                       style={[
-                        styles.filterBadge,
-                        activeFilter === filter.key && styles.filterBadgeActive,
+                        styles.filterTab,
+                        activeFilter === filter.key && styles.filterTabActive,
                       ]}
+                      onPress={() => handleFilterChange(filter.key)}
                     >
                       <Text
                         style={[
-                          styles.filterBadgeText,
-                          activeFilter === filter.key && styles.filterBadgeTextActive,
+                          styles.filterTabText,
+                          activeFilter === filter.key && styles.filterTabTextActive,
                         ]}
                       >
-                        {count}
+                        {filter.label}
                       </Text>
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </Animated.View>
+                      {count > 0 && (
+                        <View
+                          style={[
+                            styles.filterBadge,
+                            activeFilter === filter.key && styles.filterBadgeActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.filterBadgeText,
+                              activeFilter === filter.key && styles.filterBadgeTextActive,
+                            ]}
+                          >
+                            {count}
+                          </Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </Animated.View>
 
-        {/* Lessons List */}
-        {Object.entries(groupedLessons).map(([dateLabel, dateLessons]) => (
-          <View key={dateLabel} style={styles.dateSection}>
-            <Text style={styles.dateSectionTitle}>{dateLabel}</Text>
-            {dateLessons.map((lesson, index) => (
-              <LessonCard key={lesson.id} lesson={lesson} index={index} />
+            {/* Lessons List */}
+            {Object.entries(groupedLessons).map(([dateLabel, dateLessons]) => (
+              <View key={dateLabel} style={styles.dateSection}>
+                <Text style={styles.dateSectionTitle}>{dateLabel}</Text>
+                {dateLessons.map((lesson, index) => (
+                  <LessonCard key={lesson.id} lesson={lesson} index={index} />
+                ))}
+              </View>
             ))}
-          </View>
-        ))}
 
-        {Object.keys(groupedLessons).length === 0 && (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyStateText}>
-              {selection.dates.length > 0
-                ? t("instructor.schedule.noLessonsForDate")
-                : t("instructor.schedule.noLessons")}
-            </Text>
-          </View>
+            {Object.keys(groupedLessons).length === 0 && (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyStateText}>
+                  {selection.dates.length > 0
+                    ? t("instructor.schedule.noLessonsForDate")
+                    : t("instructor.schedule.noLessons")}
+                </Text>
+              </View>
+            )}
+          </Animated.View>
+        ) : (
+          /* Timeline View with slide animation */
+          <Animated.View
+            style={{
+              flex: 1,
+              transform: [
+                {
+                  translateX: viewSlideAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [SCREEN_WIDTH, 0],
+                  }),
+                },
+              ],
+              opacity: viewSlideAnim.interpolate({
+                inputRange: [0, 0.5, 1],
+                outputRange: [0, 0.5, 1],
+              }),
+            }}
+          >
+            {/* Week Strip */}
+            <WeekStrip
+              selectedDate={timelineSelectedDate}
+              onSelectDate={handleTimelineDateSelect}
+              lessonsOnDates={lessonDates}
+              onPrevWeek={handleTimelinePrevWeek}
+              onNextWeek={handleTimelineNextWeek}
+            />
+
+            {/* Timeline with hourly slots */}
+            <TimelineView
+              selectedDate={timelineSelectedDate}
+              lessons={lessons}
+              onLessonPress={handleLessonPress}
+            />
+          </Animated.View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* FAB */}
       <Pressable
@@ -1438,15 +2451,96 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flex: 1,
     backgroundColor: colors.background,
   },
+  stickyHeader: {
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border + "40",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 3,
+    zIndex: 10,
+  },
   scrollContent: {
     paddingBottom: 100,
+    flexGrow: 1,
   },
 
   // Header
   header: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 16,
+    paddingBottom: 8,
+  },
+
+  // View Toggle - Full Width
+  viewToggleContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  viewToggle: {
+    flexDirection: "row",
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+    position: "relative",
+  },
+  viewToggleIndicator: {
+    position: "absolute",
+    top: 4,
+    bottom: 4,
+    left: 4,
+    width: (SCREEN_WIDTH - 32 - 8) / 2, // (screen width - horizontal padding - inner padding) / 2
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  viewToggleButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    borderRadius: 8,
+    gap: 8,
+    zIndex: 1,
+  },
+  viewToggleText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
+  viewToggleTextActive: {
+    color: "#FFFFFF",
+  },
+  todayButtonContainer: {
+    paddingHorizontal: 16,
+    overflow: "hidden",
+  },
+  todayButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: colors.primary + "12",
+    gap: 6,
+  },
+  todayButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.primary,
   },
   headerContent: {
     flexDirection: "row",
@@ -1961,5 +3055,210 @@ const useScreenStyles = createThemedStyles((colors) => ({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 6,
+  },
+
+  // Week Strip
+  weekStripContainer: {
+    backgroundColor: colors.surface,
+    marginHorizontal: 16,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  weekStripHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  weekNavButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  weekStripTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  weekStripDays: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  weekDayItem: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: 44,
+    height: 68,
+    borderRadius: 12,
+  },
+  weekDayItemSelected: {
+    backgroundColor: colors.primary,
+  },
+  weekDayItemToday: {
+    backgroundColor: colors.primary + "15",
+  },
+  weekDayName: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: colors.textSecondary,
+    marginBottom: 4,
+  },
+  weekDayNameSelected: {
+    color: "#FFFFFF",
+  },
+  weekDayNumber: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 4,
+  },
+  weekDayNumberSelected: {
+    color: "#FFFFFF",
+  },
+  weekDayNumberToday: {
+    color: colors.primary,
+  },
+  weekDayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: colors.primary,
+  },
+  weekDayDotSelected: {
+    backgroundColor: "#FFFFFF",
+  },
+
+  // Timeline View
+  timelineScrollView: {
+    flex: 1,
+    marginHorizontal: 16,
+  },
+  timelineContent: {
+    paddingBottom: 100,
+  },
+  timelineContainer: {
+    flexDirection: "row",
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  timeLabelsColumn: {
+    width: 60,
+    backgroundColor: colors.background,
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+  },
+  timeLabelSlot: {
+    justifyContent: "flex-start",
+    paddingTop: 8,
+    paddingLeft: 8,
+  },
+  timeLabel: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  eventsColumn: {
+    flex: 1,
+    position: "relative",
+    minHeight: (TIMELINE_END_HOUR - TIMELINE_START_HOUR) * HOUR_HEIGHT,
+  },
+  hourGridLine: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  currentTimeIndicator: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  currentTimeDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#E74C3C",
+    marginLeft: -5,
+  },
+  currentTimeLine: {
+    flex: 1,
+    height: 2,
+    backgroundColor: "#E74C3C",
+  },
+  timelineLesson: {
+    position: "absolute",
+    borderRadius: 8,
+    padding: 8,
+    overflow: "hidden",
+  },
+  timelineLessonOngoing: {
+    borderWidth: 2,
+    borderColor: "#3498DB",
+  },
+  timelineLessonStudent: {
+    fontSize: 13,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  timelineLessonTime: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  timelineLessonType: {
+    fontSize: 10,
+    fontWeight: "500",
+    marginTop: 2,
+  },
+  timelineLessonOngoingBadge: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#3498DB20",
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  timelineLessonOngoingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#3498DB",
+  },
+  timelineEmptyState: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 60,
+    gap: 12,
+  },
+  timelineEmptyText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    textAlign: "center",
   },
 }));

@@ -118,6 +118,7 @@ function navigateToEntity(notification: Notification): boolean {
     lesson: `/(instructor)/lessons/${entity_id}`,
     student: `/(instructor)/(tabs)/students/${entity_id}`,
     booking_request: "/(instructor)/requests-offers?tab=requests",
+    student_request: "/(instructor)/requests-offers?tab=student-requests",
   };
 
   const route = entityRoutes[entity_type.toLowerCase()];

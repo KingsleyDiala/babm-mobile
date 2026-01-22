@@ -75,6 +75,15 @@ const SPRING_ANIMATION_CONFIG = {
   delete: { type: LayoutAnimation.Types.spring, springDamping: 0.8 },
 };
 
+/** Filter options for student assignment status */
+type StudentFilter = "all" | "assigned" | "unassigned";
+
+const FILTER_OPTIONS: readonly { key: StudentFilter; labelKey: string }[] = [
+  { key: "all", labelKey: "filterAll" },
+  { key: "assigned", labelKey: "filterAssigned" },
+  { key: "unassigned", labelKey: "filterUnassigned" },
+] as const;
+
 /** Available reasons for requesting a student */
 const REASON_OPTIONS: readonly StudentRequestReason[] = [
   "SCHEDULE_CONFLICT",
@@ -436,6 +445,9 @@ export default function AddStudentScreen() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
 
+  // Filter state
+  const [activeFilter, setActiveFilter] = useState<StudentFilter>("all");
+
   // Sheet state
   const [selectedStudent, setSelectedStudent] = useState<AvailableStudent | null>(null);
   const [isSheetVisible, setIsSheetVisible] = useState(false);
@@ -448,6 +460,18 @@ export default function AddStudentScreen() {
     search: debouncedSearch || undefined,
   });
   const { create, isCreating } = useStudentRequestMutations();
+
+  // Filter students based on assignment status
+  const filteredStudents = useMemo(() => {
+    if (activeFilter === "all") {
+      return students;
+    }
+    if (activeFilter === "assigned") {
+      return students.filter((student) => Boolean(student.current_instructor));
+    }
+    // unassigned
+    return students.filter((student) => !student.current_instructor);
+  }, [students, activeFilter]);
 
   // Animation values
   const searchShadowAnim = useRef(new Animated.Value(0)).current;
@@ -527,6 +551,12 @@ export default function AddStudentScreen() {
     setSearchQuery("");
   }, []);
 
+  const handleFilterChange = useCallback((filter: StudentFilter) => {
+    Haptics.selectionAsync();
+    LayoutAnimation.configureNext(SPRING_ANIMATION_CONFIG);
+    setActiveFilter(filter);
+  }, []);
+
   const handleRequestStudent = useCallback((student: AvailableStudent) => {
     setSelectedStudent(student);
     setIsSheetVisible(true);
@@ -590,7 +620,7 @@ export default function AddStudentScreen() {
       );
     }
 
-    if (students.length === 0) {
+    if (filteredStudents.length === 0) {
       return (
         <Animated.View style={[styles.emptyState, { opacity: headerFadeAnim }]}>
           <User size={48} color={colors.textSecondary} />
@@ -604,7 +634,7 @@ export default function AddStudentScreen() {
       );
     }
 
-    return students.map((student, index) => (
+    return filteredStudents.map((student, index) => (
       <AnimatedStudentCard
         key={student.id}
         student={student}
@@ -661,10 +691,28 @@ export default function AddStudentScreen() {
         )}
       </Animated.View>
 
+      {/* Filter Chips */}
+      <View style={styles.filterContainer}>
+        {FILTER_OPTIONS.map((option) => {
+          const isActive = activeFilter === option.key;
+          return (
+            <Pressable
+              key={option.key}
+              style={[styles.filterChip, isActive && styles.filterChipActive]}
+              onPress={() => handleFilterChange(option.key)}
+            >
+              <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
+                {t(`instructor.studentRequests.${option.labelKey}`)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       {/* Results Count */}
-      {!isLoading && students.length > 0 && (
+      {!isLoading && filteredStudents.length > 0 && (
         <Text style={styles.resultsCount}>
-          {t("instructor.studentRequests.availableStudents")} ({students.length})
+          {t("instructor.studentRequests.availableStudents")} ({filteredStudents.length})
         </Text>
       )}
 
@@ -761,6 +809,38 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flex: 1,
     fontSize: 16,
     color: colors.text,
+  },
+
+  // Filter Chips
+  filterContainer: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    gap: 10,
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    minHeight: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterChipActive: {
+    backgroundColor: colors.primary + "15",
+    borderColor: colors.primary,
+  },
+  filterChipText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  filterChipTextActive: {
+    color: colors.primary,
+    fontWeight: "600",
   },
 
   // Results count

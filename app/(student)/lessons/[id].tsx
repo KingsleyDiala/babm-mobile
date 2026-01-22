@@ -61,6 +61,7 @@ import { LessonRatingSheet, ViewRatingSheet } from "@/components/student";
 import { useStudentLessonDetail, useStudentLessons } from "@/hooks/useStudentLessons";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
+import { useStripeEnabled } from "@/hooks/useStripeConfig";
 import { createRating, skipRating } from "@/api";
 import { getLocalizedLessonTypeLabel } from "@/types/booking";
 import { isInvoicePayable, getInvoiceStatusColor, type InvoiceStatus } from "@/types/invoice";
@@ -225,8 +226,11 @@ export default function LessonDetailScreen() {
   const [isSkippingRating, setIsSkippingRating] = useState(false);
 
   // Feedback and confirmation hooks
-  const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
+  const { showError, FeedbackModalComponent } = useFeedback();
   const { confirm, ConfirmationModalComponent } = useConfirmation();
+
+  // Check if Stripe payments are enabled
+  const { isEnabled: isStripeEnabled } = useStripeEnabled();
 
   // Fetch lesson detail
   const { lesson, isLoading, error, refetch } = useStudentLessonDetail(id);
@@ -451,13 +455,9 @@ export default function LessonDetailScreen() {
           rating,
           feedback,
         });
-        setShowRatingSheet(false);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        showSuccess({
-          title: t("common.success"),
-          message: t("rating.success"),
-        });
-        // Refetch to update any rating status
+        // Don't close sheet or show feedback modal here - LessonRatingSheet
+        // handles its own success animation and auto-closes after 2.5 seconds
+        // Refetch to update rating status
         refetch();
       } catch {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -469,7 +469,7 @@ export default function LessonDetailScreen() {
         setIsSubmittingRating(false);
       }
     },
-    [lesson, t, refetch, showSuccess, showError]
+    [lesson, t, refetch, showError]
   );
 
   // Handle skip rating
@@ -544,8 +544,8 @@ export default function LessonDetailScreen() {
         color: colors.success,
       });
 
-      // Pay Invoice - available when invoice status allows payment
-      if (isInvoicePayable(lesson.invoice.status as InvoiceStatus)) {
+      // Pay Invoice - available when invoice status allows payment AND Stripe is enabled
+      if (isStripeEnabled && isInvoicePayable(lesson.invoice.status as InvoiceStatus)) {
         options.push({
           icon: Wallet,
           label: t("student.lessons.detail.options.payInvoice"),
@@ -604,6 +604,7 @@ export default function LessonDetailScreen() {
     canCancel,
     canRate,
     hasRating,
+    isStripeEnabled,
     colors,
     t,
     handleBookAgain,
@@ -913,7 +914,7 @@ export default function LessonDetailScreen() {
               </View>
             </View>
 
-            {isInvoicePayable(lesson.invoice.status as InvoiceStatus) && (
+            {isStripeEnabled && isInvoicePayable(lesson.invoice.status as InvoiceStatus) && (
               <Pressable
                 style={({ pressed }) => [
                   styles.payNowButton,

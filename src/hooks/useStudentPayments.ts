@@ -16,12 +16,16 @@ import { stripeApi } from "@/api/stripe.api";
 import {
   stripeQueryKeys,
   type SavedPaymentMethod,
+  type SavedSepaBankAccount,
   type PayableInvoice,
   type PayInvoiceRequest,
   type PayInvoiceResult,
   type SetupIntent,
   type CreateSetupIntentRequest,
+  type SepaSetupIntent,
+  type CreateSepaSetupIntentRequest,
 } from "@/types/stripe";
+import { bookingEligibilityQueryKeys } from "./useStudentBookingEligibility";
 
 // ============================================
 // TYPES
@@ -35,22 +39,30 @@ interface UseStudentPaymentMethodsOptions {
 }
 
 interface UseStudentPaymentMethodsResult {
-  /** List of saved payment methods */
+  /** List of saved card payment methods */
   paymentMethods: SavedPaymentMethod[];
-  /** Default payment method */
+  /** List of saved SEPA bank accounts */
+  sepaBankAccounts: SavedSepaBankAccount[];
+  /** Default card payment method */
   defaultPaymentMethod: SavedPaymentMethod | null;
+  /** Default SEPA bank account */
+  defaultSepaBankAccount: SavedSepaBankAccount | null;
   /** Loading state */
   isLoading: boolean;
   /** Error state */
   error: Error | null;
   /** Refetch payment methods */
   refetch: () => void;
-  /** Delete a payment method */
+  /** Delete a card payment method */
   deletePaymentMethod: (paymentMethodId: string) => Promise<void>;
+  /** Delete a SEPA bank account */
+  deleteSepaBankAccount: (bankAccountId: string) => Promise<void>;
   /** Set a payment method as default */
   setDefaultPaymentMethod: (paymentMethodId: string) => Promise<void>;
-  /** Is deleting */
+  /** Is deleting card */
   isDeleting: boolean;
+  /** Is deleting SEPA */
+  isDeletingSepa: boolean;
   /** Is setting default */
   isSettingDefault: boolean;
 }
@@ -120,14 +132,16 @@ interface UseSetupPaymentMethodResult {
 // ============================================
 
 /**
- * Hook for managing student's saved payment methods
+ * Hook for managing student's saved payment methods (cards + SEPA bank accounts)
  *
  * @example
  * ```tsx
  * const {
  *   paymentMethods,
+ *   sepaBankAccounts,
  *   defaultPaymentMethod,
  *   deletePaymentMethod,
+ *   deleteSepaBankAccount,
  *   setDefaultPaymentMethod
  * } = useStudentPaymentMethods({ studentId: 'student-123' });
  * ```
@@ -138,25 +152,65 @@ export function useStudentPaymentMethods(
   const { studentId, enabled = true } = options;
   const queryClient = useQueryClient();
 
-  // Query payment methods
+  // Query all payment methods (cards + SEPA)
   const query = useQuery({
     queryKey: stripeQueryKeys.studentPaymentMethods(studentId || ""),
-    queryFn: () => stripeApi.getStudentPaymentMethods(studentId ?? ""),
+    queryFn: () => stripeApi.getAllStudentPaymentMethods(studentId ?? ""),
     enabled: enabled && !!studentId,
     staleTime: 1000 * 60 * 2, // 2 minutes
   });
 
-  // Memoized data
-  const paymentMethods = useMemo(() => query.data || [], [query.data]);
+  // Memoized card data
+  const paymentMethods = useMemo(() => {
+    if (!query.data?.cards) return [];
+    // Map to SavedPaymentMethod format for backward compatibility
+    return query.data.cards.map((card) => ({
+      id: card.id,
+      stripePaymentMethodId: card.stripePaymentMethodId,
+      cardBrand: card.cardBrand,
+      cardLast4: card.cardLast4,
+      cardExpMonth: card.cardExpMonth,
+      cardExpYear: card.cardExpYear,
+      status: "ACTIVE" as const,
+      isDefault: card.isDefault,
+      nickname: null,
+      createdAt: card.createdAt,
+    }));
+  }, [query.data?.cards]);
+
+  // Memoized SEPA bank accounts
+  const sepaBankAccounts = useMemo(
+    () => query.data?.sepaBankAccounts || [],
+    [query.data?.sepaBankAccounts]
+  );
 
   const defaultPaymentMethod = useMemo(
     () => paymentMethods.find((pm) => pm.isDefault) || null,
     [paymentMethods]
   );
 
-  // Delete mutation
+  const defaultSepaBankAccount = useMemo(
+    () => sepaBankAccounts.find((ba) => ba.isDefault) || null,
+    [sepaBankAccounts]
+  );
+
+  // Delete card mutation
   const deleteMutation = useMutation({
     mutationFn: stripeApi.deletePaymentMethod,
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      queryClient.invalidateQueries({
+        queryKey: stripeQueryKeys.studentPaymentMethods(studentId || ""),
+      });
+    },
+    onError: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    },
+  });
+
+  // Delete SEPA bank account mutation
+  const deleteSepaMutation = useMutation({
+    mutationFn: stripeApi.deleteSepaBankAccount,
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.invalidateQueries({
@@ -191,6 +245,13 @@ export function useStudentPaymentMethods(
     [deleteMutation]
   );
 
+  const deleteSepaBankAccount = useCallback(
+    async (bankAccountId: string) => {
+      await deleteSepaMutation.mutateAsync(bankAccountId);
+    },
+    [deleteSepaMutation]
+  );
+
   const setDefaultPaymentMethod = useCallback(
     async (paymentMethodId: string) => {
       if (!studentId) return;
@@ -205,13 +266,17 @@ export function useStudentPaymentMethods(
 
   return {
     paymentMethods,
+    sepaBankAccounts,
     defaultPaymentMethod,
+    defaultSepaBankAccount,
     isLoading: query.isLoading,
     error: query.error,
     refetch,
     deletePaymentMethod,
+    deleteSepaBankAccount,
     setDefaultPaymentMethod,
     isDeleting: deleteMutation.isPending,
+    isDeletingSepa: deleteSepaMutation.isPending,
     isSettingDefault: setDefaultMutation.isPending,
   };
 }
@@ -294,6 +359,10 @@ export function usePayInvoice(options: UsePayInvoiceOptions): UsePayInvoiceResul
       });
       queryClient.invalidateQueries({
         queryKey: ["invoices"],
+      });
+      // Invalidate booking eligibility - paying invoices may allow booking again
+      queryClient.invalidateQueries({
+        queryKey: bookingEligibilityQueryKeys.all,
       });
 
       onSuccess?.(result);
@@ -396,6 +465,132 @@ export function useSetupPaymentMethod(
 }
 
 // ============================================
+// SEPA SETUP PAYMENT METHOD HOOK
+// ============================================
+
+interface UseSepaSetupPaymentMethodOptions {
+  /** Callback on success */
+  onSuccess?: (setupIntent: SepaSetupIntent) => void;
+  /** Callback on error */
+  onError?: (error: Error) => void;
+}
+
+interface UseSepaSetupPaymentMethodResult {
+  /** Create SEPA setup intent */
+  createSepaSetupIntent: (params: CreateSepaSetupIntentRequest) => Promise<SepaSetupIntent>;
+  /** Sync SEPA setup intent to save bank account */
+  syncSepaSetupIntent: (
+    setupIntentId: string,
+    studentId: string
+  ) => Promise<{
+    success: boolean;
+    bankAccountId?: string;
+    ibanLast4?: string;
+    bankName?: string;
+    isNew: boolean;
+  }>;
+  /** Is creating setup intent */
+  isCreating: boolean;
+  /** Is syncing */
+  isSyncing: boolean;
+  /** Error state */
+  error: Error | null;
+  /** Reset state */
+  reset: () => void;
+}
+
+/**
+ * Hook for creating a SEPA setup intent to save a bank account
+ *
+ * @example
+ * ```tsx
+ * const { createSepaSetupIntent, syncSepaSetupIntent, isCreating } = useSepaSetupPaymentMethod({
+ *   onSuccess: (setupIntent) => {
+ *     // Use setupIntent.clientSecret with Stripe SDK confirmSetupIntent
+ *   },
+ * });
+ *
+ * const handleAddBankAccount = async () => {
+ *   const setupIntent = await createSepaSetupIntent({
+ *     studentId: 'student-123',
+ *     accountHolderName: 'Max Mustermann',
+ *     consent: {
+ *       given: true,
+ *       ipAddress: '192.168.1.1',
+ *       userAgent: 'Mobile App',
+ *       acceptedAt: new Date().toISOString(),
+ *     },
+ *   });
+ *   // After Stripe SDK confirmSetupIntent, sync to backend
+ *   await syncSepaSetupIntent(setupIntent.id, 'student-123');
+ * };
+ * ```
+ */
+export function useSepaSetupPaymentMethod(
+  options: UseSepaSetupPaymentMethodOptions = {}
+): UseSepaSetupPaymentMethodResult {
+  const { onSuccess, onError } = options;
+  const queryClient = useQueryClient();
+
+  const createMutation = useMutation({
+    mutationFn: stripeApi.createSepaSetupIntent,
+    onSuccess: (setupIntent) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      onSuccess?.(setupIntent);
+    },
+    onError: (error: Error) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      onError?.(error);
+    },
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: ({ setupIntentId, studentId }: { setupIntentId: string; studentId: string }) =>
+      stripeApi.syncSepaSetupIntent(setupIntentId, studentId),
+    onSuccess: (result, variables) => {
+      if (result.isNew) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      // Invalidate payment methods to refresh the list
+      queryClient.invalidateQueries({
+        queryKey: stripeQueryKeys.studentPaymentMethods(variables.studentId),
+      });
+    },
+    onError: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    },
+  });
+
+  const createSepaSetupIntent = useCallback(
+    async (params: CreateSepaSetupIntentRequest): Promise<SepaSetupIntent> => {
+      return createMutation.mutateAsync(params);
+    },
+    [createMutation]
+  );
+
+  const syncSepaSetupIntent = useCallback(
+    async (setupIntentId: string, studentId: string) => {
+      return syncMutation.mutateAsync({ setupIntentId, studentId });
+    },
+    [syncMutation]
+  );
+
+  const reset = useCallback(() => {
+    createMutation.reset();
+    syncMutation.reset();
+  }, [createMutation, syncMutation]);
+
+  return {
+    createSepaSetupIntent,
+    syncSepaSetupIntent,
+    isCreating: createMutation.isPending,
+    isSyncing: syncMutation.isPending,
+    error: createMutation.error || syncMutation.error,
+    reset,
+  };
+}
+
+// ============================================
 // COMBINED HOOK FOR PAYMENT SCREEN
 // ============================================
 
@@ -407,9 +602,13 @@ interface UseStudentPaymentsOptions {
 }
 
 interface UseStudentPaymentsResult {
-  // Payment Methods
+  // Card Payment Methods
   paymentMethods: SavedPaymentMethod[];
   defaultPaymentMethod: SavedPaymentMethod | null;
+  // SEPA Bank Accounts
+  sepaBankAccounts: SavedSepaBankAccount[];
+  defaultSepaBankAccount: SavedSepaBankAccount | null;
+  // Loading state
   isLoadingPaymentMethods: boolean;
   paymentMethodsError: Error | null;
 
@@ -456,9 +655,13 @@ export function useStudentPayments(options: UseStudentPaymentsOptions): UseStude
   }, [paymentMethodsResult, invoicesResult]);
 
   return {
-    // Payment Methods
+    // Card Payment Methods
     paymentMethods: paymentMethodsResult.paymentMethods,
     defaultPaymentMethod: paymentMethodsResult.defaultPaymentMethod,
+    // SEPA Bank Accounts
+    sepaBankAccounts: paymentMethodsResult.sepaBankAccounts,
+    defaultSepaBankAccount: paymentMethodsResult.defaultSepaBankAccount,
+    // Loading state
     isLoadingPaymentMethods: paymentMethodsResult.isLoading,
     paymentMethodsError: paymentMethodsResult.error,
 

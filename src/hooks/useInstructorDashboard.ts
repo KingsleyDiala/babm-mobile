@@ -9,12 +9,16 @@ import { parseISO, startOfWeek, endOfWeek, differenceInMinutes } from "date-fns"
 
 import { useAuth } from "./useAuth";
 import { instructorQueryKeys } from "./useInstructorProfile";
-import { instructorApi, type InstructorAppointment } from "@/api/instructor.api";
+import {
+  instructorApi,
+  type InstructorAppointment,
+  getStudentRequestCounts,
+} from "@/api/instructor.api";
 import { getPendingRequestsCount } from "@/api/booking.api";
 import { apiClient } from "@/api/client";
 
 interface DashboardStats {
-  /** Number of pending booking requests */
+  /** Number of all pending requests (booking requests + student transfer requests) */
   pendingRequestsCount: number;
   /** Number of active students */
   activeStudentsCount: number;
@@ -47,6 +51,8 @@ interface UseInstructorDashboardResult {
   isHoursLoading: boolean;
   /** Whether notifications count is loading */
   isNotificationsLoading: boolean;
+  /** Whether student requests count is loading */
+  isStudentRequestsLoading: boolean;
 }
 
 // Query keys for dashboard
@@ -58,6 +64,8 @@ export const dashboardQueryKeys = {
   students: (instructorId: string) =>
     [...dashboardQueryKeys.all, "students", instructorId] as const,
   notifications: () => [...dashboardQueryKeys.all, "notifications"] as const,
+  studentRequests: (instructorId: string) =>
+    [...dashboardQueryKeys.all, "studentRequests", instructorId] as const,
 };
 
 /**
@@ -169,6 +177,16 @@ export function useInstructorDashboard(): UseInstructorDashboardResult {
     placeholderData: 0,
   });
 
+  // Fetch student transfer request counts (incoming requests for your students)
+  const studentRequestsQuery = useQuery({
+    queryKey: dashboardQueryKeys.studentRequests(instructorId),
+    queryFn: () => getStudentRequestCounts(instructorId),
+    enabled: !!instructorId,
+    staleTime: 30000, // 30 seconds
+    // Ensure there's always a value
+    placeholderData: { incoming: { pending: 0, total: 0 }, outgoing: { pending: 0, total: 0 } },
+  });
+
   // Calculate stats
   const stats = useMemo((): DashboardStats => {
     const thisWeekAppointments = thisWeekAppointmentsQuery.data || [];
@@ -187,8 +205,12 @@ export function useInstructorDashboard(): UseInstructorDashboardResult {
       (s) => !s.status || s.status.toLowerCase() === "aktiv" || s.status.toLowerCase() === "active"
     ).length;
 
+    // Combine booking requests + student transfer requests
+    const bookingRequestsCount = pendingRequestsQuery.data?.count || 0;
+    const studentTransferRequestsCount = studentRequestsQuery.data?.incoming?.pending || 0;
+
     return {
-      pendingRequestsCount: pendingRequestsQuery.data?.count || 0,
+      pendingRequestsCount: bookingRequestsCount + studentTransferRequestsCount,
       activeStudentsCount,
       weeklyHours: Math.round(weeklyHours * 10) / 10, // Round to 1 decimal
       lastWeekHours: Math.round(lastWeekHours * 10) / 10,
@@ -201,6 +223,7 @@ export function useInstructorDashboard(): UseInstructorDashboardResult {
     lastWeekAppointmentsQuery.data,
     studentsQuery.data,
     notificationsQuery.data,
+    studentRequestsQuery.data,
   ]);
 
   // Combined loading state
@@ -214,7 +237,8 @@ export function useInstructorDashboard(): UseInstructorDashboardResult {
     thisWeekAppointmentsQuery.isFetching ||
     lastWeekAppointmentsQuery.isFetching ||
     studentsQuery.isFetching ||
-    notificationsQuery.isFetching;
+    notificationsQuery.isFetching ||
+    studentRequestsQuery.isFetching;
 
   // Refetch all
   const refetch = () => {
@@ -223,6 +247,7 @@ export function useInstructorDashboard(): UseInstructorDashboardResult {
     lastWeekAppointmentsQuery.refetch();
     studentsQuery.refetch();
     notificationsQuery.refetch();
+    studentRequestsQuery.refetch();
   };
 
   return {
@@ -239,6 +264,7 @@ export function useInstructorDashboard(): UseInstructorDashboardResult {
     isStudentsLoading: studentsQuery.isLoading,
     isHoursLoading: thisWeekAppointmentsQuery.isLoading,
     isNotificationsLoading: notificationsQuery.isLoading,
+    isStudentRequestsLoading: studentRequestsQuery.isLoading,
   };
 }
 

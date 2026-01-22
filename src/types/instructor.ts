@@ -200,6 +200,20 @@ export interface Student {
     city?: string;
     postcode?: string;
   } | null;
+  /** Date of birth */
+  birthday?: string;
+  /** Street address */
+  address?: string;
+  /** City */
+  city?: string;
+  /** Postal code */
+  postcode?: string;
+  /** Country */
+  country?: string;
+  /** Registration date */
+  registered_at?: string;
+  /** Alternative registration date field */
+  registration_date?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -264,6 +278,16 @@ export interface User {
 // ============================================
 
 /**
+ * Payment details for a completed payment
+ */
+export interface PaymentDetails {
+  payment_type: "TAP_TO_PAY" | "ONLINE" | "CARD" | "SEPA" | string;
+  payment_intent_id: string;
+  paid_at: string | null;
+  amount_paid: number | string;
+}
+
+/**
  * Training appointment
  */
 export interface TrainingAppointment {
@@ -291,6 +315,8 @@ export interface TrainingAppointment {
   updated_at?: string;
   deleted_at?: string;
   archived_at?: string;
+  /** Payment details if paid via Stripe (Tap to Pay, online, etc.) */
+  payment_details?: PaymentDetails | null;
 }
 
 /**
