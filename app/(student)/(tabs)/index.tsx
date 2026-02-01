@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+// SafeAreaView replaced by BlurredHeaderScreen
 import {
   Clock,
   Calendar,
@@ -48,6 +49,7 @@ import {
   SkeletonBox,
   EmptyState,
   Button,
+  BlurredHeaderScreen,
 } from "@/components/ui";
 import { LessonListItem, InstructorCard, DocumentAlertBanner } from "@/components/student";
 import type { StudentInstructor } from "@/types/student";
@@ -294,14 +296,14 @@ export default function StudentDashboard() {
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
+      <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16 }]}
           showsVerticalScrollIndicator={false}
         >
           <DashboardSkeleton styles={styles} />
         </ScrollView>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
@@ -310,7 +312,7 @@ export default function StudentDashboard() {
   // ============================================================================
 
   return (
-    <View style={styles.container}>
+    <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16 }]}
         showsVerticalScrollIndicator={false}
@@ -477,7 +479,7 @@ export default function StudentDashboard() {
 
       {/* Confirmation Modal */}
       <ConfirmationModalComponent />
-    </View>
+    </BlurredHeaderScreen>
   );
 }
 

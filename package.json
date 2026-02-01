@@ -29,6 +29,9 @@
     "clean": "rm -rf node_modules .expo dist .turbo && pnpm install",
     "clean:cache": "expo start --clear",
     "clean:all": "rm -rf node_modules .expo dist .turbo ios/Pods ios/build android/.gradle android/build && pnpm install",
+    "rebuild": "rm -rf ~/Library/Developer/Xcode/DerivedData && rm -rf node_modules .expo dist .turbo ios/Pods ios/Podfile.lock ios/build android/.gradle android/build android/app/build && pnpm install && cd ios && pod install && cd ..",
+    "rebuild:ios": "rm -rf ~/Library/Developer/Xcode/DerivedData && rm -rf ios/Pods ios/Podfile.lock ios/build && cd ios && pod install && cd ..",
+    "rebuild:ios:full": "rm -rf ~/Library/Developer/Xcode/DerivedData && rm -rf ios/Pods ios/Podfile.lock ios/build && cd ios && pod cache clean --all && pod install && cd ..",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -45,6 +48,7 @@
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/datetimepicker": "8.4.4",
     "@react-native-community/netinfo": "^11.4.1",
+    "@react-native-masked-view/masked-view": "0.3.2",
     "@stripe/stripe-react-native": "^0.57.2",
     "@stripe/stripe-terminal-react-native": "0.0.1-beta.28",
     "@tanstack/query-sync-storage-persister": "^5.90.14",
@@ -56,6 +60,7 @@
     "expo-application": "~7.0.8",
     "expo-blur": "^15.0.8",
     "expo-calendar": "^15.0.8",
+    "expo-camera": "^17.0.10",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "~18.0.13",
     "expo-device": "^8.0.10",

@@ -14,6 +14,11 @@ const MAX_LOGS = 50;
 const MAX_LOG_LENGTH = 500;
 
 /**
+ * Throttle interval for duplicate error messages (ms)
+ */
+const ERROR_THROTTLE_MS = 1000;
+
+/**
  * Log entry structure
  */
 interface LogEntry {
@@ -31,9 +36,72 @@ class LogCollector {
   private originalConsoleWarn: typeof console.warn;
   private isCapturing: boolean = false;
 
+  /**
+   * Patterns to match sensitive data that should be redacted
+   */
+  private static readonly SENSITIVE_PATTERNS = [
+    /password[=:]\s*\S+/gi,
+    /token[=:]\s*["']?\S+["']?/gi,
+    /secret[=:]\s*\S+/gi,
+    /api[_-]?key[=:]\s*\S+/gi,
+    /bearer\s+\S+/gi,
+    /authorization[=:]\s*\S+/gi,
+    /"password"\s*:\s*"[^"]+"/gi,
+    /"token"\s*:\s*"[^"]+"/gi,
+    /"accessToken"\s*:\s*"[^"]+"/gi,
+    /"refreshToken"\s*:\s*"[^"]+"/gi,
+  ];
+
+  /**
+   * Throttle map to prevent high-frequency duplicate errors
+   * Key: first 100 chars of message, Value: timestamp of last log
+   */
+  private errorThrottle = new Map<string, number>();
+
   constructor() {
     this.originalConsoleError = console.error;
     this.originalConsoleWarn = console.warn;
+  }
+
+  /**
+   * Sanitize a message by redacting sensitive data patterns
+   * @param message - The message to sanitize
+   * @returns Sanitized message with sensitive data redacted
+   */
+  private sanitizeMessage(message: string): string {
+    let sanitized = message;
+    for (const pattern of LogCollector.SENSITIVE_PATTERNS) {
+      sanitized = sanitized.replace(pattern, "[REDACTED]");
+    }
+    return sanitized;
+  }
+
+  /**
+   * Check if an error message should be logged based on throttling
+   * Prevents high-frequency duplicate errors from impacting performance
+   * @param message - The message to check
+   * @returns true if the message should be logged
+   */
+  private shouldLogError(message: string): boolean {
+    const key = message.slice(0, 100); // Use first 100 chars as key
+    const now = Date.now();
+    const lastLogged = this.errorThrottle.get(key) || 0;
+
+    if (now - lastLogged < ERROR_THROTTLE_MS) {
+      return false;
+    }
+
+    this.errorThrottle.set(key, now);
+
+    // Clean up old entries periodically to prevent memory leaks
+    if (this.errorThrottle.size > 100) {
+      const cutoff = now - ERROR_THROTTLE_MS * 2;
+      for (const [k, time] of this.errorThrottle.entries()) {
+        if (time < cutoff) this.errorThrottle.delete(k);
+      }
+    }
+
+    return true;
   }
 
   /**
@@ -71,7 +139,7 @@ class LogCollector {
    * Add a log entry to the buffer
    */
   private addLog(level: LogEntry["level"], args: unknown[]): void {
-    const message = args
+    const rawMessage = args
       .map((arg) => {
         if (arg instanceof Error) {
           return `${arg.name}: ${arg.message}`;
@@ -87,9 +155,19 @@ class LogCollector {
       })
       .join(" ");
 
+    // Sanitize sensitive data before storing
+    const sanitizedMessage = this.sanitizeMessage(rawMessage);
+
+    // Apply throttling for error messages to prevent high-frequency duplicates
+    if (level === "error" && !this.shouldLogError(sanitizedMessage)) {
+      return;
+    }
+
     // Truncate if too long
     const truncatedMessage =
-      message.length > MAX_LOG_LENGTH ? message.substring(0, MAX_LOG_LENGTH) + "..." : message;
+      sanitizedMessage.length > MAX_LOG_LENGTH
+        ? sanitizedMessage.substring(0, MAX_LOG_LENGTH) + "..."
+        : sanitizedMessage;
 
     const entry: LogEntry = {
       timestamp: new Date().toISOString(),

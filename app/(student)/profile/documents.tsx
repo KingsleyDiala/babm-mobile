@@ -36,9 +36,9 @@ import {
 } from "lucide-react-native";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
+import { router } from "expo-router";
 import {
-  ScreenContainer,
-  ScreenHeader,
+  BlurredHeaderScreen,
   IconBackground,
   BottomSheet,
   EmptyState,
@@ -573,9 +573,12 @@ export default function DocumentsScreen() {
   const isRefreshing = (isFetching && !isLoading) || (isFetchingCompliance && !isLoadingCompliance);
 
   return (
-    <ScreenContainer scrollable edges={[]} refreshing={isRefreshing} onRefresh={handleRefresh}>
-      <ScreenHeader title={t("documents.title")} includeSafeArea={false} />
-
+    <BlurredHeaderScreen
+      title={t("documents.title")}
+      onBack={() => router.back()}
+      refreshing={isRefreshing}
+      onRefresh={handleRefresh}
+    >
       {/* Empty State - when both document types are empty */}
       {hasNoDocuments && (
         <View style={styles.emptyContainer}>
@@ -868,7 +871,7 @@ export default function DocumentsScreen() {
       )}
 
       <FeedbackModalComponent />
-    </ScreenContainer>
+    </BlurredHeaderScreen>
   );
 }
 

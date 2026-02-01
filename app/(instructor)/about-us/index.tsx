@@ -7,7 +7,6 @@
 import {
   View,
   Text,
-  ScrollView,
   Pressable,
   Animated,
   Linking,
@@ -15,7 +14,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRef, useEffect, useCallback, useMemo } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import * as StoreReview from "expo-store-review";
 import Constants from "expo-constants";
@@ -33,7 +32,7 @@ import {
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { ScreenHeader } from "@/components/ui";
+import { BlurredHeaderScreen } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useCompanySettings } from "@/hooks";
@@ -55,10 +54,18 @@ const FALLBACK_COMPANY_INFO = {
   website: "www.bafahrschule.de",
 };
 
+// Fallback legal URLs (used when company settings don't have URLs configured)
+const FALLBACK_LEGAL_URLS = {
+  terms: "https://bafahrschule.de/terms",
+  privacy: "https://bafahrschule.de/privacy",
+  imprint: "https://bafahrschule.de/imprint",
+};
+
 export default function AboutUsScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const router = useRouter();
 
   // Feedback hook
   const { showError, FeedbackModalComponent } = useFeedback();
@@ -68,7 +75,12 @@ export default function AboutUsScreen() {
 
   // Merge API data with fallbacks
   const companyInfo = useMemo(() => {
-    if (!companySettings) return FALLBACK_COMPANY_INFO;
+    if (!companySettings) {
+      return {
+        ...FALLBACK_COMPANY_INFO,
+        legalUrls: FALLBACK_LEGAL_URLS,
+      };
+    }
 
     // Build address from parts
     const addressParts = [
@@ -88,6 +100,11 @@ export default function AboutUsScreen() {
       phone: companySettings.company_phone_1 || FALLBACK_COMPANY_INFO.phone,
       email: companySettings.company_email || FALLBACK_COMPANY_INFO.email,
       website,
+      legalUrls: {
+        terms: companySettings.terms_of_service_url || FALLBACK_LEGAL_URLS.terms,
+        privacy: companySettings.privacy_policy_url || FALLBACK_LEGAL_URLS.privacy,
+        imprint: companySettings.imprint_url || FALLBACK_LEGAL_URLS.imprint,
+      },
     };
   }, [companySettings]);
 
@@ -210,189 +227,180 @@ export default function AboutUsScreen() {
     }
   }, []);
 
-  // Legal items
-  const legalItems = [
-    {
-      icon: FileText,
-      label: t("aboutUs.termsOfService"),
-      onPress: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Linking.openURL("https://bafahrschule.de/terms");
+  // Legal items - uses dynamic URLs from company settings
+  const legalItems = useMemo(
+    () => [
+      {
+        icon: FileText,
+        label: t("aboutUs.termsOfService"),
+        onPress: () => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          Linking.openURL(companyInfo.legalUrls.terms);
+        },
       },
-    },
-    {
-      icon: Shield,
-      label: t("aboutUs.privacyPolicy"),
-      onPress: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Linking.openURL("https://bafahrschule.de/privacy");
+      {
+        icon: Shield,
+        label: t("aboutUs.privacyPolicy"),
+        onPress: () => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          Linking.openURL(companyInfo.legalUrls.privacy);
+        },
       },
-    },
-    {
-      icon: Scale,
-      label: t("aboutUs.licenses"),
-      onPress: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        // Could navigate to licenses screen
+      {
+        icon: Scale,
+        label: t("aboutUs.licenses"),
+        onPress: () => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          Linking.openURL(companyInfo.legalUrls.imprint);
+        },
       },
-    },
-  ];
+    ],
+    [t, companyInfo.legalUrls]
+  );
 
   // Current year for copyright
   const currentYear = new Date().getFullYear();
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader title={t("aboutUs.title")} includeSafeArea={false} />
+    <BlurredHeaderScreen title={t("aboutUs.title")} onBack={() => router.back()} scrollable={true}>
+      {/* Header Card */}
+      <Animated.View
+        style={[
+          styles.headerCard,
+          {
+            opacity: headerCardAnim,
+            transform: [{ translateY: headerCardTranslate }],
+          },
+        ]}
+      >
+        {/* App Icon */}
+        <View style={styles.appIconContainer}>
+          <Star size={40} color={colors.warning} fill={colors.warning} />
+        </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header Card */}
-        <Animated.View
-          style={[
-            styles.headerCard,
-            {
-              opacity: headerCardAnim,
-              transform: [{ translateY: headerCardTranslate }],
-            },
-          ]}
-        >
-          {/* App Icon */}
-          <View style={styles.appIconContainer}>
-            <Star size={40} color={colors.warning} fill={colors.warning} />
+        {/* App Name */}
+        <Text style={styles.appName}>BA Fahrschule</Text>
+        <Text style={styles.appTagline}>{t("aboutUs.tagline")}</Text>
+
+        {/* Version Info */}
+        <View style={styles.versionInfo}>
+          <View style={styles.versionRow}>
+            <Text style={styles.versionLabel}>{t("aboutUs.version")}</Text>
+            <Text style={styles.versionValue}>{APP_CONFIG.version}</Text>
           </View>
-
-          {/* App Name */}
-          <Text style={styles.appName}>BA Fahrschule</Text>
-          <Text style={styles.appTagline}>{t("aboutUs.tagline")}</Text>
-
-          {/* Version Info */}
-          <View style={styles.versionInfo}>
-            <View style={styles.versionRow}>
-              <Text style={styles.versionLabel}>{t("aboutUs.version")}</Text>
-              <Text style={styles.versionValue}>{APP_CONFIG.version}</Text>
-            </View>
-            <View style={styles.versionDivider} />
-            <View style={styles.versionRow}>
-              <Text style={styles.versionLabel}>{t("aboutUs.build")}</Text>
-              <Text style={styles.versionValue}>{APP_CONFIG.build}</Text>
-            </View>
-            <View style={styles.versionDivider} />
-            <View style={styles.versionRow}>
-              <Text style={styles.versionLabel}>{t("aboutUs.platform")}</Text>
-              <Text style={styles.versionValue}>{APP_CONFIG.platform}</Text>
-            </View>
+          <View style={styles.versionDivider} />
+          <View style={styles.versionRow}>
+            <Text style={styles.versionLabel}>{t("aboutUs.build")}</Text>
+            <Text style={styles.versionValue}>{APP_CONFIG.build}</Text>
           </View>
-        </Animated.View>
-
-        {/* Company Information Section */}
-        <Animated.View style={[styles.section, { opacity: companyInfoAnim }]}>
-          <Text style={styles.sectionTitle}>{t("aboutUs.companyInfo")}</Text>
-
-          <View style={styles.infoCard}>
-            {isLoading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="small" color={colors.primary} />
-              </View>
-            ) : (
-              <>
-                {/* Company Name & Address */}
-                <Pressable style={styles.infoRow}>
-                  <View style={styles.infoIconContainer}>
-                    <Building2 size={18} color={colors.primary} />
-                  </View>
-                  <View style={styles.infoContent}>
-                    <Text style={styles.infoTitle}>{companyInfo.name}</Text>
-                    <Text style={styles.infoSubtitle}>{companyInfo.address}</Text>
-                  </View>
-                </Pressable>
-
-                {/* Phone */}
-                <Pressable style={styles.infoRow} onPress={handlePhone}>
-                  <View style={styles.infoIconContainer}>
-                    <Phone size={18} color={colors.primary} />
-                  </View>
-                  <View style={styles.infoContent}>
-                    <Text style={styles.infoTitle}>{t("aboutUs.phone")}</Text>
-                    <Text style={styles.infoSubtitle}>{companyInfo.phone}</Text>
-                  </View>
-                </Pressable>
-
-                {/* Email */}
-                <Pressable style={styles.infoRow} onPress={handleEmail}>
-                  <View style={styles.infoIconContainer}>
-                    <Mail size={18} color={colors.primary} />
-                  </View>
-                  <View style={styles.infoContent}>
-                    <Text style={styles.infoTitle}>{t("aboutUs.email")}</Text>
-                    <Text style={styles.infoSubtitle}>{companyInfo.email}</Text>
-                  </View>
-                </Pressable>
-
-                {/* Website */}
-                <Pressable style={styles.infoRow} onPress={handleWebsite}>
-                  <View style={styles.infoIconContainer}>
-                    <Globe size={18} color={colors.primary} />
-                  </View>
-                  <View style={styles.infoContent}>
-                    <Text style={styles.infoTitle}>{t("aboutUs.website")}</Text>
-                    <Text style={styles.infoSubtitle}>{companyInfo.website}</Text>
-                  </View>
-                </Pressable>
-              </>
-            )}
+          <View style={styles.versionDivider} />
+          <View style={styles.versionRow}>
+            <Text style={styles.versionLabel}>{t("aboutUs.platform")}</Text>
+            <Text style={styles.versionValue}>{APP_CONFIG.platform}</Text>
           </View>
-        </Animated.View>
+        </View>
+      </Animated.View>
 
-        {/* Legal Section */}
-        <Animated.View style={[styles.section, { opacity: legalAnim }]}>
-          <Text style={styles.sectionTitle}>{t("aboutUs.legal")}</Text>
+      {/* Company Information Section */}
+      <Animated.View style={[styles.section, { opacity: companyInfoAnim }]}>
+        <Text style={styles.sectionTitle}>{t("aboutUs.companyInfo")}</Text>
 
-          {legalItems.map((item, index) => (
-            <Pressable
-              key={item.label}
-              style={[styles.legalCard, index < legalItems.length - 1 && { marginBottom: 8 }]}
-              onPress={item.onPress}
-            >
-              <View style={styles.legalIconContainer}>
-                <item.icon size={18} color={colors.textSecondary} />
-              </View>
-              <Text style={styles.legalText}>{item.label}</Text>
-              <ChevronRight size={18} color={colors.textSecondary} />
-            </Pressable>
-          ))}
-        </Animated.View>
+        <View style={styles.infoCard}>
+          {isLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color={colors.primary} />
+            </View>
+          ) : (
+            <>
+              {/* Company Name & Address */}
+              <Pressable style={styles.infoRow}>
+                <View style={styles.infoIconContainer}>
+                  <Building2 size={18} color={colors.primary} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoTitle}>{companyInfo.name}</Text>
+                  <Text style={styles.infoSubtitle}>{companyInfo.address}</Text>
+                </View>
+              </Pressable>
 
-        {/* Rate App Button */}
-        <Animated.View style={[styles.section, { opacity: legalAnim }]}>
-          <Pressable style={styles.rateButton} onPress={handleRateApp}>
-            <StarIcon size={20} color="#FFFFFF" />
-            <Text style={styles.rateButtonText}>{t("aboutUs.rateApp")}</Text>
+              {/* Phone */}
+              <Pressable style={styles.infoRow} onPress={handlePhone}>
+                <View style={styles.infoIconContainer}>
+                  <Phone size={18} color={colors.primary} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoTitle}>{t("aboutUs.phone")}</Text>
+                  <Text style={styles.infoSubtitle}>{companyInfo.phone}</Text>
+                </View>
+              </Pressable>
+
+              {/* Email */}
+              <Pressable style={styles.infoRow} onPress={handleEmail}>
+                <View style={styles.infoIconContainer}>
+                  <Mail size={18} color={colors.primary} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoTitle}>{t("aboutUs.email")}</Text>
+                  <Text style={styles.infoSubtitle}>{companyInfo.email}</Text>
+                </View>
+              </Pressable>
+
+              {/* Website */}
+              <Pressable style={styles.infoRow} onPress={handleWebsite}>
+                <View style={styles.infoIconContainer}>
+                  <Globe size={18} color={colors.primary} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoTitle}>{t("aboutUs.website")}</Text>
+                  <Text style={styles.infoSubtitle}>{companyInfo.website}</Text>
+                </View>
+              </Pressable>
+            </>
+          )}
+        </View>
+      </Animated.View>
+
+      {/* Legal Section */}
+      <Animated.View style={[styles.section, { opacity: legalAnim }]}>
+        <Text style={styles.sectionTitle}>{t("aboutUs.legal")}</Text>
+
+        {legalItems.map((item, index) => (
+          <Pressable
+            key={item.label}
+            style={[styles.legalCard, index < legalItems.length - 1 && { marginBottom: 8 }]}
+            onPress={item.onPress}
+          >
+            <View style={styles.legalIconContainer}>
+              <item.icon size={18} color={colors.textSecondary} />
+            </View>
+            <Text style={styles.legalText}>{item.label}</Text>
+            <ChevronRight size={18} color={colors.textSecondary} />
           </Pressable>
-        </Animated.View>
+        ))}
+      </Animated.View>
 
-        {/* Footer */}
-        <Animated.View style={[styles.footer, { opacity: footerAnim }]}>
-          <Text style={styles.copyright}>
-            © {currentYear} {companyInfo.name}
-          </Text>
-          <Text style={styles.allRights}>{t("aboutUs.allRightsReserved")}</Text>
-        </Animated.View>
-      </ScrollView>
+      {/* Rate App Button */}
+      <Animated.View style={[styles.section, { opacity: legalAnim }]}>
+        <Pressable style={styles.rateButton} onPress={handleRateApp}>
+          <StarIcon size={20} color="#FFFFFF" />
+          <Text style={styles.rateButtonText}>{t("aboutUs.rateApp")}</Text>
+        </Pressable>
+      </Animated.View>
+
+      {/* Footer */}
+      <Animated.View style={[styles.footer, { opacity: footerAnim }]}>
+        <Text style={styles.copyright}>
+          © {currentYear} {companyInfo.name}
+        </Text>
+        <Text style={styles.allRights}>{t("aboutUs.allRightsReserved")}</Text>
+      </Animated.View>
 
       <FeedbackModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollContent: {
-    paddingBottom: 40,
-  },
-
   // Header Card
   headerCard: {
     backgroundColor: colors.surface,

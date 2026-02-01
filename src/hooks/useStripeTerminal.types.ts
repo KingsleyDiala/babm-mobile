@@ -16,6 +16,7 @@ export type PaymentCollectionStatus =
   | "collecting"
   | "processing"
   | "capturing"
+  | "completing" // Backend lesson completion in progress
   | "succeeded"
   | "failed"
   | "canceled";

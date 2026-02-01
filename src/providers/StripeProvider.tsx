@@ -14,7 +14,6 @@
 import React, { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 
 import { stripeApi } from "@/api/stripe.api";
@@ -22,38 +21,22 @@ import { stripeQueryKeys } from "@/types/stripe";
 import { isAuthenticatedAtom } from "@/store";
 import { logger } from "@/utils/logger";
 
+// Import centralized Stripe SDK loader
+import { isExpoGo, getStripeSDK } from "@/lib/stripe-sdk";
+
 interface StripeProviderProps {
   children: ReactNode;
 }
 
 /**
- * Check if we're running in Expo Go (no native module support)
+ * Get Stripe SDK components via centralized loader
  */
-const isExpoGo = Constants.appOwnership === "expo";
+const stripeModule = getStripeSDK();
+const StripeSDKProvider = stripeModule?.StripeProvider || null;
+const handleURLCallback = stripeModule?.handleURLCallback || null;
 
-/**
- * Lazy-loaded Stripe SDK Provider and functions
- * Only loaded when native modules are available
- */
-let StripeSDKProvider: React.ComponentType<{
-  publishableKey: string;
-  merchantIdentifier?: string;
-  urlScheme?: string;
-  children: React.ReactNode;
-}> | null = null;
-
-/** Handle URL callback from Stripe 3DS redirect */
-let handleURLCallback: ((url: string) => boolean) | null = null;
-
-// Only try to load Stripe SDK if not in Expo Go
-if (!isExpoGo) {
-  try {
-    const stripeModule = require("@stripe/stripe-react-native");
-    StripeSDKProvider = stripeModule.StripeProvider;
-    handleURLCallback = stripeModule.handleURLCallback;
-  } catch {
-    logger.info("Stripe native modules not available - running without Stripe SDK");
-  }
+if (!isExpoGo && !stripeModule) {
+  logger.info("Stripe native modules not available - running without Stripe SDK");
 }
 
 /**
@@ -102,15 +85,24 @@ export function StripeProvider({ children }: StripeProviderProps): React.JSX.Ele
     if (error) {
       // Extract meaningful error message from various error formats
       let errorMessage = "Unknown error";
+      let isAuthError = false;
 
       if (error instanceof Error) {
         errorMessage = error.message;
+        // Check if this is an auth-related error (expected when not logged in)
+        isAuthError =
+          errorMessage.includes("No refresh token") ||
+          errorMessage.includes("No active session") ||
+          error.name === "NoSessionError";
       } else if (typeof error === "object" && error !== null) {
         // Handle Axios/API error structure
         const axiosError = error as {
           response?: { data?: { message?: string }; status?: number };
           message?: string;
         };
+        if (axiosError.response?.status === 401) {
+          isAuthError = true;
+        }
         if (axiosError.response?.data?.message) {
           errorMessage = axiosError.response.data.message;
         } else if (axiosError.message) {
@@ -126,7 +118,12 @@ export function StripeProvider({ children }: StripeProviderProps): React.JSX.Ele
         errorMessage = String(error);
       }
 
-      logger.error("Failed to fetch Stripe config", undefined, { context: { errorMessage } });
+      // Only log as error for unexpected failures, not auth issues
+      if (isAuthError) {
+        logger.debug("Stripe config not fetched - user not authenticated");
+      } else {
+        logger.error("Failed to fetch Stripe config", undefined, { context: { errorMessage } });
+      }
       setIsReady(true); // Allow app to continue even if Stripe fails
     }
   }, [error]);

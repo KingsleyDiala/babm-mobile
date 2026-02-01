@@ -172,8 +172,13 @@ export function useAuth(): UseAuthReturn {
       // Clear auth state
       clearAuthAction();
       logger.auth("Logout completed successfully");
-      // Navigate to login screen
-      router.replace("/(auth)/login");
+      // Navigate to root - auth state change will trigger re-render and
+      // index screen's useEffect will redirect to login
+      // Use dismissAll to clear nested stacks, then replace to root
+      if (router.canDismiss()) {
+        router.dismissAll();
+      }
+      router.replace("/");
     } catch (err) {
       logger.error("Logout error", err);
       // Still clear state even if token/API clear fails
@@ -182,7 +187,11 @@ export function useAuth(): UseAuthReturn {
       await biometricService.setEnabled(false).catch(() => {});
       resetBiometricState();
       clearAuthAction();
-      router.replace("/(auth)/login");
+      // Navigate to root
+      if (router.canDismiss()) {
+        router.dismissAll();
+      }
+      router.replace("/");
     }
   }, [clearAuthAction]);
 

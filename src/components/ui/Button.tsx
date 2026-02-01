@@ -48,6 +48,10 @@ interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   testID?: string;
+  /** Accessibility label for screen readers. Defaults to title if not provided */
+  accessibilityLabel?: string;
+  /** Accessibility hint describing what happens when pressed */
+  accessibilityHint?: string;
 }
 
 const useButtonStyles = createThemedStyles(() => ({
@@ -80,6 +84,8 @@ export function Button({
   style,
   textStyle,
   testID,
+  accessibilityLabel,
+  accessibilityHint,
 }: ButtonProps) {
   const { colors } = useStyles();
   const styles = useButtonStyles();
@@ -223,6 +229,13 @@ export function Button({
       disabled={disabled || loading}
       testID={testID}
       style={[fullWidth && styles.fullWidth, style]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || title}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{
+        disabled: disabled,
+        busy: loading,
+      }}
     >
       <Animated.View
         style={[

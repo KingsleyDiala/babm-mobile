@@ -4,13 +4,14 @@
  */
 
 import { useState, useEffect } from "react";
-import { View, Text, ScrollView, Pressable, Switch, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, Switch, ActivityIndicator } from "react-native";
+import { router } from "expo-router";
 import { ChevronDown, Clock, Calendar, Bell, CheckCircle } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
-import { ScreenHeader } from "@/components/ui";
+import { BlurredHeaderScreen } from "@/components/ui";
 
 // Expiry options in hours
 const EXPIRY_OPTIONS = [
@@ -107,173 +108,173 @@ export default function BookingSettingsScreen() {
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("instructor.availability.bookingSettings")} />
+      <BlurredHeaderScreen
+        title={t("instructor.availability.bookingSettings")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("instructor.availability.bookingSettings")} />
-
-      <ScrollView
-        style={styles.content}
-        contentContainerStyle={styles.contentContainer}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Auto-approve Toggle */}
-        <View style={styles.card}>
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <View style={[styles.iconContainer, { backgroundColor: colors.successLight + "30" }]}>
-                <CheckCircle size={20} color={colors.success} />
-              </View>
-              <View style={styles.settingTextContainer}>
-                <Text style={styles.settingLabel}>Automatisch genehmigen</Text>
-                <Text style={styles.settingDescription}>
-                  Buchungsanfragen werden automatisch bestätigt, ohne dass Sie sie manuell prüfen
-                  müssen.
-                </Text>
-              </View>
+    <BlurredHeaderScreen
+      title={t("instructor.availability.bookingSettings")}
+      onBack={() => router.back()}
+      scrollable={true}
+      extraBottomPadding={120}
+    >
+      {/* Auto-approve Toggle */}
+      <View style={styles.card}>
+        <View style={styles.settingRow}>
+          <View style={styles.settingInfo}>
+            <View style={[styles.iconContainer, { backgroundColor: colors.successLight + "30" }]}>
+              <CheckCircle size={20} color={colors.success} />
             </View>
-            <Switch
-              value={settings.auto_approve}
-              onValueChange={handleToggleAutoApprove}
-              trackColor={{ false: colors.border, true: colors.successLight }}
-              thumbColor={settings.auto_approve ? colors.success : colors.textSecondary}
-            />
-          </View>
-
-          {settings.auto_approve && (
-            <View style={[styles.warningBanner, { backgroundColor: colors.warningLight + "20" }]}>
-              <Bell size={16} color={colors.warning} />
-              <Text style={[styles.warningText, { color: colors.warning }]}>
-                Sie erhalten weiterhin Benachrichtigungen über neue Buchungen.
+            <View style={styles.settingTextContainer}>
+              <Text style={styles.settingLabel}>Automatisch genehmigen</Text>
+              <Text style={styles.settingDescription}>
+                Buchungsanfragen werden automatisch bestätigt, ohne dass Sie sie manuell prüfen
+                müssen.
               </Text>
             </View>
-          )}
+          </View>
+          <Switch
+            value={settings.auto_approve}
+            onValueChange={handleToggleAutoApprove}
+            trackColor={{ false: colors.border, true: colors.successLight }}
+            thumbColor={settings.auto_approve ? colors.success : colors.textSecondary}
+          />
         </View>
 
-        {/* Request Expiry */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t("instructor.availability.responseTimeout")}</Text>
-          <Text style={styles.cardDescription}>
-            Wie lange haben Sie Zeit, um auf eine Buchungsanfrage zu antworten, bevor sie
-            automatisch abläuft?
-          </Text>
+        {settings.auto_approve && (
+          <View style={[styles.warningBanner, { backgroundColor: colors.warningLight + "20" }]}>
+            <Bell size={16} color={colors.warning} />
+            <Text style={[styles.warningText, { color: colors.warning }]}>
+              Sie erhalten weiterhin Benachrichtigungen über neue Buchungen.
+            </Text>
+          </View>
+        )}
+      </View>
 
-          <Pressable
-            style={styles.pickerButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowExpiryPicker(!showExpiryPicker);
-              setShowWindowPicker(false);
-            }}
-          >
-            <Clock size={20} color={colors.textSecondary} />
-            <Text style={styles.pickerText}>{getExpiryLabel(settings.request_expiry_hours)}</Text>
-            <ChevronDown
-              size={20}
-              color={colors.textSecondary}
-              style={{ transform: [{ rotate: showExpiryPicker ? "180deg" : "0deg" }] }}
-            />
-          </Pressable>
+      {/* Request Expiry */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>{t("instructor.availability.responseTimeout")}</Text>
+        <Text style={styles.cardDescription}>
+          Wie lange haben Sie Zeit, um auf eine Buchungsanfrage zu antworten, bevor sie automatisch
+          abläuft?
+        </Text>
 
-          {showExpiryPicker && (
-            <View style={styles.pickerOptions}>
-              {EXPIRY_OPTIONS.map((option) => (
-                <Pressable
-                  key={option.value}
+        <Pressable
+          style={styles.pickerButton}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowExpiryPicker(!showExpiryPicker);
+            setShowWindowPicker(false);
+          }}
+        >
+          <Clock size={20} color={colors.textSecondary} />
+          <Text style={styles.pickerText}>{getExpiryLabel(settings.request_expiry_hours)}</Text>
+          <ChevronDown
+            size={20}
+            color={colors.textSecondary}
+            style={{ transform: [{ rotate: showExpiryPicker ? "180deg" : "0deg" }] }}
+          />
+        </Pressable>
+
+        {showExpiryPicker && (
+          <View style={styles.pickerOptions}>
+            {EXPIRY_OPTIONS.map((option) => (
+              <Pressable
+                key={option.value}
+                style={[
+                  styles.pickerOption,
+                  settings.request_expiry_hours === option.value && styles.pickerOptionSelected,
+                ]}
+                onPress={() => handleExpiryChange(option.value)}
+              >
+                <Text
                   style={[
-                    styles.pickerOption,
-                    settings.request_expiry_hours === option.value && styles.pickerOptionSelected,
+                    styles.pickerOptionText,
+                    settings.request_expiry_hours === option.value &&
+                      styles.pickerOptionTextSelected,
                   ]}
-                  onPress={() => handleExpiryChange(option.value)}
                 >
-                  <Text
-                    style={[
-                      styles.pickerOptionText,
-                      settings.request_expiry_hours === option.value &&
-                        styles.pickerOptionTextSelected,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                  {settings.request_expiry_hours === option.value && (
-                    <CheckCircle size={18} color={colors.primary} />
-                  )}
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
+                  {option.label}
+                </Text>
+                {settings.request_expiry_hours === option.value && (
+                  <CheckCircle size={18} color={colors.primary} />
+                )}
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
 
-        {/* Booking Window */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t("instructor.availability.bookingWindow")}</Text>
-          <Text style={styles.cardDescription}>
-            Wie weit im Voraus können Schüler Termine bei Ihnen buchen?
-          </Text>
+      {/* Booking Window */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>{t("instructor.availability.bookingWindow")}</Text>
+        <Text style={styles.cardDescription}>
+          Wie weit im Voraus können Schüler Termine bei Ihnen buchen?
+        </Text>
 
-          <Pressable
-            style={styles.pickerButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowWindowPicker(!showWindowPicker);
-              setShowExpiryPicker(false);
-            }}
-          >
-            <Calendar size={20} color={colors.textSecondary} />
-            <Text style={styles.pickerText}>{getWindowLabel(settings.booking_window_days)}</Text>
-            <ChevronDown
-              size={20}
-              color={colors.textSecondary}
-              style={{ transform: [{ rotate: showWindowPicker ? "180deg" : "0deg" }] }}
-            />
-          </Pressable>
+        <Pressable
+          style={styles.pickerButton}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowWindowPicker(!showWindowPicker);
+            setShowExpiryPicker(false);
+          }}
+        >
+          <Calendar size={20} color={colors.textSecondary} />
+          <Text style={styles.pickerText}>{getWindowLabel(settings.booking_window_days)}</Text>
+          <ChevronDown
+            size={20}
+            color={colors.textSecondary}
+            style={{ transform: [{ rotate: showWindowPicker ? "180deg" : "0deg" }] }}
+          />
+        </Pressable>
 
-          {showWindowPicker && (
-            <View style={styles.pickerOptions}>
-              {BOOKING_WINDOW_OPTIONS.map((option) => (
-                <Pressable
-                  key={option.value}
+        {showWindowPicker && (
+          <View style={styles.pickerOptions}>
+            {BOOKING_WINDOW_OPTIONS.map((option) => (
+              <Pressable
+                key={option.value}
+                style={[
+                  styles.pickerOption,
+                  settings.booking_window_days === option.value && styles.pickerOptionSelected,
+                ]}
+                onPress={() => handleWindowChange(option.value)}
+              >
+                <Text
                   style={[
-                    styles.pickerOption,
-                    settings.booking_window_days === option.value && styles.pickerOptionSelected,
+                    styles.pickerOptionText,
+                    settings.booking_window_days === option.value &&
+                      styles.pickerOptionTextSelected,
                   ]}
-                  onPress={() => handleWindowChange(option.value)}
                 >
-                  <Text
-                    style={[
-                      styles.pickerOptionText,
-                      settings.booking_window_days === option.value &&
-                        styles.pickerOptionTextSelected,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                  {settings.booking_window_days === option.value && (
-                    <CheckCircle size={18} color={colors.primary} />
-                  )}
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
+                  {option.label}
+                </Text>
+                {settings.booking_window_days === option.value && (
+                  <CheckCircle size={18} color={colors.primary} />
+                )}
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
 
-        {/* Info Card */}
-        <View style={[styles.infoCard, { backgroundColor: colors.primaryLight + "15" }]}>
-          <Text style={[styles.infoTitle, { color: colors.primary }]}>Hinweis</Text>
-          <Text style={[styles.infoText, { color: colors.text }]}>
-            Diese Einstellungen gelten für alle zukünftigen Buchungsanfragen. Bestehende Anfragen
-            sind nicht betroffen.
-          </Text>
-        </View>
-      </ScrollView>
+      {/* Info Card */}
+      <View style={[styles.infoCard, { backgroundColor: colors.primaryLight + "15" }]}>
+        <Text style={[styles.infoTitle, { color: colors.primary }]}>Hinweis</Text>
+        <Text style={[styles.infoText, { color: colors.text }]}>
+          Diese Einstellungen gelten für alle zukünftigen Buchungsanfragen. Bestehende Anfragen sind
+          nicht betroffen.
+        </Text>
+      </View>
 
       {/* Save Button */}
       {hasChanges && (
@@ -291,26 +292,15 @@ export default function BookingSettingsScreen() {
           </Pressable>
         </View>
       )}
-    </View>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-  },
-  content: {
-    flex: 1,
-  },
-  contentContainer: {
-    padding: spacing[4],
-    paddingBottom: 100,
   },
   card: {
     backgroundColor: colors.card,

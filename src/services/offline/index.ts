@@ -23,7 +23,14 @@ export {
 } from "./cache-config";
 
 // Query Persistence
-export { queryPersister, persistOptions, getPersistedCacheInfo } from "./query-persister";
+export {
+  queryPersister,
+  persistOptions,
+  getPersistedCacheInfo,
+  isQueryCacheHydrated,
+  onQueryCacheHydrated,
+  notifyHydrationComplete,
+} from "./query-persister";
 
 // Network Status
 export {

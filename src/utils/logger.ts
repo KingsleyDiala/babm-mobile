@@ -168,17 +168,46 @@ class Logger {
   /**
    * Error level logging - always logged
    * In production, this should be sent to error tracking service
-   * @example logger.error("API request failed", { error, endpoint: "/api/users" })
+   * @example logger.error("API request failed", error, { context: { endpoint: "/api/users" } })
    */
   error(message: string, error?: unknown, options?: LogOptions): void {
     if (this.shouldLog("error", options)) {
       // Handle null/undefined errors gracefully
       let errorContext: Record<string, unknown> = {};
-      if (error instanceof Error) {
-        errorContext = { error: error.message, stack: error.stack };
-      } else if (error !== null && error !== undefined) {
-        errorContext = { error: String(error) };
+
+      if (error !== null && error !== undefined) {
+        // Check if it's an Error instance or error-like object (has message property)
+        const errorObj = error as Record<string, unknown>;
+
+        if (error instanceof Error) {
+          // Standard Error object
+          errorContext = { error: error.message };
+        } else if (typeof errorObj.message === "string") {
+          // Error-like object with message property
+          errorContext = { error: errorObj.message };
+        } else if (typeof errorObj.response === "object" && errorObj.response !== null) {
+          // Axios error - extract response data
+          const response = errorObj.response as Record<string, unknown>;
+          const data = response.data as Record<string, unknown> | undefined;
+          const errorMessage = data?.message || response.statusText || "Request failed";
+          errorContext = {
+            error: errorMessage,
+            status: response.status,
+          };
+        } else if (typeof error === "string") {
+          // Plain string error
+          errorContext = { error };
+        } else {
+          // Try to extract any useful info, fallback to JSON stringify
+          try {
+            const stringified = JSON.stringify(error);
+            errorContext = { error: stringified !== "{}" ? stringified : "Unknown error" };
+          } catch {
+            errorContext = { error: "Unknown error (non-serializable)" };
+          }
+        }
       }
+
       // Skip logging if only message with no meaningful error context
       const allContext = { ...errorContext, ...options?.context };
       const formatted = this.formatMessage(message, allContext);

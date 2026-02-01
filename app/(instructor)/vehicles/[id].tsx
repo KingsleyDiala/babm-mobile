@@ -8,14 +8,13 @@ import {
   View,
   Text,
   ScrollView,
-  RefreshControl,
   TouchableOpacity,
   Image,
   Platform,
   Modal,
   Pressable,
 } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   Car,
@@ -39,7 +38,7 @@ import { format, parseISO, addHours, setHours, setMinutes } from "date-fns";
 import { de } from "date-fns/locale";
 
 import { useTranslation } from "@/i18n";
-import { EmptyState, ScreenHeader, Button } from "@/components/ui";
+import { EmptyState, BlurredHeaderScreen, Button } from "@/components/ui";
 import { VehicleDetailSkeleton, VehicleIllustration } from "@/components/instructor";
 import { useVehicleDetail, useVehicleAvailability } from "@/hooks/useInstructorVehicles";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
@@ -565,6 +564,7 @@ export default function VehicleDetailScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
 
   const { vehicle, appointments, isLoading, isRefetching, refetch } = useVehicleDetail({
     vehicleId: id,
@@ -577,18 +577,24 @@ export default function VehicleDetailScreen() {
   // Loading state
   if (isLoading) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("instructor.vehicles.vehicleDetails")} />
+      <BlurredHeaderScreen
+        title={t("instructor.vehicles.vehicleDetails")}
+        onBack={() => router.back()}
+        scrollable={true}
+      >
         <VehicleDetailSkeleton />
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   // Not found state
   if (!vehicle) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("instructor.vehicles.vehicleDetails")} />
+      <BlurredHeaderScreen
+        title={t("instructor.vehicles.vehicleDetails")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.emptyContainer}>
           <EmptyState
             icon={<VehicleIllustration size={160} primaryColor={colors.textSecondary} />}
@@ -596,7 +602,7 @@ export default function VehicleDetailScreen() {
             asCard={false}
           />
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
@@ -608,184 +614,165 @@ export default function VehicleDetailScreen() {
     vehicle.brand && vehicle.model ? `${vehicle.brand} ${vehicle.model}` : vehicle.name;
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("instructor.vehicles.vehicleDetails")} />
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
-      >
-        {/* Vehicle Header */}
-        <View style={styles.headerSection}>
-          <View style={styles.imageContainer}>
-            {vehicle.image_id ? (
-              <Image
-                source={{ uri: `https://api.example.com/files/${vehicle.image_id}` }}
-                style={styles.image}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={styles.imagePlaceholder}>
-                <VehicleIllustration size={180} primaryColor={colors.primary} />
-              </View>
-            )}
-          </View>
-
-          <View style={styles.headerInfo}>
-            <View style={styles.headerTitleRow}>
-              <Text style={styles.vehicleName}>{displayName}</Text>
-              <View style={[styles.statusBadge, { backgroundColor: statusColors.bg }]}>
-                <StatusIcon size={14} color={statusColors.text} strokeWidth={2} />
-                <Text style={[styles.statusText, { color: statusColors.text }]}>
-                  {t(`instructor.vehicles.status.${vehicle.status}`)}
-                </Text>
-              </View>
-            </View>
-
-            {/* License Plate */}
-            <View style={styles.licensePlateRow}>
-              <View style={styles.licensePlate}>
-                <Text style={styles.licensePlateText}>{vehicle.license_plate}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Vehicle Info Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("instructor.vehicles.vehicleInfo")}</Text>
-
-          <View style={styles.infoCard}>
-            <InfoRow icon={Car} label={t("instructor.vehicles.make")} value={vehicle.brand} />
-            <InfoRow icon={Car} label={t("instructor.vehicles.model")} value={vehicle.model} />
-            <InfoRow icon={Calendar} label={t("instructor.vehicles.year")} value={vehicle.year} />
-            <InfoRow icon={Palette} label={t("instructor.vehicles.color")} value={vehicle.color} />
-            <InfoRow
-              icon={Hash}
-              label={t("instructor.vehicles.licensePlate")}
-              value={vehicle.license_plate}
-            />
-            <InfoRow
-              icon={Fuel}
-              label={t("instructor.vehicles.fuelType")}
-              value={
-                vehicle.fuel_type
-                  ? t(`instructor.vehicles.fuelTypes.${vehicle.fuel_type}`)
-                  : undefined
-              }
-            />
-            <InfoRow
-              icon={Settings2}
-              label={t("instructor.vehicles.transmission")}
-              value={
-                vehicle.transmission
-                  ? t(`instructor.vehicles.transmissionTypes.${vehicle.transmission}`)
-                  : undefined
-              }
-            />
-            <InfoRow
-              icon={Gauge}
-              label={t("instructor.vehicles.mileage")}
-              value={
-                vehicle.current_millage
-                  ? `${parseInt(vehicle.current_millage, 10).toLocaleString()} km`
-                  : undefined
-              }
-            />
-          </View>
-        </View>
-
-        {/* Assigned Instructors */}
-        {vehicle.driving_instructors && vehicle.driving_instructors.length > 0 && (
-          <View style={styles.sectionNoHorizontalPadding}>
-            <Text style={[styles.sectionTitle, styles.sectionTitlePadded]}>
-              {t("instructor.vehicles.assignedInstructors")}
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.tagScrollContainer}
-            >
-              {vehicle.driving_instructors.map((instructor) => (
-                <View key={instructor.id} style={styles.tag}>
-                  <Users size={14} color={colors.primary} strokeWidth={2} />
-                  <Text style={styles.tagText}>
-                    {instructor.first_name} {instructor.last_name}
-                  </Text>
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* Assigned Classes */}
-        {vehicle.classes && vehicle.classes.length > 0 && (
-          <View style={styles.sectionNoHorizontalPadding}>
-            <Text style={[styles.sectionTitle, styles.sectionTitlePadded]}>
-              {t("instructor.vehicles.assignedClasses")}
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.tagScrollContainer}
-            >
-              {vehicle.classes.map((cls) => (
-                <View key={cls.id} style={styles.tag}>
-                  <BookOpen size={14} color={colors.primary} strokeWidth={2} />
-                  <Text style={styles.tagText}>{cls.name}</Text>
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* Availability Checker */}
-        <View style={styles.section}>
-          <AvailabilityChecker vehicleId={id} />
-        </View>
-
-        {/* Upcoming Appointments */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("instructor.vehicles.upcomingAppointments")}</Text>
-
-          {appointments.length === 0 ? (
-            <EmptyState
-              icon={<Calendar size={40} color={colors.textSecondary} strokeWidth={1.5} />}
-              title={t("instructor.vehicles.noAppointments")}
-              description={t("instructor.vehicles.noAppointmentsDesc")}
-              asCard
+    <BlurredHeaderScreen
+      title={t("instructor.vehicles.vehicleDetails")}
+      onBack={() => router.back()}
+      scrollable={true}
+      refreshing={isRefetching}
+      onRefresh={handleRefresh}
+      contentPadding={0}
+    >
+      {/* Vehicle Header */}
+      <View style={styles.headerSection}>
+        <View style={styles.imageContainer}>
+          {vehicle.image_id ? (
+            <Image
+              source={{ uri: `https://api.example.com/files/${vehicle.image_id}` }}
+              style={styles.image}
+              resizeMode="cover"
             />
           ) : (
-            appointments.map((appointment) => (
-              <AppointmentCard key={appointment.id} appointment={appointment} />
-            ))
+            <View style={styles.imagePlaceholder}>
+              <VehicleIllustration size={180} primaryColor={colors.primary} />
+            </View>
           )}
         </View>
-      </ScrollView>
-    </View>
+
+        <View style={styles.headerInfo}>
+          <View style={styles.headerTitleRow}>
+            <Text style={styles.vehicleName}>{displayName}</Text>
+            <View style={[styles.statusBadge, { backgroundColor: statusColors.bg }]}>
+              <StatusIcon size={14} color={statusColors.text} strokeWidth={2} />
+              <Text style={[styles.statusText, { color: statusColors.text }]}>
+                {t(`instructor.vehicles.status.${vehicle.status}`)}
+              </Text>
+            </View>
+          </View>
+
+          {/* License Plate */}
+          <View style={styles.licensePlateRow}>
+            <View style={styles.licensePlate}>
+              <Text style={styles.licensePlateText}>{vehicle.license_plate}</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* Vehicle Info Section */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t("instructor.vehicles.vehicleInfo")}</Text>
+
+        <View style={styles.infoCard}>
+          <InfoRow icon={Car} label={t("instructor.vehicles.make")} value={vehicle.brand} />
+          <InfoRow icon={Car} label={t("instructor.vehicles.model")} value={vehicle.model} />
+          <InfoRow icon={Calendar} label={t("instructor.vehicles.year")} value={vehicle.year} />
+          <InfoRow icon={Palette} label={t("instructor.vehicles.color")} value={vehicle.color} />
+          <InfoRow
+            icon={Hash}
+            label={t("instructor.vehicles.licensePlate")}
+            value={vehicle.license_plate}
+          />
+          <InfoRow
+            icon={Fuel}
+            label={t("instructor.vehicles.fuelType")}
+            value={
+              vehicle.fuel_type
+                ? t(`instructor.vehicles.fuelTypes.${vehicle.fuel_type}`)
+                : undefined
+            }
+          />
+          <InfoRow
+            icon={Settings2}
+            label={t("instructor.vehicles.transmission")}
+            value={
+              vehicle.transmission
+                ? t(`instructor.vehicles.transmissionTypes.${vehicle.transmission}`)
+                : undefined
+            }
+          />
+          <InfoRow
+            icon={Gauge}
+            label={t("instructor.vehicles.mileage")}
+            value={
+              vehicle.current_millage
+                ? `${parseInt(vehicle.current_millage, 10).toLocaleString()} km`
+                : undefined
+            }
+          />
+        </View>
+      </View>
+
+      {/* Assigned Instructors */}
+      {vehicle.driving_instructors && vehicle.driving_instructors.length > 0 && (
+        <View style={styles.sectionNoHorizontalPadding}>
+          <Text style={[styles.sectionTitle, styles.sectionTitlePadded]}>
+            {t("instructor.vehicles.assignedInstructors")}
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tagScrollContainer}
+          >
+            {vehicle.driving_instructors.map((instructor) => (
+              <View key={instructor.id} style={styles.tag}>
+                <Users size={14} color={colors.primary} strokeWidth={2} />
+                <Text style={styles.tagText}>
+                  {instructor.first_name} {instructor.last_name}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Assigned Classes */}
+      {vehicle.classes && vehicle.classes.length > 0 && (
+        <View style={styles.sectionNoHorizontalPadding}>
+          <Text style={[styles.sectionTitle, styles.sectionTitlePadded]}>
+            {t("instructor.vehicles.assignedClasses")}
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tagScrollContainer}
+          >
+            {vehicle.classes.map((cls) => (
+              <View key={cls.id} style={styles.tag}>
+                <BookOpen size={14} color={colors.primary} strokeWidth={2} />
+                <Text style={styles.tagText}>{cls.name}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Availability Checker */}
+      <View style={styles.section}>
+        <AvailabilityChecker vehicleId={id} />
+      </View>
+
+      {/* Upcoming Appointments */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t("instructor.vehicles.upcomingAppointments")}</Text>
+
+        {appointments.length === 0 ? (
+          <EmptyState
+            icon={<Calendar size={40} color={colors.textSecondary} strokeWidth={1.5} />}
+            title={t("instructor.vehicles.noAppointments")}
+            description={t("instructor.vehicles.noAppointmentsDesc")}
+            asCard
+          />
+        ) : (
+          appointments.map((appointment) => (
+            <AppointmentCard key={appointment.id} appointment={appointment} />
+          ))
+        )}
+      </View>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: spacing[8],
-  },
   emptyContainer: {
     flex: 1,
     justifyContent: "center",

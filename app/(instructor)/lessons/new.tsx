@@ -16,11 +16,9 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
-  ChevronLeft,
   ChevronDown,
   Calendar,
   Clock,
@@ -34,7 +32,14 @@ import { useQuery } from "@tanstack/react-query";
 import { format, startOfMonth, endOfMonth, addMonths } from "date-fns";
 
 import { useTranslation } from "@/i18n";
-import { Avatar, BottomSheet, Button, Skeleton, SuccessScreen } from "@/components/ui";
+import {
+  Avatar,
+  BottomSheet,
+  Button,
+  Skeleton,
+  SuccessScreen,
+  BlurredHeaderScreen,
+} from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { Send } from "lucide-react-native";
 import { ANIMATION_DURATION, ANIMATION_EASING } from "@/utils/animations";
@@ -221,7 +226,7 @@ export default function NewLessonScreen() {
   const { t } = useTranslation();
 
   // Feedback hook
-  const { showError, FeedbackModalComponent } = useFeedback();
+  const { showError, hide: hideFeedback, FeedbackModalComponent } = useFeedback();
 
   // Get URL params (studentId may be passed from student detail screen)
   const { studentId: preselectedStudentId } = useLocalSearchParams<{ studentId?: string }>();
@@ -740,14 +745,24 @@ export default function NewLessonScreen() {
         });
 
         if (!localResult.canSelect) {
-          // Show error with local issue
+          // Close the bottom sheet first to prevent UI state conflicts
+          setShowStudentSheet(false);
+          // Clear loading state
+          setCheckingStudentId(null);
+          // Show error after sheet closes
           const reason = getPrimaryEligibilityReason(localResult, t);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          showError({
+          const errorData = {
             title: t("instructor.lessons.eligibility.title"),
             message: reason || t("instructor.lessons.eligibility.cannotBook"),
-          });
-          setCheckingStudentId(null);
+          };
+          // Reset modal state then show error
+          setTimeout(() => {
+            hideFeedback(); // Force modal to close/reset
+            setTimeout(() => {
+              showError(errorData);
+            }, 150);
+          }, 300);
           return;
         }
 
@@ -755,15 +770,25 @@ export default function NewLessonScreen() {
         const eligibilityResult = await getStudentBookingEligibility(student.id);
 
         if (!eligibilityResult.can_book) {
-          // Show error from API
+          // Close the bottom sheet first to prevent UI state conflicts
+          setShowStudentSheet(false);
+          // Clear loading state
+          setCheckingStudentId(null);
+          // Show error after sheet closes
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          showError({
+          const errorData = {
             title: t("instructor.lessons.eligibility.title"),
             message:
               eligibilityResult.cannot_book_reason ||
               t("instructor.lessons.eligibility.cannotBook"),
-          });
-          setCheckingStudentId(null);
+          };
+          // Reset modal state then show error
+          setTimeout(() => {
+            hideFeedback(); // Force modal to close/reset
+            setTimeout(() => {
+              showError(errorData);
+            }, 150);
+          }, 300);
           return;
         }
 
@@ -792,18 +817,27 @@ export default function NewLessonScreen() {
         setShowStudentSheet(false);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch (error) {
-        // Handle API error
+        // Close the bottom sheet first to prevent UI state conflicts
+        setShowStudentSheet(false);
+        // Show error after sheet closes
         const errorMessage = getErrorMessage(error);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        showError({
-          title: t("common.error"),
-          message: errorMessage,
-        });
+        // Reset modal state then show error
+        setTimeout(() => {
+          hideFeedback(); // Force modal to close/reset
+          setTimeout(() => {
+            showError({
+              title: t("common.error"),
+              message: errorMessage,
+            });
+          }, 150);
+        }, 300);
       } finally {
+        // Always clear loading state
         setCheckingStudentId(null);
       }
     },
-    [t, getDefaultPickupLocation, showError]
+    [t, getDefaultPickupLocation, showError, hideFeedback]
   );
 
   // Handle text input focus - scroll the input to the top of the visible area
@@ -992,18 +1026,17 @@ export default function NewLessonScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={handleCancel}>
-          <ChevronLeft size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t("instructor.lessons.newLesson.title")}</Text>
+    <BlurredHeaderScreen
+      title={t("instructor.lessons.newLesson.title")}
+      onBack={handleCancel}
+      scrollable={false}
+      contentPadding={0}
+      rightElement={
         <Pressable onPress={handleCancel}>
           <Text style={styles.cancelButton}>{t("instructor.lessons.newLesson.cancelButton")}</Text>
         </Pressable>
-      </View>
-
+      }
+    >
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -1421,6 +1454,7 @@ export default function NewLessonScreen() {
               students.map((student) => {
                 const isChecking = checkingStudentId === student.id;
                 const isSelected = selectedStudent?.id === student.id;
+                const isDisabled = checkingStudentId !== null && !isChecking;
                 return (
                   <Pressable
                     key={student.id}
@@ -1428,6 +1462,7 @@ export default function NewLessonScreen() {
                       styles.sheetOption,
                       isSelected && styles.sheetOptionActive,
                       isChecking && styles.sheetOptionChecking,
+                      isDisabled && styles.sheetOptionDisabled,
                     ]}
                     onPress={() => handleStudentSelect(student)}
                     disabled={checkingStudentId !== null}
@@ -1438,10 +1473,22 @@ export default function NewLessonScreen() {
                       size="md"
                     />
                     <View style={styles.sheetOptionInfo}>
-                      <Text style={styles.sheetOptionTitle}>
+                      <Text
+                        style={[
+                          styles.sheetOptionTitle,
+                          isDisabled && styles.sheetOptionTitleDisabled,
+                        ]}
+                      >
                         {student.first_name} {student.last_name}
                       </Text>
-                      <Text style={styles.sheetOptionSubtitle}>{student.email}</Text>
+                      <Text
+                        style={[
+                          styles.sheetOptionSubtitle,
+                          isDisabled && styles.sheetOptionSubtitleDisabled,
+                        ]}
+                      >
+                        {student.email}
+                      </Text>
                     </View>
                     {isChecking ? (
                       <ActivityIndicator size="small" color={colors.primary} />
@@ -1809,40 +1856,13 @@ export default function NewLessonScreen() {
       </BottomSheet>
 
       <FeedbackModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   keyboardView: {
     flex: 1,
-  },
-
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -8,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: colors.text,
   },
   cancelButton: {
     fontSize: 15,
@@ -2091,6 +2111,9 @@ const useScreenStyles = createThemedStyles((colors) => ({
   sheetOptionChecking: {
     opacity: 0.7,
   },
+  sheetOptionDisabled: {
+    opacity: 0.4,
+  },
   sheetOptionInfo: {
     flex: 1,
   },
@@ -2099,10 +2122,16 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "600",
     color: colors.text,
   },
+  sheetOptionTitleDisabled: {
+    color: colors.textTertiary,
+  },
   sheetOptionSubtitle: {
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  sheetOptionSubtitleDisabled: {
+    color: colors.textTertiary,
   },
   vehicleIcon: {
     width: 44,

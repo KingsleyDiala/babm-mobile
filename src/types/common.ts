@@ -27,7 +27,7 @@ export interface BaseComponentProps extends WithChildren, WithTestId {
 }
 
 // User types
-export type UserType = "student" | "instructor";
+export type UserType = "student" | "instructor" | "admin";
 
 // Account roles (from backend EntityType enum)
 export type AccountRole = "USER" | "STUDENT" | "INSTRUCTOR";

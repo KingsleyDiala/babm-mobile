@@ -27,11 +27,11 @@ import {
   ExternalLink,
   Bug,
 } from "lucide-react-native";
-import { useRouter } from "expo-router";
 
 import { useTranslation } from "@/i18n";
-import { ScreenContainer, ScreenHeader, IconBackground } from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
+import { router } from "expo-router";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
@@ -117,7 +117,6 @@ export default function HelpScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const router = useRouter();
 
   // Feedback hooks
   const { showError, showInfo, FeedbackModalComponent } = useFeedback();
@@ -227,7 +226,7 @@ export default function HelpScreen() {
   const handleReportIssue = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push("/(student)/help/report-issue");
-  }, [router]);
+  }, []);
 
   const handlePrivacy = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -246,9 +245,7 @@ export default function HelpScreen() {
   }, [t, showInfo]);
 
   return (
-    <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title={t("student.profile.help")} includeSafeArea={false} />
-
+    <BlurredHeaderScreen title={t("student.profile.help")} onBack={() => router.back()}>
       {/* Contact Options Section */}
       <Animated.View style={[styles.section, styles.firstSection, getAnimStyle(0)]}>
         <Text style={styles.sectionTitle}>{t("student.help.contactUs")}</Text>
@@ -373,7 +370,7 @@ export default function HelpScreen() {
 
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </ScreenContainer>
+    </BlurredHeaderScreen>
   );
 }
 

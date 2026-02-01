@@ -4,15 +4,7 @@
  */
 
 import { useCallback, useRef } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  RefreshControl,
-  TouchableOpacity,
-  Image,
-  Animated,
-} from "react-native";
+import { View, Text, TouchableOpacity, Image, Animated } from "react-native";
 import { useRouter } from "expo-router";
 import {
   Car,
@@ -26,7 +18,7 @@ import {
 import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
-import { EmptyState, ScreenHeader } from "@/components/ui";
+import { EmptyState, BlurredHeaderScreen } from "@/components/ui";
 import { VehicleListSkeleton, VehicleIllustration } from "@/components/instructor";
 import { useInstructorVehicles } from "@/hooks/useInstructorVehicles";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
@@ -203,7 +195,6 @@ function VehicleCard({ vehicle, onPress }: { vehicle: Vehicle; onPress: () => vo
 }
 
 export default function InstructorVehiclesScreen() {
-  const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
   const router = useRouter();
@@ -224,64 +215,43 @@ export default function InstructorVehiclesScreen() {
   // Loading state
   if (isLoading) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("instructor.vehicles.myVehicles")} />
+      <BlurredHeaderScreen
+        title={t("instructor.vehicles.myVehicles")}
+        onBack={() => router.back()}
+        scrollable={true}
+      >
         <VehicleListSkeleton count={2} />
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("instructor.vehicles.myVehicles")} />
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+    <BlurredHeaderScreen
+      title={t("instructor.vehicles.myVehicles")}
+      onBack={() => router.back()}
+      scrollable={true}
+      refreshing={isRefetching}
+      onRefresh={handleRefresh}
+    >
+      {vehicles.length === 0 ? (
+        <EmptyState
+          icon={<VehicleIllustration size={160} primaryColor={colors.textSecondary} />}
+          title={t("instructor.vehicles.noVehicles")}
+          description={t("instructor.vehicles.noVehiclesDesc")}
+          asCard={false}
+        />
+      ) : (
+        vehicles.map((vehicle) => (
+          <VehicleCard
+            key={vehicle.id}
+            vehicle={vehicle}
+            onPress={() => handleVehiclePress(vehicle.id)}
           />
-        }
-      >
-        {vehicles.length === 0 ? (
-          <EmptyState
-            icon={<VehicleIllustration size={160} primaryColor={colors.textSecondary} />}
-            title={t("instructor.vehicles.noVehicles")}
-            description={t("instructor.vehicles.noVehiclesDesc")}
-            asCard={false}
-          />
-        ) : (
-          vehicles.map((vehicle) => (
-            <VehicleCard
-              key={vehicle.id}
-              vehicle={vehicle}
-              onPress={() => handleVehiclePress(vehicle.id)}
-            />
-          ))
-        )}
-      </ScrollView>
-    </View>
+        ))
+      )}
+    </BlurredHeaderScreen>
   );
 }
-
-const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing[4],
-    paddingBottom: spacing[8],
-  },
-}));
 
 const useVehicleCardStyles = createThemedStyles((colors) => ({
   card: {

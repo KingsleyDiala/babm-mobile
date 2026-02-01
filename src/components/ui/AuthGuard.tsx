@@ -61,9 +61,11 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     // CRITICAL: Don't redirect until navigation is ready - prevents "route not found" errors
     if (!navigationReady || isLoading) return undefined;
 
-    // If not authenticated, redirect to login
+    // If not authenticated, redirect to root (which handles login redirect)
+    // Using "/" instead of "/(auth)/login" avoids cross-navigator issues
+    // when redirecting from deeply nested screens
     if (!isAuthenticated) {
-      router.replace("/(auth)/login");
+      router.replace("/");
       return undefined;
     }
 
@@ -75,9 +77,11 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
           router.replace("/(student)/(tabs)" as never);
         } else if (user?.userType === "instructor") {
           router.replace("/(instructor)/(tabs)" as never);
+        } else if (user?.userType === "admin") {
+          router.replace("/(admin)/(tabs)" as never);
         } else {
-          // Fallback to login if userType is unknown
-          router.replace("/(auth)/login");
+          // Fallback to root if userType is unknown (handles login redirect)
+          router.replace("/");
         }
       }, 100);
 
@@ -87,8 +91,15 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     return undefined;
   }, [navigationReady, isLoading, isAuthenticated, user?.userType, requiredRole]);
 
-  // Show loading spinner while checking auth state or waiting for navigation
-  if (isLoading || !navigationReady) {
+  // If user is not authenticated and auth is done loading, return null immediately
+  // This prevents showing any loading UI during logout transitions
+  if (!isAuthenticated && !isLoading) {
+    return null;
+  }
+
+  // Show loading spinner only while checking auth state
+  // When navigation isn't ready but auth is done (user logged out), return null above
+  if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -96,13 +107,10 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     );
   }
 
-  // Don't render children if not authenticated (redirect will happen)
-  if (!isAuthenticated) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+  // If navigation isn't ready yet but user is authenticated, return null to prevent flicker
+  // The navigation will complete shortly and children will render
+  if (!navigationReady) {
+    return null;
   }
 
   // If role is required and user has wrong role, show unauthorized message briefly

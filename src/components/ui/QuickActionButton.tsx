@@ -26,6 +26,10 @@ interface QuickActionButtonProps {
   disabled?: boolean;
   /** Test ID for testing */
   testID?: string;
+  /** Accessibility label for screen readers. Defaults to label if not provided */
+  accessibilityLabel?: string;
+  /** Accessibility hint describing the action */
+  accessibilityHint?: string;
 }
 
 export function QuickActionButton({
@@ -36,6 +40,8 @@ export function QuickActionButton({
   style,
   disabled = false,
   testID,
+  accessibilityLabel,
+  accessibilityHint,
 }: QuickActionButtonProps) {
   const iconColors = useIconColors();
   const { colors, spacing, borderRadius, palette } = useStyles();
@@ -67,6 +73,12 @@ export function QuickActionButton({
       disabled={disabled}
       activeOpacity={0.8}
       testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{
+        disabled: disabled,
+      }}
     >
       <Animated.View
         style={[

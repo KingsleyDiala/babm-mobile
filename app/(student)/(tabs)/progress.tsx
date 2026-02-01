@@ -6,7 +6,7 @@
 
 import { useRef, useEffect, useCallback } from "react";
 import { View, Text, ScrollView, Animated, RefreshControl, Pressable } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
   TrendingUp,
@@ -33,6 +33,7 @@ import {
   SkeletonText,
   SkeletonBox,
   Avatar,
+  BlurredHeaderScreen,
 } from "@/components/ui";
 import { SkillProgressCard, MilestoneCard, ImprovementCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
@@ -203,7 +204,7 @@ export default function StudentProgressScreen() {
   // Skeleton loading state
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={[]}>
+      <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
         <ScrollView
           contentContainerStyle={[
             styles.scrollContent,
@@ -262,12 +263,12 @@ export default function StudentProgressScreen() {
             ))}
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
+    <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -398,7 +399,7 @@ export default function StudentProgressScreen() {
             </View>
           )}
       </ScrollView>
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 

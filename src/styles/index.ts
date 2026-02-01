@@ -41,3 +41,17 @@ export type {
   IconSizeValue,
   AvatarSizeValue,
 } from "./theme";
+
+// Responsive utilities
+export {
+  useDeviceType,
+  useResponsiveValue,
+  useResponsivePadding,
+  useResponsiveFontSize,
+  useResponsiveIconSize,
+  useResponsiveSpacing,
+  useIsLandscape,
+  BREAKPOINTS,
+} from "@/utils/responsive";
+
+export type { DeviceType } from "@/utils/responsive";

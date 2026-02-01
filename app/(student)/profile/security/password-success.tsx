@@ -15,8 +15,9 @@ export default function PasswordSuccessScreen() {
 
   const handleGoToLogin = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // Navigate to login and clear the navigation stack
-    router.replace("/(auth)/login");
+    // Navigate to root - index screen handles login redirect
+    // Using "/" avoids cross-navigator issues from nested layouts
+    router.replace("/");
   }, []);
 
   return (

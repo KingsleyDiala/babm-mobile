@@ -103,7 +103,7 @@ function useStripeInternal(): {
   return loadedStripeModule.useStripe();
 }
 
-import { ScreenHeader, Button, LoadingScreen } from "@/components/ui";
+import { BlurredHeaderScreen, Button, LoadingScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useAuth, useFeedback, useRequireStripeEnabled } from "@/hooks";
 import { useStripeEnabled } from "@/hooks/useStripeConfig";
@@ -118,10 +118,6 @@ import { cleanIban, formatIban, validateIban, validateIbanWithMessage } from "@/
 // ============================================
 
 const useSepaPaymentStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   keyboardView: {
     flex: 1,
   },
@@ -670,8 +666,11 @@ export default function SepaPaymentScreen() {
   // Stripe SDK not available (Expo Go)
   if (!stripeAvailable) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("payments.sepa.title")} showBackButton />
+      <BlurredHeaderScreen
+        title={t("payments.sepa.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.emptyContainer}>
           <View style={styles.emptyIcon}>
             <Building2 size={32} color={colors.textSecondary} />
@@ -679,15 +678,18 @@ export default function SepaPaymentScreen() {
           <Text style={styles.emptyTitle}>{t("payments.stripeNotAvailable")}</Text>
           <Text style={styles.emptyText}>{t("payments.stripeNotAvailableText")}</Text>
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   // No invoices to pay
   if (invoiceIds.length === 0 || totalAmount <= 0) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("payments.sepa.title")} showBackButton />
+      <BlurredHeaderScreen
+        title={t("payments.sepa.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.emptyContainer}>
           <View style={styles.emptyIcon}>
             <Building2 size={32} color={colors.textSecondary} />
@@ -696,14 +698,17 @@ export default function SepaPaymentScreen() {
           <Text style={styles.emptyText}>{t("payments.invoiceNotFoundText")}</Text>
           <Button title={t("common.back")} onPress={() => router.back()} />
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("payments.sepa.title")} showBackButton />
-
+    <BlurredHeaderScreen
+      title={t("payments.sepa.title")}
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+    >
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -853,6 +858,6 @@ export default function SepaPaymentScreen() {
       </KeyboardAvoidingView>
 
       <FeedbackModalComponent />
-    </View>
+    </BlurredHeaderScreen>
   );
 }

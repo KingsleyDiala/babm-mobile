@@ -3,18 +3,23 @@
  */
 
 import { View } from "react-native";
+import { useRouter } from "expo-router";
 import { Clock } from "lucide-react-native";
 import { useTranslation } from "@/i18n";
-import { EmptyState, ScreenHeader } from "@/components/ui";
+import { EmptyState, BlurredHeaderScreen } from "@/components/ui";
 import { createThemedStyles } from "@/styles";
 
 export default function InstructorLessonsScreen() {
   const styles = useScreenStyles();
   const { t } = useTranslation();
+  const router = useRouter();
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("instructor.lessons.title")} />
+    <BlurredHeaderScreen
+      title={t("instructor.lessons.title")}
+      onBack={() => router.back()}
+      scrollable={false}
+    >
       <View style={styles.content}>
         <EmptyState
           icon={<Clock size={48} color={styles.icon.color} />}
@@ -22,15 +27,11 @@ export default function InstructorLessonsScreen() {
           asCard={false}
         />
       </View>
-    </View>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
     flex: 1,
     padding: 16,

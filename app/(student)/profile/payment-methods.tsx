@@ -20,13 +20,7 @@ import {
   Star,
 } from "lucide-react-native";
 
-import {
-  ScreenContainer,
-  ScreenHeader,
-  IconBackground,
-  BottomSheet,
-  LoadingScreen,
-} from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground, BottomSheet, LoadingScreen } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -519,13 +513,12 @@ export default function PaymentMethodsScreen() {
   }
 
   return (
-    <ScreenContainer scrollable edges={[]} refreshing={isRefetching} onRefresh={refetch}>
-      <ScreenHeader
-        title={t("student.profile.paymentMethods.title")}
-        includeSafeArea={false}
-        backButtonEdge
-      />
-
+    <BlurredHeaderScreen
+      title={t("student.profile.paymentMethods.title")}
+      onBack={() => router.back()}
+      refreshing={isRefetching}
+      onRefresh={refetch}
+    >
       {/* Cards Section */}
       <View style={[styles.section, styles.firstSection]}>
         <Text style={styles.sectionTitle}>{t("student.profile.paymentMethods.cardsTitle")}</Text>
@@ -694,7 +687,7 @@ export default function PaymentMethodsScreen() {
       </BottomSheet>
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </ScreenContainer>
+    </BlurredHeaderScreen>
   );
 }
 

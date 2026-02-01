@@ -4,17 +4,8 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  TextInput,
-  Animated,
-  ActivityIndicator,
-} from "react-native";
+import { View, Text, Pressable, TextInput, Animated, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
   ShieldCheck,
@@ -27,7 +18,7 @@ import {
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { ScreenHeader, IconBackground, Button } from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground, Button } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTwoFactor } from "@/hooks";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -143,117 +134,118 @@ export default function TwoFactorManagementScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ScreenHeader title={t("security.twoFactor.title")} includeSafeArea={false} />
+      <BlurredHeaderScreen
+        title={t("security.twoFactor.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader title={t("security.twoFactor.title")} includeSafeArea={false} />
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Animated.View
-          style={{
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }],
-          }}
-        >
-          {/* Status Card */}
-          <View style={styles.statusCard}>
-            <View style={styles.statusIconContainer}>
-              <ShieldCheck size={32} color={colors.success} />
-            </View>
-            <Text style={styles.statusTitle}>{t("security.twoFactor.enabled")}</Text>
-            <Text style={styles.statusDescription}>
-              {t("security.twoFactor.enabledDescription")}
-            </Text>
-            <View style={styles.statusBadge}>
-              <CheckCircle2 size={14} color={colors.success} />
-              <Text style={styles.statusBadgeText}>{t("security.twoFactor.methodTotp")}</Text>
-            </View>
+    <BlurredHeaderScreen
+      title={t("security.twoFactor.title")}
+      onBack={() => router.back()}
+      scrollable={true}
+    >
+      <Animated.View
+        style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+        }}
+      >
+        {/* Status Card */}
+        <View style={styles.statusCard}>
+          <View style={styles.statusIconContainer}>
+            <ShieldCheck size={32} color={colors.success} />
           </View>
-
-          {/* Backup Codes Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("security.twoFactor.backupCodesSection")}</Text>
-            <View style={styles.card}>
-              {/* View Backup Codes */}
-              <Pressable style={styles.menuRow} onPress={handleViewBackupCodes}>
-                <IconBackground size="medium" color={colors.info} opacity={15}>
-                  <Key size={20} color={colors.info} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={styles.menuLabel}>{t("security.twoFactor.viewBackupCodes")}</Text>
-                  <Text style={styles.menuSubtitle}>
-                    {t("security.twoFactor.remainingCodes", {
-                      count: status?.backupCodesRemaining || 0,
-                    })}
-                  </Text>
-                </View>
-                <ChevronRight size={20} color={colors.textSecondary} />
-              </Pressable>
-
-              <View style={styles.divider} />
-
-              {/* Regenerate Codes */}
-              <Pressable
-                style={styles.menuRow}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowRegenerateModal(true);
-                }}
-              >
-                <IconBackground size="medium" color={colors.warning} opacity={15}>
-                  <RefreshCw size={20} color={colors.warning} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={styles.menuLabel}>{t("security.twoFactor.regenerateCodes")}</Text>
-                  <Text style={styles.menuSubtitle}>
-                    {t("security.twoFactor.regenerateDescription")}
-                  </Text>
-                </View>
-              </Pressable>
-            </View>
+          <Text style={styles.statusTitle}>{t("security.twoFactor.enabled")}</Text>
+          <Text style={styles.statusDescription}>{t("security.twoFactor.enabledDescription")}</Text>
+          <View style={styles.statusBadge}>
+            <CheckCircle2 size={14} color={colors.success} />
+            <Text style={styles.statusBadgeText}>{t("security.twoFactor.methodTotp")}</Text>
           </View>
+        </View>
 
-          {/* Danger Zone */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("security.twoFactor.dangerZone")}</Text>
-            <View style={[styles.card, styles.dangerCard]}>
-              <Pressable
-                style={styles.menuRow}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  setShowDisableModal(true);
-                }}
-              >
-                <IconBackground size="medium" color={colors.error} opacity={15}>
-                  <Trash2 size={20} color={colors.error} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={[styles.menuLabel, { color: colors.error }]}>
-                    {t("security.twoFactor.disable")}
-                  </Text>
-                  <Text style={styles.menuSubtitle}>
-                    {t("security.twoFactor.disableDescription")}
-                  </Text>
-                </View>
-              </Pressable>
-            </View>
-          </View>
+        {/* Backup Codes Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("security.twoFactor.backupCodesSection")}</Text>
+          <View style={styles.card}>
+            {/* View Backup Codes */}
+            <Pressable style={styles.menuRow} onPress={handleViewBackupCodes}>
+              <IconBackground size="medium" color={colors.info} opacity={15}>
+                <Key size={20} color={colors.info} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{t("security.twoFactor.viewBackupCodes")}</Text>
+                <Text style={styles.menuSubtitle}>
+                  {t("security.twoFactor.remainingCodes", {
+                    count: status?.backupCodesRemaining || 0,
+                  })}
+                </Text>
+              </View>
+              <ChevronRight size={20} color={colors.textSecondary} />
+            </Pressable>
 
-          {/* Warning */}
-          <View style={styles.warningCard}>
-            <AlertTriangle size={18} color={colors.warning} />
-            <Text style={styles.warningText}>{t("security.twoFactor.keepAppWarning")}</Text>
+            <View style={styles.divider} />
+
+            {/* Regenerate Codes */}
+            <Pressable
+              style={styles.menuRow}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowRegenerateModal(true);
+              }}
+            >
+              <IconBackground size="medium" color={colors.warning} opacity={15}>
+                <RefreshCw size={20} color={colors.warning} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{t("security.twoFactor.regenerateCodes")}</Text>
+                <Text style={styles.menuSubtitle}>
+                  {t("security.twoFactor.regenerateDescription")}
+                </Text>
+              </View>
+            </Pressable>
           </View>
-        </Animated.View>
-      </ScrollView>
+        </View>
+
+        {/* Danger Zone */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("security.twoFactor.dangerZone")}</Text>
+          <View style={[styles.card, styles.dangerCard]}>
+            <Pressable
+              style={styles.menuRow}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setShowDisableModal(true);
+              }}
+            >
+              <IconBackground size="medium" color={colors.error} opacity={15}>
+                <Trash2 size={20} color={colors.error} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={[styles.menuLabel, { color: colors.error }]}>
+                  {t("security.twoFactor.disable")}
+                </Text>
+                <Text style={styles.menuSubtitle}>
+                  {t("security.twoFactor.disableDescription")}
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Warning */}
+        <View style={styles.warningCard}>
+          <AlertTriangle size={18} color={colors.warning} />
+          <Text style={styles.warningText}>{t("security.twoFactor.keepAppWarning")}</Text>
+        </View>
+      </Animated.View>
 
       {/* Regenerate Modal */}
       {showRegenerateModal && (
@@ -382,23 +374,15 @@ export default function TwoFactorManagementScreen() {
       )}
 
       <FeedbackModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   loadingContainer: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
   },
   statusCard: {
     backgroundColor: `${colors.success}10`,

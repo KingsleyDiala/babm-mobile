@@ -8,7 +8,7 @@ import { View, Text, Pressable, ActivityIndicator, Animated, StyleSheet } from "
 import { router, useRootNavigationState } from "expo-router";
 import { useAtom, useAtomValue } from "jotai";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { User, CheckCircle, ChevronRight } from "lucide-react-native";
+import { User, CheckCircle, ChevronRight, Settings } from "lucide-react-native";
 
 import { useStyles, primary, iconSizes } from "@/styles";
 import { useTranslation } from "@/i18n";
@@ -44,9 +44,12 @@ export default function IndexScreen() {
   const studentCardSlideAnim = useRef(new Animated.Value(20)).current;
   const instructorCardFadeAnim = useRef(new Animated.Value(0)).current;
   const instructorCardSlideAnim = useRef(new Animated.Value(20)).current;
+  const adminCardFadeAnim = useRef(new Animated.Value(0)).current;
+  const adminCardSlideAnim = useRef(new Animated.Value(20)).current;
   const footerFadeAnim = useRef(new Animated.Value(0)).current;
   const studentScaleAnim = useRef(new Animated.Value(1)).current;
   const instructorScaleAnim = useRef(new Animated.Value(1)).current;
+  const adminScaleAnim = useRef(new Animated.Value(1)).current;
 
   // Run smooth staggered entrance animations
   // Uses STAGGER_DELAY (150ms) between each item for consistent app-wide timing
@@ -91,10 +94,18 @@ export default function IndexScreen() {
         ]).start();
       }, STAGGER_DELAY * 3);
 
-      // Footer text animation - item 5
+      // Admin card animation - item 5
+      setTimeout(() => {
+        Animated.parallel([
+          Animated.timing(adminCardFadeAnim, { toValue: 1, ...animationConfig }),
+          Animated.timing(adminCardSlideAnim, { toValue: 0, ...animationConfig }),
+        ]).start();
+      }, STAGGER_DELAY * 4);
+
+      // Footer text animation - item 6
       setTimeout(() => {
         Animated.timing(footerFadeAnim, { toValue: 1, ...animationConfig }).start();
-      }, STAGGER_DELAY * 4);
+      }, STAGGER_DELAY * 5);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, navigationReady, userTypePreference]);
@@ -102,16 +113,21 @@ export default function IndexScreen() {
   useEffect(() => {
     // Wait for navigation to be ready and auth to finish loading
     // CRITICAL: Don't redirect while isLoading is true - auth may still be restoring
-    if (!navigationReady || isLoading) return;
+    if (!navigationReady || isLoading) return undefined;
 
     // If authenticated, redirect to appropriate section
+    // Small delay prevents navigation race conditions during route mounting
     if (isAuthenticated && user) {
-      if (user.userType === "student") {
-        router.replace("/(student)/(tabs)" as never);
-      } else {
-        router.replace("/(instructor)/(tabs)" as never);
-      }
-      return;
+      const timeout = setTimeout(() => {
+        if (user.userType === "student") {
+          router.replace("/(student)/(tabs)" as never);
+        } else if (user.userType === "instructor") {
+          router.replace("/(instructor)/(tabs)" as never);
+        } else {
+          router.replace("/(admin)/(tabs)" as never);
+        }
+      }, 100);
+      return () => clearTimeout(timeout);
     }
 
     // Only redirect to login if:
@@ -121,6 +137,8 @@ export default function IndexScreen() {
     if (!isAuthenticated && userTypePreference) {
       router.replace("/(auth)/login");
     }
+
+    return undefined;
   }, [navigationReady, isAuthenticated, isLoading, user, userTypePreference]);
 
   const handlePressIn = (scaleAnim: Animated.Value) => {
@@ -139,18 +157,26 @@ export default function IndexScreen() {
     }).start();
   };
 
-  const handleUserTypeSelect = (type: "student" | "instructor") => {
+  const handleUserTypeSelect = (type: "student" | "instructor" | "admin") => {
     setUserTypePreference(type);
     router.push("/(auth)/login");
   };
 
-  // Show loading while auth is loading or navigation is not ready
-  if (isLoading || !navigationReady) {
+  // Show loading only while auth is loading
+  // When auth is done loading but navigation isn't ready yet, return null to prevent
+  // visible loading state during logout transitions
+  if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
+  }
+
+  // If navigation isn't ready yet, return null to prevent flicker
+  // This handles the brief moment during logout when auth is cleared but navigation is transitioning
+  if (!navigationReady) {
+    return null;
   }
 
   // Show user type selection
@@ -252,6 +278,37 @@ export default function IndexScreen() {
               <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
             </Animated.View>
           </Pressable>
+
+          {/* Admin Card */}
+          <Pressable
+            onPress={() => handleUserTypeSelect("admin")}
+            onPressIn={() => handlePressIn(adminScaleAnim)}
+            onPressOut={() => handlePressOut(adminScaleAnim)}
+          >
+            <Animated.View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.card,
+                  opacity: adminCardFadeAnim,
+                  transform: [{ translateY: adminCardSlideAnim }, { scale: adminScaleAnim }],
+                },
+              ]}
+            >
+              <View style={[styles.iconContainer, { backgroundColor: primary.cyan + "15" }]}>
+                <Settings size={iconSizes.lg} color={primary.cyan} />
+              </View>
+              <View style={styles.cardContent}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>
+                  {t("userType.admin")}
+                </Text>
+                <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>
+                  {t("userType.adminDesc")}
+                </Text>
+              </View>
+              <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
+            </Animated.View>
+          </Pressable>
         </View>
 
         {/* Footer Note */}
@@ -277,6 +334,9 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     paddingHorizontal: 20,
+    maxWidth: 500,
+    width: "100%",
+    alignSelf: "center",
   },
   logoContainer: {
     alignItems: "center",

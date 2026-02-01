@@ -38,7 +38,14 @@ import {
 } from "react-native";
 
 import { queryClient } from "@/services/query-client";
-import { persistOptions, syncPendingMutations, mutationQueue } from "@/services/offline";
+import {
+  persistOptions,
+  syncPendingMutations,
+  mutationQueue,
+  notifyHydrationComplete,
+  onQueryCacheHydrated,
+  isQueryCacheHydrated,
+} from "@/services/offline";
 import { ThemeProvider, useThemeMode, useStyles } from "@/styles";
 import { useAuth } from "@/hooks/useAuth";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
@@ -89,17 +96,48 @@ LogBox.ignoreLogs([
   "Sending `onAnimatedValueUpdate` with no listeners registered",
   "No native splash screen registered",
   "Uncaught (in promise",
+  // Expected on iOS Simulator - push notifications require real device
+  "aps-environment",
+  'no valid "aps-environment"',
+  "[expo-notifications] Error encountered while updating server registration",
+  // Suppress navigation warnings during logout transition
+  "The action 'REPLACE' with payload",
+  "was not handled by any navigator",
 ]);
 
-// Suppress console errors for splash screen issues in development
+// Suppress console errors for expected issues in development
 if (__DEV__) {
   const originalConsoleError = console.error;
   console.error = (...args: unknown[]) => {
     const message = typeof args[0] === "string" ? args[0] : String(args[0] ?? "");
-    if (message.includes("No native splash screen registered")) {
+    // Suppress expected errors that clutter the console
+    if (
+      message === "null" || // Expected on app startup when no session exists
+      message.includes("No native splash screen registered") ||
+      message.includes("aps-environment") ||
+      message.includes("[expo-notifications]") ||
+      message.includes("entitlement string found") ||
+      // Suppress navigation warnings during logout transition (dev-only warning)
+      message.includes("The action 'REPLACE' with payload") ||
+      message.includes("was not handled by any navigator")
+    ) {
       return;
     }
     originalConsoleError.apply(console, args);
+  };
+
+  // Also suppress console.warn for these
+  const originalConsoleWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    const message = typeof args[0] === "string" ? args[0] : String(args[0] ?? "");
+    if (
+      message.includes("aps-environment") ||
+      message.includes("[expo-notifications]") ||
+      message.includes("entitlement string found")
+    ) {
+      return;
+    }
+    originalConsoleWarn.apply(console, args);
   };
 }
 
@@ -145,6 +183,74 @@ function ThemedStatusBar(): JSX.Element {
 }
 
 // =============================================================================
+// Initialization State (Module-Level)
+// =============================================================================
+
+/**
+ * Module-level flag to track if auth has been initialized.
+ * This survives React StrictMode remounts and prevents double initialization.
+ */
+let _authInitialized = false;
+
+/**
+ * Module-level flag to track if we've subscribed to cache hydration.
+ * Prevents duplicate subscriptions on StrictMode remounts.
+ */
+let _cacheHydrationSubscribed = false;
+
+/**
+ * Module-level flag to track if the app is fully ready.
+ * This means auth is initialized, cache is hydrated, and initial navigation is complete.
+ */
+let _appFullyReady = false;
+
+/**
+ * Module-level flag to track if splash has been hidden.
+ * Once hidden, splash should never show again even on component remount.
+ */
+let _splashHidden = false;
+
+/**
+ * Listeners waiting for app to be ready.
+ */
+const _appReadyListeners: Array<() => void> = [];
+
+/**
+ * Mark the app as fully ready and notify listeners.
+ */
+function setAppReady(): void {
+  if (_appFullyReady) return;
+  _appFullyReady = true;
+  _appReadyListeners.forEach((listener) => listener());
+  _appReadyListeners.length = 0;
+}
+
+/**
+ * Subscribe to app ready event.
+ * If already ready, callback is invoked immediately.
+ */
+function onAppReady(callback: () => void): () => void {
+  if (_appFullyReady) {
+    callback();
+    return () => {};
+  }
+  _appReadyListeners.push(callback);
+  return () => {
+    const index = _appReadyListeners.indexOf(callback);
+    if (index > -1) {
+      _appReadyListeners.splice(index, 1);
+    }
+  };
+}
+
+/**
+ * Check if app is fully ready.
+ */
+function isAppReady(): boolean {
+  return _appFullyReady;
+}
+
+// =============================================================================
 // Initialization Components
 // =============================================================================
 
@@ -163,21 +269,67 @@ function LanguageInitializer({ children }: ChildrenProps): JSX.Element {
   return <>{children}</>;
 }
 
+/** Delay after auth + cache ready before marking app as fully ready (ms) */
+const APP_READY_DELAY = 300;
+
 /**
  * Auth initialization component
  * Checks for stored tokens and initializes auth state
+ * Also waits for query cache hydration to prevent "reload" effect
+ *
+ * This component now:
+ * 1. Waits for auth initialization
+ * 2. Waits for cache hydration
+ * 3. Renders children (which includes NavigationStack with navigation logic)
+ * 4. After a delay, signals that app is fully ready (splash can hide)
  */
 function AuthInitializer({ children }: ChildrenProps): JSX.Element | null {
   const { setUser, setLoading } = useAuth();
-  const [isInitialized, setIsInitialized] = useState(false);
+  // Initialize state from module-level flags to survive StrictMode remounts
+  const [isAuthInitialized, setIsAuthInitialized] = useState(_authInitialized);
+  const [isCacheHydrated, setIsCacheHydrated] = useState(isQueryCacheHydrated());
+
+  // Subscribe to cache hydration completion (only once globally)
+  useEffect(() => {
+    // Skip if already subscribed (prevents duplicate subscriptions on StrictMode remount)
+    if (_cacheHydrationSubscribed) {
+      // If already hydrated, sync state
+      if (isQueryCacheHydrated() && !isCacheHydrated) {
+        setIsCacheHydrated(true);
+      }
+      return;
+    }
+
+    _cacheHydrationSubscribed = true;
+
+    // Subscribe but don't unsubscribe - we want to keep the subscription alive
+    onQueryCacheHydrated(() => {
+      setIsCacheHydrated(true);
+    });
+  }, [isCacheHydrated]);
 
   const initializeAuth = useCallback(async () => {
+    // Skip if already initialized (prevents re-initialization on StrictMode remount)
+    if (_authInitialized) {
+      setIsAuthInitialized(true);
+      return;
+    }
+
     try {
       const hasSession = await tokenManager.hasValidSession();
 
       if (hasSession) {
         const userData = await tokenManager.getUserData();
         if (userData) {
+          // Check if we have an access token
+          const accessToken = await tokenManager.getAccessToken();
+
+          if (!accessToken) {
+            // No access token but have refresh token - try to refresh
+            // This is handled silently; if refresh fails, clear session
+            logger.debug("No access token, will refresh on first API call");
+          }
+
           setUser({
             id: userData.id,
             entityId: userData.entityId,
@@ -194,6 +346,8 @@ function AuthInitializer({ children }: ChildrenProps): JSX.Element | null {
           setLoading(false);
         }
       } else {
+        // No valid session - clear any partial data and show login
+        await tokenManager.clearAll();
         setLoading(false);
       }
     } catch (error) {
@@ -201,7 +355,8 @@ function AuthInitializer({ children }: ChildrenProps): JSX.Element | null {
       await tokenManager.clearAll();
       setLoading(false);
     } finally {
-      setIsInitialized(true);
+      _authInitialized = true;
+      setIsAuthInitialized(true);
     }
   }, [setUser, setLoading]);
 
@@ -209,7 +364,22 @@ function AuthInitializer({ children }: ChildrenProps): JSX.Element | null {
     initializeAuth();
   }, [initializeAuth]);
 
-  if (!isInitialized) {
+  // When both auth and cache are ready, wait a bit for navigation to settle,
+  // then signal that the app is fully ready
+  useEffect(() => {
+    if (isAuthInitialized && isCacheHydrated && !_appFullyReady) {
+      const timer = setTimeout(() => {
+        setAppReady();
+      }, APP_READY_DELAY);
+
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [isAuthInitialized, isCacheHydrated]);
+
+  // Wait for BOTH auth initialization AND cache hydration before rendering children
+  // This prevents the "reload" effect caused by cache hydration completing after navigation
+  if (!isAuthInitialized || !isCacheHydrated) {
     return null;
   }
 
@@ -272,19 +442,39 @@ function NetworkSyncHandler({ children }: ChildrenProps): JSX.Element {
  * Biometric lock gate component
  * Shows lock screen overlay when biometric auth is enabled and app is locked
  */
-function BiometricGate({ children }: ChildrenProps): JSX.Element {
+/**
+ * Lesson rating overlay component
+ * Renders the rating sheet as a sibling to NavigationStack
+ * to prevent re-render cascades when rating state changes
+ *
+ * Note: We use LessonRatingGate with an empty fragment as children
+ * since the sheet is rendered as a sibling inside the component
+ */
+function LessonRatingOverlay(): JSX.Element {
+  return (
+    <LessonRatingGate>
+      <></>
+    </LessonRatingGate>
+  );
+}
+
+/**
+ * Biometric lock screen overlay component
+ * Renders as a sibling to NavigationStack to prevent re-render cascades
+ * when biometric async operations complete
+ */
+function BiometricLockOverlay(): JSX.Element | null {
   const { isAuthenticated } = useAuth();
   const { isEnabled, isLocked, unlock } = useBiometricAuth();
 
   // Only show lock screen if user is authenticated, biometric is enabled, and app is locked
   const showLockScreen = isAuthenticated && isEnabled && isLocked;
 
-  return (
-    <>
-      {children}
-      {showLockScreen && <BiometricLockScreen onUnlock={unlock} />}
-    </>
-  );
+  if (!showLockScreen) {
+    return null;
+  }
+
+  return <BiometricLockScreen onUnlock={unlock} />;
 }
 
 // =============================================================================
@@ -292,19 +482,32 @@ function BiometricGate({ children }: ChildrenProps): JSX.Element {
 // =============================================================================
 
 interface AnimatedSplashProps {
+  /** Whether the app is ready and splash should animate out */
+  isReady: boolean;
+  /** Callback when animation completes */
   onAnimationComplete: () => void;
 }
 
 /**
  * Splash overlay that slides out to the left
  * Creates a smooth transition effect like navigating to a new screen
+ *
+ * The splash stays visible until isReady becomes true, then animates out.
+ * This ensures the user never sees partial loading states.
  */
-function AnimatedSplash({ onAnimationComplete }: AnimatedSplashProps): JSX.Element {
+function AnimatedSplash({ isReady, onAnimationComplete }: AnimatedSplashProps): JSX.Element {
   const { colors } = useStyles();
   const slideAnim = useRef(new Animated.Value(0)).current;
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
+  const hasStartedAnimation = useRef(false);
 
+  // Start animation when ready
   useEffect(() => {
+    // Skip if already animated or splash was already hidden globally
+    if (!isReady || hasStartedAnimation.current || _splashHidden) return;
+
+    hasStartedAnimation.current = true;
+
     const timer = setTimeout(() => {
       animationRef.current = Animated.timing(slideAnim, {
         toValue: -SCREEN_WIDTH,
@@ -321,10 +524,9 @@ function AnimatedSplash({ onAnimationComplete }: AnimatedSplashProps): JSX.Eleme
 
     return () => {
       clearTimeout(timer);
-      // Stop animation on unmount to prevent "no listeners" warning
       animationRef.current?.stop();
     };
-  }, [slideAnim, onAnimationComplete]);
+  }, [isReady, slideAnim, onAnimationComplete]);
 
   const animatedStyle = useMemo(
     () => [
@@ -362,19 +564,42 @@ function renderStackScreen(screen: StackScreenConfig): JSX.Element {
 /**
  * Navigation stack with theme awareness
  * Main navigation container for the app
+ *
+ * The splash screen stays visible until the app signals it's fully ready.
+ * This prevents the "reload" effect where the user sees partial loading states.
  */
 function NavigationStack(): JSX.Element {
   const { colors } = useStyles();
-  const [showSplash, setShowSplash] = useState(true);
+  // Track if app is ready (auth + cache + navigation settled)
+  const [isReady, setIsReady] = useState(isAppReady());
+  // Track if splash should still be visible
+  // Initialize from module-level flag to prevent splash showing again on remount
+  const [showSplash, setShowSplash] = useState(!_splashHidden);
+
+  // Subscribe to app ready event
+  useEffect(() => {
+    // If already ready, update state immediately
+    if (_appFullyReady) {
+      setIsReady(true);
+      return;
+    }
+
+    const unsubscribe = onAppReady(() => {
+      setIsReady(true);
+    });
+
+    return unsubscribe;
+  }, []);
 
   const handleSplashComplete = useCallback(() => {
+    _splashHidden = true;
     setShowSplash(false);
   }, []);
 
   const screenOptions = useMemo(() => createBaseScreenOptions(colors), [colors]);
 
   useEffect(() => {
-    // Hide native splash screen immediately
+    // Hide native splash screen immediately - our custom splash will take over
     SplashScreen.hideAsync().catch(() => {
       // Ignore error - happens during hot reload when splash screen isn't registered
     });
@@ -384,7 +609,9 @@ function NavigationStack(): JSX.Element {
     <View style={styles.container}>
       <ThemedStatusBar />
       <Stack screenOptions={screenOptions}>{rootScreens.map(renderStackScreen)}</Stack>
-      {showSplash && <AnimatedSplash onAnimationComplete={handleSplashComplete} />}
+      {showSplash && (
+        <AnimatedSplash isReady={isReady} onAnimationComplete={handleSplashComplete} />
+      )}
     </View>
   );
 }
@@ -401,11 +628,20 @@ function NavigationStack(): JSX.Element {
  * All providers are ordered specifically to ensure proper dependency resolution.
  */
 export default function RootLayout(): JSX.Element {
+  // Callback for when query cache hydration completes
+  const handleCacheHydrationSuccess = useCallback(() => {
+    notifyHydrationComplete();
+  }, []);
+
   return (
     <GestureHandlerRootView style={styles.container}>
       <SystemBackgroundSetter />
       <JotaiProvider>
-        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={persistOptions}
+          onSuccess={handleCacheHydrationSuccess}
+        >
           <SafeAreaProvider>
             <ThemeProvider>
               <StripeProvider>
@@ -413,11 +649,12 @@ export default function RootLayout(): JSX.Element {
                   <AuthInitializer>
                     <NetworkSyncHandler>
                       <PushNotificationInitializer>
-                        <BiometricGate>
-                          <LessonRatingGate>
-                            <NavigationStack />
-                          </LessonRatingGate>
-                        </BiometricGate>
+                        {/* NavigationStack is NOT wrapped by LessonRatingGate or BiometricGate
+                            to prevent re-render cascades from their async state updates.
+                            Instead, they render as siblings. */}
+                        <NavigationStack />
+                        <LessonRatingOverlay />
+                        <BiometricLockOverlay />
                       </PushNotificationInitializer>
                     </NetworkSyncHandler>
                   </AuthInitializer>

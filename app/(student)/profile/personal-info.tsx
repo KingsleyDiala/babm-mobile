@@ -32,7 +32,7 @@ import {
 
 import { useTranslation } from "@/i18n";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
-import { ScreenContainer, ScreenHeader, IconBackground, Button, Avatar } from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground, Button, Avatar } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { formatAddress } from "@/utils/string";
@@ -348,9 +348,7 @@ export default function PersonalInfoScreen() {
   const isInitialLoading = isLoading && !profile;
 
   return (
-    <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title={t("student.profile.personalInfo")} includeSafeArea={false} />
-
+    <BlurredHeaderScreen title={t("student.profile.personalInfo")} onBack={() => router.back()}>
       {/* Profile Avatar Section */}
       <Animated.View
         style={[
@@ -590,7 +588,7 @@ export default function PersonalInfoScreen() {
           fullWidth
         />
       </Animated.View>
-    </ScreenContainer>
+    </BlurredHeaderScreen>
   );
 }
 

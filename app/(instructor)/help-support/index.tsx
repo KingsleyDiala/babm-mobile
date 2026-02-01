@@ -30,7 +30,7 @@ import {
 import { useRouter } from "expo-router";
 
 import { useTranslation } from "@/i18n";
-import { ScreenHeader, IconBackground, ScreenContainer } from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
@@ -259,9 +259,11 @@ export default function HelpSupportScreen() {
   }, [t, showInfo]);
 
   return (
-    <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title={t("helpSupport.title")} includeSafeArea={false} />
-
+    <BlurredHeaderScreen
+      title={t("helpSupport.title")}
+      onBack={() => router.back()}
+      scrollable={true}
+    >
       {/* Contact Options Section */}
       <Animated.View style={[styles.section, styles.firstSection, getAnimStyle(0)]}>
         <Text style={styles.sectionTitle}>{t("helpSupport.contactTitle")}</Text>
@@ -386,7 +388,7 @@ export default function HelpSupportScreen() {
 
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </ScreenContainer>
+    </BlurredHeaderScreen>
   );
 }
 

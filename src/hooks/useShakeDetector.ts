@@ -140,8 +140,8 @@ export function useShakeDetector(options: ShakeDetectorOptions): void {
           return;
         }
 
-        // Set update interval (faster for better shake detection)
-        Accelerometer.setUpdateInterval(100);
+        // Set update interval (150ms balances shake detection accuracy with battery life)
+        Accelerometer.setUpdateInterval(150);
 
         // Subscribe to accelerometer data
         subscription = Accelerometer.addListener(handleAccelerometerData);

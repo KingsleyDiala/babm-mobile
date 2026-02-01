@@ -9,14 +9,12 @@ import {
   Text,
   Pressable,
   ScrollView,
-  RefreshControl,
   Animated,
   LayoutAnimation,
   Platform,
   UIManager,
   ActivityIndicator,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
@@ -32,7 +30,7 @@ import {
 
 import { useTranslation } from "@/i18n";
 import { useAvailability, type AvailabilityByDay } from "@/hooks";
-import { BottomSheet, Button, ScreenHeader, ToggleSwitch } from "@/components/ui";
+import { BottomSheet, Button, BlurredHeaderScreen, ToggleSwitch } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { Day } from "@/types/instructor";
 
@@ -708,18 +706,24 @@ export default function AvailabilityScreen() {
   // Loading state (initial load)
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ScreenHeader title={t("instructor.availability.title")} includeSafeArea={false} />
+      <BlurredHeaderScreen
+        title={t("instructor.availability.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <LoadingSkeleton />
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   // Error state
   if (error) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ScreenHeader title={t("instructor.availability.title")} includeSafeArea={false} />
+      <BlurredHeaderScreen
+        title={t("instructor.availability.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.errorContainer}>
           <View style={styles.errorIconContainer}>
             <AlertCircle size={32} color={colors.error} />
@@ -728,31 +732,22 @@ export default function AvailabilityScreen() {
           <Text style={styles.errorMessage}>{error}</Text>
           <Button title={t("common.retry")} onPress={handleRefresh} />
         </View>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader title={t("instructor.availability.title")} includeSafeArea={false} />
-
+    <BlurredHeaderScreen
+      title={t("instructor.availability.title")}
+      onBack={() => router.back()}
+      refreshing={isRefetching}
+      onRefresh={handleRefresh}
+    >
       {/* Show skeletons during refetch instead of spinner */}
       {isRefetching ? (
         <LoadingSkeleton />
       ) : (
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={false}
-              onRefresh={handleRefresh}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
-            />
-          }
-        >
+        <>
           {/* Stats Header */}
           <StatsHeader availableDays={availableDays} />
 
@@ -779,7 +774,7 @@ export default function AvailabilityScreen() {
 
           {/* Daily Overrides Link Card */}
           <OverridesLinkCard router={router} />
-        </ScrollView>
+        </>
       )}
 
       {/* Success Animation Overlay */}
@@ -793,7 +788,7 @@ export default function AvailabilityScreen() {
         onSave={handleSave}
         isSaving={isUpdating}
       />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
@@ -884,18 +879,6 @@ function OverridesLinkCard({ router }: { router: ReturnType<typeof useRouter> })
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-
   // Stats Header
   statsHeader: {
     flexDirection: "row",

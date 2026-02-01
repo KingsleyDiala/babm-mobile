@@ -128,6 +128,7 @@ export const rootScreens: StackScreenConfig[] = [
   { name: "(auth)", options: { gestureEnabled: true } },
   { name: "(student)", options: { gestureEnabled: false } },
   { name: "(instructor)", options: { gestureEnabled: false } },
+  { name: "(admin)", options: { gestureEnabled: false } },
   // Stripe 3DS redirect handlers - these screens handle deep links from Stripe
   { name: "stripe-redirect", options: { headerShown: false, animation: "none" } },
   { name: "safepay", options: { headerShown: false, animation: "none" } },

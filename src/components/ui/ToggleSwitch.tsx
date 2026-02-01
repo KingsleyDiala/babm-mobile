@@ -11,6 +11,8 @@ interface ToggleSwitchProps {
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
   testID?: string;
+  /** Accessibility label for screen readers */
+  accessibilityLabel?: string;
 }
 
 export function ToggleSwitch({
@@ -18,6 +20,7 @@ export function ToggleSwitch({
   onValueChange,
   disabled = false,
   testID,
+  accessibilityLabel,
 }: ToggleSwitchProps) {
   const iconColors = useIconColors();
 
@@ -34,6 +37,12 @@ export function ToggleSwitch({
         thumbColor={iconColors.white}
         ios_backgroundColor={iconColors.border}
         testID={testID}
+        accessibilityRole="switch"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{
+          checked: value,
+          disabled: disabled,
+        }}
       />
     </View>
   );

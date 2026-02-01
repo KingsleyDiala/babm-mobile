@@ -48,6 +48,7 @@ export { BackButton } from "./BackButton";
 export { TabBar, type TabConfig } from "./TabBar";
 export { BlurTabBar } from "./BlurTabBar";
 export { BlurHeader } from "./BlurHeader";
+export { BlurredHeaderScreen } from "./BlurredHeaderScreen";
 export { DashboardScreenHeader } from "./DashboardScreenHeader";
 
 // Auth components

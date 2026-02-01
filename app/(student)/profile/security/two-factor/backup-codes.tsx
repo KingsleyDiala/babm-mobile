@@ -4,24 +4,14 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  Animated,
-  Platform,
-  Share,
-  ActivityIndicator,
-} from "react-native";
+import { View, Text, Pressable, Animated, Platform, Share, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as Clipboard from "expo-clipboard";
 import { Key, Copy, Share2, AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { ScreenHeader, Button } from "@/components/ui";
+import { BlurredHeaderScreen, Button } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTwoFactor } from "@/hooks";
 
@@ -110,12 +100,11 @@ export default function BackupCodesScreen() {
 
   if (isLoading && displayCodes.length === 0) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ScreenHeader title={t("security.twoFactor.backupCodes")} includeSafeArea={false} />
+      <BlurredHeaderScreen title={t("security.twoFactor.backupCodes")} onBack={() => router.back()}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
@@ -124,133 +113,125 @@ export default function BackupCodesScreen() {
   const hasStoredCodes = codesToShow.length > 0;
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader title={t("security.twoFactor.backupCodes")} includeSafeArea={false} />
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Animated.View
-          style={{
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }],
-          }}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={[styles.iconContainer, isRegenerated && styles.iconContainerSuccess]}>
-              {isRegenerated ? (
-                <CheckCircle2 size={40} color={colors.success} />
-              ) : (
-                <Key size={40} color={colors.primary} />
-              )}
-            </View>
-            <Text style={styles.title}>
-              {isRegenerated
-                ? t("security.twoFactor.codesRegenerated")
-                : t("security.twoFactor.backupCodes")}
-            </Text>
-            <Text style={styles.description}>
-              {isRegenerated
-                ? t("security.twoFactor.codesRegeneratedDescription")
-                : t("security.twoFactor.backupCodesViewDescription")}
-            </Text>
+    <BlurredHeaderScreen
+      title={t("security.twoFactor.backupCodes")}
+      onBack={() => router.back()}
+      scrollable={true}
+    >
+      <Animated.View
+        style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+        }}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={[styles.iconContainer, isRegenerated && styles.iconContainerSuccess]}>
+            {isRegenerated ? (
+              <CheckCircle2 size={40} color={colors.success} />
+            ) : (
+              <Key size={40} color={colors.primary} />
+            )}
           </View>
+          <Text style={styles.title}>
+            {isRegenerated
+              ? t("security.twoFactor.codesRegenerated")
+              : t("security.twoFactor.backupCodes")}
+          </Text>
+          <Text style={styles.description}>
+            {isRegenerated
+              ? t("security.twoFactor.codesRegeneratedDescription")
+              : t("security.twoFactor.backupCodesViewDescription")}
+          </Text>
+        </View>
 
-          {/* Warning */}
-          <View style={styles.warningCard}>
-            <AlertTriangle size={20} color={colors.warning} />
-            <Text style={styles.warningText}>{t("security.twoFactor.backupCodesWarning")}</Text>
-          </View>
+        {/* Warning */}
+        <View style={styles.warningCard}>
+          <AlertTriangle size={20} color={colors.warning} />
+          <Text style={styles.warningText}>{t("security.twoFactor.backupCodesWarning")}</Text>
+        </View>
 
-          {/* Codes */}
-          {hasStoredCodes ? (
-            <View style={styles.codesContainer}>
-              <View style={styles.codesHeader}>
-                <Text style={styles.codesTitle}>{t("security.twoFactor.yourCodes")}</Text>
-                <Text style={styles.codesRemaining}>
-                  {t("security.twoFactor.remainingCodes", {
-                    count: status?.backupCodesRemaining || codesToShow.length,
-                  })}
-                </Text>
-              </View>
-
-              <View style={styles.codesGrid}>
-                {codesToShow.map((code, index) => (
-                  <View key={index} style={styles.codeItem}>
-                    <Text style={styles.codeNumber}>{index + 1}.</Text>
-                    <Text style={styles.codeText}>{code}</Text>
-                  </View>
-                ))}
-              </View>
-
-              {/* Action Buttons */}
-              <View style={styles.actionButtons}>
-                <Pressable
-                  style={[styles.actionButton, copied && styles.actionButtonActive]}
-                  onPress={handleCopy}
-                >
-                  <Copy size={18} color={copied ? colors.success : colors.primary} />
-                  <Text style={[styles.actionButtonText, copied && styles.actionButtonTextActive]}>
-                    {copied ? t("common.copied") : t("common.copy")}
-                  </Text>
-                </Pressable>
-
-                <Pressable style={styles.actionButton} onPress={handleShare}>
-                  <Share2 size={18} color={colors.primary} />
-                  <Text style={styles.actionButtonText}>{t("common.share")}</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <View style={styles.noCodesContainer}>
-              <Text style={styles.noCodesTitle}>{t("security.twoFactor.noCodesAvailable")}</Text>
-              <Text style={styles.noCodesDescription}>
-                {t("security.twoFactor.noCodesDescription")}
+        {/* Codes */}
+        {hasStoredCodes ? (
+          <View style={styles.codesContainer}>
+            <View style={styles.codesHeader}>
+              <Text style={styles.codesTitle}>{t("security.twoFactor.yourCodes")}</Text>
+              <Text style={styles.codesRemaining}>
+                {t("security.twoFactor.remainingCodes", {
+                  count: status?.backupCodesRemaining || codesToShow.length,
+                })}
               </Text>
-              <Button
-                title={t("security.twoFactor.regenerateCodes")}
-                onPress={handleRegenerate}
-                leftIcon={<RefreshCw size={18} color="#FFFFFF" />}
-                style={styles.regenerateButton}
-              />
             </View>
-          )}
 
-          {/* Info */}
-          <View style={styles.infoCard}>
-            <Text style={styles.infoTitle}>{t("security.twoFactor.howToUse")}</Text>
-            <Text style={styles.infoText}>{t("security.twoFactor.howToUseDescription")}</Text>
+            <View style={styles.codesGrid}>
+              {codesToShow.map((code, index) => (
+                <View key={index} style={styles.codeItem}>
+                  <Text style={styles.codeNumber}>{index + 1}.</Text>
+                  <Text style={styles.codeText}>{code}</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Action Buttons */}
+            <View style={styles.actionButtons}>
+              <Pressable
+                style={[styles.actionButton, copied && styles.actionButtonActive]}
+                onPress={handleCopy}
+              >
+                <Copy size={18} color={copied ? colors.success : colors.primary} />
+                <Text style={[styles.actionButtonText, copied && styles.actionButtonTextActive]}>
+                  {copied ? t("common.copied") : t("common.copy")}
+                </Text>
+              </Pressable>
+
+              <Pressable style={styles.actionButton} onPress={handleShare}>
+                <Share2 size={18} color={colors.primary} />
+                <Text style={styles.actionButtonText}>{t("common.share")}</Text>
+              </Pressable>
+            </View>
           </View>
-
-          {/* Done Button */}
-          {hasStoredCodes && (
+        ) : (
+          <View style={styles.noCodesContainer}>
+            <Text style={styles.noCodesTitle}>{t("security.twoFactor.noCodesAvailable")}</Text>
+            <Text style={styles.noCodesDescription}>
+              {t("security.twoFactor.noCodesDescription")}
+            </Text>
             <Button
-              title={t("common.done")}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-              style={styles.doneButton}
+              title={t("security.twoFactor.regenerateCodes")}
+              onPress={handleRegenerate}
+              leftIcon={<RefreshCw size={18} color="#FFFFFF" />}
+              style={styles.regenerateButton}
             />
-          )}
-        </Animated.View>
-      </ScrollView>
-    </SafeAreaView>
+          </View>
+        )}
+
+        {/* Info */}
+        <View style={styles.infoCard}>
+          <Text style={styles.infoTitle}>{t("security.twoFactor.howToUse")}</Text>
+          <Text style={styles.infoText}>{t("security.twoFactor.howToUseDescription")}</Text>
+        </View>
+
+        {/* Done Button */}
+        {hasStoredCodes && (
+          <Button
+            title={t("common.done")}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+            style={styles.doneButton}
+          />
+        )}
+      </Animated.View>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   loadingContainer: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
   },
   header: {
     alignItems: "center",

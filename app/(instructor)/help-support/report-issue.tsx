@@ -37,7 +37,7 @@ import {
 
 import { useRouter } from "expo-router";
 import { useTranslation } from "@/i18n";
-import { ScreenContainer, ScreenHeader, IconBackground } from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useIssueReport } from "@/hooks/useIssueReport";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -296,9 +296,11 @@ export default function ReportIssueScreen() {
   const canAddMore = formState.screenshots.length < maxScreenshots;
 
   return (
-    <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title={t("issueReport.title")} includeSafeArea={false} />
-
+    <BlurredHeaderScreen
+      title={t("issueReport.title")}
+      onBack={() => router.back()}
+      scrollable={true}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.keyboardView}
@@ -514,7 +516,7 @@ export default function ReportIssueScreen() {
       </KeyboardAvoidingView>
 
       <FeedbackModalComponent />
-    </ScreenContainer>
+    </BlurredHeaderScreen>
   );
 }
 

@@ -4,13 +4,13 @@
  */
 
 import { useCallback, useRef, useEffect } from "react";
-import { View, Text, ScrollView, RefreshControl, Animated } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, Text, Animated } from "react-native";
+import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { AlertTriangle } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { ScreenHeader } from "@/components/ui";
+import { BlurredHeaderScreen } from "@/components/ui";
 import { SessionCard, SessionCardSkeletonList } from "@/components/shared";
 import { useActiveSessions } from "@/hooks";
 import { createThemedStyles, useStyles } from "@/styles";
@@ -93,119 +93,92 @@ export default function SessionsScreen() {
   // Loading state
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ScreenHeader title={t("security.sessions.title")} includeSafeArea={false} />
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("security.sessions.currentSession")}</Text>
-            <SessionCardSkeletonList count={1} />
-          </View>
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("security.sessions.otherDevices")}</Text>
-            <SessionCardSkeletonList count={2} />
-          </View>
-        </ScrollView>
-      </SafeAreaView>
+      <BlurredHeaderScreen title={t("security.sessions.title")} onBack={() => router.back()}>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("security.sessions.currentSession")}</Text>
+          <SessionCardSkeletonList count={1} />
+        </View>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("security.sessions.otherDevices")}</Text>
+          <SessionCardSkeletonList count={2} />
+        </View>
+      </BlurredHeaderScreen>
     );
   }
 
   // Error state
   if (error) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ScreenHeader title={t("security.sessions.title")} includeSafeArea={false} />
+      <BlurredHeaderScreen title={t("security.sessions.title")} onBack={() => router.back()}>
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{getErrorMessage(error)}</Text>
         </View>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader title={t("security.sessions.title")} includeSafeArea={false} />
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isFetching && !isLoading}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
+    <BlurredHeaderScreen
+      title={t("security.sessions.title")}
+      onBack={() => router.back()}
+      refreshing={isFetching && !isLoading}
+      onRefresh={handleRefresh}
+    >
+      <Animated.View
+        style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+        }}
       >
-        <Animated.View
-          style={{
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }],
-          }}
-        >
-          {/* Current Session */}
-          {currentSession && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{t("security.sessions.currentSession")}</Text>
-              <SessionCard session={currentSession} />
+        {/* Current Session */}
+        {currentSession && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t("security.sessions.currentSession")}</Text>
+            <SessionCard session={currentSession} />
+          </View>
+        )}
+
+        {/* Other Devices */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            {t("security.sessions.otherDevices")}
+            {otherSessions.length > 0 && ` (${otherSessions.length})`}
+          </Text>
+
+          {otherSessions.length > 0 ? (
+            otherSessions.map((session) => (
+              <SessionCard
+                key={session.id}
+                session={session}
+                onRevoke={() => handleRevokeSession(session.id)}
+                isRevoking={isRevoking && revokingSessionId === session.id}
+              />
+            ))
+          ) : (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>{t("security.sessions.noOtherSessions")}</Text>
+              <Text style={styles.emptySubtitle}>{t("security.sessions.noOtherSessionsDesc")}</Text>
             </View>
           )}
+        </View>
 
-          {/* Other Devices */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              {t("security.sessions.otherDevices")}
-              {otherSessions.length > 0 && ` (${otherSessions.length})`}
-            </Text>
-
-            {otherSessions.length > 0 ? (
-              otherSessions.map((session) => (
-                <SessionCard
-                  key={session.id}
-                  session={session}
-                  onRevoke={() => handleRevokeSession(session.id)}
-                  isRevoking={isRevoking && revokingSessionId === session.id}
-                />
-              ))
-            ) : (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyTitle}>{t("security.sessions.noOtherSessions")}</Text>
-                <Text style={styles.emptySubtitle}>
-                  {t("security.sessions.noOtherSessionsDesc")}
-                </Text>
-              </View>
-            )}
+        {/* Security Tip */}
+        <View style={styles.tipCard}>
+          <View style={styles.tipHeader}>
+            <AlertTriangle size={18} color={colors.warning} />
+            <Text style={styles.tipTitle}>{t("security.sessions.suspiciousTip")}</Text>
           </View>
-
-          {/* Security Tip */}
-          <View style={styles.tipCard}>
-            <View style={styles.tipHeader}>
-              <AlertTriangle size={18} color={colors.warning} />
-              <Text style={styles.tipTitle}>{t("security.sessions.suspiciousTip")}</Text>
-            </View>
-            <Text style={styles.tipText}>{t("security.sessions.suspiciousTipDesc")}</Text>
-          </View>
-        </Animated.View>
-      </ScrollView>
+          <Text style={styles.tipText}>{t("security.sessions.suspiciousTipDesc")}</Text>
+        </View>
+      </Animated.View>
 
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
-  },
   section: {
     marginBottom: 24,
   },

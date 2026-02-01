@@ -15,7 +15,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Check, CreditCard, Wallet, Building2, Clock, AlertCircle } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
-import { ScreenHeader, LoadingScreen } from "@/components/ui";
+import { BlurredHeaderScreen, LoadingScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useRequireStripeEnabled } from "@/hooks";
 import { useTranslation } from "@/i18n";
@@ -175,10 +175,6 @@ function Confetti({ isActive }: { isActive: boolean }) {
 // ============================================
 
 const usePaymentSuccessStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
     flex: 1,
     paddingHorizontal: spacing[4],
@@ -513,11 +509,11 @@ export default function PaymentSuccessScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader
-        title={isProcessing ? t("payments.paymentProcessing") : t("payments.paymentComplete")}
-      />
-
+    <BlurredHeaderScreen
+      title={isProcessing ? t("payments.paymentProcessing") : t("payments.paymentComplete")}
+      scrollable={false}
+      contentPadding={0}
+    >
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {/* Success/Processing Icon with Confetti */}
         <View style={styles.iconSection}>
@@ -608,6 +604,6 @@ export default function PaymentSuccessScreen() {
           <Text style={styles.doneButtonText}>{t("common.done")}</Text>
         </Pressable>
       </View>
-    </View>
+    </BlurredHeaderScreen>
   );
 }

@@ -67,6 +67,11 @@
       "friday": "Freitag",
       "saturday": "Samstag",
       "sunday": "Sonntag"
+    },
+    "accessibility": {
+      "goBack": "Zurück",
+      "showPassword": "Passwort anzeigen",
+      "hidePassword": "Passwort verbergen"
     }
   },
   "lessonTypes": {
@@ -109,6 +114,7 @@
     "enterCredentials": "Geben Sie Ihre Anmeldedaten ein, um fortzufahren",
     "studentLogin": "Schüler-Anmeldung",
     "instructorLogin": "Dozenten-Anmeldung",
+    "adminLogin": "Administrator-Anmeldung",
     "noAccount": "Sie haben noch kein Konto?",
     "register": "Registrieren",
     "termsNote": "Mit der Anmeldung stimmen Sie unseren Nutzungsbedingungen und Datenschutzrichtlinien zu",
@@ -146,6 +152,8 @@
     "studentDesc": "Ich möchte das Fahren lernen",
     "instructor": "Fahrlehrer",
     "instructorDesc": "Ich bringe Schülern das Fahren bei",
+    "admin": "Administrator",
+    "adminDesc": "Verwaltung und Dokumentensignierung",
     "changeNote": "Sie können dies später in den Einstellungen ändern"
   },
   "navigation": {
@@ -2256,6 +2264,7 @@
     "notes": "Notizen",
     "studentNotes": "Schülernotizen",
     "instructorNotes": "Fahrlehrer-Notizen",
+    "instructorRemarks": "Bemerkungen des Fahrlehrers",
     "studentContact": "Schülerkontakt",
     "paymentInfo": "Zahlungsinformationen",
     "price": "Preis",
@@ -2314,7 +2323,8 @@
       "completed": "Abgeschlossen!",
       "errorMessage": "Die Fahrstunde konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
       "successTitle": "Fahrstunde abgeschlossen!",
-      "successMessage": "Die Fahrstunde wurde erfolgreich abgeschlossen und unterschrieben."
+      "successMessage": "Die Fahrstunde wurde erfolgreich abgeschlossen und unterschrieben.",
+      "signatureRequired": "Unterschrift erforderlich. Bitte gehen Sie zurück und erfassen Sie die Unterschrift des Schülers."
     },
     "payment": {
       "collectPayment": "Zahlung einziehen",
@@ -2359,7 +2369,47 @@
         "notEnabled": "Stripe-Zahlungen sind nicht aktiviert",
         "noReadersFound": "Kein Tap to Pay-Leser gefunden. Bitte aktivieren Sie NFC.",
         "connectionFailed": "Terminal-Verbindung fehlgeschlagen. Bitte versuchen Sie es erneut.",
-        "readerNotAvailable": "Leser nicht verfügbar"
+        "readerNotAvailable": "Leser nicht verfügbar",
+        "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut."
+      },
+      "tapToPayButton": {
+        "idle": {
+          "title": "Tap to Pay",
+          "subtitleConnected": "Karte tippen zum Bezahlen",
+          "subtitleNotConnected": "Tippen zum Verbinden und Bezahlen"
+        },
+        "creating": {
+          "title": "Zahlung wird vorbereitet...",
+          "subtitle": "Bitte warten"
+        },
+        "collecting": {
+          "title": "Karte bereithalten",
+          "subtitle": "Bitte Karte an Gerät halten"
+        },
+        "processing": {
+          "title": "Wird verarbeitet...",
+          "subtitle": "Karte nicht entfernen"
+        },
+        "capturing": {
+          "title": "Zahlung wird abgeschlossen...",
+          "subtitle": "Bitte warten"
+        },
+        "completing": {
+          "title": "Stunde wird abgeschlossen...",
+          "subtitle": "Bitte nicht schließen"
+        },
+        "succeeded": {
+          "title": "Zahlung erfolgreich",
+          "subtitle": "Vielen Dank!"
+        },
+        "failed": {
+          "title": "Zahlung fehlgeschlagen",
+          "subtitle": "Bitte erneut versuchen"
+        },
+        "canceled": {
+          "title": "Zahlung abgebrochen"
+        },
+        "accessibilityHint": "Tippen, um die NFC-Zahlung zu starten"
       }
     },
     "cancelSheet": {
@@ -2574,6 +2624,19 @@
       "successTitle": "Erfolgreich!",
       "successMessage": "Ihr Passwort wurde erfolgreich zurückgesetzt. Sie können sich jetzt mit Ihrem neuen Passwort anmelden.",
       "goToLogin": "Zur Anmeldung"
+    },
+    "accountSection": "Konto",
+    "accountDeletion": {
+      "title": "Konto löschen",
+      "description": "Anfrage zur Löschung Ihres Kontos stellen",
+      "confirmTitle": "Konto-Löschung anfordern?",
+      "confirmMessage": "Ihre Anfrage wird an das Fahrschul-Team gesendet. Sie werden kontaktiert, um die Löschung zu bestätigen. Diese Aktion kann nicht sofort rückgängig gemacht werden.",
+      "reasonPlaceholder": "Grund für die Löschung (optional)",
+      "reasonLabel": "Begründung",
+      "requestButton": "Löschung anfordern",
+      "successTitle": "Anfrage gesendet",
+      "successMessage": "Ihre Löschungsanfrage wurde erfolgreich übermittelt. Das Fahrschul-Team wird sich in Kürze bei Ihnen melden.",
+      "errorMessage": "Ihre Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es später erneut."
     }
   },
   "calendar": {
@@ -3042,5 +3105,103 @@
       "quickFeedbackDesc": "Teilen Sie Ihre Gedanken oder Vorschläge"
     },
     "dismissHint": "Außen tippen zum Schließen"
+  },
+  "admin": {
+    "navigation": {
+      "scanner": "Scanner",
+      "profile": "Profil"
+    },
+    "home": {
+      "title": "Startseite",
+      "welcome": "Willkommen, {{name}}",
+      "scanQRCode": "QR-Code scannen",
+      "scanQRDescription": "Scannen Sie einen QR-Code für die Dokumentenunterzeichnung",
+      "howItWorks": "So funktioniert es",
+      "step1": "QR-Code vom Tablet oder Computer scannen",
+      "step2": "Identität des Unterzeichners bestätigen",
+      "step3": "Unterschrift auf dem Tablet erfassen"
+    },
+    "scanner": {
+      "title": "QR-Code scannen",
+      "loading": "Kamera wird geladen...",
+      "permissionTitle": "Kamerazugriff erforderlich",
+      "permissionMessage": "Um QR-Codes zu scannen, benötigt die App Zugriff auf Ihre Kamera. Bitte erlauben Sie den Zugriff in den Einstellungen.",
+      "grantPermission": "Einstellungen öffnen",
+      "instructions": "Richten Sie den QR-Code im Rahmen aus",
+      "invalidQR": "Ungültiger QR-Code",
+      "invalidQRMessage": "Dies ist kein gültiger Dokumenten-Signatur-QR-Code.",
+      "missingToken": "Der QR-Code enthält kein gültiges Token.",
+      "scanError": "Scan-Fehler",
+      "scanErrorMessage": "Der QR-Code konnte nicht gelesen werden. Bitte versuchen Sie es erneut."
+    },
+    "signing": {
+      "title": "Dokumente unterschreiben",
+      "loading": "Sitzung wird geladen...",
+      "sessionError": "Sitzungsfehler",
+      "sessionErrorMessage": "Die Signatur-Sitzung konnte nicht geladen werden. Möglicherweise ist sie abgelaufen.",
+      "qrExpired": "QR-Code abgelaufen",
+      "qrExpiredMessage": "Dieser QR-Code ist abgelaufen. Bitte generieren Sie einen neuen QR-Code und scannen Sie ihn erneut.",
+      "sessionUsed": "Sitzung bereits verwendet",
+      "sessionUsedMessage": "Dieser QR-Code wurde bereits verwendet. Bitte generieren Sie einen neuen QR-Code.",
+      "sessionInvalidated": "Sitzung ungültig",
+      "sessionInvalidatedMessage": "Diese Sitzung wurde abgebrochen. Bitte generieren Sie einen neuen QR-Code.",
+      "backToScanner": "Zurück zum Scanner",
+      "loginRequired": "Anmeldung erforderlich",
+      "loginRequiredMessage": "Sie müssen angemeldet sein, um Dokumente zu unterschreiben. Sie werden zur Anmeldeseite weitergeleitet.",
+      "signingProgress": "{{signed}} von {{total}} Dokumenten unterschrieben",
+      "noSignaturesRequired": "Keine Unterschriften erforderlich",
+      "documents": "Dokumente",
+      "signThisDocument": "Dieses Dokument unterschreiben",
+      "viewDocument": "Dokument ansehen",
+      "signaturesComplete": "Unterschriften erledigt",
+      "signed": "Unterschrieben",
+      "allComplete": "Alle Dokumente unterschrieben!",
+      "allCompleteMessage": "{{signed}} von {{total}} Dokumenten erfolgreich unterschrieben.",
+      "noSignaturesNeeded": "Für diese Dokumente waren keine Unterschriften erforderlich.",
+      "backToHome": "Zurück zum Home",
+      "signError": "Fehler beim Unterschreiben",
+      "identityConfirmation": "Identitätsbestätigung",
+      "identityConfirmationDesc": "Bitte bestätigen Sie die Identität des Unterzeichners für {{studentName}}",
+      "signatureType": "Unterschriftstyp",
+      "studentSignature": "Schüler-Unterschrift",
+      "guardianSignature": "Erziehungsberechtigten-Unterschrift",
+      "selectGuardian": "Erziehungsberechtigten auswählen",
+      "signerName": "Name des Unterzeichners",
+      "signerNamePlaceholder": "Vollständiger Name eingeben",
+      "identityConfirmationCheck": "Ich bestätige, dass ich die Identität des Unterzeichners überprüft habe und diese korrekt ist.",
+      "selectSigner": "Unterzeichner auswählen",
+      "selectSignerDesc": "Wählen Sie die Person aus, die für {{studentName}} unterschreibt",
+      "student": "Schüler",
+      "guardian": "Erziehungsberechtigter",
+      "continueToSignature": "Weiter zur Unterschrift",
+      "signDocument": "Dokument unterschreiben",
+      "signatureFor": "Unterschrift für {{name}}",
+      "signHere": "Hier unterschreiben",
+      "confirmSignature": "Unterschrift bestätigen",
+      "documentTypes": {
+        "TRAINING_CONTRACT": "Ausbildungsvertrag",
+        "TERMS_AND_CONDITIONS": "Allgemeine Geschäftsbedingungen",
+        "TRAINING_CERTIFICATE": "Ausbildungsbescheinigung",
+        "EXAM_APPLICATION": "Prüfungsanmeldung",
+        "DATA_PROTECTION": "Datenschutzerklärung",
+        "CONSENT_FORM": "Einverständniserklärung",
+        "COST_ESTIMATE": "Kostenvoranschlag",
+        "CERTIFICATE": "Zertifikat",
+        "EXCUSE_LETTER": "Entschuldigungsschreiben",
+        "AUSBILDUNGSNACHWEIS": "Ausbildungsnachweis",
+        "OTHER": "Sonstiges"
+      },
+      "requiredSignatures": "Erforderliche Unterschriften"
+    },
+    "profile": {
+      "title": "Profil",
+      "adminRole": "Administrator",
+      "settings": "Einstellungen",
+      "appSettings": "App-Einstellungen",
+      "appSettingsDesc": "Sprache, Benachrichtigungen und mehr",
+      "logout": "Abmelden",
+      "logoutConfirm": "Abmelden?",
+      "logoutMessage": "Sind Sie sicher, dass Sie sich abmelden möchten?"
+    }
   }
 }

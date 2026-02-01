@@ -7,7 +7,6 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
-  ScrollView,
   Pressable,
   Image,
   TextInput,
@@ -17,7 +16,6 @@ import {
   UIManager,
 } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as Clipboard from "expo-clipboard";
 import {
@@ -32,7 +30,7 @@ import {
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { ScreenHeader, Button } from "@/components/ui";
+import { BlurredHeaderScreen, Button } from "@/components/ui";
 import { ActivityIndicator } from "react-native";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTwoFactor } from "@/hooks";
@@ -389,45 +387,27 @@ export default function TwoFactorSetupScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader
-        title={t("security.twoFactor.title")}
-        includeSafeArea={false}
-        showBackButton={step !== "backup"}
-        onBackPress={handleBack}
-      />
-
+    <BlurredHeaderScreen
+      title={t("security.twoFactor.title")}
+      onBack={step !== "backup" ? handleBack : undefined}
+      scrollable={true}
+    >
       {renderStepIndicator()}
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <Animated.View
+        style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+        }}
       >
-        <Animated.View
-          style={{
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }],
-          }}
-        >
-          {renderCurrentStep()}
-        </Animated.View>
-      </ScrollView>
+        {renderCurrentStep()}
+      </Animated.View>
       <FeedbackModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-  },
   stepIndicator: {
     flexDirection: "row",
     justifyContent: "center",

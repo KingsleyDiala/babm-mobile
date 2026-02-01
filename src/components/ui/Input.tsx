@@ -19,6 +19,7 @@ import {
 import { Eye, EyeOff } from "lucide-react-native";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION } from "@/utils/animations";
+import { useTranslation } from "@/i18n";
 
 interface InputProps extends Omit<TextInputProps, "style"> {
   label?: string;
@@ -30,6 +31,10 @@ interface InputProps extends Omit<TextInputProps, "style"> {
   inputStyle?: ViewStyle;
   disabled?: boolean;
   required?: boolean;
+  /** Accessibility label for screen readers. Defaults to label if not provided */
+  accessibilityLabel?: string;
+  /** Accessibility hint describing the input field */
+  accessibilityHint?: string;
 }
 
 const useInputStyles = createThemedStyles((colors) => ({
@@ -129,8 +134,11 @@ export function Input({
   disabled = false,
   required = false,
   secureTextEntry,
+  accessibilityLabel,
+  accessibilityHint,
   ...props
 }: InputProps) {
+  const { t } = useTranslation();
   const { colors, isDark, iconSizes } = useStyles();
   const styles = useInputStyles();
   const [isFocused, setIsFocused] = useState(false);
@@ -220,6 +228,11 @@ export function Input({
               setIsFocused(false);
               props.onBlur?.(e);
             }}
+            accessibilityLabel={accessibilityLabel || label}
+            accessibilityHint={accessibilityHint || (error ? error : hint)}
+            accessibilityState={{
+              disabled: disabled,
+            }}
           />
         </View>
 
@@ -228,6 +241,13 @@ export function Input({
             onPress={() => setIsPasswordVisible(!isPasswordVisible)}
             style={styles.iconButton}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              showPassword
+                ? t("common.accessibility.hidePassword")
+                : t("common.accessibility.showPassword")
+            }
+            accessibilityState={{ checked: showPassword }}
           >
             {showPassword ? (
               <EyeOff size={iconSizes.md} color={colors.textSecondary} />

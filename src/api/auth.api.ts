@@ -53,8 +53,37 @@ export async function logoutAllDevices(): Promise<void> {
   await apiClient.post("/accounts/logout-all");
 }
 
+interface RequestAccountDeletionParams {
+  reason?: string;
+}
+
+interface RequestAccountDeletionResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    emailsSent: number;
+    notificationsCreated: number;
+  };
+}
+
+/**
+ * Request account deletion
+ * Sends a request to the driving school to delete the account
+ * Admins will be notified via email and in-app notification
+ */
+export async function requestAccountDeletion(
+  params?: RequestAccountDeletionParams
+): Promise<RequestAccountDeletionResponse> {
+  const response = await apiClient.post<RequestAccountDeletionResponse>(
+    "/accounts/request-deletion",
+    { reason: params?.reason }
+  );
+  return response.data;
+}
+
 export const authApi = {
   changePassword,
   logout: logoutFromServer,
   logoutAll: logoutAllDevices,
+  requestAccountDeletion,
 };

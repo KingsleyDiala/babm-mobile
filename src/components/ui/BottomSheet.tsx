@@ -65,6 +65,8 @@ export interface BottomSheetProps {
   onClose: () => void;
   /** Sheet title */
   title?: string;
+  /** Sheet subtitle (displayed below title) */
+  subtitle?: string;
   /** Content to display in the sheet */
   children: React.ReactNode;
   /** Height of the sheet (default: auto based on content, max 85%) */
@@ -85,6 +87,7 @@ export function BottomSheet({
   visible,
   onClose,
   title,
+  subtitle,
   children,
   height = "auto",
   showCloseButton = true,
@@ -277,12 +280,21 @@ export function BottomSheet({
               </View>
             )}
 
-            {/* Header with title and close button */}
-            {(title || showCloseButton) && (
+            {/* Header with title, subtitle and close button */}
+            {(title || subtitle || showCloseButton) && (
               <View style={styles.header}>
-                <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-                  {title}
-                </Text>
+                <View style={styles.headerTextContainer}>
+                  {title && (
+                    <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+                      {title}
+                    </Text>
+                  )}
+                  {subtitle && (
+                    <Text style={styles.subtitle} numberOfLines={2}>
+                      {subtitle}
+                    </Text>
+                  )}
+                </View>
                 {showCloseButton && (
                   <Pressable
                     style={({ pressed }) => [
@@ -361,18 +373,27 @@ const useSheetStyles = createThemedStyles((colors) => ({
   },
   header: {
     flexDirection: "row" as const,
-    alignItems: "center" as const,
+    alignItems: "flex-start" as const,
     justifyContent: "space-between" as const,
     paddingHorizontal: spacing[5],
     paddingBottom: spacing[4],
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
+  headerTextContainer: {
+    flex: 1,
+    paddingRight: spacing[3],
+  },
   title: {
     fontSize: 18,
     fontWeight: "600" as const,
     color: colors.text,
-    flex: 1,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginTop: spacing[1],
+    lineHeight: 20,
   },
   closeButton: {
     width: 36,

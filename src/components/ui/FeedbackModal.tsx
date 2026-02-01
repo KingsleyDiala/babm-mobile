@@ -20,6 +20,7 @@ import * as Haptics from "expo-haptics";
 
 import { Button } from "./Button";
 import { createThemedStyles, useStyles } from "@/styles";
+import { useDeviceType } from "@/utils/responsive";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -110,7 +111,8 @@ export function FeedbackModal({
   enableHaptics = true,
   testID,
 }: FeedbackModalProps) {
-  const styles = useModalStyles();
+  const { isTablet } = useDeviceType();
+  const styles = useModalStyles(isTablet);
   const { colors, shadows } = useStyles();
 
   // Animation refs
@@ -310,7 +312,7 @@ export function FeedbackModal({
             ]}
           >
             <View style={[styles.iconInner, { backgroundColor: iconColor }]}>
-              <IconComponent size={32} color="#FFFFFF" strokeWidth={2.5} />
+              <IconComponent size={isTablet ? 40 : 32} color="#FFFFFF" strokeWidth={2.5} />
             </View>
           </Animated.View>
 
@@ -368,74 +370,79 @@ export function FeedbackModal({
 // Styles
 // =============================================================================
 
-const useModalStyles = createThemedStyles((colors) => ({
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-  },
-  backdropTouchable: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingBottom: 34, // Safe area for bottom
-  },
-  modalContainer: {
-    backgroundColor: colors.card,
-    borderRadius: 24,
-    paddingHorizontal: 24,
-    paddingTop: 32,
-    paddingBottom: 24,
-    width: "100%",
-    maxWidth: SCREEN_WIDTH - 32,
-    alignItems: "center",
-  },
-  iconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  iconInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  contentContainer: {
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: colors.text,
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  message: {
-    fontSize: 15,
-    color: colors.textSecondary,
-    textAlign: "center",
-    lineHeight: 22,
-    maxWidth: SCREEN_WIDTH * 0.7,
-  },
-  buttonContainer: {
-    width: "100%",
-  },
-  primaryButton: {
-    borderRadius: 12,
-  },
-  secondaryButton: {
-    marginTop: 8,
-    borderRadius: 12,
-  },
-}));
+const useModalStyles = (isTablet: boolean) =>
+  createThemedStyles((colors) => ({
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: "rgba(0, 0, 0, 0.5)",
+    },
+    backdropTouchable: {
+      flex: 1,
+    },
+    centerContainer: {
+      flex: 1,
+      // Center vertically on iPad, bottom-aligned on phone
+      justifyContent: isTablet ? "center" : "flex-end",
+      alignItems: "center",
+      paddingHorizontal: isTablet ? 40 : 16,
+      paddingBottom: isTablet ? 0 : 34, // Safe area for bottom on phones
+    },
+    modalContainer: {
+      backgroundColor: colors.card,
+      borderRadius: isTablet ? 28 : 24,
+      paddingHorizontal: isTablet ? 40 : 24,
+      paddingTop: isTablet ? 48 : 32,
+      paddingBottom: isTablet ? 40 : 24,
+      width: "100%",
+      // Limit width on iPad for better readability
+      maxWidth: isTablet ? 480 : SCREEN_WIDTH - 32,
+      alignItems: "center",
+    },
+    iconContainer: {
+      width: isTablet ? 100 : 80,
+      height: isTablet ? 100 : 80,
+      borderRadius: isTablet ? 50 : 40,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: isTablet ? 32 : 24,
+    },
+    iconInner: {
+      width: isTablet ? 72 : 56,
+      height: isTablet ? 72 : 56,
+      borderRadius: isTablet ? 36 : 28,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    contentContainer: {
+      alignItems: "center",
+      marginBottom: isTablet ? 32 : 24,
+    },
+    title: {
+      fontSize: isTablet ? 28 : 22,
+      fontWeight: "700",
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: isTablet ? 12 : 8,
+    },
+    message: {
+      fontSize: isTablet ? 18 : 15,
+      color: colors.textSecondary,
+      textAlign: "center",
+      lineHeight: isTablet ? 28 : 22,
+      maxWidth: isTablet ? 400 : SCREEN_WIDTH * 0.7,
+    },
+    buttonContainer: {
+      width: "100%",
+    },
+    primaryButton: {
+      borderRadius: isTablet ? 16 : 12,
+      minHeight: isTablet ? 56 : undefined,
+    },
+    secondaryButton: {
+      marginTop: isTablet ? 12 : 8,
+      borderRadius: isTablet ? 16 : 12,
+      minHeight: isTablet ? 56 : undefined,
+    },
+  }))();
 
 export default FeedbackModal;

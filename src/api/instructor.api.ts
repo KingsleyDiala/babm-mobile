@@ -347,6 +347,9 @@ export const completeAppointment = async (
         headers: {
           "Content-Type": "multipart/form-data",
         },
+        // Use shorter timeout for completion API to provide faster feedback
+        // Default is 30s but we want errors to show quickly
+        timeout: 15000,
       }
     );
 

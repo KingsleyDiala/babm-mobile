@@ -14,7 +14,7 @@ import {
   Linking,
 } from "react-native";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
@@ -43,7 +43,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
 import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
 import { useStripeEnabled } from "@/hooks/useStripeConfig";
-import { Avatar, BottomSheet, Button, IconBackground } from "@/components/ui";
+import { Avatar, BottomSheet, Button, IconBackground, BlurredHeaderScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
 
 /**
@@ -664,7 +664,7 @@ export default function StudentMoreScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
+    <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -815,7 +815,7 @@ export default function StudentMoreScreen() {
         currentTheme={themeMode}
         onSelect={handleThemeSelect}
       />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 

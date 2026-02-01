@@ -196,3 +196,14 @@ export {
   getPriorityInfo,
   validateIssueReportInput,
 } from "./issue-report";
+
+// Export document signing types
+export {
+  type Guardian,
+  type RequiredSignature,
+  type DocumentTemplate,
+  type DocumentSigningSession,
+  type DocumentToSign,
+  type SignDocumentRequest,
+  type SignDocumentResponse,
+} from "./document-signing";

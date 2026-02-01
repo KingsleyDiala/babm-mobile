@@ -22,7 +22,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { GraduationCap, ClipboardCheck } from "lucide-react-native";
+import { GraduationCap, ClipboardCheck, Settings } from "lucide-react-native";
 
 import { useStyles, createThemedStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
@@ -147,24 +147,32 @@ export default function LoginScreen() {
         return;
       }
 
-      // Block admin/staff accounts - they should use the web app
-      const allowedTypes = ["STUDENT", "INSTRUCTOR"];
-      if (!allowedTypes.includes(account.entity_type)) {
-        Alert.alert(t("auth.adminNotAllowedTitle"), t("auth.adminNotAllowed"));
+      // Determine user type from account entity_type
+      const detectedUserType =
+        account.entity_type === "STUDENT"
+          ? "student"
+          : account.entity_type === "INSTRUCTOR"
+            ? "instructor"
+            : "admin";
+
+      // For mobile apps, tokens should be returned in response body
+      // Backend detects mobile client via X-Client-Type header and returns tokens
+      const tokens = responseData.tokens;
+      if (!tokens?.accessToken || !tokens?.refreshToken) {
+        // This shouldn't happen if X-Client-Type header is set correctly
+        logger.error("Login succeeded but no tokens returned in response", {
+          hasTokensField: !!responseData.tokens,
+          responseKeys: Object.keys(responseData),
+        });
+        Alert.alert(
+          t("common.error"),
+          "Login failed: No authentication tokens received. Please try again."
+        );
         return;
       }
 
-      // Determine user type from account entity_type
-      const detectedUserType = account.entity_type === "STUDENT" ? "student" : "instructor";
-
-      // For mobile apps, tokens should be returned in response body
-      // The backend currently sets them as cookies which won't work for mobile
-      // TODO: Backend needs to detect mobile client and return tokens in body
-      // For now, we'll check if tokens are in the response
-      const tokens = responseData.tokens;
-      if (tokens?.accessToken && tokens?.refreshToken) {
-        await tokenManager.setTokens(tokens.accessToken, tokens.refreshToken);
-      }
+      await tokenManager.setTokens(tokens.accessToken, tokens.refreshToken);
+      logger.debug("Tokens stored successfully");
 
       // Fetch entity profile to get proper name and profile image
       // Note: detectedUserType is already defined above during validation
@@ -172,24 +180,48 @@ export default function LoginScreen() {
       let lastName = "";
       let profileImage: string | undefined;
 
-      try {
-        const entityEndpoint =
-          detectedUserType === "student"
-            ? `/fahrschule/students/${account.entity_id}`
-            : `/fahrschule/instructors/${account.entity_id}`;
+      // Fetch profile data based on user type
+      // For admin (entity_type = USER), entity_id points to User table
+      // For student/instructor, entity_id points to Student/Instructor table
+      if (detectedUserType === "admin") {
+        // Admin users have entity_type = USER, entity_id = user_id
+        // Fetch user profile from users endpoint
+        try {
+          const userResponse = await apiClient.get(`/users/${account.entity_id}`);
+          const userData = userResponse.data?.data || userResponse.data;
 
-        const entityResponse = await apiClient.get(entityEndpoint);
-        // Backend returns data directly at response.data (not nested in data.data)
-        const entityData = entityResponse.data;
+          firstName = userData.first_name || "";
+          lastName = userData.last_name || "";
+          // Profile image might be in image object or direct URL
+          profileImage = userData.image?.url || userData.profile_image || undefined;
+        } catch (userError) {
+          // Fallback to email prefix if user fetch fails
+          logger.warn("Failed to fetch admin user profile", { context: { userError } });
+          firstName = account.email.split("@")[0];
+          lastName = "";
+          profileImage = undefined;
+        }
+      } else {
+        // Fetch entity profile for student/instructor
+        try {
+          const entityEndpoint =
+            detectedUserType === "student"
+              ? `/fahrschule/students/${account.entity_id}`
+              : `/fahrschule/instructors/${account.entity_id}`;
 
-        firstName = entityData.first_name || "";
-        lastName = entityData.last_name || "";
-        // Profile image might be in image object or direct URL
-        profileImage = entityData.image?.url || entityData.profile_image || entityData.image_url;
-      } catch (entityError) {
-        // Fallback to email name if entity fetch fails
-        logger.warn("Failed to fetch entity profile", { context: { entityError } });
-        firstName = account.email.split("@")[0];
+          const entityResponse = await apiClient.get(entityEndpoint);
+          // Backend returns data directly at response.data (not nested in data.data)
+          const entityData = entityResponse.data;
+
+          firstName = entityData.first_name || "";
+          lastName = entityData.last_name || "";
+          // Profile image might be in image object or direct URL
+          profileImage = entityData.image?.url || entityData.profile_image || entityData.image_url;
+        } catch (entityError) {
+          // Fallback to email name if entity fetch fails
+          logger.warn("Failed to fetch entity profile", { context: { entityError } });
+          firstName = account.email.split("@")[0];
+        }
       }
 
       // Store user data with proper name and profile image
@@ -200,7 +232,7 @@ export default function LoginScreen() {
         firstName,
         lastName,
         role: account.entity_type as import("@/types").AccountRole,
-        userType: detectedUserType as "student" | "instructor",
+        userType: detectedUserType as "student" | "instructor" | "admin",
         profileImage,
       };
 
@@ -210,8 +242,10 @@ export default function LoginScreen() {
       // Navigate to appropriate section
       if (detectedUserType === "student") {
         router.replace("/(student)/(tabs)");
-      } else {
+      } else if (detectedUserType === "instructor") {
         router.replace("/(instructor)/(tabs)");
+      } else {
+        router.replace("/(admin)/(tabs)");
       }
     } catch (error) {
       // Get localized error message from backend
@@ -262,6 +296,8 @@ export default function LoginScreen() {
   const getLoginTitle = () => {
     if (userType === "instructor") {
       return t("auth.instructorLogin");
+    } else if (userType === "admin") {
+      return t("auth.adminLogin");
     }
     return t("auth.studentLogin");
   };
@@ -282,136 +318,140 @@ export default function LoginScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {/* Back Button */}
+              {/* Back Button - Full Width */}
               <View style={styles.backButtonContainer}>
                 <BackButton onPress={handleBackToUserType} />
               </View>
 
-              {/* User Type Icon */}
-              <Animated.View
-                style={[
-                  styles.iconContainer,
-                  {
-                    opacity: logoFadeAnim,
-                    transform: [{ scale: logoScaleAnim }],
-                  },
-                ]}
-              >
-                <View
-                  style={[styles.iconBox, { backgroundColor: brandColors.primary.cyan + "20" }]}
+              {/* Centered Content Container */}
+              <View style={styles.centeredContent}>
+                {/* User Type Icon */}
+                <Animated.View
+                  style={[
+                    styles.iconContainer,
+                    {
+                      opacity: logoFadeAnim,
+                      transform: [{ scale: logoScaleAnim }],
+                    },
+                  ]}
                 >
-                  {userType === "instructor" ? (
-                    <ClipboardCheck size={40} color={brandColors.primary.cyan} />
-                  ) : (
-                    <GraduationCap size={40} color={brandColors.primary.cyan} />
-                  )}
-                </View>
-              </Animated.View>
-
-              {/* Title */}
-              <Animated.View
-                style={[
-                  styles.titleContainer,
-                  {
-                    opacity: titleFadeAnim,
-                    transform: [{ translateY: titleSlideAnim }],
-                  },
-                ]}
-              >
-                <Text style={[styles.titleText, textStyles.h2, { color: colors.text }]}>
-                  {getLoginTitle()}
-                </Text>
-                <Text
-                  style={[styles.subtitleText, textStyles.body, { color: colors.textSecondary }]}
-                >
-                  {t("auth.welcomeBack")}! {t("auth.enterCredentials")}
-                </Text>
-              </Animated.View>
-
-              {/* Form */}
-              <Animated.View
-                style={[
-                  styles.formContainer,
-                  {
-                    opacity: formFadeAnim,
-                    transform: [{ translateY: formSlideAnim }],
-                  },
-                ]}
-              >
-                <Controller
-                  control={control}
-                  name="email"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <Input
-                      label={t("auth.email")}
-                      placeholder={t("auth.emailPlaceholder")}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoComplete="email"
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      error={errors.email?.message}
-                    />
-                  )}
-                />
-
-                <Controller
-                  control={control}
-                  name="password"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <Input
-                      label={t("auth.password")}
-                      placeholder={t("auth.passwordPlaceholder")}
-                      secureTextEntry
-                      autoComplete="password"
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      error={errors.password?.message}
-                    />
-                  )}
-                />
-
-                {/* Forgot Password */}
-                <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotPassword}>
-                  <Text
-                    style={[
-                      textStyles.bodySmall,
-                      { color: brandColors.primary.cyan, fontWeight: "500" },
-                    ]}
+                  <View
+                    style={[styles.iconBox, { backgroundColor: brandColors.primary.cyan + "20" }]}
                   >
-                    {t("auth.forgotPassword")}
-                  </Text>
-                </TouchableOpacity>
+                    {userType === "instructor" ? (
+                      <ClipboardCheck size={40} color={brandColors.primary.cyan} />
+                    ) : userType === "admin" ? (
+                      <Settings size={40} color={brandColors.primary.cyan} />
+                    ) : (
+                      <GraduationCap size={40} color={brandColors.primary.cyan} />
+                    )}
+                  </View>
+                </Animated.View>
 
-                {/* Login Button */}
-                <View style={styles.loginButton}>
-                  <Button
-                    title={t("auth.loginButton")}
-                    onPress={handleSubmit(onSubmit)}
-                    loading={isLoading}
-                    fullWidth
+                {/* Title */}
+                <Animated.View
+                  style={[
+                    styles.titleContainer,
+                    {
+                      opacity: titleFadeAnim,
+                      transform: [{ translateY: titleSlideAnim }],
+                    },
+                  ]}
+                >
+                  <Text style={[styles.titleText, textStyles.h2, { color: colors.text }]}>
+                    {getLoginTitle()}
+                  </Text>
+                  <Text
+                    style={[styles.subtitleText, textStyles.body, { color: colors.textSecondary }]}
+                  >
+                    {t("auth.welcomeBack")}! {t("auth.enterCredentials")}
+                  </Text>
+                </Animated.View>
+
+                {/* Form */}
+                <Animated.View
+                  style={[
+                    styles.formContainer,
+                    {
+                      opacity: formFadeAnim,
+                      transform: [{ translateY: formSlideAnim }],
+                    },
+                  ]}
+                >
+                  <Controller
+                    control={control}
+                    name="email"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <Input
+                        label={t("auth.email")}
+                        placeholder={t("auth.emailPlaceholder")}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoComplete="email"
+                        value={value}
+                        onChangeText={onChange}
+                        onBlur={onBlur}
+                        error={errors.email?.message}
+                      />
+                    )}
                   />
-                </View>
 
-                {/* Divider */}
-                <View style={styles.divider}>
-                  <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                  <Text
-                    style={[
-                      textStyles.caption,
-                      styles.dividerText,
-                      { color: colors.textSecondary },
-                    ]}
-                  >
-                    {t("common.or").toUpperCase()}
-                  </Text>
-                  <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                </View>
+                  <Controller
+                    control={control}
+                    name="password"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <Input
+                        label={t("auth.password")}
+                        placeholder={t("auth.passwordPlaceholder")}
+                        secureTextEntry
+                        autoComplete="password"
+                        value={value}
+                        onChangeText={onChange}
+                        onBlur={onBlur}
+                        error={errors.password?.message}
+                      />
+                    )}
+                  />
 
-                {/* Register Link - Disabled until register screen is implemented */}
-                {/* <View style={styles.registerLink}>
+                  {/* Forgot Password */}
+                  <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotPassword}>
+                    <Text
+                      style={[
+                        textStyles.bodySmall,
+                        { color: brandColors.primary.cyan, fontWeight: "500" },
+                      ]}
+                    >
+                      {t("auth.forgotPassword")}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {/* Login Button */}
+                  <View style={styles.loginButton}>
+                    <Button
+                      title={t("auth.loginButton")}
+                      onPress={handleSubmit(onSubmit)}
+                      loading={isLoading}
+                      fullWidth
+                    />
+                  </View>
+
+                  {/* Divider */}
+                  <View style={styles.divider}>
+                    <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                    <Text
+                      style={[
+                        textStyles.caption,
+                        styles.dividerText,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {t("common.or").toUpperCase()}
+                    </Text>
+                    <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                  </View>
+
+                  {/* Register Link - Disabled until register screen is implemented */}
+                  {/* <View style={styles.registerLink}>
                   <Text style={[textStyles.body, { color: colors.textSecondary }]}>
                     {t("auth.noAccount") || "Sie haben noch kein Konto?"}{" "}
                   </Text>
@@ -421,18 +461,19 @@ export default function LoginScreen() {
                     </Text>
                   </TouchableOpacity>
                 </View> */}
-              </Animated.View>
+                </Animated.View>
 
-              {/* Footer */}
-              <View style={styles.footer}>
-                <Text
-                  style={[
-                    textStyles.caption,
-                    { color: colors.textTertiary, textAlign: "center", lineHeight: 18 },
-                  ]}
-                >
-                  {t("auth.termsNote")}
-                </Text>
+                {/* Footer */}
+                <View style={styles.footer}>
+                  <Text
+                    style={[
+                      textStyles.caption,
+                      { color: colors.textTertiary, textAlign: "center", lineHeight: 18 },
+                    ]}
+                  >
+                    {t("auth.termsNote")}
+                  </Text>
+                </View>
               </View>
             </ScrollView>
           </KeyboardAvoidingView>
@@ -454,12 +495,19 @@ const useLoginStyles = createThemedStyles(() => ({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
     paddingBottom: 32,
   },
   backButtonContainer: {
     marginTop: 8,
     marginBottom: 12,
+    paddingHorizontal: 20,
+  },
+  centeredContent: {
+    maxWidth: 500,
+    width: "100%",
+    alignSelf: "center",
+    flex: 1,
+    paddingHorizontal: 20,
   },
   iconContainer: {
     alignItems: "center",

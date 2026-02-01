@@ -22,7 +22,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Receipt, AlertCircle, Shield, Square, CheckSquare } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
-import { ScreenHeader, Button, LoadingScreen } from "@/components/ui";
+import { BlurredHeaderScreen, Button, LoadingScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useAuth, useRequireStripeEnabled } from "@/hooks";
 import { usePayableInvoices } from "@/hooks";
@@ -34,10 +34,6 @@ import { formatAmount } from "@/types/stripe";
 // ============================================
 
 const usePayInvoiceStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
     flex: 1,
   },
@@ -445,8 +441,11 @@ export default function PayInvoiceScreen() {
   // No invoices available
   if (!isLoading && selectedInvoices.length === 0 && invoices.length === 0) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("payments.payInvoice")} showBackButton />
+      <BlurredHeaderScreen
+        title={t("payments.payInvoice")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.emptyContainer}>
           <View style={styles.emptyIcon}>
             <AlertCircle size={32} color={colors.textSecondary} />
@@ -454,14 +453,17 @@ export default function PayInvoiceScreen() {
           <Text style={styles.emptyTitle}>{t("payments.invoiceNotFound")}</Text>
           <Text style={styles.emptyText}>{t("payments.invoiceNotFoundText")}</Text>
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("payments.payInvoice")} showBackButton />
-
+    <BlurredHeaderScreen
+      title={t("payments.payInvoice")}
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+    >
       <ScrollView
         ref={scrollViewRef}
         style={styles.content}
@@ -603,6 +605,6 @@ export default function PayInvoiceScreen() {
           fullWidth
         />
       </View>
-    </View>
+    </BlurredHeaderScreen>
   );
 }

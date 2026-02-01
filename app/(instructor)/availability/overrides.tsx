@@ -5,15 +5,7 @@
  */
 
 import { useState, useCallback, useMemo } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  RefreshControl,
-  ActivityIndicator,
-  Pressable,
-  Switch,
-} from "react-native";
+import { View, Text, ScrollView, ActivityIndicator, Pressable, Switch } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 import {
   Ban,
@@ -30,7 +22,8 @@ import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
 import { useAvailabilityOverrides, useAuth, useAvailability } from "@/hooks";
-import { ScreenHeader } from "@/components/ui";
+import { BlurredHeaderScreen } from "@/components/ui";
+import { useRouter } from "expo-router";
 import { Day } from "@/types/instructor";
 import { OverrideCalendar, OverrideDateSheet, OverridesList } from "@/components/availability";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
@@ -226,6 +219,7 @@ export default function OverridesScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user } = useAuth();
+  const router = useRouter();
 
   // Get instructor ID from auth context
   const instructorId = user?.entityId || "";
@@ -353,109 +347,104 @@ export default function OverridesScreen() {
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("instructor.availability.overrides.title")} />
+      <BlurredHeaderScreen
+        title={t("instructor.availability.overrides.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("instructor.availability.overrides.title")} />
+      <BlurredHeaderScreen
+        title={t("instructor.availability.overrides.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{error}</Text>
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("instructor.availability.overrides.title")} />
+    <BlurredHeaderScreen
+      title={t("instructor.availability.overrides.title")}
+      onBack={() => router.back()}
+      refreshing={isRefetching}
+      onRefresh={handleRefresh}
+    >
+      {/* Summary Card */}
+      <SummaryCard
+        blockedCount={blockedCount}
+        additionsCount={additionsCount}
+        timeSlotBlocksCount={timeSlotBlocksCount}
+        scheduleAdjustmentsCount={scheduleAdjustmentsCount}
+        lessonRestrictionsCount={lessonRestrictionsCount}
+      />
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
-      >
-        {/* Summary Card */}
-        <SummaryCard
-          blockedCount={blockedCount}
-          additionsCount={additionsCount}
-          timeSlotBlocksCount={timeSlotBlocksCount}
-          scheduleAdjustmentsCount={scheduleAdjustmentsCount}
-          lessonRestrictionsCount={lessonRestrictionsCount}
-        />
-
-        {/* Multi-select toggle */}
-        <View style={styles.multiSelectToggle}>
-          <View style={styles.multiSelectToggleLeft}>
-            <CalendarRange size={18} color={colors.textSecondary} />
-            <Text style={styles.multiSelectToggleText}>
-              {t("instructor.availability.overrides.multiSelectMode")}
-            </Text>
-          </View>
-          <Switch
-            value={multiSelectMode}
-            onValueChange={handleToggleMultiSelect}
-            trackColor={{ false: colors.border, true: `${colors.primary}60` }}
-            thumbColor={multiSelectMode ? colors.primary : colors.textTertiary}
-          />
-        </View>
-
-        {/* Calendar Section */}
-        <View style={styles.section}>
-          <OverrideCalendar
-            selectedDate={multiSelectMode ? null : selectedDate}
-            onSelectDate={handleSelectDate}
-            isDateBlocked={isDateBlocked}
-            dateHasAdditions={dateHasAdditions}
-            multiSelect={multiSelectMode}
-            selectedDates={selectedDates}
-            onSelectDates={handleSelectDates}
-          />
-        </View>
-
-        {/* Manage selected days button (only in multi-select mode with selections) */}
-        {multiSelectMode && selectedDates.length > 0 && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.bulkBlockButton,
-              pressed && styles.bulkBlockButtonPressed,
-            ]}
-            onPress={handleBulkBlock}
-          >
-            <Edit3 size={18} color="#FFF" />
-            <Text style={styles.bulkBlockButtonText}>
-              {t("instructor.availability.overrides.manageSelectedDays")} ({selectedDates.length})
-            </Text>
-          </Pressable>
-        )}
-
-        {/* Overrides List or Empty State */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            {t("instructor.availability.overrides.upcomingOverrides")}
+      {/* Multi-select toggle */}
+      <View style={styles.multiSelectToggle}>
+        <View style={styles.multiSelectToggleLeft}>
+          <CalendarRange size={18} color={colors.textSecondary} />
+          <Text style={styles.multiSelectToggleText}>
+            {t("instructor.availability.overrides.multiSelectMode")}
           </Text>
-          {hasOverrides ? (
-            <OverridesList overrides={overrides} onPressDate={handleSelectDate} maxItems={10} />
-          ) : (
-            <EmptyState onAddPress={handleAddNew} />
-          )}
         </View>
-      </ScrollView>
+        <Switch
+          value={multiSelectMode}
+          onValueChange={handleToggleMultiSelect}
+          trackColor={{ false: colors.border, true: `${colors.primary}60` }}
+          thumbColor={multiSelectMode ? colors.primary : colors.textTertiary}
+        />
+      </View>
+
+      {/* Calendar Section */}
+      <View style={styles.section}>
+        <OverrideCalendar
+          selectedDate={multiSelectMode ? null : selectedDate}
+          onSelectDate={handleSelectDate}
+          isDateBlocked={isDateBlocked}
+          dateHasAdditions={dateHasAdditions}
+          multiSelect={multiSelectMode}
+          selectedDates={selectedDates}
+          onSelectDates={handleSelectDates}
+        />
+      </View>
+
+      {/* Manage selected days button (only in multi-select mode with selections) */}
+      {multiSelectMode && selectedDates.length > 0 && (
+        <Pressable
+          style={({ pressed }) => [
+            styles.bulkBlockButton,
+            pressed && styles.bulkBlockButtonPressed,
+          ]}
+          onPress={handleBulkBlock}
+        >
+          <Edit3 size={18} color="#FFF" />
+          <Text style={styles.bulkBlockButtonText}>
+            {t("instructor.availability.overrides.manageSelectedDays")} ({selectedDates.length})
+          </Text>
+        </Pressable>
+      )}
+
+      {/* Overrides List or Empty State */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>
+          {t("instructor.availability.overrides.upcomingOverrides")}
+        </Text>
+        {hasOverrides ? (
+          <OverridesList overrides={overrides} onPressDate={handleSelectDate} maxItems={10} />
+        ) : (
+          <EmptyState onAddPress={handleAddNew} />
+        )}
+      </View>
 
       {/* Date Detail Sheet */}
       <OverrideDateSheet
@@ -473,22 +462,11 @@ export default function OverridesScreen() {
         instructorId={instructorId}
         getDayWorkingHours={getDayWorkingHours}
       />
-    </View>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: spacing[4],
-    paddingBottom: spacing[8],
-  },
   loadingContainer: {
     flex: 1,
     alignItems: "center",

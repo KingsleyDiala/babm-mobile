@@ -32,13 +32,7 @@ import {
 } from "lucide-react-native";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
-import {
-  ScreenContainer,
-  ScreenHeader,
-  IconBackground,
-  EmptyState,
-  InvoicePDFViewer,
-} from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground, EmptyState, InvoicePDFViewer } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useStudentInvoices, useStripeEnabled } from "@/hooks";
@@ -357,15 +351,18 @@ export default function InvoicesScreen() {
   const isRefreshing = isFetching && !isLoading;
 
   return (
-    <ScreenContainer scrollable edges={[]} refreshing={isRefreshing} onRefresh={handleRefresh}>
+    <BlurredHeaderScreen
+      title={t("invoices.title")}
+      onBack={() => router.back()}
+      refreshing={isRefreshing}
+      onRefresh={handleRefresh}
+    >
       {/* PDF Preview Modal */}
       <InvoicePDFViewer
         visible={pdfViewerVisible}
         invoice={selectedInvoice}
         onClose={handleClosePdfViewer}
       />
-
-      <ScreenHeader title={t("invoices.title")} includeSafeArea={false} backButtonEdge />
 
       {/* Summary Section */}
       {!isLoading && invoices.length > 0 && (
@@ -638,7 +635,7 @@ export default function InvoicesScreen() {
           </View>
         </View>
       )}
-    </ScreenContainer>
+    </BlurredHeaderScreen>
   );
 }
 

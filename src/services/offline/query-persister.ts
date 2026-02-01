@@ -6,7 +6,61 @@
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { mmkvStorageAdapter } from "./mmkv-storage";
 import { shouldPersistQuery } from "./cache-config";
+import { logger } from "@/utils/logger";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
+
+// =============================================================================
+// Hydration State Tracking
+// =============================================================================
+
+/**
+ * Tracks whether the query cache has been hydrated from storage.
+ * This is used to prevent the app from navigating before cached data is restored,
+ * which can cause a "reload" effect when hydration completes.
+ */
+let _isHydrated = false;
+const _hydrationListeners: Array<() => void> = [];
+
+/**
+ * Check if query cache hydration is complete
+ */
+export function isQueryCacheHydrated(): boolean {
+  return _isHydrated;
+}
+
+/**
+ * Subscribe to hydration completion
+ * @returns Unsubscribe function
+ */
+export function onQueryCacheHydrated(callback: () => void): () => void {
+  if (_isHydrated) {
+    // Already hydrated, call immediately
+    callback();
+    return () => {};
+  }
+
+  _hydrationListeners.push(callback);
+  return () => {
+    const index = _hydrationListeners.indexOf(callback);
+    if (index > -1) {
+      _hydrationListeners.splice(index, 1);
+    }
+  };
+}
+
+/**
+ * Called when hydration completes - notifies all listeners
+ */
+export function notifyHydrationComplete(): void {
+  _isHydrated = true;
+  logger.debug("Query cache hydration complete");
+  _hydrationListeners.forEach((listener) => listener());
+  _hydrationListeners.length = 0;
+}
+
+// =============================================================================
+// Persister Configuration
+// =============================================================================
 
 /**
  * Query persister for TanStack Query

@@ -20,7 +20,6 @@ import {
   Platform,
   InputAccessoryView,
   Linking,
-  Share,
   Alert,
 } from "react-native";
 import {
@@ -33,7 +32,7 @@ import {
   useImperativeHandle,
 } from "react";
 import { useLocalSearchParams, router } from "expo-router";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
   Calendar,
@@ -68,7 +67,7 @@ import { de } from "date-fns/locale";
 import { useTranslation } from "@/i18n";
 import {
   Avatar,
-  ScreenHeader,
+  BlurredHeaderScreen,
   BottomSheet,
   SwipeToAction,
   Skeleton,
@@ -343,6 +342,7 @@ function LessonCompletionSheet({
   const [paymentIntentId, setPaymentIntentId] = useState<string | undefined>(undefined);
   const [showPaymentSuccess, setShowPaymentSuccess] = useState(false);
   const [translatedPaymentError, setTranslatedPaymentError] = useState<string | null>(null);
+  const [isCompletingLesson, setIsCompletingLesson] = useState(false);
 
   // Check if payment step should be shown
   const showPaymentOption = !isPaid && lessonPrice && lessonPrice > 0 && studentId;
@@ -353,7 +353,7 @@ function LessonCompletionSheet({
     paymentStatus,
     paymentError,
     isConnected: isTerminalConnected,
-    initializeTerminal,
+    resetPaymentStatus,
   } = useStripeTerminal({ autoFetchConfig: !!showPaymentOption });
 
   const scrollViewRef = useRef<ScrollView>(null);
@@ -364,18 +364,35 @@ function LessonCompletionSheet({
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const [isVisible, setIsVisible] = useState(false);
 
+  // Ref to track completing state for pan responder (useMemo doesn't update with state)
+  const isCompletingLessonRef = useRef(isCompletingLesson);
+  useEffect(() => {
+    isCompletingLessonRef.current = isCompletingLesson;
+  }, [isCompletingLesson]);
+
   // Pan responder for drag to close
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_, gestureState) => gestureState.dy > 10,
+        onStartShouldSetPanResponder: () => !isCompletingLessonRef.current,
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          !isCompletingLessonRef.current && gestureState.dy > 10,
         onPanResponderMove: (_, gestureState) => {
-          if (gestureState.dy > 0) {
+          if (!isCompletingLessonRef.current && gestureState.dy > 0) {
             slideAnim.setValue(gestureState.dy);
           }
         },
         onPanResponderRelease: (_, gestureState) => {
+          if (isCompletingLessonRef.current) {
+            // Reset position if completion is in progress
+            Animated.spring(slideAnim, {
+              toValue: 0,
+              friction: 8,
+              tension: 65,
+              useNativeDriver: true,
+            }).start();
+            return;
+          }
           if (gestureState.dy > 150 || gestureState.vy > 0.5) {
             handleAnimatedClose();
           } else {
@@ -393,6 +410,11 @@ function LessonCompletionSheet({
   );
 
   const handleAnimatedClose = useCallback(() => {
+    // Prevent closing while backend completion is in progress
+    if (isCompletingLesson) {
+      return;
+    }
+
     Keyboard.dismiss();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Animated.parallel([
@@ -416,9 +438,11 @@ function LessonCompletionSheet({
       setSignaturePng(null);
       setPaymentIntentId(undefined);
       setShowPaymentSuccess(false);
+      setIsCompletingLesson(false);
+      resetPaymentStatus(); // Reset Tap to Pay status for next payment attempt
       onClose();
     });
-  }, [slideAnim, backdropAnim, onClose]);
+  }, [slideAnim, backdropAnim, onClose, resetPaymentStatus, isCompletingLesson]);
 
   useEffect(() => {
     if (visible) {
@@ -466,6 +490,10 @@ function LessonCompletionSheet({
     }
   }, [visible, isVisible, slideAnim, backdropAnim]);
 
+  // NOTE: Auto-initialize disabled - was causing UI hangs due to SDK blocking main thread
+  // The terminal will initialize when user presses the Tap to Pay button instead
+  // This provides a better UX as the user sees immediate feedback when they tap the button
+
   const handleContinueToSignature = useCallback(() => {
     if (!mileage.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -503,6 +531,10 @@ function LessonCompletionSheet({
   const handleFinalComplete = useCallback(async () => {
     if (!signaturePng) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      // Show error to user instead of silently failing
+      Alert.alert(t("common.error"), t("lessonDetail.completion.signatureRequired"), [
+        { text: t("common.ok") },
+      ]);
       return;
     }
 
@@ -514,12 +546,15 @@ function LessonCompletionSheet({
         signature: signaturePng,
         paymentIntentId,
       });
+      // Reset loading state on success - the close animation callback also does this,
+      // but adding it here ensures consistent state even if animation is interrupted
+      setIsLoading(false);
     } catch {
       // Error feedback is already shown by onComplete (handleComplete)
       // Just reset loading state - don't re-throw to avoid unhandled rejections
       setIsLoading(false);
     }
-  }, [mileage, remarks, signaturePng, paymentIntentId, onComplete]);
+  }, [mileage, remarks, signaturePng, paymentIntentId, onComplete, t]);
 
   // Handle skip payment - complete without payment
   const handleSkipPayment = useCallback(async () => {
@@ -533,103 +568,92 @@ function LessonCompletionSheet({
     setShowPaymentSuccess(true);
   }, []);
 
-  // Handle payment success done - proceed to complete
-  const handlePaymentSuccessDone = useCallback(async () => {
+  // Handle payment success done - close all modals
+  // The lesson is already completed on backend before showing success sheet
+  // Data is already refetched in handleComplete, so we just close everything
+  const handlePaymentSuccessDone = useCallback(() => {
+    // Close both sheets simultaneously
     setShowPaymentSuccess(false);
-    await handleFinalComplete();
-  }, [handleFinalComplete]);
-
-  // Handle share payment confirmation
-  const handleSharePaymentConfirmation = useCallback(async () => {
-    if (!paymentIntentId || !lessonPrice) return;
-
-    const amountFormatted = new Intl.NumberFormat("de-DE", {
-      style: "currency",
-      currency: "EUR",
-    }).format(lessonPrice / 100);
-
-    const timestamp = new Date().toLocaleString("de-DE", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-
-    const shortReference = paymentIntentId.replace("pi_", "").slice(0, 8).toUpperCase();
-
-    const message = `${t("payment.shareConfirmation.title")}\n\n${t("payment.shareConfirmation.amount")}: ${amountFormatted}\n${t("payment.shareConfirmation.student")}: ${studentName}\n${t("payment.shareConfirmation.description")}: ${t("payment.shareConfirmation.drivingLesson")}\n${t("payment.shareConfirmation.date")}: ${timestamp}\n${t("payment.shareConfirmation.method")}: Tap to Pay (NFC)\n${t("payment.shareConfirmation.reference")}: ${shortReference}`;
-
-    try {
-      await Share.share({
-        message,
-        title: t("payment.shareConfirmation.title"),
-      });
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {
-      // User cancelled or error - ignore
-    }
-  }, [paymentIntentId, lessonPrice, studentName, t]);
-
-  // Handle view receipt - show alert with receipt details for now
-  // TODO: Implement PDF receipt generation on backend
-  const handleViewReceipt = useCallback(() => {
-    if (!paymentIntentId || !lessonPrice) return;
-
-    const amountFormatted = new Intl.NumberFormat("de-DE", {
-      style: "currency",
-      currency: "EUR",
-    }).format(lessonPrice / 100);
-
-    const timestamp = new Date().toLocaleString("de-DE", {
-      dateStyle: "long",
-      timeStyle: "short",
-    });
-
-    const shortReference = paymentIntentId.replace("pi_", "").slice(0, 8).toUpperCase();
-
-    Alert.alert(
-      t("payment.receipt.title"),
-      `${t("payment.receipt.amount")}: ${amountFormatted}\n${t("payment.receipt.student")}: ${studentName}\n${t("payment.receipt.date")}: ${timestamp}\n${t("payment.receipt.reference")}: ${shortReference}\n\n${t("payment.receipt.emailNote")}`,
-      [{ text: t("common.ok") }]
-    );
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, [paymentIntentId, lessonPrice, studentName, t]);
+    onClose(); // Close the completion sheet
+  }, [onClose]);
 
   // Handle collect payment via Tap to Pay
+  // Flow: Payment → Complete lesson on backend → Show success sheet
   const handleCollectPayment = useCallback(async () => {
     if (!studentId || !lessonPrice) return;
+
+    // Validate signature is captured before starting payment
+    if (!signaturePng) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t("common.error"), t("lessonDetail.completion.signatureRequired"), [
+        { text: t("common.ok") },
+      ]);
+      return;
+    }
 
     // Clear any previous error
     setTranslatedPaymentError(null);
 
-    // Initialize terminal if not connected
-    if (!isTerminalConnected) {
-      await initializeTerminal();
-    }
+    try {
+      // Step 1: Process payment via Tap to Pay
+      const result = await collectPayment({
+        amount: lessonPrice,
+        studentId,
+        appointmentId,
+        description: `Fahrstunde mit ${studentName}`,
+      });
 
-    const result = await collectPayment({
-      amount: lessonPrice,
-      studentId,
-      appointmentId,
-      description: `Fahrstunde mit ${studentName}`,
-    });
+      if (result.success && result.paymentIntentId) {
+        // Step 2: Complete the lesson on backend (with signature, mileage, and payment info)
+        // This happens BEFORE showing the success sheet so everything is done when user sees "success"
 
-    if (result.success && result.paymentIntentId) {
-      handlePaymentSuccess(result.paymentIntentId);
-    } else if (!result.success && result.errorCode) {
-      // Translate error using error code for i18n support
-      const translatedError = t(`lessonDetail.payment.terminalErrors.${result.errorCode}`);
-      setTranslatedPaymentError(translatedError);
-    } else if (!result.success && result.error) {
-      // Fallback to raw error message if no error code
-      setTranslatedPaymentError(result.error);
+        // Show "completing" state in the button - prevents user from closing
+        setIsCompletingLesson(true);
+
+        try {
+          await onComplete({
+            mileage,
+            remarks: sanitizeTextInput(remarks),
+            signature: signaturePng,
+            paymentIntentId: result.paymentIntentId,
+          });
+
+          setIsCompletingLesson(false);
+
+          // Step 3: Show success sheet - at this point everything is done
+          handlePaymentSuccess(result.paymentIntentId);
+        } catch (completeError) {
+          // If lesson completion fails, show error but payment was successful
+          setIsCompletingLesson(false);
+          const errorMessage = getErrorMessage(completeError);
+          setTranslatedPaymentError(errorMessage || t("lessonDetail.completion.errorMessage"));
+        }
+      } else if (!result.success && result.errorCode) {
+        // Translate error using error code for i18n support
+        const translatedError = t(`lessonDetail.payment.terminalErrors.${result.errorCode}`);
+        setTranslatedPaymentError(translatedError);
+      } else if (!result.success && result.error) {
+        // Fallback to raw error message if no error code
+        setTranslatedPaymentError(result.error);
+      }
+    } catch (error) {
+      // Handle any unexpected errors gracefully
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : t("lessonDetail.payment.terminalErrors.unexpectedError");
+      setTranslatedPaymentError(errorMessage);
     }
   }, [
     studentId,
     lessonPrice,
     appointmentId,
     studentName,
-    isTerminalConnected,
-    initializeTerminal,
+    signaturePng,
+    mileage,
+    remarks,
     collectPayment,
+    onComplete,
     handlePaymentSuccess,
     t,
   ]);
@@ -661,7 +685,11 @@ function LessonCompletionSheet({
           ]}
         />
         {/* Invisible pressable layer behind sheet for dismissing */}
-        <Pressable style={styles.completionBackdropPressable} onPress={handleAnimatedClose} />
+        <Pressable
+          style={styles.completionBackdropPressable}
+          onPress={handleAnimatedClose}
+          disabled={isCompletingLesson}
+        />
 
         <Animated.View
           style={[
@@ -675,8 +703,12 @@ function LessonCompletionSheet({
             <View style={styles.completionHandle} />
           </View>
 
-          {/* Close button */}
-          <Pressable style={styles.completionCloseButton} onPress={handleAnimatedClose}>
+          {/* Close button - hidden during completion to prevent confusion */}
+          <Pressable
+            style={[styles.completionCloseButton, isCompletingLesson && { opacity: 0.3 }]}
+            onPress={handleAnimatedClose}
+            disabled={isCompletingLesson}
+          >
             <X size={24} color={colors.textSecondary} />
           </Pressable>
 
@@ -872,20 +904,24 @@ function LessonCompletionSheet({
               <View style={styles.paymentAmountContainer}>
                 <Text style={styles.paymentAmountLabel}>{t("lessonDetail.payment.amount")}</Text>
                 <Text style={styles.paymentAmountValue}>
-                  {lessonPrice?.toLocaleString("de-DE", {
-                    style: "currency",
-                    currency: "EUR",
-                  })}
+                  {lessonPrice !== undefined && lessonPrice !== null
+                    ? new Intl.NumberFormat("de-DE", {
+                        style: "currency",
+                        currency: "EUR",
+                      }).format(lessonPrice)
+                    : "—"}
                 </Text>
               </View>
 
               {/* Tap to Pay Button */}
               <TapToPayButton
-                status={paymentStatus}
-                amount={lessonPrice || 0}
+                status={isCompletingLesson ? "completing" : paymentStatus}
+                amount={lessonPrice ?? null}
                 isConnected={isTerminalConnected}
                 onPress={handleCollectPayment}
-                disabled={paymentStatus !== "idle" && paymentStatus !== "failed"}
+                disabled={
+                  isCompletingLesson || (paymentStatus !== "idle" && paymentStatus !== "failed")
+                }
                 style={{ marginVertical: 24 }}
               />
 
@@ -919,7 +955,7 @@ function LessonCompletionSheet({
         )}
       </KeyboardAvoidingView>
 
-      {/* Payment Success Sheet */}
+      {/* Payment Success Sheet - Receipt is automatically emailed to student */}
       <PaymentSuccessSheet
         visible={showPaymentSuccess}
         onClose={() => setShowPaymentSuccess(false)}
@@ -928,8 +964,6 @@ function LessonCompletionSheet({
         studentName={studentName}
         description={`Fahrstunde mit ${studentName}`}
         onDone={handlePaymentSuccessDone}
-        onViewReceipt={handleViewReceipt}
-        onShare={handleSharePaymentConfirmation}
       />
     </Modal>
   );
@@ -1460,61 +1494,58 @@ function LessonDetailSkeleton() {
   const styles = useScreenStyles();
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader title="" />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Student Hero Skeleton */}
-        <View style={styles.studentHero}>
-          <Skeleton circle height={80} />
-          <SkeletonText width={160} height={22} />
-          <SkeletonBox width={100} height={32} borderRadius={16} />
-        </View>
+    <BlurredHeaderScreen title="" onBack={() => router.back()}>
+      {/* Student Hero Skeleton */}
+      <View style={styles.studentHero}>
+        <Skeleton circle height={80} />
+        <SkeletonText width={160} height={22} />
+        <SkeletonBox width={100} height={32} borderRadius={16} />
+      </View>
 
-        {/* Quick Actions Skeleton */}
-        <View style={styles.quickActionsRow}>
-          {[1, 2, 3].map((i) => (
-            <View key={i} style={{ alignItems: "center", gap: 6 }}>
-              <SkeletonBox width={48} height={48} borderRadius={24} />
-              <SkeletonText width={40} height={12} />
-            </View>
-          ))}
-        </View>
-
-        {/* Lesson Summary Skeleton */}
-        <View style={styles.lessonSummaryCard}>
-          <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
-            <SkeletonBox width={140} height={36} borderRadius={10} />
-            <SkeletonBox width={60} height={32} borderRadius={8} />
+      {/* Quick Actions Skeleton */}
+      <View style={styles.quickActionsRow}>
+        {[1, 2, 3].map((i) => (
+          <View key={i} style={{ alignItems: "center", gap: 6 }}>
+            <SkeletonBox width={48} height={48} borderRadius={24} />
+            <SkeletonText width={40} height={12} />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <SkeletonBox width={16} height={16} borderRadius={4} />
-            <SkeletonText width={80} height={14} />
-            <SkeletonBox width={16} height={16} borderRadius={4} />
-            <SkeletonText width={100} height={14} />
-          </View>
-        </View>
+        ))}
+      </View>
 
-        {/* Info Card Skeleton */}
-        <View style={styles.infoCard}>
-          <SkeletonText width={120} height={16} style={{ marginBottom: 16 }} />
-          {[1, 2, 3, 4].map((i) => (
-            <View key={i} style={[styles.infoRow, { marginBottom: 16 }]}>
-              <SkeletonBox width={36} height={36} borderRadius={10} />
-              <View style={{ marginLeft: 14, flex: 1 }}>
-                <SkeletonText width={80} height={12} style={{ marginBottom: 4 }} />
-                <SkeletonText width="80%" height={14} />
-              </View>
+      {/* Lesson Summary Skeleton */}
+      <View style={styles.lessonSummaryCard}>
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+          <SkeletonBox width={140} height={36} borderRadius={10} />
+          <SkeletonBox width={60} height={32} borderRadius={8} />
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <SkeletonBox width={16} height={16} borderRadius={4} />
+          <SkeletonText width={80} height={14} />
+          <SkeletonBox width={16} height={16} borderRadius={4} />
+          <SkeletonText width={100} height={14} />
+        </View>
+      </View>
+
+      {/* Info Card Skeleton */}
+      <View style={styles.infoCard}>
+        <SkeletonText width={120} height={16} style={{ marginBottom: 16 }} />
+        {[1, 2, 3, 4].map((i) => (
+          <View key={i} style={[styles.infoRow, { marginBottom: 16 }]}>
+            <SkeletonBox width={36} height={36} borderRadius={10} />
+            <View style={{ marginLeft: 14, flex: 1 }}>
+              <SkeletonText width={80} height={12} style={{ marginBottom: 4 }} />
+              <SkeletonText width="80%" height={14} />
             </View>
-          ))}
-        </View>
+          </View>
+        ))}
+      </View>
 
-        {/* Route Card Skeleton */}
-        <View style={styles.routeCard}>
-          <SkeletonText width={100} height={16} style={{ marginBottom: 16 }} />
-          <SkeletonBox width="100%" height={160} borderRadius={12} />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      {/* Route Card Skeleton */}
+      <View style={styles.routeCard}>
+        <SkeletonText width={100} height={16} style={{ marginBottom: 16 }} />
+        <SkeletonBox width="100%" height={160} borderRadius={12} />
+      </View>
+    </BlurredHeaderScreen>
   );
 }
 
@@ -1666,7 +1697,9 @@ export default function LessonDetailScreen() {
       hasNotes: !!(lesson.notes || lesson.instructor_notes),
       price: lesson.price,
       units: lesson.units,
-      isPaid: lesson.is_paid,
+      // If price is zero or not set, consider it paid (nothing to pay = paid)
+      // Handle both number 0 and string "0" cases
+      isPaid: lesson.is_paid || !lesson.price || Number(lesson.price) === 0,
       status: lesson.status,
       isFuture,
       canStart,
@@ -1802,7 +1835,13 @@ export default function LessonDetailScreen() {
       signature: string;
       paymentIntentId?: string;
     }) => {
-      if (!lessonDisplay?.id) return;
+      if (!lessonDisplay?.id) {
+        showError({
+          title: t("common.error"),
+          message: t("lessonDetail.completion.errorMessage"),
+        });
+        throw new Error("Lesson ID not available");
+      }
 
       try {
         // data.signature is now a PNG data URI from react-native-view-shot
@@ -1816,8 +1855,11 @@ export default function LessonDetailScreen() {
           paymentIntentId: data.paymentIntentId,
         });
 
-        // Close the completion sheet first for immediate visual feedback
-        setShowCompletionSheet(false);
+        // Only close the completion sheet if Tap to Pay was NOT used
+        // When Tap to Pay is used, the sheet closes when user clicks Done on PaymentSuccessSheet
+        if (!data.paymentIntentId) {
+          setShowCompletionSheet(false);
+        }
 
         // Invalidate appointments cache and refetch to update the UI immediately
         await queryClient.invalidateQueries({
@@ -1827,12 +1869,28 @@ export default function LessonDetailScreen() {
         // Refetch the current lesson data to show updated status
         await refetch();
 
-        // Show success feedback with haptic (haptics enabled by default in useFeedback)
-        showSuccess({
-          title: t("lessonDetail.completion.successTitle"),
-          message: t("lessonDetail.completion.successMessage"),
-        });
+        // Only show success feedback if Tap to Pay was NOT used
+        // When Tap to Pay is used, PaymentSuccessSheet already provides the feedback
+        if (!data.paymentIntentId) {
+          showSuccess({
+            title: t("lessonDetail.completion.successTitle"),
+            message: t("lessonDetail.completion.successMessage"),
+          });
+        }
       } catch (error) {
+        // When Tap to Pay is used, let handleCollectPayment handle the error
+        // It will show the error in the payment section of the completion sheet
+        if (data.paymentIntentId) {
+          throw error;
+        }
+
+        // For non-payment completion, close sheet and show error feedback
+        setShowCompletionSheet(false);
+
+        // Wait for sheet close animation before showing error modal
+        // This prevents modal race conditions that can freeze the UI
+        await new Promise((resolve) => setTimeout(resolve, 350));
+
         // Show error feedback with actual error message from backend
         const errorMessage = getErrorMessage(error);
         showError({
@@ -1888,12 +1946,15 @@ export default function LessonDetailScreen() {
   // Error or not found state
   if (error || !lessonDisplay) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ScreenHeader title={t("lessonDetail.title")} />
+      <BlurredHeaderScreen
+        title={t("lessonDetail.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.notFoundContainer}>
           <Text style={styles.notFoundText}>{t("lessonDetail.notFound")}</Text>
         </View>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
@@ -1903,18 +1964,22 @@ export default function LessonDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader
-        title={t("lessonDetail.title")}
-        rightAction={
-          <Pressable style={styles.moreButton} onPress={handleMorePress}>
-            <MoreHorizontal size={20} color={colors.text} />
-          </Pressable>
-        }
-        includeSafeArea={false}
-      />
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <BlurredHeaderScreen
+      title={t("lessonDetail.title")}
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+      rightElement={
+        <Pressable style={styles.moreButton} onPress={handleMorePress}>
+          <MoreHorizontal size={20} color={colors.text} />
+        </Pressable>
+      }
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        style={styles.scrollView}
+      >
         {/* Student Hero Section */}
         <Animated.View
           style={[
@@ -2257,6 +2322,21 @@ export default function LessonDetailScreen() {
           )}
         </Animated.View>
 
+        {/* Instructor Remarks Card - Only shown for completed lessons with remarks */}
+        {lessonDisplay.isCompleted && lessonDisplay.instructorNotes && (
+          <Animated.View style={[styles.infoCard, styles.remarksCard, { opacity: routeCardAnim }]}>
+            <View style={styles.remarksHeader}>
+              <View style={styles.remarksIconContainer}>
+                <MessageCircle size={20} color={colors.primary} />
+              </View>
+              <Text style={styles.cardTitle}>{t("lessonDetail.instructorRemarks")}</Text>
+            </View>
+            <View style={styles.remarksContent}>
+              <Text style={styles.remarksText}>{lessonDisplay.instructorNotes}</Text>
+            </View>
+          </Animated.View>
+        )}
+
         {/* Pickup Location / Route Card */}
         {lessonDisplay.hasPickupLocation && (
           <Animated.View style={[styles.routeCard, { opacity: routeCardAnim }]}>
@@ -2362,17 +2442,17 @@ export default function LessonDetailScreen() {
 
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
+  scrollView: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   scrollContent: {
     paddingBottom: 100,
+    paddingHorizontal: 16,
   },
   moreButton: {
     width: 40,
@@ -2571,6 +2651,38 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   paymentCard: {
     marginTop: 16,
+  },
+
+  // Instructor Remarks Card
+  remarksCard: {
+    marginTop: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.primary,
+  },
+  remarksHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  remarksIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.primary + "15",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  remarksContent: {
+    backgroundColor: colors.background,
+    borderRadius: 12,
+    padding: 16,
+  },
+  remarksText: {
+    fontSize: 15,
+    color: colors.text,
+    lineHeight: 22,
+    fontStyle: "italic",
   },
 
   // Info Card

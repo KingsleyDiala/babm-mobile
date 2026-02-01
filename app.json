@@ -7,7 +7,7 @@
     "icon": "./assets/images/app-icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "scheme": "ba-fahrschule",
+    "scheme": "babm",
     "splash": {
       "image": "./assets/images/splash.png",
       "resizeMode": "contain",
@@ -47,6 +47,20 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.READ_CALENDAR",
         "android.permission.WRITE_CALENDAR"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "babm",
+              "host": "admin",
+              "pathPrefix": "/sign-documents"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
       ]
     },
     "web": {
@@ -65,7 +79,13 @@
           "enableGooglePay": true
         }
       ],
-      "@stripe/stripe-terminal-react-native",
+      [
+        "@stripe/stripe-terminal-react-native",
+        {
+          "bluetoothBackgroundMode": true,
+          "locationWhenInUsePermission": "Für Tap to Pay Standortüberprüfung"
+        }
+      ],
       [
         "expo-system-ui",
         {
@@ -102,7 +122,7 @@
       "expo-web-browser"
     ],
     "extra": {
-      "apiUrl": "http://192.168.178.65:8000/api/v1",
+      "apiUrl": "http://192.168.178.68:8000/api/v1",
       "router": {
         "origin": false
       },

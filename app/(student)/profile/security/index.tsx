@@ -4,17 +4,8 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  Switch,
-  Animated,
-  ActivityIndicator,
-} from "react-native";
+import { View, Text, Pressable, Switch, Animated, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
   Key,
@@ -24,13 +15,14 @@ import {
   ChevronRight,
   Monitor,
   AlertTriangle,
+  Trash2,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { ScreenHeader, IconBackground } from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useAuth, useTwoFactor, useBiometricAuth } from "@/hooks";
-import { logoutAllDevices } from "@/api";
+import { logoutAllDevices, authApi } from "@/api";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
 
@@ -53,11 +45,12 @@ export default function SecurityScreen() {
   } = useBiometricAuth();
 
   // Feedback and confirmation hooks
-  const { showError, FeedbackModalComponent } = useFeedback();
+  const { showError, showSuccess, FeedbackModalComponent } = useFeedback();
   const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Toggle states
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
+  const [isRequestingDeletion, setIsRequestingDeletion] = useState(false);
 
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -136,167 +129,207 @@ export default function SecurityScreen() {
     }
   }, [t, logout, confirm, showError]);
 
+  const handleRequestAccountDeletion = useCallback(async () => {
+    const confirmed = await confirm({
+      type: "danger",
+      title: t("security.accountDeletion.confirmTitle"),
+      message: t("security.accountDeletion.confirmMessage"),
+      confirmText: t("security.accountDeletion.requestButton"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (!confirmed) return;
+
+    setIsRequestingDeletion(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await authApi.requestAccountDeletion();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showSuccess({
+        title: t("security.accountDeletion.successTitle"),
+        message: t("security.accountDeletion.successMessage"),
+      });
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showError({
+        title: t("common.error"),
+        message: t("security.accountDeletion.errorMessage"),
+      });
+    } finally {
+      setIsRequestingDeletion(false);
+    }
+  }, [t, confirm, showSuccess, showError]);
+
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader title={t("security.title")} includeSafeArea={false} />
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Animated.View
-          style={{
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }],
-          }}
-        >
-          {/* Password Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("security.passwordSection")}</Text>
-            <View style={styles.card}>
-              <Pressable
-                style={styles.menuRow}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push("/(student)/profile/security/change-password");
-                }}
-              >
-                <IconBackground size="medium" color={colors.primary} opacity={15}>
-                  <Key size={20} color={colors.primary} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={styles.menuLabel}>{t("security.changePassword")}</Text>
-                  <Text style={styles.menuSubtitle}>{t("security.changePasswordDesc")}</Text>
-                </View>
-                <ChevronRight size={20} color={colors.textSecondary} />
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Authentication Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("security.authenticationSection")}</Text>
-            <View style={styles.card}>
-              {/* Biometric Auth */}
-              <View style={styles.menuRow}>
-                <IconBackground size="medium" color={colors.success} opacity={15}>
-                  <Fingerprint size={20} color={colors.success} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={styles.menuLabel}>{t("security.biometric.title")}</Text>
-                  <Text style={styles.menuSubtitle}>
-                    {biometricAvailable && biometricEnrolled
-                      ? t("security.biometric.description")
-                      : t("security.biometric.notAvailable")}
-                  </Text>
-                </View>
-                <Switch
-                  value={biometricEnabled}
-                  onValueChange={handleBiometricToggle}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                  thumbColor="#FFFFFF"
-                  disabled={!biometricAvailable || !biometricEnrolled}
-                />
+    <BlurredHeaderScreen title={t("security.title")} onBack={() => router.back()}>
+      <Animated.View
+        style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+        }}
+      >
+        {/* Password Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("security.passwordSection")}</Text>
+          <View style={styles.card}>
+            <Pressable
+              style={styles.menuRow}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push("/(student)/profile/security/change-password");
+              }}
+            >
+              <IconBackground size="medium" color={colors.primary} opacity={15}>
+                <Key size={20} color={colors.primary} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{t("security.changePassword")}</Text>
+                <Text style={styles.menuSubtitle}>{t("security.changePasswordDesc")}</Text>
               </View>
-
-              <View style={styles.divider} />
-
-              {/* Two-Factor Auth */}
-              <Pressable style={styles.menuRow} onPress={handleTwoFactorPress}>
-                <IconBackground size="medium" color={colors.warning} opacity={15}>
-                  <Shield size={20} color={colors.warning} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={styles.menuLabel}>{t("security.twoFactor.title")}</Text>
-                  <Text style={styles.menuSubtitle}>
-                    {twoFactorStatus?.enabled
-                      ? t("security.twoFactor.enabled")
-                      : t("security.twoFactor.description")}
-                  </Text>
-                </View>
-                {is2FALoading ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <>
-                    {twoFactorStatus?.enabled && (
-                      <View style={styles.enabledBadge}>
-                        <Text style={styles.enabledBadgeText}>{t("common.enabled")}</Text>
-                      </View>
-                    )}
-                    <ChevronRight size={20} color={colors.textSecondary} />
-                  </>
-                )}
-              </Pressable>
-            </View>
+              <ChevronRight size={20} color={colors.textSecondary} />
+            </Pressable>
           </View>
+        </View>
 
-          {/* Session Management Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("security.sessionsSection")}</Text>
-            <View style={styles.card}>
-              {/* Active Sessions */}
-              <Pressable
-                style={styles.menuRow}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push("/(student)/profile/security/sessions");
-                }}
-              >
-                <IconBackground size="medium" color={colors.info} opacity={15}>
-                  <Monitor size={20} color={colors.info} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={styles.menuLabel}>{t("security.sessions.activeSessions")}</Text>
-                  <Text style={styles.menuSubtitle}>
-                    {t("security.sessions.activeSessionsDesc")}
-                  </Text>
-                </View>
-                <ChevronRight size={20} color={colors.textSecondary} />
-              </Pressable>
-
-              <View style={styles.divider} />
-
-              {/* Logout All Devices */}
-              <Pressable
-                style={styles.menuRow}
-                onPress={handleLogoutAllDevices}
-                disabled={isLoggingOutAll}
-              >
-                <IconBackground size="medium" color={colors.error} opacity={15}>
-                  <LogOut size={20} color={colors.error} />
-                </IconBackground>
-                <View style={styles.menuContent}>
-                  <Text style={[styles.menuLabel, { color: colors.error }]}>
-                    {t("security.sessions.logoutAll")}
-                  </Text>
-                  <Text style={styles.menuSubtitle}>{t("security.sessions.logoutAllDesc")}</Text>
-                </View>
-              </Pressable>
+        {/* Authentication Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("security.authenticationSection")}</Text>
+          <View style={styles.card}>
+            {/* Biometric Auth */}
+            <View style={styles.menuRow}>
+              <IconBackground size="medium" color={colors.success} opacity={15}>
+                <Fingerprint size={20} color={colors.success} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{t("security.biometric.title")}</Text>
+                <Text style={styles.menuSubtitle}>
+                  {biometricAvailable && biometricEnrolled
+                    ? t("security.biometric.description")
+                    : t("security.biometric.notAvailable")}
+                </Text>
+              </View>
+              <Switch
+                value={biometricEnabled}
+                onValueChange={handleBiometricToggle}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor="#FFFFFF"
+                disabled={!biometricAvailable || !biometricEnrolled}
+              />
             </View>
-          </View>
 
-          {/* Security Tips */}
-          <View style={styles.tipsCard}>
-            <View style={styles.tipsHeader}>
-              <AlertTriangle size={18} color={colors.warning} />
-              <Text style={styles.tipsTitle}>{t("security.tips.title")}</Text>
-            </View>
-            <Text style={styles.tipsText}>{t("security.tips.content")}</Text>
+            <View style={styles.divider} />
+
+            {/* Two-Factor Auth */}
+            <Pressable style={styles.menuRow} onPress={handleTwoFactorPress}>
+              <IconBackground size="medium" color={colors.warning} opacity={15}>
+                <Shield size={20} color={colors.warning} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{t("security.twoFactor.title")}</Text>
+                <Text style={styles.menuSubtitle}>
+                  {twoFactorStatus?.enabled
+                    ? t("security.twoFactor.enabled")
+                    : t("security.twoFactor.description")}
+                </Text>
+              </View>
+              {is2FALoading ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <>
+                  {twoFactorStatus?.enabled && (
+                    <View style={styles.enabledBadge}>
+                      <Text style={styles.enabledBadgeText}>{t("common.enabled")}</Text>
+                    </View>
+                  )}
+                  <ChevronRight size={20} color={colors.textSecondary} />
+                </>
+              )}
+            </Pressable>
           </View>
-        </Animated.View>
-      </ScrollView>
+        </View>
+
+        {/* Session Management Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("security.sessionsSection")}</Text>
+          <View style={styles.card}>
+            {/* Active Sessions */}
+            <Pressable
+              style={styles.menuRow}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push("/(student)/profile/security/sessions");
+              }}
+            >
+              <IconBackground size="medium" color={colors.info} opacity={15}>
+                <Monitor size={20} color={colors.info} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>{t("security.sessions.activeSessions")}</Text>
+                <Text style={styles.menuSubtitle}>{t("security.sessions.activeSessionsDesc")}</Text>
+              </View>
+              <ChevronRight size={20} color={colors.textSecondary} />
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            {/* Logout All Devices */}
+            <Pressable
+              style={styles.menuRow}
+              onPress={handleLogoutAllDevices}
+              disabled={isLoggingOutAll}
+            >
+              <IconBackground size="medium" color={colors.error} opacity={15}>
+                <LogOut size={20} color={colors.error} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={[styles.menuLabel, { color: colors.error }]}>
+                  {t("security.sessions.logoutAll")}
+                </Text>
+                <Text style={styles.menuSubtitle}>{t("security.sessions.logoutAllDesc")}</Text>
+              </View>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Security Tips */}
+        <View style={styles.tipsCard}>
+          <View style={styles.tipsHeader}>
+            <AlertTriangle size={18} color={colors.warning} />
+            <Text style={styles.tipsTitle}>{t("security.tips.title")}</Text>
+          </View>
+          <Text style={styles.tipsText}>{t("security.tips.content")}</Text>
+        </View>
+
+        {/* Account Section */}
+        <View style={[styles.section, { marginTop: 24 }]}>
+          <Text style={styles.sectionTitle}>{t("security.accountSection")}</Text>
+          <View style={styles.card}>
+            <Pressable
+              style={styles.menuRow}
+              onPress={handleRequestAccountDeletion}
+              disabled={isRequestingDeletion}
+            >
+              <IconBackground size="medium" color={colors.error} opacity={15}>
+                <Trash2 size={20} color={colors.error} />
+              </IconBackground>
+              <View style={styles.menuContent}>
+                <Text style={[styles.menuLabel, { color: colors.error }]}>
+                  {t("security.accountDeletion.title")}
+                </Text>
+                <Text style={styles.menuSubtitle}>{t("security.accountDeletion.description")}</Text>
+              </View>
+              {isRequestingDeletion && <ActivityIndicator size="small" color={colors.error} />}
+            </Pressable>
+          </View>
+        </View>
+      </Animated.View>
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
-  },
   section: {
     marginBottom: 24,
   },

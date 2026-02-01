@@ -15,7 +15,7 @@ import {
   RefreshControl,
   Dimensions,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { BookOpen, Calendar, Clock, GraduationCap, Filter } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
@@ -24,7 +24,13 @@ import { de, enUS } from "date-fns/locale";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
-import { EmptyState, SkeletonText, SkeletonBox, Avatar } from "@/components/ui";
+import {
+  EmptyState,
+  SkeletonText,
+  SkeletonBox,
+  Avatar,
+  BlurredHeaderScreen,
+} from "@/components/ui";
 import { TheoryProgressCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentTheoryLessons } from "@/hooks/useStudentTheoryLessons";
@@ -324,7 +330,7 @@ export default function StudentTheoryScreen() {
   // Skeleton loading state - only on initial load
   if (showFullSkeleton) {
     return (
-      <SafeAreaView style={styles.container} edges={[]}>
+      <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
         <View style={[styles.headerSection, { paddingTop: insets.top + 8 }]}>
           <SkeletonText width={160} height={28} style={{ marginBottom: 4 }} />
           <SkeletonText width={200} height={14} />
@@ -364,12 +370,12 @@ export default function StudentTheoryScreen() {
             </View>
           ))}
         </ScrollView>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
+    <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
       {/* Header */}
       <Animated.View
         style={[styles.headerSection, { paddingTop: insets.top + 8 }, getAnimatedStyle(headerAnim)]}
@@ -555,7 +561,7 @@ export default function StudentTheoryScreen() {
           )}
         </ScrollView>
       </Animated.View>
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 

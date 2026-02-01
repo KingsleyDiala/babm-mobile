@@ -67,6 +67,11 @@
       "friday": "Friday",
       "saturday": "Saturday",
       "sunday": "Sunday"
+    },
+    "accessibility": {
+      "goBack": "Go back",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
     }
   },
   "lessonTypes": {
@@ -109,6 +114,7 @@
     "enterCredentials": "Enter your credentials to continue",
     "studentLogin": "Student Login",
     "instructorLogin": "Instructor Login",
+    "adminLogin": "Administrator Login",
     "noAccount": "Don't have an account?",
     "register": "Register",
     "termsNote": "By signing in, you agree to our Terms of Use and Privacy Policy",
@@ -146,6 +152,8 @@
     "studentDesc": "I want to learn to drive",
     "instructor": "Instructor",
     "instructorDesc": "I teach students how to drive",
+    "admin": "Administrator",
+    "adminDesc": "Management and document signing",
     "changeNote": "You can change this later in settings"
   },
   "navigation": {
@@ -2241,6 +2249,7 @@
     "notes": "Notes",
     "studentNotes": "Student Notes",
     "instructorNotes": "Instructor Notes",
+    "instructorRemarks": "Instructor Remarks",
     "studentContact": "Student Contact",
     "paymentInfo": "Payment Information",
     "price": "Price",
@@ -2299,7 +2308,8 @@
       "completed": "Completed!",
       "errorMessage": "Could not complete the lesson. Please try again.",
       "successTitle": "Lesson Completed!",
-      "successMessage": "The lesson has been successfully completed and signed."
+      "successMessage": "The lesson has been successfully completed and signed.",
+      "signatureRequired": "Signature required. Please go back and capture the student's signature."
     },
     "payment": {
       "collectPayment": "Collect Payment",
@@ -2344,7 +2354,47 @@
         "notEnabled": "Stripe payments are not enabled",
         "noReadersFound": "No Tap to Pay reader found. Please enable NFC.",
         "connectionFailed": "Terminal connection failed. Please try again.",
-        "readerNotAvailable": "Reader not available"
+        "readerNotAvailable": "Reader not available",
+        "unexpectedError": "An unexpected error occurred. Please try again."
+      },
+      "tapToPayButton": {
+        "idle": {
+          "title": "Tap to Pay",
+          "subtitleConnected": "Tap card to pay",
+          "subtitleNotConnected": "Tap to connect and pay"
+        },
+        "creating": {
+          "title": "Preparing payment...",
+          "subtitle": "Please wait"
+        },
+        "collecting": {
+          "title": "Hold card ready",
+          "subtitle": "Please hold card against device"
+        },
+        "processing": {
+          "title": "Processing...",
+          "subtitle": "Do not remove card"
+        },
+        "capturing": {
+          "title": "Completing payment...",
+          "subtitle": "Please wait"
+        },
+        "completing": {
+          "title": "Completing lesson...",
+          "subtitle": "Please do not close"
+        },
+        "succeeded": {
+          "title": "Payment successful",
+          "subtitle": "Thank you!"
+        },
+        "failed": {
+          "title": "Payment failed",
+          "subtitle": "Please try again"
+        },
+        "canceled": {
+          "title": "Payment cancelled"
+        },
+        "accessibilityHint": "Tap to start NFC payment"
       }
     },
     "cancelSheet": {
@@ -2569,6 +2619,19 @@
       "successTitle": "Success!",
       "successMessage": "Your password has been successfully updated. You can now log in with your new password.",
       "goToLogin": "Go to Login"
+    },
+    "accountSection": "Account",
+    "accountDeletion": {
+      "title": "Delete Account",
+      "description": "Request to delete your account",
+      "confirmTitle": "Request Account Deletion?",
+      "confirmMessage": "Your request will be sent to the driving school team. They will contact you to confirm the deletion. This action cannot be undone immediately.",
+      "reasonPlaceholder": "Reason for deletion (optional)",
+      "reasonLabel": "Reason",
+      "requestButton": "Request Deletion",
+      "successTitle": "Request Sent",
+      "successMessage": "Your deletion request has been submitted successfully. The driving school team will contact you shortly.",
+      "errorMessage": "Your request could not be sent. Please try again later."
     }
   },
   "calendar": {
@@ -3037,5 +3100,103 @@
       "quickFeedbackDesc": "Share your thoughts or suggestions"
     },
     "dismissHint": "Tap outside to dismiss"
+  },
+  "admin": {
+    "navigation": {
+      "scanner": "Scanner",
+      "profile": "Profile"
+    },
+    "home": {
+      "title": "Home",
+      "welcome": "Welcome, {{name}}",
+      "scanQRCode": "Scan QR Code",
+      "scanQRDescription": "Scan a QR code for document signing",
+      "howItWorks": "How It Works",
+      "step1": "Scan QR code from tablet or computer",
+      "step2": "Confirm signer's identity",
+      "step3": "Capture signature on tablet"
+    },
+    "scanner": {
+      "title": "Scan QR Code",
+      "loading": "Loading camera...",
+      "permissionTitle": "Camera Access Required",
+      "permissionMessage": "To scan QR codes, the app needs access to your camera. Please grant access in Settings.",
+      "grantPermission": "Open Settings",
+      "instructions": "Align the QR code within the frame",
+      "invalidQR": "Invalid QR Code",
+      "invalidQRMessage": "This is not a valid document signing QR code.",
+      "missingToken": "The QR code does not contain a valid token.",
+      "scanError": "Scan Error",
+      "scanErrorMessage": "The QR code could not be read. Please try again."
+    },
+    "signing": {
+      "title": "Sign Documents",
+      "loading": "Loading session...",
+      "sessionError": "Session Error",
+      "sessionErrorMessage": "The signing session could not be loaded. It may have expired.",
+      "qrExpired": "QR Code Expired",
+      "qrExpiredMessage": "This QR code has expired. Please generate a new QR code and scan again.",
+      "sessionUsed": "Session Already Used",
+      "sessionUsedMessage": "This QR code has already been used. Please generate a new QR code.",
+      "sessionInvalidated": "Session Invalid",
+      "sessionInvalidatedMessage": "This session has been cancelled. Please generate a new QR code.",
+      "backToScanner": "Back to Scanner",
+      "loginRequired": "Login Required",
+      "loginRequiredMessage": "You must be logged in to sign documents. You will be redirected to the login page.",
+      "signingProgress": "{{signed}} of {{total}} documents signed",
+      "noSignaturesRequired": "No signatures required",
+      "documents": "Documents",
+      "signThisDocument": "Sign This Document",
+      "viewDocument": "View Document",
+      "signaturesComplete": "signatures complete",
+      "signed": "Signed",
+      "allComplete": "All Documents Signed!",
+      "allCompleteMessage": "{{signed}} of {{total}} documents signed successfully.",
+      "noSignaturesNeeded": "No signatures were required for these documents.",
+      "backToHome": "Back to Home",
+      "signError": "Signing Error",
+      "identityConfirmation": "Identity Confirmation",
+      "identityConfirmationDesc": "Please confirm the signer's identity for {{studentName}}",
+      "signatureType": "Signature Type",
+      "studentSignature": "Student Signature",
+      "guardianSignature": "Guardian Signature",
+      "selectGuardian": "Select Guardian",
+      "signerName": "Signer Name",
+      "signerNamePlaceholder": "Enter full name",
+      "identityConfirmationCheck": "I confirm that I have verified the signer's identity and it is correct.",
+      "selectSigner": "Select Signer",
+      "selectSignerDesc": "Select the person signing for {{studentName}}",
+      "student": "Student",
+      "guardian": "Guardian",
+      "continueToSignature": "Continue to Signature",
+      "signDocument": "Sign Document",
+      "signatureFor": "Signature for {{name}}",
+      "signHere": "Sign here",
+      "confirmSignature": "Confirm Signature",
+      "documentTypes": {
+        "TRAINING_CONTRACT": "Training Contract",
+        "TERMS_AND_CONDITIONS": "Terms and Conditions",
+        "TRAINING_CERTIFICATE": "Training Certificate",
+        "EXAM_APPLICATION": "Exam Application",
+        "DATA_PROTECTION": "Data Protection Statement",
+        "CONSENT_FORM": "Consent Form",
+        "COST_ESTIMATE": "Cost Estimate",
+        "CERTIFICATE": "Certificate",
+        "EXCUSE_LETTER": "Excuse Letter",
+        "AUSBILDUNGSNACHWEIS": "Training Record",
+        "OTHER": "Other"
+      },
+      "requiredSignatures": "Required Signatures"
+    },
+    "profile": {
+      "title": "Profile",
+      "adminRole": "Administrator",
+      "settings": "Settings",
+      "appSettings": "App Settings",
+      "appSettingsDesc": "Language, notifications, and more",
+      "logout": "Log Out",
+      "logoutConfirm": "Log Out?",
+      "logoutMessage": "Are you sure you want to log out?"
+    }
   }
 }

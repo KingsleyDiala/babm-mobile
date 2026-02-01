@@ -9,12 +9,15 @@ import { router } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 
 import { createThemedStyles, useStyles, iconSizes } from "@/styles";
+import { useTranslation } from "@/i18n";
 
 interface BackButtonProps {
   /** Custom back action (default: router.back()) */
   onPress?: () => void;
   /** Size variant (default: 'md') */
   size?: "sm" | "md" | "lg";
+  /** Accessibility label for screen readers. Defaults to "Go back" */
+  accessibilityLabel?: string;
 }
 
 const SIZES = {
@@ -23,7 +26,8 @@ const SIZES = {
   lg: { button: 48, icon: iconSizes.lg },
 } as const;
 
-export function BackButton({ onPress, size = "md" }: BackButtonProps) {
+export function BackButton({ onPress, size = "md", accessibilityLabel }: BackButtonProps) {
+  const { t } = useTranslation();
   const styles = useButtonStyles();
   const { colors } = useStyles();
 
@@ -42,6 +46,8 @@ export function BackButton({ onPress, size = "md" }: BackButtonProps) {
       style={({ pressed }) => [styles.container, pressed && styles.pressed]}
       onPress={handlePress}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || t("common.accessibility.goBack")}
     >
       <View
         style={[

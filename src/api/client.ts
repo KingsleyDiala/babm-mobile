@@ -93,13 +93,25 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * Perform token refresh with retry logic for race conditions
  * Uses exponential backoff when encountering race condition errors
  */
+/**
+ * Error class for expected auth failures (not logged in)
+ * Used to distinguish from actual errors for logging purposes
+ */
+class NoSessionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NoSessionError";
+  }
+}
+
 async function performTokenRefresh(
   apiUrl: string,
   retryCount: number = 0
 ): Promise<{ accessToken: string; refreshToken: string }> {
   const refreshToken = await tokenManager.getRefreshToken();
   if (!refreshToken) {
-    throw new Error("No refresh token available");
+    // Use special error class to indicate this is expected (user not logged in)
+    throw new NoSessionError("No refresh token available");
   }
 
   try {
@@ -203,8 +215,18 @@ const createApiClient = (): AxiosInstance => {
         _retryCount?: number;
       };
 
+      // Skip token refresh for endpoints where 401 means something other than expired user token
+      // - Auth endpoints: 401 means invalid credentials
+      // - Document sign sessions: 401 means QR code/session token expired (not user token)
+      const shouldSkipTokenRefresh =
+        originalRequest.url?.includes("/accounts/login") ||
+        originalRequest.url?.includes("/accounts/register") ||
+        originalRequest.url?.includes("/accounts/verify-email") ||
+        originalRequest.url?.includes("/accounts/reset-password") ||
+        originalRequest.url?.includes("/document-sign-sessions");
+
       // Handle 401 Unauthorized - token expired
-      if (error.response?.status === 401 && !originalRequest._retry) {
+      if (error.response?.status === 401 && !originalRequest._retry && !shouldSkipTokenRefresh) {
         // If a refresh is already in progress, wait for it
         if (refreshPromise) {
           logger.debug("Token refresh already in progress, queuing request");
@@ -243,7 +265,14 @@ const createApiClient = (): AxiosInstance => {
                         ? String(refreshError)
                         : "Unknown refresh error"
                   );
-            logger.error("Token refresh failed", normalizedError);
+
+            // Use debug level for expected "no session" errors, error level for actual failures
+            if (normalizedError instanceof NoSessionError) {
+              logger.debug("No active session, login required");
+            } else {
+              logger.error("Token refresh failed", normalizedError);
+            }
+
             processQueue(normalizedError, null);
             // Clear tokens on refresh failure
             await tokenManager.clearAll();

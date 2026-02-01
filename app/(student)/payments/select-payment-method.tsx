@@ -14,7 +14,6 @@ import { useCallback, useState, useMemo, useEffect } from "react";
 import {
   View,
   Text,
-  ScrollView,
   Pressable,
   Animated,
   LayoutAnimation,
@@ -24,133 +23,30 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { CreditCard, Check, Wallet, Building2, Plus, Clock, Shield } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
-import Constants from "expo-constants";
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-/**
- * Check if we're running in Expo Go (no native module support)
- */
-const isExpoGo = Constants.appOwnership === "expo";
+// Import centralized Stripe SDK loader
+import {
+  getStripeSDK,
+  isStripeSDKAvailable as checkStripeSDKAvailable,
+  type ConfirmPlatformPayPaymentFn,
+  type PlatformPayCartItem,
+  type InitPaymentSheetFn,
+  type PresentPaymentSheetFn,
+  type StripeConfirmPaymentFn,
+} from "@/lib/stripe-sdk";
 
 /**
- * Types for Stripe SDK
+ * Get loaded Stripe module (cached by the centralized loader)
  */
-type InitPaymentSheetFn = (params: {
-  merchantDisplayName: string;
-  customerId: string;
-  customerEphemeralKeySecret: string;
-  paymentIntentClientSecret: string;
-  defaultBillingDetails?: {
-    name?: string;
-    email?: string;
-    phone?: string;
-    address?: { country?: string };
-  };
-  allowsDelayedPaymentMethods?: boolean;
-  applePay?: { merchantCountryCode: string };
-  googlePay?: { merchantCountryCode: string; testEnv?: boolean };
-}) => Promise<{ error?: { message: string } }>;
-
-type PresentPaymentSheetFn = () => Promise<{
-  error?: { code: string; message: string };
-  paymentOption?: { label: string; image: string };
-}>;
-
-type StripeConfirmPaymentFn = (
-  clientSecret: string,
-  params?: {
-    paymentMethodType?: string;
-    paymentMethodData?: {
-      paymentMethodId?: string;
-      billingDetails?: {
-        email?: string;
-        name?: string;
-        address?: {
-          country?: string;
-        };
-      };
-    };
-  },
-  options?: {
-    setupFutureUsage?: string;
-  }
-) => Promise<{
-  error?: { message: string; code?: string };
-  paymentIntent?: { id: string };
-}>;
-
-/**
- * Platform Pay types (Apple Pay / Google Pay)
- */
-type PlatformPayCartItem = {
-  label: string;
-  amount: string;
-  paymentType?: "Immediate" | "Recurring" | "Deferred" | "AutomaticReload";
-};
-
-type ConfirmPlatformPayPaymentFn = (
-  clientSecret: string,
-  params: {
-    applePay?: {
-      cartItems: PlatformPayCartItem[];
-      merchantCountryCode: string;
-      currencyCode: string;
-      requiredBillingContactFields?: string[];
-    };
-    googlePay?: {
-      testEnv?: boolean;
-      merchantName: string;
-      merchantCountryCode: string;
-      currencyCode: string;
-      billingAddressConfig?: {
-        isRequired?: boolean;
-        format?: "MIN" | "FULL";
-      };
-    };
-  }
-) => Promise<{
-  error?: { code: string; message: string };
-  paymentIntent?: { id: string };
-}>;
-
-type IsPlatformPaySupportedFn = (params?: {
-  googlePay?: { testEnv?: boolean };
-}) => Promise<boolean>;
-
-type StripeSDKModule = {
-  useStripe: () => {
-    confirmPayment: StripeConfirmPaymentFn;
-    initPaymentSheet: InitPaymentSheetFn;
-    presentPaymentSheet: PresentPaymentSheetFn;
-  };
-  usePlatformPay: () => {
-    isPlatformPaySupported: boolean;
-    confirmPlatformPayPayment: ConfirmPlatformPayPaymentFn;
-  };
-  PlatformPay: {
-    isSupported: IsPlatformPaySupportedFn;
-  };
-};
-
-/**
- * Conditional Stripe module loading at module level
- */
-let loadedStripeModule: StripeSDKModule | null = null;
-
-if (!isExpoGo) {
-  try {
-    loadedStripeModule = require("@stripe/stripe-react-native");
-  } catch {
-    // Stripe SDK not available
-  }
-}
+const loadedStripeModule = getStripeSDK();
 
 /** Flag to check if Stripe SDK is available */
-const isStripeSDKAvailable = loadedStripeModule !== null;
+const isStripeSDKAvailable = checkStripeSDKAvailable();
 
 /**
  * Internal hook wrapper for Stripe SDK
@@ -210,7 +106,7 @@ function usePlatformPayInternal(): {
 
 import * as LocalAuthentication from "expo-local-authentication";
 
-import { ScreenHeader, Button, LoadingScreen } from "@/components/ui";
+import { BlurredHeaderScreen, Button, LoadingScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useAuth, useFeedback, useRequireStripeEnabled } from "@/hooks";
 import { useStudentPaymentMethods, usePayInvoice } from "@/hooks";
@@ -250,17 +146,6 @@ interface PaymentMethodOption {
 // ============================================
 
 const useSelectPaymentMethodStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing[4],
-    paddingBottom: spacing[10],
-  },
   // Header Section
   headerSection: {
     marginBottom: spacing[5],
@@ -1796,8 +1681,11 @@ export default function SelectPaymentMethodScreen() {
   // Stripe SDK not available (Expo Go)
   if (!stripeAvailable) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("payments.selectPaymentMethod")} showBackButton />
+      <BlurredHeaderScreen
+        title={t("payments.selectPaymentMethod")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.emptyContainer}>
           <View style={styles.emptyIcon}>
             <CreditCard size={32} color={colors.textSecondary} />
@@ -1805,15 +1693,18 @@ export default function SelectPaymentMethodScreen() {
           <Text style={styles.emptyTitle}>{t("payments.stripeNotAvailable")}</Text>
           <Text style={styles.emptyText}>{t("payments.stripeNotAvailableText")}</Text>
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   // No invoices to pay
   if (invoiceIds.length === 0 || totalAmount <= 0) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("payments.selectPaymentMethod")} showBackButton />
+      <BlurredHeaderScreen
+        title={t("payments.selectPaymentMethod")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.emptyContainer}>
           <View style={styles.emptyIcon}>
             <CreditCard size={32} color={colors.textSecondary} />
@@ -1822,122 +1713,114 @@ export default function SelectPaymentMethodScreen() {
           <Text style={styles.emptyText}>{t("payments.invoiceNotFoundText")}</Text>
           <Button title={t("common.back")} onPress={() => router.back()} />
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("payments.selectPaymentMethod")} showBackButton />
-
-      <ScrollView
-        style={styles.content}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header Section */}
-        <View style={styles.headerSection}>
-          <Text style={styles.headerTitle}>{t("payments.selectPaymentMethod")}</Text>
-          <Text style={styles.headerSubtitle}>
-            {t("payments.selectPaymentMethodSubtitle") || "Wählen Sie, wie Sie bezahlen möchten"}
-          </Text>
-        </View>
-
-        {/* Amount Summary */}
-        <View style={styles.amountSummary}>
-          <View style={styles.amountRow}>
-            <Text style={styles.amountLabel}>{t("payments.totalAmount")}</Text>
-            <Text style={styles.amountValue}>{formatAmount(totalAmount)}</Text>
-          </View>
-          <Text style={styles.invoiceCount}>
-            {invoiceIds.length}{" "}
-            {invoiceIds.length === 1 ? t("payments.invoice") : t("payments.invoices")}
-          </Text>
-        </View>
-
-        {/* Saved Cards Section - only show if card payments are enabled */}
-        {cardEnabled && paymentMethods.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>{t("payments.savedCards")}</Text>
-            {paymentOptions
-              .filter((opt) => opt.type === "saved_card")
-              .map((option) => (
-                <PaymentMethodCard
-                  key={option.id}
-                  option={option}
-                  isSelected={selectedMethodId === option.id}
-                  isExpanded={selectedMethodId === option.id}
-                  onSelect={() => handleSelectMethod(option.id)}
-                  totalAmount={totalAmount}
-                  invoiceCount={invoiceIds.length}
-                  onCancel={handleCancel}
-                  onPay={handlePay}
-                  isProcessing={processingPayment}
-                  showFees={studentAbsorbsFees}
-                  feeRates={feeRates}
-                />
-              ))}
-          </>
-        )}
-
-        {/* Saved SEPA Bank Accounts Section - only show if SEPA is enabled */}
-        {sepaEnabled && sepaBankAccounts.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>
-              {t("payments.savedBankAccounts") || "Gespeicherte Bankkonten"}
-            </Text>
-            {paymentOptions
-              .filter((opt) => opt.type === "saved_sepa")
-              .map((option) => (
-                <PaymentMethodCard
-                  key={option.id}
-                  option={option}
-                  isSelected={selectedMethodId === option.id}
-                  isExpanded={selectedMethodId === option.id}
-                  onSelect={() => handleSelectMethod(option.id)}
-                  totalAmount={totalAmount}
-                  invoiceCount={invoiceIds.length}
-                  onCancel={handleCancel}
-                  onPay={handlePay}
-                  isProcessing={processingPayment}
-                  showFees={studentAbsorbsFees}
-                  feeRates={feeRates}
-                />
-              ))}
-          </>
-        )}
-
-        {/* Other Payment Methods Section */}
-        <Text style={styles.sectionTitle}>
-          {t("payments.otherPaymentMethods") || "Andere Zahlungsmethoden"}
+    <BlurredHeaderScreen title={t("payments.selectPaymentMethod")} onBack={() => router.back()}>
+      {/* Header Section */}
+      <View style={styles.headerSection}>
+        <Text style={styles.headerTitle}>{t("payments.selectPaymentMethod")}</Text>
+        <Text style={styles.headerSubtitle}>
+          {t("payments.selectPaymentMethodSubtitle") || "Wählen Sie, wie Sie bezahlen möchten"}
         </Text>
-        {paymentOptions
-          .filter((opt) => opt.type !== "saved_card" && opt.type !== "saved_sepa")
-          .map((option) => (
-            <PaymentMethodCard
-              key={option.id}
-              option={option}
-              isSelected={selectedMethodId === option.id}
-              isExpanded={selectedMethodId === option.id}
-              onSelect={() => handleSelectMethod(option.id)}
-              totalAmount={totalAmount}
-              invoiceCount={invoiceIds.length}
-              onCancel={handleCancel}
-              onPay={handlePay}
-              isProcessing={processingPayment}
-              showFees={studentAbsorbsFees}
-              feeRates={feeRates}
-            />
-          ))}
+      </View>
 
-        {/* Security Note */}
-        <View style={styles.securityNote}>
-          <Shield size={16} color={colors.textSecondary} />
-          <Text style={styles.securityText}>{t("payments.securityNote")}</Text>
+      {/* Amount Summary */}
+      <View style={styles.amountSummary}>
+        <View style={styles.amountRow}>
+          <Text style={styles.amountLabel}>{t("payments.totalAmount")}</Text>
+          <Text style={styles.amountValue}>{formatAmount(totalAmount)}</Text>
         </View>
-      </ScrollView>
+        <Text style={styles.invoiceCount}>
+          {invoiceIds.length}{" "}
+          {invoiceIds.length === 1 ? t("payments.invoice") : t("payments.invoices")}
+        </Text>
+      </View>
+
+      {/* Saved Cards Section - only show if card payments are enabled */}
+      {cardEnabled && paymentMethods.length > 0 && (
+        <>
+          <Text style={styles.sectionTitle}>{t("payments.savedCards")}</Text>
+          {paymentOptions
+            .filter((opt) => opt.type === "saved_card")
+            .map((option) => (
+              <PaymentMethodCard
+                key={option.id}
+                option={option}
+                isSelected={selectedMethodId === option.id}
+                isExpanded={selectedMethodId === option.id}
+                onSelect={() => handleSelectMethod(option.id)}
+                totalAmount={totalAmount}
+                invoiceCount={invoiceIds.length}
+                onCancel={handleCancel}
+                onPay={handlePay}
+                isProcessing={processingPayment}
+                showFees={studentAbsorbsFees}
+                feeRates={feeRates}
+              />
+            ))}
+        </>
+      )}
+
+      {/* Saved SEPA Bank Accounts Section - only show if SEPA is enabled */}
+      {sepaEnabled && sepaBankAccounts.length > 0 && (
+        <>
+          <Text style={styles.sectionTitle}>
+            {t("payments.savedBankAccounts") || "Gespeicherte Bankkonten"}
+          </Text>
+          {paymentOptions
+            .filter((opt) => opt.type === "saved_sepa")
+            .map((option) => (
+              <PaymentMethodCard
+                key={option.id}
+                option={option}
+                isSelected={selectedMethodId === option.id}
+                isExpanded={selectedMethodId === option.id}
+                onSelect={() => handleSelectMethod(option.id)}
+                totalAmount={totalAmount}
+                invoiceCount={invoiceIds.length}
+                onCancel={handleCancel}
+                onPay={handlePay}
+                isProcessing={processingPayment}
+                showFees={studentAbsorbsFees}
+                feeRates={feeRates}
+              />
+            ))}
+        </>
+      )}
+
+      {/* Other Payment Methods Section */}
+      <Text style={styles.sectionTitle}>
+        {t("payments.otherPaymentMethods") || "Andere Zahlungsmethoden"}
+      </Text>
+      {paymentOptions
+        .filter((opt) => opt.type !== "saved_card" && opt.type !== "saved_sepa")
+        .map((option) => (
+          <PaymentMethodCard
+            key={option.id}
+            option={option}
+            isSelected={selectedMethodId === option.id}
+            isExpanded={selectedMethodId === option.id}
+            onSelect={() => handleSelectMethod(option.id)}
+            totalAmount={totalAmount}
+            invoiceCount={invoiceIds.length}
+            onCancel={handleCancel}
+            onPay={handlePay}
+            isProcessing={processingPayment}
+            showFees={studentAbsorbsFees}
+            feeRates={feeRates}
+          />
+        ))}
+
+      {/* Security Note */}
+      <View style={styles.securityNote}>
+        <Shield size={16} color={colors.textSecondary} />
+        <Text style={styles.securityText}>{t("payments.securityNote")}</Text>
+      </View>
 
       <FeedbackModalComponent />
-    </View>
+    </BlurredHeaderScreen>
   );
 }

@@ -19,7 +19,7 @@ export interface StoredUserData {
   firstName: string;
   lastName: string;
   role: string;
-  userType: "student" | "instructor";
+  userType: "student" | "instructor" | "admin";
   profileImage?: string;
 }
 
@@ -111,12 +111,16 @@ export const tokenManager = {
 
   /**
    * Check if user has valid session stored
-   * Valid session requires user data to be present
-   * Note: Access token is optional for cookie-based auth fallback
+   * Valid session requires both user data AND a refresh token
+   * (access token may be expired but can be refreshed)
    */
   async hasValidSession(): Promise<boolean> {
-    const userData = await this.getUserData();
-    return userData !== null;
+    const [userData, refreshToken] = await Promise.all([
+      this.getUserData(),
+      this.getRefreshToken(),
+    ]);
+    // Need both user data and refresh token for a valid session
+    return userData !== null && refreshToken !== null;
   },
 };
 

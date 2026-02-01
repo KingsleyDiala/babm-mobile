@@ -9,16 +9,7 @@
  */
 
 import { useCallback, useState, useRef } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  ScrollView,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-} from "react-native";
+import { View, Text, TextInput, Pressable, Keyboard, Platform } from "react-native";
 import { router } from "expo-router";
 import { Building2, CheckCircle, Shield, AlertCircle } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
@@ -103,7 +94,7 @@ const fallbackStripeResult: UseStripeResult = {
   confirmSetupIntent: fallbackConfirmSetupIntent,
 };
 
-import { ScreenHeader, Button, LoadingScreen } from "@/components/ui";
+import { BlurredHeaderScreen, Button, LoadingScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useAuth, useFeedback, useSepaSetupPaymentMethod, useRequireStripeEnabled } from "@/hooks";
 import { useTranslation } from "@/i18n";
@@ -574,150 +565,136 @@ export default function AddBankAccountScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("payments.addBankAccount")} showBackButton />
+    <BlurredHeaderScreen
+      title={t("payments.addBankAccount")}
+      onBack={() => router.back()}
+      scrollable={true}
+    >
+      {/* Info Section */}
+      <View style={styles.infoSection}>
+        <View style={styles.infoHeader}>
+          <Building2 size={iconSizes.base} color={colors.primary} />
+          <Text style={styles.infoTitle}>{t("payments.sepaDirectDebit")}</Text>
+        </View>
+        <Text style={styles.infoText}>{t("payments.sepaInfoText")}</Text>
+      </View>
 
-      <KeyboardAvoidingView
-        style={styles.content}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
-      >
-        <ScrollView
-          style={styles.content}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+      {/* Form */}
+      <View style={styles.formSection}>
+        {/* Account Holder Name */}
+        <View style={styles.inputGroup}>
+          <Text style={styles.inputLabel}>{t("payments.accountHolderName")}</Text>
+          <View
+            style={[styles.inputContainer, focusedField === "name" && styles.inputContainerFocused]}
+          >
+            <TextInput
+              style={styles.input}
+              value={accountHolderName}
+              onChangeText={handleAccountHolderNameChange}
+              onFocus={() => setFocusedField("name")}
+              onBlur={() => setFocusedField(null)}
+              placeholder={t("payments.accountHolderNamePlaceholder")}
+              placeholderTextColor={colors.textSecondary}
+              autoCapitalize="words"
+              autoCorrect={false}
+              returnKeyType="next"
+              onSubmitEditing={() => ibanInputRef.current?.focus()}
+            />
+          </View>
+        </View>
+
+        {/* IBAN */}
+        <View style={styles.inputGroup}>
+          <Text style={styles.inputLabel}>{t("payments.iban")}</Text>
+          <View
+            style={[
+              styles.inputContainer,
+              focusedField === "iban" && styles.inputContainerFocused,
+              ibanError && styles.inputContainerError,
+            ]}
+          >
+            <TextInput
+              ref={ibanInputRef}
+              style={[styles.input, styles.ibanInput]}
+              value={iban}
+              onChangeText={handleIbanChange}
+              onFocus={() => setFocusedField("iban")}
+              onBlur={handleIbanBlur}
+              placeholder="DE89 3704 0044 0532 0130 00"
+              placeholderTextColor={colors.textSecondary}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              keyboardType="default"
+              returnKeyType="done"
+              maxLength={42} // Max IBAN length with spaces
+            />
+          </View>
+          {ibanError ? (
+            <View style={styles.errorContainer}>
+              <AlertCircle size={14} color={colors.error} />
+              <Text style={styles.errorText}>{getIbanErrorMessage(ibanError)}</Text>
+            </View>
+          ) : (
+            <Text style={styles.inputHint}>{t("payments.ibanHint")}</Text>
+          )}
+        </View>
+      </View>
+
+      {/* Consent Section */}
+      <View style={styles.consentSection}>
+        <View style={styles.consentHeader}>
+          <Shield size={iconSizes.base} color={colors.text} />
+          <Text style={styles.consentTitle}>{t("payments.sepaMandate")}</Text>
+        </View>
+        <Text style={styles.consentText}>{t("payments.sepaMandateText")}</Text>
+
+        <Pressable
+          style={styles.consentCheckbox}
+          onPress={handleToggleConsent}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: consentGiven }}
         >
-          {/* Info Section */}
-          <View style={styles.infoSection}>
-            <View style={styles.infoHeader}>
-              <Building2 size={iconSizes.base} color={colors.primary} />
-              <Text style={styles.infoTitle}>{t("payments.sepaDirectDebit")}</Text>
-            </View>
-            <Text style={styles.infoText}>{t("payments.sepaInfoText")}</Text>
+          <View style={[styles.checkbox, consentGiven && styles.checkboxChecked]}>
+            {consentGiven && <CheckCircle size={16} color="#FFFFFF" />}
           </View>
+          <Text style={styles.consentCheckboxText}>{t("payments.sepaConsentText")}</Text>
+        </Pressable>
+      </View>
 
-          {/* Form */}
-          <View style={styles.formSection}>
-            {/* Account Holder Name */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("payments.accountHolderName")}</Text>
-              <View
-                style={[
-                  styles.inputContainer,
-                  focusedField === "name" && styles.inputContainerFocused,
-                ]}
-              >
-                <TextInput
-                  style={styles.input}
-                  value={accountHolderName}
-                  onChangeText={handleAccountHolderNameChange}
-                  onFocus={() => setFocusedField("name")}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder={t("payments.accountHolderNamePlaceholder")}
-                  placeholderTextColor={colors.textSecondary}
-                  autoCapitalize="words"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                  onSubmitEditing={() => ibanInputRef.current?.focus()}
-                />
-              </View>
-            </View>
+      {/* Security Info */}
+      <View style={styles.securitySection}>
+        <View style={styles.securityHeader}>
+          <Shield size={iconSizes.base} color={colors.success} />
+          <Text style={styles.securityTitle}>{t("payments.secureStorage")}</Text>
+        </View>
+        <Text style={styles.securityText}>{t("payments.sepaSecurityText")}</Text>
+      </View>
 
-            {/* IBAN */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("payments.iban")}</Text>
-              <View
-                style={[
-                  styles.inputContainer,
-                  focusedField === "iban" && styles.inputContainerFocused,
-                  ibanError && styles.inputContainerError,
-                ]}
-              >
-                <TextInput
-                  ref={ibanInputRef}
-                  style={[styles.input, styles.ibanInput]}
-                  value={iban}
-                  onChangeText={handleIbanChange}
-                  onFocus={() => setFocusedField("iban")}
-                  onBlur={handleIbanBlur}
-                  placeholder="DE89 3704 0044 0532 0130 00"
-                  placeholderTextColor={colors.textSecondary}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  keyboardType="default"
-                  returnKeyType="done"
-                  maxLength={42} // Max IBAN length with spaces
-                />
-              </View>
-              {ibanError ? (
-                <View style={styles.errorContainer}>
-                  <AlertCircle size={14} color={colors.error} />
-                  <Text style={styles.errorText}>{getIbanErrorMessage(ibanError)}</Text>
-                </View>
-              ) : (
-                <Text style={styles.inputHint}>{t("payments.ibanHint")}</Text>
-              )}
-            </View>
-          </View>
-
-          {/* Consent Section */}
-          <View style={styles.consentSection}>
-            <View style={styles.consentHeader}>
-              <Shield size={iconSizes.base} color={colors.text} />
-              <Text style={styles.consentTitle}>{t("payments.sepaMandate")}</Text>
-            </View>
-            <Text style={styles.consentText}>{t("payments.sepaMandateText")}</Text>
-
-            <Pressable
-              style={styles.consentCheckbox}
-              onPress={handleToggleConsent}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: consentGiven }}
-            >
-              <View style={[styles.checkbox, consentGiven && styles.checkboxChecked]}>
-                {consentGiven && <CheckCircle size={16} color="#FFFFFF" />}
-              </View>
-              <Text style={styles.consentCheckboxText}>{t("payments.sepaConsentText")}</Text>
-            </Pressable>
-          </View>
-
-          {/* Security Info */}
-          <View style={styles.securitySection}>
-            <View style={styles.securityHeader}>
-              <Shield size={iconSizes.base} color={colors.success} />
-              <Text style={styles.securityTitle}>{t("payments.secureStorage")}</Text>
-            </View>
-            <Text style={styles.securityText}>{t("payments.sepaSecurityText")}</Text>
-          </View>
-
-          {/* Buttons */}
-          <View style={styles.buttonsSection}>
-            <Button
-              title={processing ? t("common.loading") : t("payments.saveBankAccount")}
-              variant="solid"
-              color="primary"
-              size="lg"
-              onPress={handleSaveBankAccount}
-              disabled={!isFormValid || processing}
-              loading={processing}
-              fullWidth
-            />
-            <Button
-              title={t("common.cancel")}
-              variant="outline"
-              color="secondary"
-              size="lg"
-              onPress={() => router.back()}
-              disabled={processing}
-              fullWidth
-            />
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      {/* Buttons */}
+      <View style={styles.buttonsSection}>
+        <Button
+          title={processing ? t("common.loading") : t("payments.saveBankAccount")}
+          variant="solid"
+          color="primary"
+          size="lg"
+          onPress={handleSaveBankAccount}
+          disabled={!isFormValid || processing}
+          loading={processing}
+          fullWidth
+        />
+        <Button
+          title={t("common.cancel")}
+          variant="outline"
+          color="secondary"
+          size="lg"
+          onPress={() => router.back()}
+          disabled={processing}
+          fullWidth
+        />
+      </View>
 
       {/* Feedback Modal */}
       <FeedbackModalComponent />
-    </View>
+    </BlurredHeaderScreen>
   );
 }

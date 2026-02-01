@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 
 interface PaymentSuccessSheetProps extends Omit<BottomSheetProps, "children" | "title"> {
-  /** Amount captured (in EUR cents, will be converted to EUR) */
+  /** Amount captured (in EUR) */
   amountCaptured: number;
   /** Payment intent ID for reference */
   paymentIntentId?: string;
@@ -136,7 +136,7 @@ const useSuccessSheetStyles = createThemedStyles((colors) => ({
  * <PaymentSuccessSheet
  *   visible={showSuccess}
  *   onClose={handleClose}
- *   amountCaptured={4500} // €45.00 in cents
+ *   amountCaptured={45} // €45.00
  *   studentName="Max Mustermann"
  *   description="Fahrstunde"
  *   onDone={handleDone}
@@ -190,12 +190,11 @@ export function PaymentSuccessSheet({
     }
   }, [visible, scaleAnim, checkAnim]);
 
-  // Convert cents to EUR for display
-  const amountInEur = amountCaptured / 100;
+  // Format amount for display
   const formattedAmount = new Intl.NumberFormat("de-DE", {
     style: "currency",
     currency: "EUR",
-  }).format(amountInEur);
+  }).format(amountCaptured);
 
   // Format current time
   const timestamp = new Date().toLocaleString("de-DE", {

@@ -10,7 +10,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
-import Constants from "expo-constants";
 
 import { stripeApi } from "@/api/stripe.api";
 import {
@@ -22,10 +21,15 @@ import {
 } from "@/types/stripe";
 import { logger } from "@/utils/logger";
 
-/**
- * Check if we're running in Expo Go (no native module support)
- */
-const isExpoGo = Constants.appOwnership === "expo";
+// Import centralized Stripe SDK loader
+import {
+  isExpoGo,
+  getStripeTerminalSDK,
+  getTerminalDiscoveryMethod,
+  type TerminalReaderType as ReaderType,
+  type TerminalPaymentIntentType,
+  type TerminalSDKHook,
+} from "@/lib/stripe-sdk";
 
 /**
  * Terminal error codes for i18n translation
@@ -51,71 +55,148 @@ if (isExpoGo) {
 }
 
 /**
- * Types for Stripe Terminal SDK (to avoid static imports)
+ * Extract a readable error message from SDK error objects
+ * SDK errors can be Error instances, plain objects with message/code, or other formats
+ * Native module errors often have non-enumerable properties that need special handling
  */
-type ReaderType = {
-  serialNumber?: string;
-  // Add other properties as needed
-};
+function extractErrorMessage(error: unknown): string {
+  if (!error) return "Unknown error";
 
-type TerminalPaymentIntentType = {
-  id: string;
-  // Add other properties as needed
-};
+  // Primitive types first
+  if (typeof error === "string") {
+    return error;
+  }
 
-type TerminalSDKHookOptions = {
-  onUpdateDiscoveredReaders?: (readers: ReaderType[]) => void;
-  onDidChangeConnectionStatus?: (status: string) => void;
-};
+  if (typeof error !== "object") {
+    return String(error);
+  }
 
-type TerminalSDKHook = {
-  initialize: () => Promise<{ error?: { message: string } }>;
-  discoverReaders: (params: {
-    discoveryMethod: string;
-    simulated?: boolean;
-  }) => Promise<{ error?: { message: string } }>;
-  connectReader: (
-    params: { reader: ReaderType; locationId?: string },
-    method: string
-  ) => Promise<{ error?: { message: string } }>;
-  disconnectReader: () => Promise<void>;
-  collectPaymentMethod: (params: {
-    paymentIntent: TerminalPaymentIntentType;
-  }) => Promise<{ paymentIntent?: TerminalPaymentIntentType; error?: { message: string } }>;
-  confirmPaymentIntent: (params: {
-    paymentIntent: TerminalPaymentIntentType;
-  }) => Promise<{ error?: { message: string } }>;
-  cancelCollectPaymentMethod: () => Promise<void>;
-  connectedReader: ReaderType | null;
-  retrievePaymentIntent: (
-    clientSecret: string
-  ) => Promise<{ paymentIntent?: TerminalPaymentIntentType; error?: { message: string } }>;
-};
+  // Now we know it's an object
+  const errorObj = error as Record<string, unknown>;
+
+  // Standard Error instance - check this first
+  if (error instanceof Error) {
+    return error.message || error.name || "Error (no message)";
+  }
+
+  // Try common error properties (including Stripe SDK specific ones)
+  const messageProps = [
+    "message",
+    "localizedMessage",
+    "userInfo",
+    "description",
+    "reason",
+    "errorMessage",
+    "error",
+  ];
+
+  for (const prop of messageProps) {
+    const value = errorObj[prop];
+    if (typeof value === "string" && value) {
+      return value;
+    }
+    // Handle nested error objects (common in native modules)
+    if (typeof value === "object" && value !== null) {
+      const nested = value as Record<string, unknown>;
+      if (typeof nested.message === "string" && nested.message) {
+        return nested.message;
+      }
+    }
+  }
+
+  // Try code property
+  if (typeof errorObj.code === "string" && errorObj.code) {
+    return `Error code: ${errorObj.code}`;
+  }
+  if (typeof errorObj.code === "number") {
+    return `Error code: ${errorObj.code}`;
+  }
+
+  // Try to get all property names (including non-enumerable)
+  try {
+    const allProps = Object.getOwnPropertyNames(errorObj);
+    const propsWithValues: Record<string, unknown> = {};
+
+    for (const prop of allProps) {
+      try {
+        const value = errorObj[prop];
+        if (value !== undefined && value !== null && typeof value !== "function") {
+          propsWithValues[prop] = value;
+        }
+      } catch {
+        // Skip properties that throw on access
+      }
+    }
+
+    if (Object.keys(propsWithValues).length > 0) {
+      const stringified = JSON.stringify(propsWithValues);
+      if (stringified && stringified !== "{}") {
+        return stringified;
+      }
+    }
+  } catch {
+    // Ignore errors during property enumeration
+  }
+
+  // Try standard JSON.stringify as fallback
+  try {
+    const stringified = JSON.stringify(error);
+    if (stringified && stringified !== "{}" && stringified !== "[object Object]") {
+      return stringified;
+    }
+  } catch {
+    // Ignore stringify errors
+  }
+
+  // Last resort - get constructor name or type info
+  const constructorName = errorObj.constructor?.name;
+  if (constructorName && constructorName !== "Object") {
+    return `${constructorName} error (no details available)`;
+  }
+
+  return "Unknown error (could not extract details)";
+}
 
 /**
- * Conditional SDK loading - load module at module level (not inside component)
+ * Discovery method enum from SDK (loaded via centralized loader)
+ * The SDK exports DiscoveryMethod with these values:
+ * - BluetoothScan: for Bluetooth card readers
+ * - Internet: for internet-connected readers
+ * - TapToPay: for Tap to Pay on iPhone (NFC) - renamed from LocalMobile in beta.24
+ *
+ * NOTE: In SDK version beta.24+, "LocalMobile" was renamed to "TapToPay"
  */
-let loadedTerminalModule: {
-  useStripeTerminal: (options: TerminalSDKHookOptions) => TerminalSDKHook;
-} | null = null;
+const DiscoveryMethod = getTerminalDiscoveryMethod();
 
-if (!isExpoGo) {
-  try {
-    logger.info("[useStripeTerminal] Loading Stripe Terminal SDK module...");
-    loadedTerminalModule = require("@stripe/stripe-terminal-react-native");
-    logger.info("[useStripeTerminal] SDK module loaded", {
-      context: {
-        hasModule: !!loadedTerminalModule,
-        hasUseStripeTerminal: !!(loadedTerminalModule as { useStripeTerminal?: unknown })
-          ?.useStripeTerminal,
-      },
-    });
-  } catch (error) {
-    logger.error("[useStripeTerminal] Failed to load SDK module", {
-      context: { error: error instanceof Error ? error.message : String(error) },
-    });
-    sdkUnavailableErrorCode = TERMINAL_ERROR_CODES.NATIVE_MODULES_FAILED;
-  }
+/**
+ * Get the loaded Terminal SDK module via centralized loader
+ */
+const loadedTerminalModule = getStripeTerminalSDK();
+
+// Set error code if SDK loading failed (not in Expo Go case, which is already handled)
+if (!isExpoGo && !loadedTerminalModule) {
+  sdkUnavailableErrorCode = TERMINAL_ERROR_CODES.NATIVE_MODULES_FAILED;
+}
+
+// Log SDK loading status
+if (loadedTerminalModule) {
+  const enumDetails = DiscoveryMethod
+    ? {
+        keys: Object.keys(DiscoveryMethod),
+        TapToPay: DiscoveryMethod.TapToPay,
+        LocalMobile: DiscoveryMethod.LocalMobile,
+      }
+    : "DiscoveryMethod enum not found - will use string literals";
+
+  logger.info("[useStripeTerminal] SDK module loaded via centralized loader", {
+    context: {
+      hasModule: !!loadedTerminalModule,
+      hasDiscoveryMethod: !!DiscoveryMethod,
+      enumDetails,
+    },
+  });
+} else if (!isExpoGo) {
+  logger.warn("[useStripeTerminal] SDK module not available");
 } else {
   logger.info("[useStripeTerminal] Expo Go detected - SDK not available");
 }
@@ -143,6 +224,8 @@ interface InitializeTerminalResult {
   error?: string;
   /** Error code for i18n translation - use with t(`lessonDetail.payment.terminalErrors.${errorCode}`) */
   errorCode?: TerminalErrorCode;
+  /** The connected reader (available on success) */
+  reader?: ReaderType;
 }
 
 interface UseStripeTerminalResult {
@@ -172,6 +255,8 @@ interface UseStripeTerminalResult {
   cancelPayment: () => Promise<void>;
   disconnectReader: () => Promise<void>;
   refetchConfig: () => void;
+  /** Reset payment status to idle - call when closing payment sheet or before retry */
+  resetPaymentStatus: () => void;
 }
 
 interface CollectPaymentParams {
@@ -261,9 +346,19 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
   // Refs (declared before other hooks to maintain hook order)
   const discoveredReadersRef = useRef<ReaderType[]>([]);
   const currentPaymentIntentRef = useRef<TerminalPaymentIntentType | null>(null);
+  const isInitializingRef = useRef(false); // Prevent concurrent initialization
+  const isPaymentInProgressRef = useRef(false); // Prevent concurrent payment attempts
+  const tokenRefreshRetryCountRef = useRef(0); // Track retry attempts for expired token in initializeTerminal
+  const paymentRetryCountRef = useRef(0); // Track retry attempts for expired token in collectPayment
+  const sdkHookRef = useRef<TerminalSDKHook | null>(null); // Latest SDK hook reference for async callbacks
+  const connectedReaderRef = useRef<ReaderType | null>(null); // Track connected reader directly (survives async callbacks)
 
   // Call internal SDK hook wrapper (always called for consistent hook order)
   const sdkHook = useTerminalSDKInternal(discoveredReadersRef);
+
+  // Keep ref updated with latest SDK hook for use in async callbacks
+  // This prevents stale closure issues when checking connectedReader during payment
+  sdkHookRef.current = sdkHook;
 
   // Memoize fallback functions to prevent dependency changes
   // These are used when the SDK is not available (Expo Go or native module issues)
@@ -394,6 +489,25 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
    * @returns Object with success boolean, optional error message, and errorCode for i18n
    */
   const initializeTerminal = useCallback(async (): Promise<InitializeTerminalResult> => {
+    // Guard against concurrent initialization attempts
+    if (isInitializingRef.current) {
+      logger.info("[initializeTerminal] Already initializing, skipping duplicate call");
+      return { success: false, error: "Initialization already in progress" };
+    }
+
+    // If already connected, return success immediately
+    if (connectedReader) {
+      logger.info("[initializeTerminal] Already connected to reader, returning success", {
+        context: { readerId: connectedReader.serialNumber },
+      });
+      setConnectionStatus("connected");
+      connectedReaderRef.current = connectedReader; // Track in ref for async callbacks
+      tokenRefreshRetryCountRef.current = 0; // Reset retry counter
+      return { success: true, reader: connectedReader };
+    }
+
+    isInitializingRef.current = true;
+
     logger.info("[initializeTerminal] Starting terminal initialization...", {
       context: {
         hasLoadedModule: !!loadedTerminalModule,
@@ -401,6 +515,10 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         isEnabled,
         isTestMode,
         isSDKInitialized,
+        DiscoveryMethodAvailable: !!DiscoveryMethod,
+        DiscoveryMethodKeys: DiscoveryMethod ? Object.keys(DiscoveryMethod) : [],
+        TapToPayValue: DiscoveryMethod?.TapToPay ?? "not available",
+        LocalMobileValue: DiscoveryMethod?.LocalMobile ?? "not available",
       },
     });
 
@@ -411,6 +529,7 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
       logger.warn("[initializeTerminal] SDK not available", { context: { errorCode } });
       setConnectionError(error);
       setConnectionStatus("error");
+      isInitializingRef.current = false;
       return { success: false, error, errorCode };
     }
 
@@ -419,6 +538,7 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
       const error = "Stripe payments are not enabled";
       logger.warn("[initializeTerminal] Stripe not enabled");
       setConnectionError(error);
+      isInitializingRef.current = false;
       return { success: false, error, errorCode };
     }
 
@@ -432,10 +552,16 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         const { error: initError } = await initializeSDK();
 
         if (initError) {
-          logger.error("[initializeTerminal] SDK initialize failed", {
-            context: { error: initError.message },
+          const errorMessage = extractErrorMessage(initError);
+          const errorDetails = {
+            message: errorMessage,
+            code: (initError as { code?: string }).code,
+            rawError: JSON.stringify(initError),
+          };
+          logger.error("[initializeTerminal] SDK initialize failed", null, {
+            context: errorDetails,
           });
-          throw new Error(initError.message);
+          throw new Error(errorMessage || "SDK initialization failed");
         }
         logger.info("[initializeTerminal] SDK initialized successfully");
         setIsSDKInitialized(true);
@@ -444,21 +570,117 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
       }
 
       // Step 2: Discover Tap to Pay readers (phone's NFC)
+      // Note: Already connected check is handled at the top of initializeTerminal
       setConnectionStatus("discovering");
+
+      // IMPORTANT: For Tap to Pay on iPhone, we need to use the correct discovery method
+      // NOTE: Tap to Pay only works on physical iPhone XS or later,
+      // NOT on iOS Simulator. The simulator has no NFC hardware.
+      //
+      // SDK version history:
+      // - beta.24+: "tapToPay" (renamed from "localMobile")
+      // - pre-beta.24: "localMobile"
+      // - Some SDK versions use string literals instead of an enum
+
+      // Determine discovery method - try enum first, fallback to string literals
+      let discoveryMethod: string;
+
+      if (DiscoveryMethod) {
+        // SDK exports DiscoveryMethod enum - use it
+        discoveryMethod = DiscoveryMethod.TapToPay || DiscoveryMethod.LocalMobile || "tapToPay";
+        logger.info("[initializeTerminal] Using DiscoveryMethod enum", {
+          context: { discoveryMethod, source: "enum" },
+        });
+      } else {
+        // SDK doesn't export enum - use string literal
+        // Try "tapToPay" first (newer), fallback to "localMobile" (older)
+        discoveryMethod = "tapToPay";
+        logger.info(
+          "[initializeTerminal] DiscoveryMethod enum not available, using string literal",
+          {
+            context: { discoveryMethod, source: "string" },
+          }
+        );
+      }
+
+      // For Tap to Pay, simulated mode creates a simulated reader for testing
+      // On a real device, you can set simulated: false for production
+      // On simulator, you MUST use simulated: true (but it won't have real NFC)
       logger.info("[initializeTerminal] Step 2: Discovering readers...", {
-        context: { discoveryMethod: "tapToPay", simulated: isTestMode },
+        context: {
+          discoveryMethod,
+          discoveryMethodType: typeof discoveryMethod,
+          simulated: isTestMode,
+          hasDiscoveryMethodEnum: !!DiscoveryMethod,
+        },
       });
 
       const { error: discoverError } = await discoverReaders({
-        discoveryMethod: "tapToPay",
+        discoveryMethod,
         simulated: isTestMode,
       });
 
       if (discoverError) {
-        logger.error("[initializeTerminal] Reader discovery failed", {
-          context: { error: discoverError.message },
-        });
-        throw new Error(discoverError.message);
+        // Extract full error details - SDK errors may have code, message, and other properties
+        const errorMessage = extractErrorMessage(discoverError);
+        const errorCode = (discoverError as { code?: string }).code;
+        const errorDetails = {
+          message: errorMessage,
+          code: errorCode,
+          rawError: JSON.stringify(discoverError),
+        };
+
+        // Handle "AlreadyConnectedToReader" - SDK thinks it's connected but may be stale
+        // Force a clean reconnection to ensure we have a valid, working connection
+        if (errorCode === "AlreadyConnectedToReader") {
+          logger.info(
+            "[initializeTerminal] AlreadyConnectedToReader - forcing clean reconnection",
+            {
+              context: errorDetails,
+            }
+          );
+
+          // Disconnect to clean up stale state
+          try {
+            await disconnectReaderSDK();
+            connectedReaderRef.current = null; // Clear our tracking ref
+            logger.info("[initializeTerminal] Disconnected stale connection");
+          } catch (disconnectErr) {
+            logger.warn("[initializeTerminal] Disconnect during cleanup failed (continuing)", {
+              context: { error: extractErrorMessage(disconnectErr) },
+            });
+          }
+
+          // Reset state
+          setConnectionStatus("disconnected");
+
+          // Wait briefly for SDK to process disconnect
+          await new Promise((resolve) => setTimeout(resolve, 200));
+
+          // Retry discovery now that we're cleanly disconnected
+          logger.info("[initializeTerminal] Retrying discovery after cleanup...");
+          const { error: retryDiscoverError } = await discoverReaders({
+            discoveryMethod,
+            simulated: false,
+          });
+
+          if (retryDiscoverError) {
+            const retryErrorMsg = extractErrorMessage(retryDiscoverError);
+            logger.error("[initializeTerminal] Retry discovery failed", null, {
+              context: { error: retryErrorMsg },
+            });
+            throw new Error(retryErrorMsg || "Reader discovery failed after cleanup");
+          }
+
+          // Continue with normal connection flow below (Step 3)
+          logger.info("[initializeTerminal] Retry discovery succeeded, continuing to connect...");
+        } else {
+          // Only throw for non-recoverable discovery errors
+          logger.error("[initializeTerminal] Reader discovery failed", null, {
+            context: errorDetails,
+          });
+          throw new Error(errorMessage || "Reader discovery failed");
+        }
       }
 
       // Step 3: Connect to the first available reader
@@ -474,6 +696,7 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         setConnectionError(error);
         setConnectionStatus("error");
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        isInitializingRef.current = false;
         return { success: false, error, errorCode };
       }
 
@@ -485,36 +708,133 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         setConnectionError(error);
         setConnectionStatus("error");
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        isInitializingRef.current = false;
         return { success: false, error, errorCode };
       }
 
       logger.info("[initializeTerminal] Step 4: Connecting to reader...", {
-        context: { readerId: reader.serialNumber },
+        context: {
+          readerId: reader.serialNumber,
+          discoveryMethod,
+          discoveryMethodType: typeof discoveryMethod,
+          locationId: terminalConfig?.locationId || "none",
+        },
       });
 
       const locationId = terminalConfig?.locationId;
+
+      // Connect using the same discovery method enum value
+      // For LocalMobile, locationId is optional but recommended for accounting purposes
       const { error: connectError } = await connectReader(
         {
           reader,
           locationId: locationId || undefined,
         },
-        "tapToPay"
+        discoveryMethod
       );
 
       if (connectError) {
-        logger.error("[initializeTerminal] Reader connection failed", {
-          context: { error: connectError.message },
+        const errorMessage = extractErrorMessage(connectError);
+        const connectErrorCode = (connectError as { code?: string }).code;
+        const errorDetails = {
+          message: errorMessage,
+          code: connectErrorCode,
+          rawError: JSON.stringify(connectError),
+        };
+
+        // Handle "AlreadyConnectedToReader" as success during connection attempt
+        if (connectErrorCode === "AlreadyConnectedToReader") {
+          logger.info("[initializeTerminal] Already connected (caught during connect)", {
+            context: errorDetails,
+          });
+          setConnectionStatus("connected");
+          connectedReaderRef.current = reader; // Track in ref for async callbacks
+          isInitializingRef.current = false;
+          tokenRefreshRetryCountRef.current = 0; // Reset retry counter
+          return { success: true, reader };
+        }
+
+        logger.error("[initializeTerminal] Reader connection failed", null, {
+          context: errorDetails,
         });
-        throw new Error(connectError.message);
+        throw new Error(errorMessage || "Reader connection failed");
       }
 
       setConnectionStatus("connected");
+      connectedReaderRef.current = reader; // Track in ref for async callbacks
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      logger.info("[initializeTerminal] Terminal connected successfully");
-      return { success: true };
+      logger.info("[initializeTerminal] Terminal connected successfully", {
+        context: { readerId: reader.serialNumber },
+      });
+      isInitializingRef.current = false;
+      tokenRefreshRetryCountRef.current = 0; // Reset retry counter on success
+      return { success: true, reader };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to initialize terminal";
-      logger.error("[initializeTerminal] Initialization failed", { context: { error: message } });
+      isInitializingRef.current = false;
+      const message = extractErrorMessage(error);
+
+      // Log detailed diagnostic info about the error object
+      const errorDiagnostics: Record<string, unknown> = {
+        extractedMessage: message,
+        errorType: typeof error,
+        isError: error instanceof Error,
+        constructorName: error?.constructor?.name,
+      };
+
+      // Try to get all properties for debugging
+      if (typeof error === "object" && error !== null) {
+        try {
+          errorDiagnostics.ownPropertyNames = Object.getOwnPropertyNames(error);
+          errorDiagnostics.keys = Object.keys(error as object);
+          // Try accessing common properties directly
+          const errorObj = error as Record<string, unknown>;
+          if (errorObj.message !== undefined) errorDiagnostics.message = errorObj.message;
+          if (errorObj.code !== undefined) errorDiagnostics.code = errorObj.code;
+          if (errorObj.error !== undefined) errorDiagnostics.nestedError = String(errorObj.error);
+          if (errorObj.userInfo !== undefined) errorDiagnostics.userInfo = errorObj.userInfo;
+        } catch {
+          errorDiagnostics.diagnosticError = "Could not enumerate properties";
+        }
+      }
+
+      // Check for expired token error - attempt automatic refresh and retry
+      const isExpiredTokenError =
+        message.toLowerCase().includes("expired") &&
+        (message.toLowerCase().includes("api key") || message.toLowerCase().includes("token"));
+
+      if (isExpiredTokenError && tokenRefreshRetryCountRef.current < 1) {
+        logger.info("[initializeTerminal] Detected expired token, attempting refresh and retry", {
+          context: { retryCount: tokenRefreshRetryCountRef.current, message },
+        });
+
+        tokenRefreshRetryCountRef.current += 1;
+
+        // Reset SDK state to force fresh token fetch
+        try {
+          await disconnectReaderSDK();
+          connectedReaderRef.current = null; // Clear our tracking ref
+          logger.info("[initializeTerminal] Disconnected reader for token refresh");
+        } catch (disconnectError) {
+          logger.warn("[initializeTerminal] Disconnect during token refresh failed (continuing)", {
+            context: { error: extractErrorMessage(disconnectError) },
+          });
+        }
+
+        // Reset SDK initialization state
+        setIsSDKInitialized(false);
+        isInitializingRef.current = false;
+
+        // Retry initialization (this will fetch a fresh token from the provider)
+        logger.info("[initializeTerminal] Retrying initialization with fresh token...");
+        return initializeTerminal();
+      }
+
+      // Reset retry counter on non-token errors or after max retries
+      tokenRefreshRetryCountRef.current = 0;
+
+      logger.error("[initializeTerminal] Initialization failed", null, {
+        context: errorDiagnostics,
+      });
       setConnectionError(message);
       setConnectionStatus("error");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -528,6 +848,8 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
     initializeSDK,
     discoverReaders,
     connectReader,
+    disconnectReaderSDK,
+    connectedReader,
     terminalConfig?.locationId,
   ]);
 
@@ -539,6 +861,12 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
    */
   const collectPayment = useCallback(
     async (params: CollectPaymentParams): Promise<PaymentCollectionResult> => {
+      // Guard against concurrent payment attempts
+      if (isPaymentInProgressRef.current) {
+        logger.info("[collectPayment] Payment already in progress, skipping duplicate call");
+        return { success: false, error: "Payment already in progress" };
+      }
+
       // Validation
       if (!isEnabled) {
         return {
@@ -552,10 +880,24 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         return { success: false, error: "Amount must be positive" };
       }
 
+      // Mark payment as in progress IMMEDIATELY for instant feedback
+      isPaymentInProgressRef.current = true;
+      setPaymentStatus("creating");
+      setPaymentError(null);
+      setLastPaymentAmount(null);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      // Yield to event loop to ensure UI updates with loading state before initialization
+      // This prevents the "no spinner" issue when terminal initialization takes time
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
       if (connectionStatus !== "connected" || !connectedReader) {
-        // Try to initialize first
+        // Try to initialize first (button already shows loading state)
         const initResult = await initializeTerminal();
         if (!initResult.success) {
+          // Reset state on initialization failure
+          isPaymentInProgressRef.current = false;
+          setPaymentStatus("failed");
           // Return the actual error from initializeTerminal with error code for i18n
           return {
             success: false,
@@ -563,16 +905,53 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
             errorCode: initResult.errorCode || TERMINAL_ERROR_CODES.CONNECTION_FAILED,
           };
         }
-      }
 
-      // Reset state
-      setPaymentStatus("creating");
-      setPaymentError(null);
-      setLastPaymentAmount(null);
+        // Verify we have a reader from the initialization result
+        if (!initResult.reader) {
+          logger.error("[collectPayment] No reader returned from initialization");
+          isPaymentInProgressRef.current = false;
+          setPaymentStatus("failed");
+          return {
+            success: false,
+            error: "Reader connection failed. Please try again.",
+            errorCode: TERMINAL_ERROR_CODES.CONNECTION_FAILED,
+          };
+        }
+
+        logger.info("[collectPayment] Reader connected after initialization", {
+          context: { readerId: initResult.reader.serialNumber },
+        });
+
+        // CRITICAL: We now track connected reader directly in connectedReaderRef
+        // This was set in initializeTerminal when connection succeeded
+        // This avoids issues with React state updates not being visible in async callbacks
+
+        // Verify our ref was set by initializeTerminal
+        if (!connectedReaderRef.current) {
+          logger.error("[collectPayment] connectedReaderRef not set after initialization", {
+            context: {
+              ourConnectionStatus: connectionStatus,
+              hasInitReader: !!initResult.reader,
+            },
+          });
+          isPaymentInProgressRef.current = false;
+          setPaymentStatus("failed");
+          return {
+            success: false,
+            error: "Reader connection not ready. Please try again.",
+            errorCode: TERMINAL_ERROR_CODES.CONNECTION_FAILED,
+          };
+        }
+
+        logger.info("[collectPayment] Reader confirmed connected via ref", {
+          context: {
+            readerId: connectedReaderRef.current.serialNumber,
+          },
+        });
+      }
 
       try {
         // Step 1: Create payment intent on backend
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         logger.info("Creating payment intent", { context: { amount: params.amount } });
 
         const paymentIntent = await createPaymentMutation.mutateAsync({
@@ -589,7 +968,10 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
           await retrievePaymentIntent(paymentIntent.clientSecret);
 
         if (retrieveError || !sdkPaymentIntent) {
-          throw new Error(retrieveError?.message || "Failed to retrieve payment intent");
+          const errorMsg = retrieveError
+            ? extractErrorMessage(retrieveError)
+            : "Failed to retrieve payment intent";
+          throw new Error(errorMsg);
         }
 
         // Store SDK payment intent reference
@@ -599,12 +981,22 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         setPaymentStatus("collecting");
         logger.info("Waiting for NFC tap");
 
+        // Final safety check - verify we have a reader tracked before collecting payment
+        // Use connectedReaderRef which is set directly when connection succeeds
+        if (!connectedReaderRef.current) {
+          logger.error(
+            "[collectPayment] connectedReaderRef became null before collectPaymentMethod"
+          );
+          throw new Error("No reader is connected. Please try again.");
+        }
+
         const { paymentIntent: collectedPI, error: collectError } = await collectPaymentMethod({
           paymentIntent: sdkPaymentIntent,
         });
 
         if (collectError) {
-          throw new Error(collectError.message);
+          const errorMsg = extractErrorMessage(collectError);
+          throw new Error(errorMsg);
         }
 
         if (!collectedPI) {
@@ -620,7 +1012,8 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         });
 
         if (confirmError) {
-          throw new Error(confirmError.message);
+          const errorMsg = extractErrorMessage(confirmError);
+          throw new Error(errorMsg);
         }
 
         // Step 5: Capture on backend
@@ -641,24 +1034,102 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
           context: { amountCaptured: result.amountCaptured },
         });
 
+        isPaymentInProgressRef.current = false;
         return {
           success: true,
-          paymentIntentId: paymentIntent.id,
+          paymentIntentId: paymentIntent.stripePaymentIntentId,
           amountCaptured: result.amountCaptured,
         };
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Payment failed";
-        logger.error("Payment failed", { context: { error: message } });
-        setPaymentError(message);
-        setPaymentStatus("failed");
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        // Extract detailed error information using helper
+        const message = extractErrorMessage(error);
 
-        // Clear refs on error
+        // Check if this is an expired token error - attempt automatic refresh and retry
+        // BUT only if we haven't reached the capture stage yet, since capture may have succeeded
+        const isExpiredTokenError =
+          message.toLowerCase().includes("expired") &&
+          (message.toLowerCase().includes("api key") || message.toLowerCase().includes("token"));
+
+        // Don't retry if we've reached or passed the capture stage - payment may have succeeded
+        // paymentStatus will be "capturing" if we got to step 5 before the error
+        const hasReachedCaptureStage = paymentStatus === "capturing";
+
+        if (isExpiredTokenError && paymentRetryCountRef.current < 1 && !hasReachedCaptureStage) {
+          logger.info(
+            "[collectPayment] Detected expired token, resetting connection and retrying",
+            {
+              context: { retryCount: paymentRetryCountRef.current, message, paymentStatus },
+            }
+          );
+
+          paymentRetryCountRef.current += 1;
+
+          // Reset SDK and connection state to force fresh token
+          try {
+            await disconnectReaderSDK();
+            connectedReaderRef.current = null; // Clear our tracking ref
+            logger.info("[collectPayment] Disconnected reader for token refresh");
+          } catch (disconnectError) {
+            logger.warn("[collectPayment] Disconnect during token refresh failed (continuing)", {
+              context: { error: extractErrorMessage(disconnectError) },
+            });
+          }
+
+          setIsSDKInitialized(false);
+          setConnectionStatus("disconnected");
+          isPaymentInProgressRef.current = false;
+
+          // Retry the payment (this will re-initialize with fresh token)
+          logger.info("[collectPayment] Retrying payment with fresh connection...");
+          return collectPayment(params);
+        }
+
+        // Reset retry counter after handling (or if max retries reached)
+        paymentRetryCountRef.current = 0;
+        isPaymentInProgressRef.current = false;
+
+        // Check if this is a user-initiated cancellation (not a real error)
+        const isCancellation =
+          message.toLowerCase().includes("canceled") ||
+          message.toLowerCase().includes("cancelled") ||
+          message.toLowerCase().includes("user aborted");
+
+        if (isCancellation) {
+          // Cancellation is not an error - log at info level, no haptic
+          logger.info("Payment canceled by user", { context: { message } });
+          setPaymentError(null);
+          setPaymentStatus("canceled");
+
+          // Reset SDK state after cancellation so next attempt gets fresh token
+          // This prevents "Expired API Key" errors when retrying after waiting
+          setIsSDKInitialized(false);
+          logger.info("Reset SDK state after cancellation for fresh token on retry");
+        } else {
+          // Real error - log at error level with haptic feedback
+          logger.error("Payment failed", null, {
+            context: {
+              message,
+              errorType: typeof error,
+              rawError: JSON.stringify(error),
+            },
+          });
+          setPaymentError(message);
+          setPaymentStatus("failed");
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+
+          // Reset SDK state after error so next attempt gets fresh token
+          setIsSDKInitialized(false);
+          logger.info("Reset SDK state after error for fresh token on retry");
+        }
+
+        // Clear refs on error/cancel
         currentPaymentIntentRef.current = null;
 
-        return { success: false, error: message };
+        return { success: false, error: isCancellation ? undefined : message };
       }
     },
+    // Note: collectPayment calls itself recursively for token refresh retry
+
     [
       isEnabled,
       connectionStatus,
@@ -670,6 +1141,8 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
       confirmPaymentSDK,
       capturePaymentMutation,
       queryClient,
+      disconnectReaderSDK,
+      paymentStatus,
     ]
   );
 
@@ -682,7 +1155,9 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
       try {
         await cancelCollectPaymentMethod();
       } catch (error) {
-        logger.error("Failed to cancel SDK payment collection", { context: { error } });
+        logger.error("Failed to cancel SDK payment collection", error, {
+          context: { errorMessage: extractErrorMessage(error) },
+        });
       }
     }
 
@@ -691,7 +1166,9 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
       try {
         await cancelPaymentMutation.mutateAsync(currentPaymentIntent.stripePaymentIntentId);
       } catch (error) {
-        logger.error("Failed to cancel payment on backend", { context: { error } });
+        logger.error("Failed to cancel payment on backend", error, {
+          context: { errorMessage: extractErrorMessage(error) },
+        });
       }
     }
 
@@ -708,9 +1185,12 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
     try {
       await disconnectReaderSDK();
       setConnectionStatus("disconnected");
+      connectedReaderRef.current = null; // Clear our tracking ref
       logger.info("Reader disconnected");
     } catch (error) {
-      logger.error("Failed to disconnect reader", { context: { error } });
+      logger.error("Failed to disconnect reader", error, {
+        context: { errorMessage: extractErrorMessage(error) },
+      });
     }
   }, [disconnectReaderSDK]);
 
@@ -721,6 +1201,21 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
     configQuery.refetch();
     terminalConfigQuery.refetch();
   }, [configQuery, terminalConfigQuery]);
+
+  /**
+   * Reset payment status to idle
+   * Call this when closing the payment sheet or before retrying a payment
+   * This clears any previous canceled/failed state so the UI shows fresh
+   */
+  const resetPaymentStatus = useCallback(() => {
+    setPaymentStatus("idle");
+    setPaymentError(null);
+    setLastPaymentAmount(null);
+    setCurrentPaymentIntent(null);
+    currentPaymentIntentRef.current = null;
+    isPaymentInProgressRef.current = false;
+    logger.info("Payment status reset to idle");
+  }, []);
 
   // ============================================
   // EFFECTS
@@ -773,6 +1268,7 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
     cancelPayment,
     disconnectReader,
     refetchConfig,
+    resetPaymentStatus,
   };
 }
 

@@ -32,7 +32,8 @@ import { formatDistanceToNow } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
-import { ScreenContainer, ScreenHeader, IconBackground, Skeleton } from "@/components/ui";
+import { router } from "expo-router";
+import { BlurredHeaderScreen, IconBackground, Skeleton } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useCalendarSync, useNotificationPreferences } from "@/hooks";
@@ -427,17 +428,20 @@ export default function NotificationsScreen() {
   // Show skeleton loading state when no data is available
   if (isLoading || !hasData) {
     return (
-      <ScreenContainer scrollable edges={[]}>
-        <ScreenHeader title={t("student.profile.notificationSettings")} />
+      <BlurredHeaderScreen
+        title={t("student.profile.notificationSettings")}
+        onBack={() => router.back()}
+      >
         <NotificationsSkeletonContent />
-      </ScreenContainer>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <ScreenContainer scrollable edges={[]}>
-      <ScreenHeader title={t("student.profile.notificationSettings")} />
-
+    <BlurredHeaderScreen
+      title={t("student.profile.notificationSettings")}
+      onBack={() => router.back()}
+    >
       {/* Master Channel Toggles Section */}
       <NotificationSection
         title={t("student.profile.notificationChannels")}
@@ -605,7 +609,7 @@ export default function NotificationsScreen() {
         )}
       </NotificationSection>
       <FeedbackModalComponent />
-    </ScreenContainer>
+    </BlurredHeaderScreen>
   );
 }
 

@@ -13,10 +13,8 @@ import { useCallback, useState, useRef } from "react";
 import {
   View,
   Text,
-  ScrollView,
   Pressable,
   Animated,
-  RefreshControl,
   LayoutAnimation,
   Platform,
   UIManager,
@@ -126,7 +124,8 @@ const fallbackStripeResult: UseStripeResult = {
   confirmSetupIntent: fallbackConfirmSetupIntent,
 };
 
-import { ScreenHeader, Button, BottomSheet, LoadingScreen } from "@/components/ui";
+import { BlurredHeaderScreen, Button, BottomSheet, LoadingScreen } from "@/components/ui";
+import { router } from "expo-router";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useAuth, useFeedback, useConfirmation, useRequireStripeEnabled } from "@/hooks";
 import { useStudentPaymentMethods, useSetupPaymentMethod } from "@/hooks";
@@ -147,17 +146,6 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 // ============================================
 
 const useSavedCardsStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing[4],
-    paddingBottom: spacing[10],
-  },
   // Card Item
   cardItem: {
     backgroundColor: colors.card,
@@ -792,62 +780,56 @@ export default function SavedCardsScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("payments.savedCards")} showBackButton />
-
-      <ScrollView
-        style={styles.content}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={isLoading} onRefresh={refetch} tintColor={colors.primary} />
-        }
+    <BlurredHeaderScreen
+      title={t("payments.savedCards")}
+      onBack={() => router.back()}
+      refreshing={isLoading}
+      onRefresh={refetch}
+    >
+      {/* Add Card Button */}
+      <Pressable
+        style={styles.addCardButton}
+        onPress={handleAddCard}
+        accessibilityRole="button"
+        accessibilityLabel={t("payments.addCard")}
       >
-        {/* Add Card Button */}
-        <Pressable
-          style={styles.addCardButton}
-          onPress={handleAddCard}
-          accessibilityRole="button"
-          accessibilityLabel={t("payments.addCard")}
-        >
-          <View style={styles.addCardIconContainer}>
-            <Plus size={iconSizes.lg} color={colors.primary} />
-          </View>
-          <Text style={styles.addCardTitle}>{t("payments.addCard")}</Text>
-          <Text style={styles.addCardText}>{t("payments.addCardDescription")}</Text>
-        </Pressable>
-
-        {/* Saved Cards List */}
-        {paymentMethods.length > 0 ? (
-          paymentMethods.map((card) => (
-            <CardItem
-              key={card.id}
-              card={card}
-              onSetDefault={() => handleSetDefault(card.id)}
-              onDelete={() => handleDeleteCard(card)}
-              isSettingDefault={isSettingDefault}
-              isDeleting={isDeleting && deletingId === card.id}
-            />
-          ))
-        ) : (
-          <View style={styles.emptyState}>
-            <View style={styles.emptyStateIcon}>
-              <CreditCard size={36} color={colors.textSecondary} />
-            </View>
-            <Text style={styles.emptyStateTitle}>{t("payments.noSavedCards")}</Text>
-            <Text style={styles.emptyStateText}>{t("payments.noSavedCardsText")}</Text>
-          </View>
-        )}
-
-        {/* Security Info */}
-        <View style={styles.consentSection}>
-          <View style={styles.consentHeader}>
-            <Shield size={iconSizes.base} color={colors.success} />
-            <Text style={styles.consentTitle}>{t("payments.secureStorage")}</Text>
-          </View>
-          <Text style={styles.consentText}>{t("payments.secureStorageText")}</Text>
+        <View style={styles.addCardIconContainer}>
+          <Plus size={iconSizes.lg} color={colors.primary} />
         </View>
-      </ScrollView>
+        <Text style={styles.addCardTitle}>{t("payments.addCard")}</Text>
+        <Text style={styles.addCardText}>{t("payments.addCardDescription")}</Text>
+      </Pressable>
+
+      {/* Saved Cards List */}
+      {paymentMethods.length > 0 ? (
+        paymentMethods.map((card) => (
+          <CardItem
+            key={card.id}
+            card={card}
+            onSetDefault={() => handleSetDefault(card.id)}
+            onDelete={() => handleDeleteCard(card)}
+            isSettingDefault={isSettingDefault}
+            isDeleting={isDeleting && deletingId === card.id}
+          />
+        ))
+      ) : (
+        <View style={styles.emptyState}>
+          <View style={styles.emptyStateIcon}>
+            <CreditCard size={36} color={colors.textSecondary} />
+          </View>
+          <Text style={styles.emptyStateTitle}>{t("payments.noSavedCards")}</Text>
+          <Text style={styles.emptyStateText}>{t("payments.noSavedCardsText")}</Text>
+        </View>
+      )}
+
+      {/* Security Info */}
+      <View style={styles.consentSection}>
+        <View style={styles.consentHeader}>
+          <Shield size={iconSizes.base} color={colors.success} />
+          <Text style={styles.consentTitle}>{t("payments.secureStorage")}</Text>
+        </View>
+        <Text style={styles.consentText}>{t("payments.secureStorageText")}</Text>
+      </View>
 
       {/* Add Card Bottom Sheet */}
       <BottomSheet visible={showAddCardSheet} onClose={handleCloseAddCard} showHandle>
@@ -936,6 +918,6 @@ export default function SavedCardsScreen() {
 
       {/* Confirmation Modal */}
       <ConfirmationModalComponent />
-    </View>
+    </BlurredHeaderScreen>
   );
 }

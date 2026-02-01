@@ -168,9 +168,10 @@ export default function ChangePasswordScreen() {
         buttonText: t("common.ok"),
         closeOnBackdrop: false,
         onDismiss: async () => {
-          // Clear local tokens and redirect to login
+          // Clear local tokens and redirect to root (handles login redirect)
+          // Using "/" avoids cross-navigator issues from nested layouts
           await tokenManager.clearAll();
-          router.replace("/(auth)/login");
+          router.replace("/");
         },
       });
     } catch (error) {

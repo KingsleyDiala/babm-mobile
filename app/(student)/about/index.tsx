@@ -4,24 +4,16 @@
  */
 
 import { useCallback, useMemo } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  Linking,
-  Platform,
-  ActivityIndicator,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, Text, Pressable, Linking, Platform, ActivityIndicator } from "react-native";
 import * as Haptics from "expo-haptics";
 import { FileText, Shield, Scale, ExternalLink, Smartphone, LucideIcon } from "lucide-react-native";
 import Constants from "expo-constants";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
-import { IconBackground, ScreenHeader } from "@/components/ui";
+import { IconBackground, BlurredHeaderScreen } from "@/components/ui";
 import { useCompanySettings } from "@/hooks";
+import { router } from "expo-router";
 
 // Constants
 const DEFAULT_VERSION = "1.0.0";
@@ -34,43 +26,43 @@ const FALLBACK_COMPANY_INFO = {
   appName: "BA Fahrschule",
 };
 
-// Legal document URLs - could be moved to env or config
-const LEGAL_URLS = {
-  terms: "https://example.com/terms",
-  privacy: "https://example.com/privacy",
-  licenses: "https://example.com/licenses",
+// Fallback legal document URLs (used when company settings don't have URLs configured)
+const FALLBACK_LEGAL_URLS = {
+  terms: "https://bafahrschule.de/terms",
+  privacy: "https://bafahrschule.de/privacy",
+  licenses: "https://bafahrschule.de/licenses",
 } as const;
 
 // Type for legal item configuration
-interface LegalItem {
+interface LegalItemConfig {
   icon: LucideIcon;
   labelKey: string;
   subtitleKey: string;
-  url: string;
+  urlKey: "terms" | "privacy" | "licenses";
   colorKey: "primary" | "success" | "warning";
 }
 
 // Static legal items configuration (translation keys, not translated values)
-const LEGAL_ITEMS_CONFIG: LegalItem[] = [
+const LEGAL_ITEMS_CONFIG: LegalItemConfig[] = [
   {
     icon: FileText,
     labelKey: "settings.termsConditions",
     subtitleKey: "settings.termsConditionsDesc",
-    url: LEGAL_URLS.terms,
+    urlKey: "terms",
     colorKey: "primary",
   },
   {
     icon: Shield,
     labelKey: "settings.privacyPolicy",
     subtitleKey: "settings.privacyPolicyDesc",
-    url: LEGAL_URLS.privacy,
+    urlKey: "privacy",
     colorKey: "success",
   },
   {
     icon: Scale,
     labelKey: "aboutUs.licenses",
     subtitleKey: "aboutUs.allRightsReserved",
-    url: LEGAL_URLS.licenses,
+    urlKey: "licenses",
     colorKey: "warning",
   },
 ];
@@ -83,11 +75,21 @@ export default function AboutScreen() {
 
   // Memoize company info with fallbacks for when API data is unavailable
   const companyInfo = useMemo(() => {
-    if (!companySettings) return FALLBACK_COMPANY_INFO;
+    if (!companySettings) {
+      return {
+        ...FALLBACK_COMPANY_INFO,
+        legalUrls: FALLBACK_LEGAL_URLS,
+      };
+    }
 
     return {
       name: companySettings.company_name || FALLBACK_COMPANY_INFO.name,
       appName: FALLBACK_COMPANY_INFO.appName, // App name stays constant
+      legalUrls: {
+        terms: companySettings.terms_of_service_url || FALLBACK_LEGAL_URLS.terms,
+        privacy: companySettings.privacy_policy_url || FALLBACK_LEGAL_URLS.privacy,
+        licenses: companySettings.imprint_url || FALLBACK_LEGAL_URLS.licenses,
+      },
     };
   }, [companySettings]);
 
@@ -110,7 +112,7 @@ export default function AboutScreen() {
     Linking.openURL(url);
   }, []);
 
-  // Memoize legal items with translated labels and theme colors
+  // Memoize legal items with translated labels, theme colors, and dynamic URLs
   const legalItems = useMemo(
     () =>
       LEGAL_ITEMS_CONFIG.map((item) => ({
@@ -118,95 +120,84 @@ export default function AboutScreen() {
         label: t(item.labelKey),
         subtitle: t(item.subtitleKey),
         iconColor: colors[item.colorKey],
+        url: companyInfo.legalUrls[item.urlKey],
       })),
-    [t, colors]
+    [t, colors, companyInfo.legalUrls]
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <ScreenHeader title={t("more.aboutUs.title")} />
+    <BlurredHeaderScreen title={t("more.aboutUs.title")} onBack={() => router.back()}>
+      {/* Loading indicator */}
+      {isLoading && (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="small" color={colors.primary} />
+        </View>
+      )}
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Loading indicator */}
-        {isLoading && (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color={colors.primary} />
-          </View>
-        )}
-
-        {/* App Info Card */}
-        <View style={styles.appInfoCard}>
-          <View style={styles.appIconContainer}>
-            <View style={styles.appIcon}>
-              <Smartphone size={32} color={colors.primary} />
-            </View>
-          </View>
-          <Text style={styles.appName}>{companyInfo.appName}</Text>
-          <Text style={styles.appTagline}>{t("aboutUs.tagline")}</Text>
-
-          <View style={styles.versionContainer}>
-            <View style={styles.versionItem}>
-              <Text style={styles.versionLabel}>{t("aboutUs.version")}</Text>
-              <Text style={styles.versionValue}>{appInfo.version}</Text>
-            </View>
-            <View style={styles.versionDivider} />
-            <View style={styles.versionItem}>
-              <Text style={styles.versionLabel}>{t("aboutUs.build")}</Text>
-              <Text style={styles.versionValue}>{appInfo.buildNumber}</Text>
-            </View>
-            <View style={styles.versionDivider} />
-            <View style={styles.versionItem}>
-              <Text style={styles.versionLabel}>{t("aboutUs.platform")}</Text>
-              <Text style={styles.versionValue}>{appInfo.platform}</Text>
-            </View>
+      {/* App Info Card */}
+      <View style={styles.appInfoCard}>
+        <View style={styles.appIconContainer}>
+          <View style={styles.appIcon}>
+            <Smartphone size={32} color={colors.primary} />
           </View>
         </View>
+        <Text style={styles.appName}>{companyInfo.appName}</Text>
+        <Text style={styles.appTagline}>{t("aboutUs.tagline")}</Text>
 
-        {/* Legal Section */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionHeaderText}>{t("aboutUs.legal")}</Text>
+        <View style={styles.versionContainer}>
+          <View style={styles.versionItem}>
+            <Text style={styles.versionLabel}>{t("aboutUs.version")}</Text>
+            <Text style={styles.versionValue}>{appInfo.version}</Text>
+          </View>
+          <View style={styles.versionDivider} />
+          <View style={styles.versionItem}>
+            <Text style={styles.versionLabel}>{t("aboutUs.build")}</Text>
+            <Text style={styles.versionValue}>{appInfo.buildNumber}</Text>
+          </View>
+          <View style={styles.versionDivider} />
+          <View style={styles.versionItem}>
+            <Text style={styles.versionLabel}>{t("aboutUs.platform")}</Text>
+            <Text style={styles.versionValue}>{appInfo.platform}</Text>
+          </View>
         </View>
+      </View>
 
-        <View style={styles.menuCard}>
-          {legalItems.map((item, index) => (
-            <Pressable
-              key={item.label}
-              style={[styles.menuItem, index !== legalItems.length - 1 && styles.menuItemBorder]}
-              onPress={() => handlePress(item.url)}
-            >
-              <IconBackground size="medium" color={item.iconColor} opacity={15}>
-                <item.icon size={22} color={item.iconColor} />
-              </IconBackground>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuLabel}>{item.label}</Text>
-                <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
-              </View>
-              <ExternalLink size={18} color={colors.textSecondary} />
-            </Pressable>
-          ))}
-        </View>
+      {/* Legal Section */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionHeaderText}>{t("aboutUs.legal")}</Text>
+      </View>
 
-        {/* Company Info */}
-        <View style={styles.companyInfo}>
-          <Text style={styles.companyName}>
-            © {CURRENT_YEAR} {companyInfo.name}
-          </Text>
-          <Text style={styles.companyDetails}>{t("aboutUs.allRightsReserved")}</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <View style={styles.menuCard}>
+        {legalItems.map((item, index) => (
+          <Pressable
+            key={item.label}
+            style={[styles.menuItem, index !== legalItems.length - 1 && styles.menuItemBorder]}
+            onPress={() => handlePress(item.url)}
+          >
+            <IconBackground size="medium" color={item.iconColor} opacity={15}>
+              <item.icon size={22} color={item.iconColor} />
+            </IconBackground>
+            <View style={styles.menuContent}>
+              <Text style={styles.menuLabel}>{item.label}</Text>
+              <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+            </View>
+            <ExternalLink size={18} color={colors.textSecondary} />
+          </Pressable>
+        ))}
+      </View>
+
+      {/* Company Info */}
+      <View style={styles.companyInfo}>
+        <Text style={styles.companyName}>
+          © {CURRENT_YEAR} {companyInfo.name}
+        </Text>
+        <Text style={styles.companyDetails}>{t("aboutUs.allRightsReserved")}</Text>
+      </View>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
   loadingContainer: {
     paddingVertical: 8,
     alignItems: "center",

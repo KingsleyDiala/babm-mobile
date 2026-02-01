@@ -12,6 +12,12 @@ import { router } from "expo-router";
 import { apiClient } from "@/api/client";
 import { logger } from "@/utils/logger";
 
+/**
+ * Check if we're running in Expo Go (no native module/entitlement support)
+ * Push notifications require a development build with proper entitlements
+ */
+const isExpoGo = Constants.appOwnership === "expo";
+
 // Configure how notifications appear when the app is in foreground
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -125,9 +131,15 @@ async function getDeviceId(): Promise<string | null> {
  * @returns true if permissions were granted
  */
 export async function requestNotificationPermissions(): Promise<boolean> {
+  // Check if running in Expo Go - push notifications require development build
+  if (isExpoGo) {
+    logger.debug("Push notifications not available in Expo Go - requires development build");
+    return false;
+  }
+
   // Check if device supports push notifications
   if (!Device.isDevice) {
-    logger.warn("Push notifications only work on physical devices");
+    logger.debug("Push notifications only work on physical devices");
     return false;
   }
 
@@ -150,11 +162,17 @@ export async function requestNotificationPermissions(): Promise<boolean> {
  * @returns The push token or null if unavailable
  */
 export async function getExpoPushToken(): Promise<string | null> {
+  // Early exit for Expo Go - avoids noisy errors
+  if (isExpoGo) {
+    return null;
+  }
+
   try {
     // Ensure we have permissions
     const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) {
-      logger.warn("Notification permissions not granted");
+      // This is expected on simulator or when user denies - use debug level
+      logger.debug("Notification permissions not granted");
       return null;
     }
 
@@ -174,7 +192,20 @@ export async function getExpoPushToken(): Promise<string | null> {
     logger.notification("Push token obtained", { token: tokenData.data.substring(0, 20) + "..." });
     return tokenData.data;
   } catch (error) {
-    logger.error("Failed to get push token", error);
+    // Check if this is an expected error (missing entitlements in Expo Go or simulator)
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const isExpectedError =
+      errorMessage.includes("aps-environment") ||
+      errorMessage.includes("entitlement") ||
+      errorMessage.includes("not supported");
+
+    if (isExpectedError) {
+      logger.debug(
+        "Push notifications not available - requires development build with entitlements"
+      );
+    } else {
+      logger.error("Failed to get push token", error);
+    }
     return null;
   }
 }

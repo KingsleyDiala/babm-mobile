@@ -16,6 +16,7 @@ import * as Haptics from "expo-haptics";
 
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
+import { useTranslation } from "@/i18n";
 import type { PaymentCollectionStatus } from "@/hooks/useStripeTerminal";
 
 interface TapToPayButtonProps {
@@ -113,6 +114,7 @@ export function TapToPayButton({
 }: TapToPayButtonProps) {
   const styles = useTapToPayStyles();
   const { iconSizes } = useStyles();
+  const { t } = useTranslation();
 
   // Animation values
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -165,15 +167,20 @@ export function TapToPayButton({
   };
 
   // Determine button state
-  const isProcessing = ["creating", "collecting", "processing", "capturing"].includes(status);
+  // "completing" is a custom status for when backend completion is in progress
+  const isProcessing = ["creating", "collecting", "processing", "capturing", "completing"].includes(
+    status
+  );
   const isSuccess = status === "succeeded";
   const isFailed = status === "failed" || status === "canceled";
   const isReady = status === "idle" && isConnected && !disabled;
-  const isButtonDisabled = disabled || !isConnected || isProcessing;
+  // Allow pressing when not connected - the handler will initialize the terminal
+  // Only disable during processing or when explicitly disabled
+  const isButtonDisabled = disabled || isProcessing;
 
   // Get button style based on status
   const getButtonStyle = () => {
-    if (isButtonDisabled && !isProcessing) return styles.buttonDisabled;
+    if (disabled && !isProcessing) return styles.buttonDisabled;
     if (isSuccess) return styles.buttonSuccess;
     if (isFailed) return styles.buttonFailed;
     if (isProcessing) return styles.buttonProcessing;
@@ -200,29 +207,62 @@ export function TapToPayButton({
     return <Nfc size={iconSize} color={iconColor} />;
   };
 
-  // Get status text
+  // Get status text - uses i18n for localization
   const getStatusText = (): { title: string; subtitle: string } => {
-    if (!isConnected) {
-      return { title: "Terminal nicht verbunden", subtitle: "Verbindung erforderlich" };
-    }
-
+    const prefix = "lessonDetail.payment.tapToPayButton";
     switch (status) {
       case "creating":
-        return { title: "Zahlung wird vorbereitet...", subtitle: "Bitte warten" };
+        return {
+          title: t(`${prefix}.creating.title`),
+          subtitle: t(`${prefix}.creating.subtitle`),
+        };
       case "collecting":
-        return { title: "Karte bereithalten", subtitle: "Bitte Karte an Gerät halten" };
+        return {
+          title: t(`${prefix}.collecting.title`),
+          subtitle: t(`${prefix}.collecting.subtitle`),
+        };
       case "processing":
-        return { title: "Wird verarbeitet...", subtitle: "Karte nicht entfernen" };
+        return {
+          title: t(`${prefix}.processing.title`),
+          subtitle: t(`${prefix}.processing.subtitle`),
+        };
       case "capturing":
-        return { title: "Zahlung wird abgeschlossen...", subtitle: "Bitte warten" };
+        return {
+          title: t(`${prefix}.capturing.title`),
+          subtitle: t(`${prefix}.capturing.subtitle`),
+        };
+      case "completing":
+        return {
+          title: t(`${prefix}.completing.title`),
+          subtitle: t(`${prefix}.completing.subtitle`),
+        };
       case "succeeded":
-        return { title: "Zahlung erfolgreich", subtitle: "Vielen Dank!" };
+        return {
+          title: t(`${prefix}.succeeded.title`),
+          subtitle: t(`${prefix}.succeeded.subtitle`),
+        };
       case "failed":
-        return { title: "Zahlung fehlgeschlagen", subtitle: "Bitte erneut versuchen" };
+        return {
+          title: t(`${prefix}.failed.title`),
+          subtitle: t(`${prefix}.failed.subtitle`),
+        };
       case "canceled":
-        return { title: "Zahlung abgebrochen", subtitle: "" };
+        return {
+          title: t(`${prefix}.canceled.title`),
+          subtitle: "",
+        };
       default:
-        return { title: "Tap to Pay", subtitle: "Karte tippen zum Bezahlen" };
+        // Show different message based on connection status
+        if (!isConnected) {
+          return {
+            title: t(`${prefix}.idle.title`),
+            subtitle: t(`${prefix}.idle.subtitleNotConnected`),
+          };
+        }
+        return {
+          title: t(`${prefix}.idle.title`),
+          subtitle: t(`${prefix}.idle.subtitleConnected`),
+        };
     }
   };
 
@@ -246,7 +286,7 @@ export function TapToPayButton({
         disabled={isButtonDisabled}
         accessibilityRole="button"
         accessibilityLabel={`Tap to Pay${formattedAmount ? ` ${formattedAmount}` : ""}`}
-        accessibilityHint="Tippen, um die NFC-Zahlung zu starten"
+        accessibilityHint={t("lessonDetail.payment.tapToPayButton.accessibilityHint")}
         accessibilityState={{ disabled: isButtonDisabled }}
       >
         <Animated.View

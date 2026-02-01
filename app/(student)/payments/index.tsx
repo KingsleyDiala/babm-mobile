@@ -10,12 +10,12 @@
  */
 
 import { useCallback, useMemo, useRef } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl, Animated } from "react-native";
+import { View, Text, Pressable, Animated } from "react-native";
 import { router } from "expo-router";
 import { CreditCard, Receipt, AlertCircle, ChevronRight, Plus, Clock } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
-import { ScreenHeader } from "@/components/ui";
+import { BlurredHeaderScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useAuth } from "@/hooks";
 import { useStudentPayments, useStripeEnabled } from "@/hooks";
@@ -447,8 +447,11 @@ export default function PaymentsScreen() {
   // If Stripe is not enabled, show disabled state
   if (!stripeLoading && !stripeEnabled) {
     return (
-      <View style={styles.container}>
-        <ScreenHeader title={t("payments.title")} showBackButton />
+      <BlurredHeaderScreen
+        title={t("payments.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+      >
         <View style={styles.disabledContainer}>
           <View style={styles.disabledIcon}>
             <CreditCard size={36} color={colors.textSecondary} />
@@ -456,99 +459,89 @@ export default function PaymentsScreen() {
           <Text style={styles.disabledTitle}>{t("payments.notAvailableTitle")}</Text>
           <Text style={styles.disabledText}>{t("payments.notAvailableText")}</Text>
         </View>
-      </View>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader title={t("payments.title")} showBackButton />
+    <BlurredHeaderScreen
+      title={t("payments.title")}
+      onBack={() => router.back()}
+      refreshing={isLoading}
+      onRefresh={refetchAll}
+    >
+      {/* Balance Card */}
+      <View style={styles.balanceCard}>
+        <Text style={styles.balanceLabel}>{t("payments.openBalance")}</Text>
+        <Text style={styles.balanceAmount}>{formatAmount(totalBalance)}</Text>
+        <Text style={styles.balanceSubtext}>
+          {t("payments.openInvoices", { count: payableInvoices.length })}
+        </Text>
+      </View>
 
-      <ScrollView
-        style={styles.content}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isLoading}
-            onRefresh={refetchAll}
-            tintColor={colors.primary}
-          />
-        }
-      >
-        {/* Balance Card */}
-        <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>{t("payments.openBalance")}</Text>
-          <Text style={styles.balanceAmount}>{formatAmount(totalBalance)}</Text>
-          <Text style={styles.balanceSubtext}>
-            {t("payments.openInvoices", { count: payableInvoices.length })}
-          </Text>
+      {/* Payable Invoices Section */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>{t("payments.openInvoicesTitle")}</Text>
         </View>
 
-        {/* Payable Invoices Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{t("payments.openInvoicesTitle")}</Text>
-          </View>
-
-          {payableInvoices.length > 0 ? (
-            payableInvoices.map((invoice) => (
-              <InvoiceCard
-                key={invoice.id}
-                invoice={invoice}
-                onPay={() => handlePayInvoice(invoice.id)}
-              />
-            ))
-          ) : (
-            <View style={styles.emptyState}>
-              <View style={styles.emptyStateIcon}>
-                <Receipt size={iconSizes.lg} color={colors.primary} />
-              </View>
-              <Text style={styles.emptyStateTitle}>{t("payments.noOpenInvoices")}</Text>
-              <Text style={styles.emptyStateText}>{t("payments.noOpenInvoicesText")}</Text>
+        {payableInvoices.length > 0 ? (
+          payableInvoices.map((invoice) => (
+            <InvoiceCard
+              key={invoice.id}
+              invoice={invoice}
+              onPay={() => handlePayInvoice(invoice.id)}
+            />
+          ))
+        ) : (
+          <View style={styles.emptyState}>
+            <View style={styles.emptyStateIcon}>
+              <Receipt size={iconSizes.lg} color={colors.primary} />
             </View>
-          )}
-        </View>
-
-        {/* Payment Methods Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{t("payments.paymentMethods")}</Text>
-            {paymentMethods.length > 0 && (
-              <Pressable
-                style={styles.sectionAction}
-                onPress={handleManageCards}
-                accessibilityRole="button"
-              >
-                <Text style={styles.sectionActionText}>{t("payments.manage")}</Text>
-                <ChevronRight size={iconSizes.sm} color={colors.primary} />
-              </Pressable>
-            )}
+            <Text style={styles.emptyStateTitle}>{t("payments.noOpenInvoices")}</Text>
+            <Text style={styles.emptyStateText}>{t("payments.noOpenInvoicesText")}</Text>
           </View>
+        )}
+      </View>
 
-          {displayedPaymentMethods.map((method) => (
-            <PaymentMethodCard key={method.id} method={method} onPress={handleManageCards} />
-          ))}
-
-          {hasMoreCards && (
-            <Pressable style={styles.sectionAction} onPress={handleManageCards}>
-              <Text style={styles.sectionActionText}>
-                +{paymentMethods.length - 2} {t("payments.moreCards")}
-              </Text>
+      {/* Payment Methods Section */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>{t("payments.paymentMethods")}</Text>
+          {paymentMethods.length > 0 && (
+            <Pressable
+              style={styles.sectionAction}
+              onPress={handleManageCards}
+              accessibilityRole="button"
+            >
+              <Text style={styles.sectionActionText}>{t("payments.manage")}</Text>
+              <ChevronRight size={iconSizes.sm} color={colors.primary} />
             </Pressable>
           )}
-
-          <Pressable
-            style={styles.addCardButton}
-            onPress={handleAddCard}
-            accessibilityRole="button"
-            accessibilityLabel={t("payments.addCard")}
-          >
-            <Plus size={iconSizes.base} color={colors.primary} />
-            <Text style={styles.addCardText}>{t("payments.addCard")}</Text>
-          </Pressable>
         </View>
-      </ScrollView>
-    </View>
+
+        {displayedPaymentMethods.map((method) => (
+          <PaymentMethodCard key={method.id} method={method} onPress={handleManageCards} />
+        ))}
+
+        {hasMoreCards && (
+          <Pressable style={styles.sectionAction} onPress={handleManageCards}>
+            <Text style={styles.sectionActionText}>
+              +{paymentMethods.length - 2} {t("payments.moreCards")}
+            </Text>
+          </Pressable>
+        )}
+
+        <Pressable
+          style={styles.addCardButton}
+          onPress={handleAddCard}
+          accessibilityRole="button"
+          accessibilityLabel={t("payments.addCard")}
+        >
+          <Plus size={iconSizes.base} color={colors.primary} />
+          <Text style={styles.addCardText}>{t("payments.addCard")}</Text>
+        </Pressable>
+      </View>
+    </BlurredHeaderScreen>
   );
 }

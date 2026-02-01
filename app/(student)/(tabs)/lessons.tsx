@@ -14,7 +14,7 @@ import {
   RefreshControl,
   Dimensions,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { BookOpen, Calendar, Clock, Plus } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
@@ -24,7 +24,14 @@ import { useSetAtom } from "jotai";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
-import { EmptyState, Skeleton, SkeletonText, SkeletonBox, Avatar } from "@/components/ui";
+import {
+  EmptyState,
+  Skeleton,
+  SkeletonText,
+  SkeletonBox,
+  Avatar,
+  BlurredHeaderScreen,
+} from "@/components/ui";
 import { StudentLessonCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentLessons } from "@/hooks/useStudentLessons";
@@ -313,7 +320,7 @@ export default function StudentLessonsScreen() {
   // Skeleton loading state
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={[]}>
+      <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
         <View style={[styles.headerSection, { paddingTop: insets.top + 8 }]}>
           <SkeletonText width={100} height={28} style={{ marginBottom: 4 }} />
           <SkeletonText width={200} height={14} />
@@ -362,12 +369,12 @@ export default function StudentLessonsScreen() {
             </View>
           ))}
         </ScrollView>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
+    <BlurredHeaderScreen showHeader={false} scrollable={false} contentPadding={0}>
       {/* Header */}
       <Animated.View
         style={[styles.headerSection, { paddingTop: insets.top + 8 }, getAnimatedStyle(headerAnim)]}
@@ -546,7 +553,7 @@ export default function StudentLessonsScreen() {
       >
         <Plus size={28} color="#FFFFFF" strokeWidth={2.5} />
       </Pressable>
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
