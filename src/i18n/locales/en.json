@@ -946,25 +946,175 @@
       "callError": "Could not start the call",
       "emailError": "Could not open email",
       "faq": {
-        "bookLesson": {
-          "question": "How can I book a driving lesson?",
-          "answer": "Open the \"Booking\" tab in the bottom navigation. Select your preferred instructor, an available date and time. Choose the desired lesson type (e.g., practice drive, highway drive) and confirm your booking. You will receive an instant confirmation in the app and via email."
+        "categories": {
+          "booking": "Booking Lessons",
+          "lessons": "Lessons & Calendar",
+          "theory": "Theory Lessons",
+          "progress": "Progress Tracking",
+          "requestsOffers": "Requests & Offers",
+          "payments": "Payments & Invoices",
+          "documents": "Documents & Signatures",
+          "profile": "Profile & Settings"
         },
-        "cancelLesson": {
-          "question": "How do I cancel a driving lesson?",
-          "answer": "Go to \"Lessons\" and select the lesson you want to cancel. Tap \"Cancel\". Free cancellation is available up to 24 hours before the appointment. Late cancellations may incur fees. After successful cancellation, you and your instructor will be notified."
+        "booking": {
+          "howToBook": {
+            "question": "How can I book a driving lesson?",
+            "answer": "Open the \"Booking\" tab in the bottom navigation. Select your preferred instructor, an available date and time. Choose the desired lesson type (e.g., practice drive, highway drive) and confirm your booking. You will receive an instant confirmation in the app and via email."
+          },
+          "eligibilityCheck": {
+            "question": "Why can't I book a lesson (eligibility check failed)?",
+            "answer": "Booking may be blocked if: 1) Required documents are missing or expired, 2) Outstanding invoices haven't been paid, 3) Your profile is incomplete, or 4) Your instructor has disabled automatic booking. Check your Progress tab and notifications for details."
+          },
+          "multipleSlots": {
+            "question": "Can I book multiple time slots at once?",
+            "answer": "Yes! When booking, you can select multiple consecutive time slots to schedule longer driving lessons. This is especially useful for special drives like highway or night driving that require more time. The total duration will be displayed before confirmation."
+          },
+          "bookAgain": {
+            "question": "What is the \"Book Again\" feature?",
+            "answer": "\"Book Again\" lets you quickly book a new lesson with the same settings as a previous one. Tap \"Book Again\" on any past lesson to open the booking wizard with pre-filled instructor, lesson type, and pickup location. You only need to select the date and time."
+          },
+          "autoVsManual": {
+            "question": "What's the difference between auto-approval and manual approval?",
+            "answer": "With auto-approval, your booking is instantly confirmed when you select an available time slot. With manual approval, your request is sent to the instructor who must accept or decline it. The approval mode depends on your instructor's settings and is shown during booking."
+          }
         },
-        "rescheduleLesson": {
-          "question": "Can I reschedule a driving lesson?",
-          "answer": "Yes, you can send a reschedule request through the lesson details. Your instructor must approve the change. Alternatively, you can cancel the existing lesson and book a new one. Please observe the cancellation deadlines to avoid additional costs."
+        "lessons": {
+          "viewAllLessons": {
+            "question": "Where can I see all my lessons?",
+            "answer": "All your lessons are in the \"Lessons\" tab. You can filter by status (Upcoming, Completed, Cancelled) and switch between list and calendar views. Tap any lesson to see details like time, location, lesson type, and notes."
+          },
+          "lessonStatuses": {
+            "question": "What do the different lesson statuses mean?",
+            "answer": "Pending: Waiting for instructor approval. Confirmed: Lesson is scheduled and confirmed. In Progress: Lesson is currently happening. Completed: Lesson was successfully finished. Cancelled: Lesson was called off. Rejected: Request was declined by instructor. Each status indicates what action you can take next."
+          },
+          "requiredHours": {
+            "question": "How many driving lessons do I need?",
+            "answer": "The minimum depends on your license class. For Class B: at least 12 mandatory lessons (4 highway, 5 cross-country, 3 night driving) plus practice drives as needed. Your instructor will recommend additional hours based on your progress. See your requirements in the Progress tab."
+          },
+          "pickupLocation": {
+            "question": "How does the pickup location work?",
+            "answer": "When booking, you can specify your preferred pickup location. This can be your home address, school/work, or an agreed meeting point. The instructor will pick you up there and drop you off at the same or a different location after the lesson."
+          },
+          "ratingLessons": {
+            "question": "Can I rate my driving lessons?",
+            "answer": "Yes! After each completed lesson, you can leave a rating. Open the lesson details and tap \"Rate Lesson\". You can give stars and add optional comments. Your feedback helps the instructor and driving school improve their quality."
+          }
         },
-        "paymentMethods": {
-          "question": "What payment methods are accepted?",
-          "answer": "We accept SEPA direct debit, credit cards (Visa, Mastercard, American Express), bank transfer, and cash payment at some locations. You can set up and manage your preferred payment method under \"More\" > \"Payment Methods\"."
+        "theory": {
+          "whereToFind": {
+            "question": "Where can I find theory lessons?",
+            "answer": "Theory lessons are in the \"Theory\" tab or under \"More\" > \"Theory\". There you'll see the schedule with all available dates, topics, and times. You can sign up for upcoming lessons and track your attendance."
+          },
+          "requiredTheory": {
+            "question": "How many theory lessons do I need?",
+            "answer": "For Class B license, you need 12 basic lessons and 2 class-specific lessons, totaling 14 theory lessons. For upgrades (e.g., A1 to A2), fewer lessons are required. Your progress is automatically displayed in the Theory section."
+          },
+          "pastTheory": {
+            "question": "How do I see my attended theory lessons?",
+            "answer": "In the \"Theory\" tab, switch to the \"Attended\" or \"History\" view. There you'll see all theory lessons you've participated in, with date, topic, and attendance status. This overview also shows which topics you still need to attend."
+          },
+          "missedTheory": {
+            "question": "What happens if I miss a theory lesson?",
+            "answer": "Missed theory lessons must be made up. Unlike driving lessons, there are no fees, but you must attend the missing topics before you can take the theory exam. Simply sign up for the next available date for the missed topic."
+          }
         },
-        "invoices": {
-          "question": "Where can I find my invoices?",
-          "answer": "All invoices are available under \"More\" > \"Payment Methods\" > \"Invoice History\". You can download invoices as PDF or request them via email. Outstanding invoices are displayed on the dashboard and can be paid directly."
+        "progress": {
+          "checkProgress": {
+            "question": "How do I check my driving progress?",
+            "answer": "Open the \"Progress\" tab for a complete overview. You'll see: completed driving lessons by type, attended theory lessons, uploaded documents, learned skills, and your exam readiness. The progress indicator shows your percentage completion."
+          },
+          "skillColors": {
+            "question": "What do the skill status colors mean?",
+            "answer": "Colors indicate your proficiency level: Gray = Not started, Orange/Yellow = In progress (needs more practice), Green = Mastered (skill completed). Your instructor updates these assessments after each lesson based on your performance."
+          },
+          "examReadiness": {
+            "question": "When am I ready for the exam?",
+            "answer": "You're exam-ready when: 1) All mandatory driving lessons are completed, 2) All theory lessons have been attended, 3) All documents are uploaded and approved, 4) Your instructor has marked you as exam-ready. The Progress tab shows a checklist of all requirements."
+          }
+        },
+        "requestsOffers": {
+          "difference": {
+            "question": "What's the difference between requests and offers?",
+            "answer": "Requests are bookings you initiated that are waiting for approval. Offers are lessons your instructor has proposed to you. With requests, you wait for the instructor's response. With offers, you can accept or decline them."
+          },
+          "respondToOffers": {
+            "question": "How do I respond to offers?",
+            "answer": "Open the \"Requests\" tab or the notification about the offer. You'll see all details like date, time, and lesson type. Tap \"Accept\" to confirm the offer, or \"Decline\" if the time doesn't work for you. Offers often have an expiration date - act promptly!"
+          },
+          "rescheduleRequest": {
+            "question": "How do I send a reschedule request?",
+            "answer": "Open the details of the lesson you want to reschedule. Tap \"Reschedule\" and select a new time from the available slots. Your request will be sent to the instructor for approval. You'll be notified once a decision is made."
+          },
+          "adminRequests": {
+            "question": "What are admin requests?",
+            "answer": "Admin requests are actions that require approval from the driving school administration, such as instructor changes, special scheduling requests, or exceptions to standard rules. These are processed separately and you'll receive a notification about the outcome."
+          },
+          "cancelPending": {
+            "question": "Can I cancel a pending request?",
+            "answer": "Yes! As long as the request hasn't been approved yet, you can cancel it. Open the \"Requests\" tab, find the pending booking, and tap \"Cancel\". After approval, standard cancellation conditions apply with possible fees."
+          }
+        },
+        "payments": {
+          "viewInvoices": {
+            "question": "Where can I see my invoices?",
+            "answer": "All invoices are under \"More\" > \"Payment Methods\" > \"Invoice History\". You'll see open and paid invoices with details about the included services. Tap an invoice to view or download it as PDF."
+          },
+          "howToPay": {
+            "question": "How do I pay my invoices?",
+            "answer": "Open the outstanding invoice and tap \"Pay Now\". Select your preferred payment method. With SEPA direct debit, the amount is automatically withdrawn. For credit card or bank transfer, follow the on-screen instructions."
+          },
+          "paymentMethods": {
+            "question": "What payment methods are accepted?",
+            "answer": "We accept: SEPA direct debit (automatic withdrawal), credit cards (Visa, Mastercard, American Express), bank transfer, and cash payment at some locations. You can save multiple payment methods and set one as default."
+          },
+          "blockedBooking": {
+            "question": "Why is my booking blocked due to payment?",
+            "answer": "Bookings are blocked when you have overdue invoices. This protects both you and the driving school. Pay the outstanding amounts under \"More\" > \"Payment Methods\" to lift the booking restriction. Contact the driving school with any questions."
+          },
+          "savingMethods": {
+            "question": "How do I save a payment method?",
+            "answer": "Go to \"More\" > \"Payment Methods\" > \"Add New Method\". Select the type (credit card, SEPA, etc.) and enter the required details. Your data is securely encrypted. You can add, remove, or change your default method at any time."
+          }
+        },
+        "documents": {
+          "requiredDocs": {
+            "question": "What documents do I need?",
+            "answer": "For driver's license training you need: 1) ID card or passport, 2) Biometric passport photo, 3) Eye test certificate, 4) First aid course certificate, 5) Depending on class: medical certificate. The app shows all required documents and their status."
+          },
+          "accessDocuments": {
+            "question": "How do I access my documents?",
+            "answer": "Under \"More\" > \"Documents\" you'll find all your uploaded documents. You can: check status (Uploaded, Under Review, Approved, Rejected), re-upload documents, and renew expiring documents in time. Push notifications remind you of expiring documents."
+          },
+          "digitalSignatures": {
+            "question": "How do digital signatures work?",
+            "answer": "For certain documents and after driving lessons, you need to sign digitally. Tap the signature field and draw your signature with your finger. You can clear and redraw until satisfied. The digital signature is legally binding."
+          },
+          "withoutSigning": {
+            "question": "What happens if I don't sign?",
+            "answer": "Without your signature, certain processes cannot be completed: driving lessons won't be counted as completed, contract changes won't take effect, and exam registrations may be delayed. Sign promptly to avoid delays."
+          }
+        },
+        "profile": {
+          "changePassword": {
+            "question": "How do I change my password?",
+            "answer": "Go to \"More\" > \"Security\" > \"Change Password\". Enter your current password, then your new password twice. The new password must be at least 8 characters and should include letters, numbers, and special characters."
+          },
+          "twoFactor": {
+            "question": "How do I enable two-factor authentication?",
+            "answer": "Under \"More\" > \"Security\" > \"Two-Factor Authentication\" you can enable 2FA. You can choose between SMS code, email code, or authenticator app. After activation, you'll need a verification code in addition to your password when logging in."
+          },
+          "activeSessions": {
+            "question": "What are active sessions?",
+            "answer": "Under \"More\" > \"Security\" > \"Active Sessions\" you can see all devices where you're logged in. You can end suspicious sessions by tapping \"Log Out\". If you see an unknown device, change your password immediately."
+          },
+          "notificationSettings": {
+            "question": "How do I customize my notifications?",
+            "answer": "Go to \"More\" > \"Notifications\". You can individually configure: push notifications (instant on phone), email notifications, SMS notifications. For each category (bookings, reminders, news) you can choose your preferred method."
+          },
+          "editPersonalInfo": {
+            "question": "How do I edit my personal information?",
+            "answer": "Under \"More\" > \"Profile\" you can edit your contact details: phone number, email address, address. For changes to name or date of birth, contact the driving school as these must match your official documents."
+          }
         },
         "contactInstructor": {
           "question": "How do I contact my instructor?",
@@ -974,29 +1124,9 @@
           "question": "Can I change my instructor?",
           "answer": "Yes, please contact our support or speak with your driving school. Instructor changes can have various reasons and are handled discreetly. After the change, your existing progress and lessons will be transferred to the new instructor."
         },
-        "uploadDocuments": {
-          "question": "How do I upload required documents?",
-          "answer": "Go to \"More\" > \"Documents\". Tap on the desired document (ID, eye test, first aid certificate, etc.). Photograph the document or select an existing image. Documents will be reviewed and the status will be shown in the app."
-        },
-        "theoryLessons": {
-          "question": "How do theory lessons work?",
-          "answer": "Theory lessons take place at the driving school according to the schedule. Under \"Theory\" you can see all available dates and topics. Sign up for lessons you want to attend. Your attendance is automatically recorded and shown in your progress."
-        },
-        "trackProgress": {
-          "question": "How do I track my training progress?",
-          "answer": "Under \"Progress\" you can see your complete training status: completed driving lessons, attended theory lessons, uploaded documents, and exam readiness. The overview shows which requirements still need to be met before you can take the exam."
-        },
-        "examPreparation": {
-          "question": "How do I prepare for the exam?",
-          "answer": "Your instructor will register you for the exam once you've completed enough driving lessons and are ready. Practice with official exam question apps for the theory test. The practical exam is accompanied by your instructor. All exam dates are displayed in the app."
-        },
         "licenseClasses": {
           "question": "What license classes can I get?",
           "answer": "Available classes depend on your driving school. Common ones are: Class B (car), BE (car with trailer), A1/A2/A (motorcycle), AM (moped). Under \"More\" > \"My Training\" you can see your registered classes and their requirements."
-        },
-        "notifications": {
-          "question": "How do I set up notifications?",
-          "answer": "Go to \"More\" > \"Notifications\". You can individually enable or disable push notifications, email, and SMS notifications for different events: lesson reminders, booking confirmations, schedule changes, and driving school news."
         },
         "missedLesson": {
           "question": "What happens if I miss a driving lesson?",
@@ -2121,37 +2251,129 @@
     "emailAppNotFound": "No email app found",
     "phoneAppNotFound": "No phone app found",
     "faq": {
-      "createLesson": {
-        "question": "How do I create a new lesson?",
-        "answer": "Go to the Schedule tab and tap the '+' button. Select your student, choose the lesson type, date, time, and pickup location. The student will receive a notification about the scheduled lesson."
+      "categories": {
+        "dashboardHome": "Dashboard & Home",
+        "lessonManagement": "Lesson Management",
+        "studentManagement": "Student Management",
+        "schedulingAvailability": "Scheduling & Availability",
+        "requestsOffers": "Requests & Offers",
+        "profileSettings": "Profile & Settings"
       },
-      "manageAvailability": {
-        "question": "How do I manage my availability?",
-        "answer": "Navigate to Availability in the More menu. Here you can set your working hours for each day, block specific dates (vacation, sick leave), and set recurring weekly schedules."
+      "dashboardHome": {
+        "homeScreen": {
+          "question": "What does the home screen show me?",
+          "answer": "The home screen displays an overview of your workday: your scheduled lessons for today with student names, times, and lesson types. You'll also see key statistics like total hours today, pending requests, and weekly status. The quick access bar provides direct access to frequently used features."
+        },
+        "daySelection": {
+          "question": "How does day selection and the calendar work?",
+          "answer": "Tap on a day in the week overview at the top to view that day's lessons. Days with scheduled lessons are marked with a dot. Swipe left or right to navigate between weeks. Tap the calendar icon for a month view to quickly navigate to a specific date."
+        },
+        "dashboardStats": {
+          "question": "What do the dashboard statistics mean?",
+          "answer": "The stat cards show: 'Today' - number of lessons scheduled today, 'This Week' - total hours for the current week, 'Requests' - pending booking requests requiring your attention, 'Active Students' - number of currently active students. Tap any card to navigate directly to that section."
+        },
+        "dataRefresh": {
+          "question": "How often is the data refreshed?",
+          "answer": "The app automatically refreshes when opened and when switching between tabs. You can manually refresh by pulling down on any screen (pull-to-refresh). With an active internet connection, changes sync immediately. If there are connection issues, updates are cached and automatically synchronized once the connection is restored."
+        }
       },
-      "studentProgress": {
-        "question": "How do I track student progress?",
-        "answer": "Open a student's profile from the Students tab. You'll see their completed lessons, total hours, and progress toward their license. You can also add notes about each session."
+      "lessonManagement": {
+        "createLesson": {
+          "question": "How do I create a new lesson offer?",
+          "answer": "Go to the Schedule tab and tap the '+' button. Select the lesson type, date, time, and optionally a pickup location. The offer will be visible to students looking to book lessons. Alternatively, you can assign a lesson directly to a specific student by selecting them during creation."
+        },
+        "lessonTypes": {
+          "question": "What lesson types are available?",
+          "answer": "Available lesson types: Normal Lesson - regular practice drive (45 or 90 min), Highway Drive - mandatory special trip on the highway, Overland Drive - mandatory special trip on country roads, Night Drive - mandatory special trip after dark, Theory - theory instruction, Exam Preparation - preparation for the practical exam, Practical Exam - accompanying to the driving test."
+        },
+        "timeSlots": {
+          "question": "How are available time slots determined?",
+          "answer": "Time slots are based on your availability settings. Only times within your set working hours appear as bookable. Blocked times (vacation, sick leave) are automatically excluded. Already booked slots are marked as occupied. You can adjust the minimum lead time for bookings in the settings."
+        },
+        "editDeleteOffers": {
+          "question": "How do I edit or delete lesson offers?",
+          "answer": "Tap on a scheduled lesson in your calendar. For offers not yet booked, you can choose 'Edit' to change details or 'Delete' to remove the offer. For already booked lessons, you must use 'Reschedule' or 'Cancel' instead - the student will be automatically notified."
+        },
+        "viewLessonDetails": {
+          "question": "How do I view all details of a lesson?",
+          "answer": "Tap on a lesson in the calendar or daily overview. The detail view shows: student information with contact options, lesson type and duration, pickup location with map integration, vehicle information, notes and special instructions. From here you can start, complete, reschedule, or cancel the lesson."
+        }
       },
-      "lessonTypes": {
-        "question": "What are the different lesson types?",
-        "answer": "Normal lessons are regular practice. Special trips include Highway (Autobahn), Overland (Überlandfahrt), and Night drives - these are mandatory for the license. You can also schedule Theory lessons and Exam preparation."
+      "studentManagement": {
+        "viewStudentList": {
+          "question": "How do I view my student list?",
+          "answer": "Navigate to the 'Students' tab in the bottom navigation. Here you'll see all students assigned to you with profile picture, name, and current status. Use the search function at the top to quickly find a specific student. Filters allow sorting by status, license class, or alphabetically."
+        },
+        "studentStatus": {
+          "question": "What do the different student statuses mean?",
+          "answer": "Active - Student is actively taking lessons, Paused - Training temporarily suspended, Exam Ready - All mandatory lessons completed, ready for the test, Completed - License passed, training finished, Discontinued - Training was terminated. Status is automatically updated based on progress."
+        },
+        "studentProgress": {
+          "question": "How do I track individual student progress?",
+          "answer": "Open a student's profile by tapping on their name. You'll see: total completed lessons, progress on mandatory special trips (highway, overland, night), remaining mandatory hours until exam readiness, history of all completed lessons, your notes and evaluations for each session."
+        },
+        "addNewStudents": {
+          "question": "How are new students assigned to me?",
+          "answer": "New students are assigned by the driving school administration. You'll receive a notification when a new student is added. The student will automatically appear in your student list. For questions about student assignments, contact your driving school management."
+        }
       },
-      "cancelReschedule": {
-        "question": "How do I cancel or reschedule a lesson?",
-        "answer": "Open the lesson from your schedule and tap 'Cancel' or 'Reschedule'. For cancellations, provide a reason. For rescheduling, you'll be guided to select a new time. Students are automatically notified of changes."
+      "schedulingAvailability": {
+        "setWorkingHours": {
+          "question": "How do I set my working hours?",
+          "answer": "Go to 'More' > 'Availability'. Here you can set your start and end times for each day of the week. Enable the day with the toggle and adjust the times. Changes are saved immediately and affect all future booking options."
+        },
+        "differentHoursDays": {
+          "question": "Can I set different hours for different days?",
+          "answer": "Yes, each weekday can be individually configured. For example, you can work 8-18 on Monday, 10-20 on Tuesday, and have Wednesday off. Disable individual days completely to mark them as non-working. Break times can also be set individually per day."
+        },
+        "blockDays": {
+          "question": "How do I block days for vacation or sick leave?",
+          "answer": "In 'More' > 'Availability' > 'Blocked Times' you can block time periods. Select the reason (vacation, sick leave, training, other), start and end dates. Blocked times are shown as unavailable to students. Already booked lessons during this period are shown to you for manual handling."
+        },
+        "calendarSync": {
+          "question": "Can I sync my calendar to my phone?",
+          "answer": "Yes, in 'More' > 'Settings' > 'Calendar Integration' you can enable synchronization. Your lessons will then appear in your phone calendar. You can choose whether only confirmed appointments or also pending requests are synced. Changes in the app are automatically updated in the phone calendar."
+        }
       },
-      "payments": {
-        "question": "How do payments work?",
-        "answer": "Payments are processed through the driving school. Completed lessons are automatically recorded and synced with the school's billing system. Contact your school administration for payment details."
+      "requestsOffers": {
+        "incomingOutgoing": {
+          "question": "What's the difference between incoming and outgoing requests?",
+          "answer": "Incoming requests are booking requests from students waiting for your approval. Outgoing requests are lesson offers you've created that haven't been booked by any student yet. In the 'Requests' tab, you'll see both categories separated with corresponding counters."
+        },
+        "approveReject": {
+          "question": "How do I approve or reject booking requests?",
+          "answer": "Open an incoming request by tapping on it. You'll see all details: student, requested time, lesson type. Tap 'Approve' to confirm the booking - the student will be notified. When selecting 'Reject', you can provide a reason. For time conflicts, you'll be shown alternative suggestions."
+        },
+        "statusTabs": {
+          "question": "What do the status tabs mean for requests?",
+          "answer": "Pending - Requests requiring your attention, Approved - Confirmed bookings that will take place soon, Rejected - Requests you have declined, Expired - Requests that weren't processed in time. Use these tabs to keep track of all requests."
+        },
+        "rescheduleLesson": {
+          "question": "How do I reschedule an already planned lesson?",
+          "answer": "Open the lesson in the calendar and select 'Reschedule'. Choose a new time from your available slots. The student receives a notification about the change and must confirm the new time. Until confirmation, the original appointment remains visible and marked."
+        },
+        "studentTransfer": {
+          "question": "How do student transfers work?",
+          "answer": "When a student switches to another instructor, you'll receive a transfer request. You'll see the student's details and their current training status. Upon acceptance, the student is added to your list. All lesson history and progress data are transferred. The driving school administration must also approve the transfer."
+        }
       },
-      "studentCommunication": {
-        "question": "How can I communicate with students?",
-        "answer": "From a student's profile, you can call or email them directly. You can also add internal notes visible only to instructors. For lesson-specific communication, use the notes field when scheduling."
-      },
-      "specialTrips": {
-        "question": "What special trips are required?",
-        "answer": "German driving license requires: 5 Overland trips (45 min each), 4 Highway trips (45 min each), and 3 Night trips (45 min each). Track completion in each student's progress section."
+      "profileSettings": {
+        "profileInfo": {
+          "question": "What information does my profile contain?",
+          "answer": "Your profile shows: personal data (name, photo, contact), instructor qualifications and license classes you're authorized to teach, assigned vehicles, work statistics (total hours, active students), ratings from students. Some of this information is visible to students searching for an instructor."
+        },
+        "editProfile": {
+          "question": "How can I edit my profile information?",
+          "answer": "Go to 'More' > 'Profile' and tap 'Edit'. You can change your profile picture, update contact details, and add a personal description. Qualifications and license classes are maintained by the driving school administration. Changes take effect immediately after saving."
+        },
+        "vehicleManagement": {
+          "question": "How do I manage my assigned vehicles?",
+          "answer": "Under 'More' > 'Vehicles' you'll see all driving school vehicles assigned to you with details like license plate, model, and transmission type. You can set the default vehicle for new lessons. Vehicle assignments are managed by the driving school administration. Contact them for questions or change requests."
+        },
+        "securitySettings": {
+          "question": "What security settings are available?",
+          "answer": "Under 'More' > 'Settings' > 'Security' you'll find: change password, enable biometric login (Face ID/fingerprint), manage active sessions and log out from other devices, set up two-factor authentication. We recommend enabling biometric login for quick and secure access."
+        }
       }
     },
     "contact": {
