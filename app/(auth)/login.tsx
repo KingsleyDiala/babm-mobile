@@ -147,6 +147,23 @@ export default function LoginScreen() {
         return;
       }
 
+      // Check if 2FA setup is required (enforcement)
+      if (responseData.two_factor_setup_required && responseData.partialToken) {
+        const detectedUserType = account.entity_type === "STUDENT" ? "student" : "instructor";
+        router.push({
+          pathname: "/(auth)/two-factor-setup" as never,
+          params: {
+            partialToken: responseData.partialToken,
+            email: account.email,
+            entityType: account.entity_type,
+            entityId: account.entity_id,
+            accountId: account.id,
+            userType: detectedUserType,
+          },
+        });
+        return;
+      }
+
       // Determine user type from account entity_type
       const detectedUserType =
         account.entity_type === "STUDENT"

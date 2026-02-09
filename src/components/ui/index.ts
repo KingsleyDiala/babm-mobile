@@ -5,6 +5,7 @@
 // Core components
 export { Button } from "./Button";
 export { Input } from "./Input";
+export { OtpInput, type OtpInputProps } from "./OtpInput";
 export { Card } from "./Card";
 export { Avatar } from "./Avatar";
 export { Badge, StatusBadge } from "./Badge";

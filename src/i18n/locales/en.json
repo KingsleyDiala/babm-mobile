@@ -2729,6 +2729,7 @@
       "methodTotp": "Authenticator App",
       "setupTitle": "Set up 2FA",
       "setupDescription": "Protect your account with an additional security code from an authenticator app",
+      "enforcementDescription": "Your organization requires two-factor authentication. Please set it up to continue signing in.",
       "benefit1": "Protects against unauthorized access",
       "benefit2": "Keeps your account secure even if your password is compromised",
       "benefit3": "Quick and easy at every login",

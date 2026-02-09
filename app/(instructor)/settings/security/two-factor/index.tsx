@@ -18,7 +18,7 @@ import {
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { BlurredHeaderScreen, IconBackground, Button } from "@/components/ui";
+import { BlurredHeaderScreen, IconBackground, Button, OtpInput } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTwoFactor } from "@/hooks";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -263,19 +263,13 @@ export default function TwoFactorManagementScreen() {
               {t("security.twoFactor.regenerateModalDescription")}
             </Text>
 
-            <TextInput
-              style={[styles.modalInput, error && styles.modalInputError]}
+            <OtpInput
               value={regenerateCode}
-              onChangeText={(text) => {
-                setRegenerateCode(text.replace(/\D/g, "").slice(0, 6));
+              onChange={(text) => {
+                setRegenerateCode(text);
                 setError(null);
               }}
-              placeholder={t("security.twoFactor.enterCode")}
-              placeholderTextColor={colors.textTertiary}
-              keyboardType="number-pad"
-              maxLength={6}
-              autoFocus
-              textAlign="center"
+              hasError={!!error}
             />
 
             {error && <Text style={styles.modalError}>{error}</Text>}
@@ -332,18 +326,14 @@ export default function TwoFactorManagementScreen() {
               secureTextEntry
             />
 
-            <TextInput
-              style={[styles.modalInput, error && styles.modalInputError]}
+            <OtpInput
               value={disableCode}
-              onChangeText={(text) => {
-                setDisableCode(text.replace(/\D/g, "").slice(0, 6));
+              onChange={(text) => {
+                setDisableCode(text);
                 setError(null);
               }}
-              placeholder={t("security.twoFactor.enterCode")}
-              placeholderTextColor={colors.textTertiary}
-              keyboardType="number-pad"
-              maxLength={6}
-              textAlign="center"
+              hasError={!!error}
+              autoFocus={false}
             />
 
             {error && <Text style={styles.modalError}>{error}</Text>}

@@ -2734,6 +2734,7 @@
       "methodTotp": "Authenticator-App",
       "setupTitle": "2FA einrichten",
       "setupDescription": "Schützen Sie Ihr Konto mit einem zusätzlichen Sicherheitscode aus einer Authenticator-App",
+      "enforcementDescription": "Ihre Organisation erfordert eine Zwei-Faktor-Authentifizierung. Bitte richten Sie diese ein, um sich weiterhin anmelden zu können.",
       "benefit1": "Schützt vor unbefugtem Zugriff",
       "benefit2": "Sichert Ihr Konto auch bei kompromittiertem Passwort",
       "benefit3": "Einfach und schnell bei jeder Anmeldung",

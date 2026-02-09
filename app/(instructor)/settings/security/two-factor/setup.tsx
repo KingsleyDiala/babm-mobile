@@ -9,7 +9,6 @@ import {
   Text,
   Pressable,
   Image,
-  TextInput,
   Animated,
   LayoutAnimation,
   Platform,
@@ -31,7 +30,7 @@ import {
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { BlurredHeaderScreen, Button } from "@/components/ui";
+import { BlurredHeaderScreen, Button, OtpInput } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTwoFactor } from "@/hooks";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -301,19 +300,13 @@ export default function TwoFactorSetupScreen() {
       <Text style={styles.stepDescription}>{t("security.twoFactor.verifyDescription")}</Text>
 
       <View style={styles.codeInputContainer}>
-        <TextInput
-          style={[styles.codeInput, error && styles.codeInputError]}
+        <OtpInput
           value={verificationCode}
-          onChangeText={(text) => {
-            setVerificationCode(text.replace(/\D/g, "").slice(0, 6));
+          onChange={(text) => {
+            setVerificationCode(text);
             setError(null);
           }}
-          placeholder="000000"
-          placeholderTextColor={colors.textTertiary}
-          keyboardType="number-pad"
-          maxLength={6}
-          autoFocus
-          textAlign="center"
+          hasError={!!error}
         />
         {error && <Text style={styles.errorText}>{error}</Text>}
       </View>

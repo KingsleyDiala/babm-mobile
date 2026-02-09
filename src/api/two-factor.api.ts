@@ -189,6 +189,51 @@ export async function verifyEmailOtp(
 }
 
 // =============================================================================
+// API Functions - Forced Setup (during login enforcement)
+// =============================================================================
+
+/**
+ * Initialize 2FA setup with partial token (enforcement flow)
+ * Used when admin requires 2FA and user hasn't set it up yet
+ * Requires: Partial token (from login response)
+ */
+export async function initTwoFactorSetupWithPartialToken(
+  partialToken: string
+): Promise<TwoFactorSetupResponse> {
+  const response = await apiClient.post<{ message: string; data: TwoFactorSetupResponse }>(
+    "/2fa/setup/init",
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${partialToken}`,
+      },
+    }
+  );
+  return response.data.data;
+}
+
+/**
+ * Verify TOTP code and enable 2FA with partial token (enforcement flow)
+ * Returns backup codes on success
+ * Requires: Partial token (from login response)
+ */
+export async function verifyAndEnableTwoFactorWithPartialToken(
+  code: string,
+  partialToken: string
+): Promise<TwoFactorEnableResponse> {
+  const response = await apiClient.post<TwoFactorEnableResponse>(
+    "/2fa/setup/verify",
+    { code },
+    {
+      headers: {
+        Authorization: `Bearer ${partialToken}`,
+      },
+    }
+  );
+  return response.data;
+}
+
+// =============================================================================
 // API Functions - Management
 // =============================================================================
 
@@ -235,6 +280,10 @@ export const twoFactorApi = {
   // Setup
   initSetup: initTwoFactorSetup,
   verifyAndEnable: verifyAndEnableTwoFactor,
+
+  // Forced setup (enforcement flow with partial token)
+  initSetupWithPartialToken: initTwoFactorSetupWithPartialToken,
+  verifyAndEnableWithPartialToken: verifyAndEnableTwoFactorWithPartialToken,
 
   // Verification (login)
   verifyTotp: verifyTotpCode,
