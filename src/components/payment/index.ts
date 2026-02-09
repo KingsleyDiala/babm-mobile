@@ -6,3 +6,4 @@
 export { TapToPayButton } from "./TapToPayButton";
 export { PaymentAmountInput } from "./PaymentAmountInput";
 export { PaymentSuccessSheet } from "./PaymentSuccessSheet";
+export { CouponInput } from "./CouponInput";

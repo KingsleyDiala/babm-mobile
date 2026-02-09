@@ -1078,6 +1078,14 @@
           "savingMethods": {
             "question": "Wie speichere ich eine Zahlungsmethode?",
             "answer": "Gehen Sie zu \"Mehr\" > \"Zahlungsmethoden\" > \"Neue Methode hinzufügen\". Wählen Sie den Typ (Kreditkarte, SEPA etc.) und geben Sie die erforderlichen Daten ein. Ihre Daten werden sicher verschlüsselt gespeichert. Sie können jederzeit Methoden hinzufügen, entfernen oder die Standardmethode ändern."
+          },
+          "couponUsage": {
+            "question": "Wie löse ich einen Gutscheincode ein?",
+            "answer": "Beim Bezahlen Ihrer Rechnungen sehen Sie ein Gutscheincode-Feld. Geben Sie dort Ihren Code ein und tippen Sie auf \"Einlösen\". Der Rabatt wird sofort berechnet und vom Rechnungsbetrag abgezogen. Nach erfolgreicher Validierung sehen Sie den reduzierten Gesamtbetrag."
+          },
+          "couponInfo": {
+            "question": "Wo bekomme ich Gutscheincodes?",
+            "answer": "Gutscheincodes erhalten Sie direkt von Ihrer Fahrschule – z.B. bei Sonderaktionen, Empfehlungen oder als Treuerabatt. Geben Sie den Code beim Bezahlen ein. Gutscheine können Einschränkungen wie Gültigkeitszeitraum oder Mindestbestellwert haben."
           }
         },
         "documents": {
@@ -1139,6 +1147,10 @@
         "technicalIssues": {
           "question": "An wen wende ich mich bei technischen Problemen?",
           "answer": "Bei App-Problemen nutzen Sie den Live-Chat oder senden Sie eine E-Mail an unseren Support. Beschreiben Sie das Problem möglichst genau und fügen Sie Screenshots bei. Bei dringenden Buchungsproblemen rufen Sie direkt die Fahrschule an. Aktuelle Störungen werden in der App angezeigt."
+        },
+        "couponCodes": {
+          "question": "Wie löse ich einen Gutscheincode ein?",
+          "answer": "Beim Bezahlen Ihrer Rechnungen sehen Sie ein Gutscheincode-Feld. Geben Sie Ihren Code ein und tippen Sie auf \"Einlösen\". Der Rabatt wird sofort berechnet und vom Rechnungsbetrag abgezogen. Den reduzierten Betrag sehen Sie direkt in der Zahlungsübersicht."
         }
       }
     }
@@ -2791,7 +2803,9 @@
       "authenticatorHelp": "Öffnen Sie Ihre Authenticator-App und geben Sie den angezeigten Code ein",
       "emailHelp": "Überprüfen Sie Ihren Posteingang auf den Bestätigungscode",
       "backupHelp": "Geben Sie einen Ihrer gespeicherten Backup-Codes ein",
-      "verificationFailed": "Verifizierung fehlgeschlagen"
+      "verificationFailed": "Verifizierung fehlgeschlagen",
+      "confirmLogin": "Anmeldung bestätigen",
+      "confirmLoginDescription": "Geben Sie einen neuen Code aus Ihrer Authenticator-App ein, um die Anmeldung abzuschließen"
     },
     "sessions": {
       "title": "Aktive Sitzungen",
@@ -2848,6 +2862,43 @@
       "successMessage": "Ihr Passwort wurde erfolgreich zurückgesetzt. Sie können sich jetzt mit Ihrem neuen Passwort anmelden.",
       "goToLogin": "Zur Anmeldung"
     },
+    "dataRetention": {
+      "sectionTitle": "Datenschutz & Daten",
+      "title": "Datenspeicherungsrichtlinie",
+      "menuTitle": "Datenspeicherungsrichtlinie",
+      "menuDesc": "Wie wir Ihre Daten verarbeiten und schützen",
+      "whatWeCollect": "Welche Daten wir erheben",
+      "whatWeCollectBody": "Wir erheben und verarbeiten folgende Kategorien personenbezogener Daten im Rahmen Ihrer Fahrschulausbildung:",
+      "personalData": "Persönliche Daten (Name, E-Mail, Adresse, Telefon)",
+      "trainingData": "Ausbildungsdaten (Fahrstunden, Termine, Fortschritt)",
+      "financialRecords": "Finanzdaten (Rechnungen, Zahlungen, Guthaben)",
+      "loginActivity": "Anmelde- und Sitzungsaktivität",
+      "howLong": "Wie lange wir Daten aufbewahren",
+      "howLongBody": "Die Aufbewahrungsfristen richten sich nach gesetzlichen Anforderungen und betrieblicher Notwendigkeit:",
+      "personalDataRetention": "Personenbezogene Daten",
+      "personalDataDays": "90 Tage nach Löschung",
+      "financialRetention": "Finanzdaten",
+      "financialDays": "10 Jahre (HGB § 257)",
+      "auditLogRetention": "Audit-Protokolle",
+      "auditLogDays": "365 Tage",
+      "legalBasis": "Rechtsgrundlage: DSGVO Art. 6(1)(b)(c)(f), HGB § 257, AO § 147",
+      "yourRights": "Ihre Rechte (DSGVO)",
+      "yourRightsBody": "Gemäß der Datenschutz-Grundverordnung (DSGVO) haben Sie folgende Rechte bezüglich Ihrer personenbezogenen Daten:",
+      "rightAccess": "Auskunftsrecht — Kopie Ihrer Daten anfordern (Art. 15)",
+      "rightRectification": "Recht auf Berichtigung — unrichtige Daten korrigieren (Art. 16)",
+      "rightErasure": "Recht auf Löschung — Löschung Ihrer Daten beantragen (Art. 17)",
+      "rightPortability": "Recht auf Datenübertragbarkeit — Ihre Daten in einem portablen Format erhalten (Art. 20)",
+      "gdprReference": "DSGVO Artikel 15, 16, 17, 20 — EU-Datenschutz-Grundverordnung"
+    },
+    "dataExport": {
+      "title": "Meine Daten herunterladen",
+      "description": "Kopie Ihrer persönlichen Daten anfordern",
+      "confirmTitle": "Datenexport anfordern?",
+      "confirmMessage": "Eine JSON-Datei mit all Ihren persönlichen Daten wird erstellt und an Ihre registrierte E-Mail-Adresse gesendet.",
+      "confirmButton": "Export anfordern",
+      "success": "Ihr Datenexport wird erstellt und in Kürze an Ihre E-Mail-Adresse gesendet.",
+      "error": "Der Datenexport konnte nicht angefordert werden. Bitte versuchen Sie es später erneut."
+    },
     "accountSection": "Konto",
     "accountDeletion": {
       "title": "Konto löschen",
@@ -2859,7 +2910,15 @@
       "requestButton": "Löschung anfordern",
       "successTitle": "Anfrage gesendet",
       "successMessage": "Ihre Löschungsanfrage wurde erfolgreich übermittelt. Das Fahrschul-Team wird sich in Kürze bei Ihnen melden.",
-      "errorMessage": "Ihre Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es später erneut."
+      "errorMessage": "Ihre Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es später erneut.",
+      "statusPending": "Löschungsanfrage ausstehend",
+      "statusSince": "Eingereicht am {{date}}",
+      "statusReason": "Begründung: {{reason}}",
+      "cancelRequest": "Anfrage zurückziehen",
+      "cancelConfirmTitle": "Löschungsanfrage zurückziehen?",
+      "cancelConfirmMessage": "Ihre Löschungsanfrage wird zurückgezogen. Sie können jederzeit eine neue Anfrage stellen.",
+      "cancelSuccess": "Ihre Löschungsanfrage wurde zurückgezogen.",
+      "cancelError": "Die Anfrage konnte nicht zurückgezogen werden. Bitte versuchen Sie es später erneut."
     }
   },
   "calendar": {
@@ -3314,7 +3373,16 @@
     "sepaMandateText": "Ich ermächtige die Fahrschule, Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die Lastschriften einzulösen. Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen.",
     "sepaConsentText": "Ich akzeptiere das SEPA-Lastschriftmandat und stimme zu, dass mein Bankkonto für zukünftige Zahlungen gespeichert wird.",
     "sepaSecurityText": "Ihre Bankdaten werden sicher bei Stripe, unserem PCI-konformen Zahlungsanbieter, gespeichert. Wir haben niemals direkten Zugriff auf Ihre vollständige IBAN.",
-    "saveBankAccount": "Bankkonto speichern"
+    "saveBankAccount": "Bankkonto speichern",
+    "couponCode": "Gutscheincode",
+    "couponPlaceholder": "Code eingeben",
+    "applyCoupon": "Einlösen",
+    "removeCoupon": "Entfernen",
+    "couponApplied": "Gutschein angewendet",
+    "couponDiscount": "Gutscheinrabatt",
+    "couponSaved": "Du sparst {{amount}}",
+    "couponInvalid": "Ungültiger Gutscheincode",
+    "couponValidating": "Wird überprüft..."
   },
   "shakeReport": {
     "title": "Problem melden",

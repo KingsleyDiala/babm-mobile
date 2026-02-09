@@ -142,3 +142,10 @@ export {
   getIssueReports,
 } from "./issue-report.api";
 export { fileApi, uploadFile, type PickedFile, type UploadedFile } from "./file.api";
+export {
+  couponApi,
+  validateCoupon,
+  type ValidateCouponRequest,
+  type ValidateCouponResponse,
+  type CouponData,
+} from "./coupon.api";

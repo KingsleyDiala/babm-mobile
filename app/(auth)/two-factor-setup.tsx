@@ -56,7 +56,7 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-type SetupStep = "intro" | "qr" | "verify" | "backup";
+type SetupStep = "intro" | "qr" | "verify" | "backup" | "confirm";
 
 const SPRING_CONFIG = {
   duration: 350,
@@ -89,6 +89,7 @@ export default function TwoFactorEnforcementSetupScreen() {
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedCodes, setCopiedCodes] = useState(false);
+  const [confirmCode, setConfirmCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -229,16 +230,31 @@ export default function TwoFactorEnforcementSetupScreen() {
     setTimeout(() => setCopiedCodes(false), 2000);
   }, [backupCodes]);
 
-  // Complete setup and login
+  // Transition from backup codes to confirm step
+  const handleProceedToConfirm = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setConfirmCode("");
+    setError(null);
+    animateTransition("confirm");
+  }, [animateTransition]);
+
+  // Complete setup and login with a fresh TOTP code
   const handleComplete = useCallback(async () => {
     if (!params.partialToken) return;
 
+    if (confirmCode.length !== 6) {
+      setError(t("security.twoFactor.enterValidCode"));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
     setIsCompletingLogin(true);
+    setError(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      // Now verify with the code we used during setup to get full auth tokens
-      const result = await verifyTotpCode(verificationCode, params.partialToken);
+      // Verify with a fresh TOTP code to get full auth tokens
+      const result = await verifyTotpCode(confirmCode, params.partialToken);
 
       if (result?.data?.accessToken && result?.data?.refreshToken) {
         // Store tokens
@@ -297,7 +313,7 @@ export default function TwoFactorEnforcementSetupScreen() {
     } finally {
       setIsCompletingLogin(false);
     }
-  }, [params, verificationCode, setAuthUser, t]);
+  }, [params, confirmCode, setAuthUser, t]);
 
   // Handle back navigation
   const handleBack = useCallback(() => {
@@ -307,12 +323,14 @@ export default function TwoFactorEnforcementSetupScreen() {
       animateTransition("intro");
     } else if (step === "verify") {
       animateTransition("qr");
+    } else if (step === "confirm") {
+      animateTransition("backup");
     }
   }, [step, animateTransition]);
 
   // Step indicator
   const renderStepIndicator = () => {
-    const steps: SetupStep[] = ["intro", "qr", "verify", "backup"];
+    const steps: SetupStep[] = ["intro", "qr", "verify", "backup", "confirm"];
     const currentIndex = steps.indexOf(step);
 
     return (
@@ -519,9 +537,45 @@ export default function TwoFactorEnforcementSetupScreen() {
       </View>
 
       <Button
+        title={t("common.continue")}
+        onPress={handleProceedToConfirm}
+        rightIcon={<ChevronRight size={20} color="#FFFFFF" />}
+        style={styles.primaryButton}
+      />
+    </View>
+  );
+
+  // Render confirm step (enter fresh code to complete login)
+  const renderConfirm = () => (
+    <View style={styles.stepContent}>
+      <View style={[styles.iconBox, { backgroundColor: `${colors.primary}15` }]}>
+        <KeyRound size={48} color={colors.primary} />
+      </View>
+
+      <Text style={[styles.stepTitle, { color: colors.text }]}>
+        {t("security.twoFactor.confirmLogin")}
+      </Text>
+      <Text style={[styles.stepDescription, { color: colors.textSecondary }]}>
+        {t("security.twoFactor.confirmLoginDescription")}
+      </Text>
+
+      <View style={styles.codeInputContainer}>
+        <OtpInput
+          value={confirmCode}
+          onChange={(text) => {
+            setConfirmCode(text);
+            setError(null);
+          }}
+          hasError={!!error}
+        />
+        {error && <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>}
+      </View>
+
+      <Button
         title={t("common.done")}
         onPress={handleComplete}
         loading={isCompletingLogin}
+        disabled={confirmCode.length !== 6}
         style={styles.primaryButton}
       />
     </View>
@@ -537,6 +591,8 @@ export default function TwoFactorEnforcementSetupScreen() {
         return renderVerify();
       case "backup":
         return renderBackupCodes();
+      case "confirm":
+        return renderConfirm();
       default:
         return null;
     }
@@ -557,7 +613,7 @@ export default function TwoFactorEnforcementSetupScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {/* Back Button (not shown on backup codes step) */}
+              {/* Back Button (not shown on backup codes step — confirm step has back) */}
               {step !== "backup" && (
                 <Pressable style={styles.backButton} onPress={handleBack}>
                   <ArrowLeft size={24} color={colors.text} />

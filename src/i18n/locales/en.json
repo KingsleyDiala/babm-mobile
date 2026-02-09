@@ -1074,6 +1074,14 @@
           "savingMethods": {
             "question": "How do I save a payment method?",
             "answer": "Go to \"More\" > \"Payment Methods\" > \"Add New Method\". Select the type (credit card, SEPA, etc.) and enter the required details. Your data is securely encrypted. You can add, remove, or change your default method at any time."
+          },
+          "couponUsage": {
+            "question": "How do I redeem a coupon code?",
+            "answer": "When paying your invoices, you'll see a coupon code field. Enter your code and tap \"Apply\". The discount is instantly calculated and deducted from the invoice amount. After successful validation, you'll see the reduced total amount."
+          },
+          "couponInfo": {
+            "question": "Where do I get coupon codes?",
+            "answer": "Coupon codes are provided directly by your driving school – for example, during special promotions, referrals, or as loyalty discounts. Enter the code when paying. Coupons may have restrictions such as validity periods or minimum purchase amounts."
           }
         },
         "documents": {
@@ -1135,6 +1143,10 @@
         "technicalIssues": {
           "question": "Who do I contact for technical problems?",
           "answer": "For app problems, use the live chat or send an email to our support. Describe the problem as precisely as possible and include screenshots. For urgent booking issues, call the driving school directly. Current disruptions are displayed in the app."
+        },
+        "couponCodes": {
+          "question": "How do I redeem a coupon code?",
+          "answer": "When paying your invoices, you'll see a coupon code field. Enter your code and tap \"Apply\". The discount is instantly calculated and deducted from the invoice amount. You'll see the reduced total directly in the payment summary."
         }
       }
     }
@@ -2786,7 +2798,9 @@
       "authenticatorHelp": "Open your authenticator app and enter the displayed code",
       "emailHelp": "Check your inbox for the verification code",
       "backupHelp": "Enter one of your saved backup codes",
-      "verificationFailed": "Verification failed"
+      "verificationFailed": "Verification failed",
+      "confirmLogin": "Confirm Login",
+      "confirmLoginDescription": "Enter a fresh code from your authenticator app to complete sign-in"
     },
     "sessions": {
       "title": "Active Sessions",
@@ -2843,6 +2857,43 @@
       "successMessage": "Your password has been successfully updated. You can now log in with your new password.",
       "goToLogin": "Go to Login"
     },
+    "dataRetention": {
+      "sectionTitle": "Privacy & Data",
+      "title": "Data Retention Policy",
+      "menuTitle": "Data Retention Policy",
+      "menuDesc": "How we handle and protect your data",
+      "whatWeCollect": "What Data We Collect",
+      "whatWeCollectBody": "We collect and process the following categories of personal data as part of your driving school training:",
+      "personalData": "Personal information (name, email, address, phone)",
+      "trainingData": "Training records (lessons, appointments, progress)",
+      "financialRecords": "Financial records (invoices, payments, credits)",
+      "loginActivity": "Login and session activity",
+      "howLong": "How Long We Retain Data",
+      "howLongBody": "Retention periods are determined by legal requirements and operational necessity:",
+      "personalDataRetention": "Personal data",
+      "personalDataDays": "90 days after deletion",
+      "financialRetention": "Financial records",
+      "financialDays": "10 years (HGB § 257)",
+      "auditLogRetention": "Audit logs",
+      "auditLogDays": "365 days",
+      "legalBasis": "Legal basis: GDPR Art. 6(1)(b)(c)(f), HGB § 257, AO § 147",
+      "yourRights": "Your Rights (GDPR)",
+      "yourRightsBody": "Under the General Data Protection Regulation (GDPR), you have the following rights regarding your personal data:",
+      "rightAccess": "Right of access — request a copy of your data (Art. 15)",
+      "rightRectification": "Right to rectification — correct inaccurate data (Art. 16)",
+      "rightErasure": "Right to erasure — request deletion of your data (Art. 17)",
+      "rightPortability": "Right to data portability — receive your data in a portable format (Art. 20)",
+      "gdprReference": "GDPR Articles 15, 16, 17, 20 — EU General Data Protection Regulation"
+    },
+    "dataExport": {
+      "title": "Download My Data",
+      "description": "Request a copy of your personal data",
+      "confirmTitle": "Request Data Export?",
+      "confirmMessage": "A JSON file containing all your personal data will be generated and sent to your registered email address.",
+      "confirmButton": "Request Export",
+      "success": "Your data export is being generated and will be sent to your email address shortly.",
+      "error": "Could not request the data export. Please try again later."
+    },
     "accountSection": "Account",
     "accountDeletion": {
       "title": "Delete Account",
@@ -2854,7 +2905,15 @@
       "requestButton": "Request Deletion",
       "successTitle": "Request Sent",
       "successMessage": "Your deletion request has been submitted successfully. The driving school team will contact you shortly.",
-      "errorMessage": "Your request could not be sent. Please try again later."
+      "errorMessage": "Your request could not be sent. Please try again later.",
+      "statusPending": "Deletion request pending",
+      "statusSince": "Submitted on {{date}}",
+      "statusReason": "Reason: {{reason}}",
+      "cancelRequest": "Cancel Request",
+      "cancelConfirmTitle": "Cancel Deletion Request?",
+      "cancelConfirmMessage": "Your deletion request will be withdrawn. You can submit a new request at any time.",
+      "cancelSuccess": "Your deletion request has been cancelled.",
+      "cancelError": "Could not cancel the request. Please try again later."
     }
   },
   "calendar": {
@@ -3309,7 +3368,16 @@
     "sepaMandateText": "I authorize the driving school to debit payments from my account via direct debit. I also instruct my bank to honor the direct debits. I can request a refund of the debited amount within eight weeks from the debit date.",
     "sepaConsentText": "I accept the SEPA Direct Debit mandate and agree to have my bank account saved for future payments.",
     "sepaSecurityText": "Your bank details are securely stored by Stripe, our PCI-compliant payment processor. We never have direct access to your full IBAN.",
-    "saveBankAccount": "Save Bank Account"
+    "saveBankAccount": "Save Bank Account",
+    "couponCode": "Coupon code",
+    "couponPlaceholder": "Enter code",
+    "applyCoupon": "Apply",
+    "removeCoupon": "Remove",
+    "couponApplied": "Coupon applied",
+    "couponDiscount": "Coupon discount",
+    "couponSaved": "You save {{amount}}",
+    "couponInvalid": "Invalid coupon code",
+    "couponValidating": "Validating..."
   },
   "shakeReport": {
     "title": "Report an Issue",

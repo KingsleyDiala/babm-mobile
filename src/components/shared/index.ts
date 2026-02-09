@@ -4,3 +4,4 @@
 
 export { SessionCard } from "./SessionCard";
 export { SessionCardSkeleton, SessionCardSkeletonList } from "./SessionCardSkeleton";
+export { DataRetentionInfo } from "./DataRetentionInfo";

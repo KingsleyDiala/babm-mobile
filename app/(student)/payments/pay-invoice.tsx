@@ -23,9 +23,11 @@ import { Receipt, AlertCircle, Shield, Square, CheckSquare } from "lucide-react-
 import * as Haptics from "expo-haptics";
 
 import { BlurredHeaderScreen, Button, LoadingScreen } from "@/components/ui";
+import { CouponInput } from "@/components/payment";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useAuth, useRequireStripeEnabled } from "@/hooks";
 import { usePayableInvoices } from "@/hooks";
+import { useCouponValidation } from "@/hooks/useCouponValidation";
 import { useTranslation } from "@/i18n";
 import { formatAmount } from "@/types/stripe";
 
@@ -322,6 +324,26 @@ export default function PayInvoiceScreen() {
     [selectedInvoices]
   );
 
+  // Coupon validation hook
+  const {
+    couponData: appliedCoupon,
+    couponCode,
+    setCouponCode,
+    isValidating: isCouponValidating,
+    error: couponError,
+    validate: validateCoupon,
+    removeCoupon,
+  } = useCouponValidation({
+    studentId,
+    purchaseAmount: totalBalanceDue,
+  });
+
+  // Effective total after coupon discount
+  const effectiveTotal = useMemo(
+    () => Math.max(0, totalBalanceDue - (appliedCoupon?.discountAmount ?? 0)),
+    [totalBalanceDue, appliedCoupon]
+  );
+
   // Check if this is multi-invoice mode (more than 1 invoice passed in params)
   const isMultiInvoiceMode = initialInvoiceIds.length > 1 || invoices.length > 1;
 
@@ -417,10 +439,16 @@ export default function PayInvoiceScreen() {
       pathname: "/(student)/payments/select-payment-method",
       params: {
         invoiceIds: selectedInvoiceIds.join(","),
-        totalAmount: totalBalanceDue.toString(),
+        totalAmount: effectiveTotal.toString(),
+        ...(appliedCoupon
+          ? {
+              couponCode: appliedCoupon.code,
+              couponDiscountAmount: appliedCoupon.discountAmount.toString(),
+            }
+          : {}),
       },
     });
-  }, [selectedInvoiceIds, totalBalanceDue]);
+  }, [selectedInvoiceIds, totalBalanceDue, effectiveTotal, appliedCoupon]);
 
   const isLoading = loadingInvoices;
 
@@ -577,6 +605,19 @@ export default function PayInvoiceScreen() {
           )}
         </View>
 
+        {/* Coupon Input */}
+        {selectedInvoices.length > 0 && (
+          <CouponInput
+            couponCode={couponCode}
+            onChangeCouponCode={setCouponCode}
+            appliedCoupon={appliedCoupon}
+            isValidating={isCouponValidating}
+            error={couponError}
+            onApply={validateCoupon}
+            onRemove={removeCoupon}
+          />
+        )}
+
         {/* Security Note */}
         <View style={styles.securityNote}>
           <Shield size={iconSizes.base} color={colors.success} />
@@ -592,7 +633,7 @@ export default function PayInvoiceScreen() {
               ? t("payments.totalForInvoices", { count: selectedInvoices.length })
               : t("payments.total")}
           </Text>
-          <Text style={styles.footerAmountValue}>{formatAmount(totalBalanceDue)}</Text>
+          <Text style={styles.footerAmountValue}>{formatAmount(effectiveTotal)}</Text>
         </View>
 
         <Button
@@ -601,7 +642,7 @@ export default function PayInvoiceScreen() {
           color="primary"
           size="lg"
           onPress={handleContinueToPayment}
-          disabled={selectedInvoiceIds.length === 0 || totalBalanceDue <= 0}
+          disabled={selectedInvoiceIds.length === 0 || effectiveTotal <= 0}
           fullWidth
         />
       </View>

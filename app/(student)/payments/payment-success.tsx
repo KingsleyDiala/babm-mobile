@@ -12,7 +12,7 @@ import { useCallback, useState, useEffect, useRef } from "react";
 import { View, Text, Animated, ScrollView, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
-import { Check, CreditCard, Wallet, Building2, Clock, AlertCircle } from "lucide-react-native";
+import { Check, CreditCard, Wallet, Building2, Clock, AlertCircle, Tag } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { BlurredHeaderScreen, LoadingScreen } from "@/components/ui";
@@ -408,20 +408,33 @@ export default function PaymentSuccessScreen() {
   const { isAllowed, isChecking } = useRequireStripeEnabled();
 
   // Get params
-  const { amount, invoiceCount, methodType, cardLast4, cardBrand, ibanLast4, bankName, status } =
-    useLocalSearchParams<{
-      amount: string;
-      invoiceCount: string;
-      methodType?: string;
-      cardLast4?: string;
-      cardBrand?: string;
-      ibanLast4?: string;
-      bankName?: string;
-      status?: string;
-    }>();
+  const {
+    amount,
+    invoiceCount,
+    methodType,
+    cardLast4,
+    cardBrand,
+    ibanLast4,
+    bankName,
+    status,
+    couponCode,
+    couponDiscountAmount,
+  } = useLocalSearchParams<{
+    amount: string;
+    invoiceCount: string;
+    methodType?: string;
+    cardLast4?: string;
+    cardBrand?: string;
+    ibanLast4?: string;
+    bankName?: string;
+    status?: string;
+    couponCode?: string;
+    couponDiscountAmount?: string;
+  }>();
 
   const parsedAmount = parseFloat(amount || "0");
   const parsedInvoiceCount = parseInt(invoiceCount || "0", 10);
+  const parsedCouponDiscount = couponDiscountAmount ? parseFloat(couponDiscountAmount) : 0;
 
   // SEPA payments return "processing" status - they take 3-5 business days to settle
   // This applies to both new SEPA payments and saved SEPA bank accounts
@@ -578,6 +591,22 @@ export default function PaymentSuccessScreen() {
               <Text style={styles.paymentMethodText}>{paymentMethod.text}</Text>
             </View>
           </View>
+          {couponCode && parsedCouponDiscount > 0 && (
+            <>
+              <View style={styles.detailDivider} />
+              <View style={styles.detailRow}>
+                <View style={styles.paymentMethodLeft}>
+                  <Tag size={iconSizes.xs} color={colors.success} />
+                  <Text style={[styles.detailLabel, { color: colors.success }]}>
+                    {t("payments.couponDiscount")}
+                  </Text>
+                </View>
+                <Text style={[styles.detailValue, { color: colors.success, fontWeight: "600" }]}>
+                  -{formatAmount(parsedCouponDiscount)}
+                </Text>
+              </View>
+            </>
+          )}
           {isProcessing && (
             <>
               <View style={styles.detailDivider} />

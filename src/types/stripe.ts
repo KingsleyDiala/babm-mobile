@@ -378,6 +378,10 @@ export interface PayInvoiceRequest {
   amount: number;
   /** Payment method type for fee calculation (default: card) */
   paymentMethodType?: PaymentMethodType;
+  /** Coupon code to apply (optional) */
+  couponCode?: string;
+  /** Pre-validated coupon discount amount (optional) */
+  couponDiscountAmount?: number;
 }
 
 /**
@@ -436,6 +440,10 @@ export interface CreatePaymentSheetRequest {
   description?: string;
   /** Payment method type for fee calculation (default: card) */
   paymentMethodType?: PaymentMethodType;
+  /** Coupon code to apply (optional) */
+  couponCode?: string;
+  /** Pre-validated coupon discount amount (optional) */
+  couponDiscountAmount?: number;
 }
 
 /**

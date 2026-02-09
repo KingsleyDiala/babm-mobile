@@ -436,6 +436,8 @@ interface PaymentMethodCardProps {
     card: { percentage: number; fixed: number };
     sepa: { percentage: number; fixed: number };
   };
+  /** Applied coupon discount amount (0 if none) */
+  couponDiscount?: number;
 }
 
 function PaymentMethodCard({
@@ -450,6 +452,7 @@ function PaymentMethodCard({
   isProcessing,
   showFees,
   feeRates,
+  couponDiscount = 0,
 }: PaymentMethodCardProps) {
   const styles = useSelectPaymentMethodStyles();
   const { colors, iconSizes } = useStyles();
@@ -584,6 +587,17 @@ function PaymentMethodCard({
             </Text>
           </View>
 
+          {couponDiscount > 0 && (
+            <View style={styles.detailRow}>
+              <Text style={[styles.detailLabel, { color: colors.success }]}>
+                {t("payments.couponDiscount")}
+              </Text>
+              <Text style={[styles.detailValue, { color: colors.success }]}>
+                -{formatAmount(couponDiscount)}
+              </Text>
+            </View>
+          )}
+
           {showFees && (
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>
@@ -656,9 +670,16 @@ export default function SelectPaymentMethodScreen() {
   const { isAllowed, isChecking } = useRequireStripeEnabled();
 
   // Get params from navigation
-  const { invoiceIds: invoiceIdsParam, totalAmount: totalAmountParam } = useLocalSearchParams<{
+  const {
+    invoiceIds: invoiceIdsParam,
+    totalAmount: totalAmountParam,
+    couponCode,
+    couponDiscountAmount: couponDiscountAmountParam,
+  } = useLocalSearchParams<{
     invoiceIds: string;
     totalAmount: string;
+    couponCode?: string;
+    couponDiscountAmount?: string;
   }>();
 
   const studentId = user?.entityId || null;
@@ -677,6 +698,13 @@ export default function SelectPaymentMethodScreen() {
     }
     return 0;
   }, [totalAmountParam]);
+
+  const couponDiscountAmount = useMemo(() => {
+    if (couponDiscountAmountParam) {
+      return parseFloat(couponDiscountAmountParam);
+    }
+    return 0;
+  }, [couponDiscountAmountParam]);
 
   // Feedback hook
   const { showError, FeedbackModalComponent } = useFeedback();
@@ -903,6 +931,7 @@ export default function SelectPaymentMethodScreen() {
         paymentMethodId: selectedOption.savedCard.id,
         amount: totalAmount,
         paymentMethodType: "card", // Saved cards are always card type
+        ...(couponCode && couponDiscountAmount > 0 ? { couponCode, couponDiscountAmount } : {}),
       });
 
       // Step 2: If backend returns a client secret, confirm with Stripe SDK (3D Secure)
@@ -964,6 +993,9 @@ export default function SelectPaymentMethodScreen() {
           methodType: "saved_card",
           cardLast4: selectedOption.savedCard.cardLast4,
           cardBrand: selectedOption.savedCard.cardBrand,
+          ...(couponCode && couponDiscountAmount > 0
+            ? { couponCode, couponDiscountAmount: couponDiscountAmount.toString() }
+            : {}),
         },
       });
     } catch (error) {
@@ -983,7 +1015,17 @@ export default function SelectPaymentMethodScreen() {
     } finally {
       setIsProcessing(false);
     }
-  }, [selectedOption, invoiceIds, totalAmount, payInvoice, confirmPayment, t, showError]);
+  }, [
+    selectedOption,
+    invoiceIds,
+    totalAmount,
+    payInvoice,
+    confirmPayment,
+    t,
+    showError,
+    couponCode,
+    couponDiscountAmount,
+  ]);
 
   // Pay with native Apple Pay or Google Pay (bypasses Payment Sheet)
   const handlePayWithPlatformPay = useCallback(async () => {
@@ -1011,6 +1053,7 @@ export default function SelectPaymentMethodScreen() {
             ? t("payments.paymentForInvoices", { count: invoiceIds.length })
             : t("payments.paymentForInvoice"),
         paymentMethodType: "card", // Apple Pay & Google Pay are card types
+        ...(couponCode && couponDiscountAmount > 0 ? { couponCode, couponDiscountAmount } : {}),
       });
 
       // Step 2: Calculate totals for cart display
@@ -1115,6 +1158,9 @@ export default function SelectPaymentMethodScreen() {
           amount: totalAmount.toString(),
           invoiceCount: invoiceIds.length.toString(),
           methodType: selectedOption.type,
+          ...(couponCode && couponDiscountAmount > 0
+            ? { couponCode, couponDiscountAmount: couponDiscountAmount.toString() }
+            : {}),
         },
       });
     } catch (error) {
@@ -1146,6 +1192,8 @@ export default function SelectPaymentMethodScreen() {
     confirmPlatformPayPayment,
     t,
     showError,
+    couponCode,
+    couponDiscountAmount,
   ]);
 
   // Pay with Payment Sheet (SEPA, new card)
@@ -1172,6 +1220,7 @@ export default function SelectPaymentMethodScreen() {
             ? t("payments.paymentForInvoices", { count: invoiceIds.length })
             : t("payments.paymentForInvoice"),
         paymentMethodType, // Pass type for fee calculation
+        ...(couponCode && couponDiscountAmount > 0 ? { couponCode, couponDiscountAmount } : {}),
       });
 
       // Step 2: Initialize Payment Sheet
@@ -1234,6 +1283,9 @@ export default function SelectPaymentMethodScreen() {
           amount: totalAmount.toString(),
           invoiceCount: invoiceIds.length.toString(),
           methodType: selectedOption?.type || "new_card",
+          ...(couponCode && couponDiscountAmount > 0
+            ? { couponCode, couponDiscountAmount: couponDiscountAmount.toString() }
+            : {}),
         },
       });
     } catch (error) {
@@ -1262,6 +1314,8 @@ export default function SelectPaymentMethodScreen() {
     presentPaymentSheet,
     showError,
     selectedOption,
+    couponCode,
+    couponDiscountAmount,
   ]);
 
   // Handle new SEPA payment - navigate to custom SEPA screen
@@ -1294,6 +1348,7 @@ export default function SelectPaymentMethodScreen() {
         paymentMethodId: selectedOption.savedSepa.id,
         amount: totalAmount,
         paymentMethodType: "sepa", // Use SEPA for saved bank accounts
+        ...(couponCode && couponDiscountAmount > 0 ? { couponCode, couponDiscountAmount } : {}),
       });
 
       // If backend returns a client secret, we need to confirm with Stripe SDK
@@ -1357,6 +1412,9 @@ export default function SelectPaymentMethodScreen() {
           methodType: "saved_sepa",
           ibanLast4: selectedOption.savedSepa.ibanLast4,
           bankName: selectedOption.savedSepa.bankName || "Bank",
+          ...(couponCode && couponDiscountAmount > 0
+            ? { couponCode, couponDiscountAmount: couponDiscountAmount.toString() }
+            : {}),
         },
       });
     } catch (error) {
@@ -1376,7 +1434,17 @@ export default function SelectPaymentMethodScreen() {
     } finally {
       setIsProcessing(false);
     }
-  }, [selectedOption, invoiceIds, totalAmount, payInvoice, confirmPayment, t, showError]);
+  }, [
+    selectedOption,
+    invoiceIds,
+    totalAmount,
+    payInvoice,
+    confirmPayment,
+    t,
+    showError,
+    couponCode,
+    couponDiscountAmount,
+  ]);
 
   // Handle Klarna payment - uses confirmPayment with redirect handling
   // Klarna is a redirect-based payment method that opens the user's banking app
@@ -1400,6 +1468,7 @@ export default function SelectPaymentMethodScreen() {
             ? t("payments.paymentForInvoices", { count: invoiceIds.length })
             : t("payments.paymentForInvoice"),
         paymentMethodType: "klarna", // Klarna - skip setup_future_usage on backend
+        ...(couponCode && couponDiscountAmount > 0 ? { couponCode, couponDiscountAmount } : {}),
       });
 
       // Step 2: Confirm payment with Klarna payment method
@@ -1459,6 +1528,9 @@ export default function SelectPaymentMethodScreen() {
           amount: totalAmount.toString(),
           invoiceCount: invoiceIds.length.toString(),
           methodType: "klarna",
+          ...(couponCode && couponDiscountAmount > 0
+            ? { couponCode, couponDiscountAmount: couponDiscountAmount.toString() }
+            : {}),
         },
       });
     } catch (error) {
@@ -1478,7 +1550,17 @@ export default function SelectPaymentMethodScreen() {
     } finally {
       setIsProcessing(false);
     }
-  }, [studentId, invoiceIds, totalAmount, t, user?.email, confirmPayment, showError]);
+  }, [
+    studentId,
+    invoiceIds,
+    totalAmount,
+    t,
+    user?.email,
+    confirmPayment,
+    showError,
+    couponCode,
+    couponDiscountAmount,
+  ]);
 
   // Handle PayPal payment - uses confirmPayment with redirect handling
   // PayPal is a redirect-based payment method that opens the PayPal app or website
@@ -1502,6 +1584,7 @@ export default function SelectPaymentMethodScreen() {
             ? t("payments.paymentForInvoices", { count: invoiceIds.length })
             : t("payments.paymentForInvoice"),
         paymentMethodType: "paypal", // PayPal - skip setup_future_usage on backend
+        ...(couponCode && couponDiscountAmount > 0 ? { couponCode, couponDiscountAmount } : {}),
       });
 
       // Step 2: Confirm payment with PayPal payment method
@@ -1561,6 +1644,9 @@ export default function SelectPaymentMethodScreen() {
           amount: totalAmount.toString(),
           invoiceCount: invoiceIds.length.toString(),
           methodType: "paypal",
+          ...(couponCode && couponDiscountAmount > 0
+            ? { couponCode, couponDiscountAmount: couponDiscountAmount.toString() }
+            : {}),
         },
       });
     } catch (error) {
@@ -1580,7 +1666,17 @@ export default function SelectPaymentMethodScreen() {
     } finally {
       setIsProcessing(false);
     }
-  }, [studentId, invoiceIds, totalAmount, t, user?.email, confirmPayment, showError]);
+  }, [
+    studentId,
+    invoiceIds,
+    totalAmount,
+    t,
+    user?.email,
+    confirmPayment,
+    showError,
+    couponCode,
+    couponDiscountAmount,
+  ]);
 
   // Handle pay button - requires biometric/passcode authentication for security
   const handlePay = useCallback(async () => {
@@ -1759,6 +1855,7 @@ export default function SelectPaymentMethodScreen() {
                 isProcessing={processingPayment}
                 showFees={studentAbsorbsFees}
                 feeRates={feeRates}
+                couponDiscount={couponDiscountAmount}
               />
             ))}
         </>
@@ -1786,6 +1883,7 @@ export default function SelectPaymentMethodScreen() {
                 isProcessing={processingPayment}
                 showFees={studentAbsorbsFees}
                 feeRates={feeRates}
+                couponDiscount={couponDiscountAmount}
               />
             ))}
         </>

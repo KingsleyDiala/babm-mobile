@@ -81,9 +81,45 @@ export async function requestAccountDeletion(
   return response.data;
 }
 
+export interface DeletionRequestStatus {
+  hasActiveRequest: boolean;
+  requestDate: string | null;
+  reason: string | null;
+}
+
+/**
+ * Get the status of the user's deletion request
+ */
+export async function getDeletionRequestStatus(): Promise<DeletionRequestStatus> {
+  const response = await apiClient.get<{ data: DeletionRequestStatus }>(
+    "/accounts/deletion-request-status"
+  );
+  return response.data.data;
+}
+
+/**
+ * Cancel an active deletion request
+ */
+export async function cancelDeletionRequest(): Promise<{ message: string }> {
+  const response = await apiClient.post<{ message: string }>("/accounts/cancel-deletion-request");
+  return response.data;
+}
+
+/**
+ * Request a GDPR data export (Art. 15/20)
+ * Generates a JSON file with all personal data and sends it via email
+ */
+export async function requestDataExport(): Promise<{ message: string }> {
+  const response = await apiClient.post<{ message: string }>("/accounts/request-data-export");
+  return response.data;
+}
+
 export const authApi = {
   changePassword,
   logout: logoutFromServer,
   logoutAll: logoutAllDevices,
   requestAccountDeletion,
+  getDeletionRequestStatus,
+  cancelDeletionRequest,
+  requestDataExport,
 };

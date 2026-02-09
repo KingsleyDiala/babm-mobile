@@ -5,7 +5,7 @@
  */
 
 import { useEffect } from "react";
-import { router, useRootNavigationState } from "expo-router";
+import { router, useRootNavigationState, useNavigationContainerRef } from "expo-router";
 import { View, Text, ActivityIndicator, StyleSheet } from "react-native";
 import { ShieldAlert } from "lucide-react-native";
 
@@ -51,6 +51,14 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
   const { colors } = useStyles();
   const { t } = useTranslation();
 
+  // Get root NavigationContainer ref for reliable navigation from nested screens.
+  // router.replace() dispatches StackActions.replace which only targets the focused
+  // Stack navigator and does NOT bubble up. From inside (student)/(tabs)/..., the
+  // focused Stack is the student Stack — which has no "index" route — so
+  // router.replace("/") silently fails. Using the container ref's resetRoot()
+  // directly resets the root navigator's state, working from any depth.
+  const navigationRef = useNavigationContainerRef();
+
   // Check if navigation is ready before attempting any navigation
   const rootNavigationState = useRootNavigationState();
   const navigationReady =
@@ -61,11 +69,13 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     // CRITICAL: Don't redirect until navigation is ready - prevents "route not found" errors
     if (!navigationReady || isLoading) return undefined;
 
-    // If not authenticated, redirect to root (which handles login redirect)
-    // Using "/" instead of "/(auth)/login" avoids cross-navigator issues
-    // when redirecting from deeply nested screens
+    // If not authenticated, reset the root navigator to the index screen.
+    // The index screen will then redirect to the login screen.
     if (!isAuthenticated) {
-      router.replace("/");
+      navigationRef.resetRoot({
+        index: 0,
+        routes: [{ name: "index" }],
+      });
       return undefined;
     }
 
@@ -81,7 +91,10 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
           router.replace("/(admin)/(tabs)" as never);
         } else {
           // Fallback to root if userType is unknown (handles login redirect)
-          router.replace("/");
+          navigationRef.resetRoot({
+            index: 0,
+            routes: [{ name: "index" }],
+          });
         }
       }, 100);
 
@@ -89,20 +102,37 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     }
 
     return undefined;
-  }, [navigationReady, isLoading, isAuthenticated, user?.userType, requiredRole]);
+  }, [navigationReady, isLoading, isAuthenticated, user?.userType, requiredRole, navigationRef]);
 
-  // If user is not authenticated and auth is done loading, return null immediately
-  // This prevents showing any loading UI during logout transitions
-  if (!isAuthenticated && !isLoading) {
-    return null;
-  }
-
-  // Show loading spinner only while checking auth state
-  // When navigation isn't ready but auth is done (user logged out), return null above
+  // Show loading spinner during initial auth check (before first auth state resolves)
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  // Not authenticated (e.g., after logout): keep children mounted but hidden behind
+  // a fullscreen overlay. This is critical because unmounting children would also
+  // unmount the child Stack navigator, causing router.replace("/") from the logout
+  // function to fail silently (the navigation action has no navigator to handle it).
+  // The useEffect above handles the redirect to "/".
+  if (!isAuthenticated) {
+    return (
+      <View style={styles.flex}>
+        <View style={styles.hiddenChildren} pointerEvents="none">
+          {children}
+        </View>
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.container,
+            { backgroundColor: colors.background },
+          ]}
+        >
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
       </View>
     );
   }
@@ -136,6 +166,13 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  hiddenChildren: {
+    flex: 1,
+    opacity: 0,
+  },
   container: {
     flex: 1,
     justifyContent: "center",

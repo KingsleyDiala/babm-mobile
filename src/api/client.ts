@@ -199,6 +199,13 @@ const createApiClient = (): AxiosInstance => {
       // Add enhanced User-Agent for security logging
       config.headers["User-Agent"] = generateUserAgent();
 
+      // Send structured device info headers for accurate audit logging
+      // (User-Agent alone uses a custom format that ua-parser-js can't parse)
+      config.headers["X-Device-Name"] = Device.modelName || "Unknown";
+      config.headers["X-Device-OS"] =
+        Platform.OS === "ios" ? `iOS ${Platform.Version}` : `Android ${Platform.Version}`;
+      config.headers["X-App-Version"] = Application.nativeApplicationVersion || "unknown";
+
       return config;
     },
     (error: AxiosError) => {
@@ -220,6 +227,7 @@ const createApiClient = (): AxiosInstance => {
       // - Document sign sessions: 401 means QR code/session token expired (not user token)
       const shouldSkipTokenRefresh =
         originalRequest.url?.includes("/accounts/login") ||
+        originalRequest.url?.includes("/accounts/logout") ||
         originalRequest.url?.includes("/accounts/register") ||
         originalRequest.url?.includes("/accounts/verify-email") ||
         originalRequest.url?.includes("/accounts/reset-password") ||

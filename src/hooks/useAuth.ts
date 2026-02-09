@@ -6,7 +6,6 @@
 
 import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback } from "react";
-import { router } from "expo-router";
 
 import {
   isAuthenticatedAtom,
@@ -169,16 +168,10 @@ export function useAuth(): UseAuthReturn {
       await logoutFromServer();
       // Clear tokens from secure storage
       await tokenManager.clearAll();
-      // Clear auth state
+      // Clear auth state — AuthGuard detects isAuthenticated=false and resets
+      // the root navigator to the index screen via navigationRef.resetRoot()
       clearAuthAction();
       logger.auth("Logout completed successfully");
-      // Navigate to root - auth state change will trigger re-render and
-      // index screen's useEffect will redirect to login
-      // Use dismissAll to clear nested stacks, then replace to root
-      if (router.canDismiss()) {
-        router.dismissAll();
-      }
-      router.replace("/");
     } catch (err) {
       logger.error("Logout error", err);
       // Still clear state even if token/API clear fails
@@ -187,11 +180,6 @@ export function useAuth(): UseAuthReturn {
       await biometricService.setEnabled(false).catch(() => {});
       resetBiometricState();
       clearAuthAction();
-      // Navigate to root
-      if (router.canDismiss()) {
-        router.dismissAll();
-      }
-      router.replace("/");
     }
   }, [clearAuthAction]);
 

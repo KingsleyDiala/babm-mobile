@@ -15,6 +15,7 @@ export default function SecurityLayout() {
       <Stack.Screen name="change-password" />
       <Stack.Screen name="password-success" />
       <Stack.Screen name="sessions" />
+      <Stack.Screen name="data-retention-info" />
       <Stack.Screen name="two-factor" />
     </Stack>
   );

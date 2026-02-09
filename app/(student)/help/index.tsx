@@ -101,6 +101,7 @@ const FAQ_KEYS = [
   "rescheduleLesson",
   "paymentMethods",
   "invoices",
+  "couponCodes",
   "contactInstructor",
   "changeInstructor",
   "uploadDocuments",
