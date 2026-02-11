@@ -49,6 +49,7 @@ import {
   useCreateLessonOffer,
   useAvailableLessonTypesForStudent,
   useStudentEligibilityForInstructor,
+  useMobileRestrictions,
 } from "@/hooks";
 import type {
   AvailableSlot,
@@ -227,6 +228,10 @@ export default function NewLessonScreen() {
 
   // Feedback hook
   const { showError, hide: hideFeedback, FeedbackModalComponent } = useFeedback();
+
+  // Mobile restrictions
+  const { lessonManagementMode } = useMobileRestrictions();
+  const isReadOnly = lessonManagementMode === "READ_ONLY";
 
   // Get URL params (studentId may be passed from student detail screen)
   const { studentId: preselectedStudentId } = useLocalSearchParams<{ studentId?: string }>();
@@ -1000,6 +1005,24 @@ export default function NewLessonScreen() {
   // Lesson types loading shouldn't block the form if a product is already selected
   const isInitialLoading = studentsLoading || profileLoading;
 
+  // Block lesson creation when in read-only mode
+  if (isReadOnly) {
+    return (
+      <BlurredHeaderScreen
+        title={t("instructor.lessons.newLesson.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+        contentPadding={0}
+      >
+        <View style={styles.readOnlyContainer}>
+          <AlertCircle size={48} color={colors.warning} />
+          <Text style={styles.readOnlyTitle}>{t("restrictions.readOnlyMode")}</Text>
+          <Text style={styles.readOnlyMessage}>{t("restrictions.contactAdmin")}</Text>
+        </View>
+      </BlurredHeaderScreen>
+    );
+  }
+
   // Show success screen after offer is created
   if (showSuccess) {
     return (
@@ -1031,11 +1054,6 @@ export default function NewLessonScreen() {
       onBack={handleCancel}
       scrollable={false}
       contentPadding={0}
-      rightElement={
-        <Pressable onPress={handleCancel}>
-          <Text style={styles.cancelButton}>{t("instructor.lessons.newLesson.cancelButton")}</Text>
-        </Pressable>
-      }
     >
       <KeyboardAvoidingView
         style={styles.keyboardView}
@@ -1861,14 +1879,28 @@ export default function NewLessonScreen() {
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
+  readOnlyContainer: {
+    flex: 1,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+    paddingHorizontal: 32,
+    gap: 12,
+  },
+  readOnlyTitle: {
+    fontSize: 18,
+    fontWeight: "600" as const,
+    color: colors.text,
+    textAlign: "center" as const,
+    marginTop: 8,
+  },
+  readOnlyMessage: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    textAlign: "center" as const,
+  },
   keyboardView: {
     flex: 1,
   },
-  cancelButton: {
-    fontSize: 15,
-    color: colors.textSecondary,
-  },
-
   // Scroll & Content
   scrollView: {
     flex: 1,

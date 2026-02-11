@@ -139,6 +139,7 @@ export default function MoreScreen() {
   const insets = useSafeAreaInsets();
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   // Animation values for entry animation
@@ -194,10 +195,15 @@ export default function MoreScreen() {
     setTimeout(() => setRefreshing(false), 1000);
   }, [refetch]);
 
-  const handleLogout = async () => {
-    setShowLogoutConfirm(false);
-    await logout();
-  };
+  const handleLogout = useCallback(async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      // Reset in case logout fails and component doesn't unmount
+      setIsLoggingOut(false);
+    }
+  }, [logout]);
 
   // Menu sections with grouped items (3 groups for better organization)
   const menuSections: MenuSection[] = [
@@ -363,11 +369,18 @@ export default function MoreScreen() {
 
           {/* Buttons */}
           <View style={styles.logoutButtons}>
-            <Button title={t("auth.logout")} color="danger" onPress={handleLogout} fullWidth />
+            <Button
+              title={t("auth.logout")}
+              color="danger"
+              onPress={handleLogout}
+              loading={isLoggingOut}
+              fullWidth
+            />
             <Button
               title={t("common.cancel")}
               variant="outline"
               onPress={() => setShowLogoutConfirm(false)}
+              disabled={isLoggingOut}
               fullWidth
             />
           </View>

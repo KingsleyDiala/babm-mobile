@@ -25,6 +25,7 @@ export default function AdminProfileScreen() {
   const { user, logout, fullName } = useAuth();
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Animation values for entry animation
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -66,8 +67,13 @@ export default function AdminProfileScreen() {
 
   const handleLogout = useCallback(async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    setShowLogoutConfirm(false);
-    await logout();
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      // Reset in case logout fails and component doesn't unmount
+      setIsLoggingOut(false);
+    }
   }, [logout]);
 
   const handleSettings = () => {
@@ -158,11 +164,18 @@ export default function AdminProfileScreen() {
 
           {/* Buttons */}
           <View style={styles.logoutButtons}>
-            <Button title={t("auth.logout")} color="danger" onPress={handleLogout} fullWidth />
+            <Button
+              title={t("auth.logout")}
+              color="danger"
+              onPress={handleLogout}
+              loading={isLoggingOut}
+              fullWidth
+            />
             <Button
               title={t("common.cancel")}
               variant="outline"
               onPress={() => setShowLogoutConfirm(false)}
+              disabled={isLoggingOut}
               fullWidth
             />
           </View>

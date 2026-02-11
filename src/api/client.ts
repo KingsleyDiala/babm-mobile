@@ -59,6 +59,18 @@ function generateUserAgent(): string {
   return `BAMobile/${appVersion} (${Platform.OS}; ${deviceName}; ${osVersion})`;
 }
 
+// Session expiry callback — registered by the React tree (AuthInitializer)
+// so the API client can clear Jotai auth state when token refresh fails
+let _onSessionExpired: (() => void) | null = null;
+
+/**
+ * Register a callback invoked when a session expires (token refresh fails).
+ * The callback should clear Jotai auth state so AuthGuard redirects to login.
+ */
+export function setOnSessionExpired(callback: (() => void) | null): void {
+  _onSessionExpired = callback;
+}
+
 // Token refresh state - uses a promise-based mutex pattern
 let refreshPromise: Promise<string> | null = null;
 let failedQueue: Array<{
@@ -274,16 +286,27 @@ const createApiClient = (): AxiosInstance => {
                         : "Unknown refresh error"
                   );
 
-            // Use debug level for expected "no session" errors, error level for actual failures
+            // Determine if this is an expected session expiry (401/403) vs unexpected error
+            const isSessionRevoked =
+              axios.isAxiosError(refreshError) &&
+              (refreshError.response?.status === 401 || refreshError.response?.status === 403);
+
             if (normalizedError instanceof NoSessionError) {
               logger.debug("No active session, login required");
+            } else if (isSessionRevoked) {
+              logger.debug("Session revoked or expired, redirecting to login");
             } else {
               logger.error("Token refresh failed", normalizedError);
             }
 
             processQueue(normalizedError, null);
-            // Clear tokens on refresh failure
-            await tokenManager.clearAll();
+
+            // Only clear tokens and force logout for auth failures (session revoked/expired).
+            // For network errors the session might still be valid on the server.
+            if (normalizedError instanceof NoSessionError || isSessionRevoked) {
+              await tokenManager.clearAll();
+              _onSessionExpired?.();
+            }
             throw normalizedError;
           } finally {
             refreshPromise = null;

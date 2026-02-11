@@ -88,6 +88,7 @@ import {
   useInstructorStudentDocuments,
   useInstructorStudentNotes,
   useStudentClassesProgress,
+  useMobileRestrictions,
 } from "@/hooks";
 import type { InstructorStudentNote } from "@/types";
 import type { ComplianceDocument } from "@/types/compliance-document";
@@ -642,6 +643,9 @@ export default function StudentProfileScreen() {
   // Feedback hooks
   const { showInfo, showSuccess, showError, FeedbackModalComponent } = useFeedback();
   const { confirm, ConfirmationModalComponent } = useConfirmation();
+
+  // Mobile restrictions
+  const { canSeeStudentContacts } = useMobileRestrictions();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>("lessons");
 
@@ -1452,31 +1456,39 @@ export default function StudentProfileScreen() {
 
           {/* Contact Buttons */}
           <View style={styles.contactButtons}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.contactButton,
-                pressed && styles.contactButtonPressed,
-              ]}
-              onPress={handleCallStudent}
-            >
-              <View style={[styles.contactButtonIcon, { backgroundColor: colors.success + "15" }]}>
-                <Phone size={20} color={colors.success} />
-              </View>
-              <Text style={styles.contactButtonLabel}>{t("common.call")}</Text>
-            </Pressable>
+            {canSeeStudentContacts && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.contactButton,
+                  pressed && styles.contactButtonPressed,
+                ]}
+                onPress={handleCallStudent}
+              >
+                <View
+                  style={[styles.contactButtonIcon, { backgroundColor: colors.success + "15" }]}
+                >
+                  <Phone size={20} color={colors.success} />
+                </View>
+                <Text style={styles.contactButtonLabel}>{t("common.call")}</Text>
+              </Pressable>
+            )}
 
-            <Pressable
-              style={({ pressed }) => [
-                styles.contactButton,
-                pressed && styles.contactButtonPressed,
-              ]}
-              onPress={handleMessageStudent}
-            >
-              <View style={[styles.contactButtonIcon, { backgroundColor: colors.primary + "15" }]}>
-                <MessageCircle size={20} color={colors.primary} />
-              </View>
-              <Text style={styles.contactButtonLabel}>{t("common.message")}</Text>
-            </Pressable>
+            {canSeeStudentContacts && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.contactButton,
+                  pressed && styles.contactButtonPressed,
+                ]}
+                onPress={handleMessageStudent}
+              >
+                <View
+                  style={[styles.contactButtonIcon, { backgroundColor: colors.primary + "15" }]}
+                >
+                  <MessageCircle size={20} color={colors.primary} />
+                </View>
+                <Text style={styles.contactButtonLabel}>{t("common.message")}</Text>
+              </Pressable>
+            )}
 
             <Pressable
               style={({ pressed }) => [
@@ -1511,73 +1523,77 @@ export default function StudentProfileScreen() {
             },
           ]}
         >
-          <Pressable
-            style={styles.contactRow}
-            onPress={() => {
-              if (studentPhone) {
-                const phoneWithPrefix = studentPhone.startsWith("+")
-                  ? studentPhone
-                  : `+${studentPhone}`;
-                handleCopy(phoneWithPrefix, "phone");
-              }
-            }}
-            disabled={!studentPhone}
-          >
-            <View style={styles.contactIconContainer}>
-              <Phone size={18} color={colors.primary} />
-            </View>
-            <View style={styles.contactInfo}>
-              <Text style={styles.contactLabel}>{t("instructor.profile.phone")}</Text>
-              <Text style={styles.contactText}>
-                {studentPhone
-                  ? studentPhone.startsWith("+")
-                    ? studentPhone
-                    : `+${studentPhone}`
-                  : "-"}
-              </Text>
-            </View>
-            {studentPhone && (
-              <Animated.View
-                style={[styles.copyIconContainer, { transform: [{ scale: phoneCopyAnim }] }]}
+          {canSeeStudentContacts && (
+            <>
+              <Pressable
+                style={styles.contactRow}
+                onPress={() => {
+                  if (studentPhone) {
+                    const phoneWithPrefix = studentPhone.startsWith("+")
+                      ? studentPhone
+                      : `+${studentPhone}`;
+                    handleCopy(phoneWithPrefix, "phone");
+                  }
+                }}
+                disabled={!studentPhone}
               >
-                {copiedField === "phone" ? (
-                  <CheckCircle size={16} color={colors.success} />
-                ) : (
-                  <Copy size={16} color={colors.textSecondary} />
+                <View style={styles.contactIconContainer}>
+                  <Phone size={18} color={colors.primary} />
+                </View>
+                <View style={styles.contactInfo}>
+                  <Text style={styles.contactLabel}>{t("instructor.profile.phone")}</Text>
+                  <Text style={styles.contactText}>
+                    {studentPhone
+                      ? studentPhone.startsWith("+")
+                        ? studentPhone
+                        : `+${studentPhone}`
+                      : "-"}
+                  </Text>
+                </View>
+                {studentPhone && (
+                  <Animated.View
+                    style={[styles.copyIconContainer, { transform: [{ scale: phoneCopyAnim }] }]}
+                  >
+                    {copiedField === "phone" ? (
+                      <CheckCircle size={16} color={colors.success} />
+                    ) : (
+                      <Copy size={16} color={colors.textSecondary} />
+                    )}
+                  </Animated.View>
                 )}
-              </Animated.View>
-            )}
-          </Pressable>
-          <View style={styles.contactDivider} />
-          <Pressable
-            style={styles.contactRow}
-            onPress={() => {
-              if (studentEmail) {
-                handleCopy(studentEmail, "email");
-              }
-            }}
-            disabled={!studentEmail}
-          >
-            <View style={styles.contactIconContainer}>
-              <Mail size={18} color={colors.primary} />
-            </View>
-            <View style={styles.contactInfo}>
-              <Text style={styles.contactLabel}>{t("instructor.profile.email")}</Text>
-              <Text style={styles.contactText}>{studentEmail || "-"}</Text>
-            </View>
-            {studentEmail && (
-              <Animated.View
-                style={[styles.copyIconContainer, { transform: [{ scale: emailCopyAnim }] }]}
+              </Pressable>
+              <View style={styles.contactDivider} />
+              <Pressable
+                style={styles.contactRow}
+                onPress={() => {
+                  if (studentEmail) {
+                    handleCopy(studentEmail, "email");
+                  }
+                }}
+                disabled={!studentEmail}
               >
-                {copiedField === "email" ? (
-                  <CheckCircle size={16} color={colors.success} />
-                ) : (
-                  <Copy size={16} color={colors.textSecondary} />
+                <View style={styles.contactIconContainer}>
+                  <Mail size={18} color={colors.primary} />
+                </View>
+                <View style={styles.contactInfo}>
+                  <Text style={styles.contactLabel}>{t("instructor.profile.email")}</Text>
+                  <Text style={styles.contactText}>{studentEmail || "-"}</Text>
+                </View>
+                {studentEmail && (
+                  <Animated.View
+                    style={[styles.copyIconContainer, { transform: [{ scale: emailCopyAnim }] }]}
+                  >
+                    {copiedField === "email" ? (
+                      <CheckCircle size={16} color={colors.success} />
+                    ) : (
+                      <Copy size={16} color={colors.textSecondary} />
+                    )}
+                  </Animated.View>
                 )}
-              </Animated.View>
-            )}
-          </Pressable>
-          <View style={styles.contactDivider} />
+              </Pressable>
+              <View style={styles.contactDivider} />
+            </>
+          )}
           <View style={styles.contactRow}>
             <View style={styles.contactIconContainer}>
               <Calendar size={18} color={colors.primary} />

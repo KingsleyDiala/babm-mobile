@@ -8,6 +8,7 @@ export {
   isRateLimitError,
   getRateLimitRetryAfter,
   getErrorMessage,
+  setOnSessionExpired,
   type ApiError,
 } from "./client";
 export { tokenManager, type StoredUserData } from "./token-manager";
@@ -149,3 +150,4 @@ export {
   type ValidateCouponResponse,
   type CouponData,
 } from "./coupon.api";
+export { mobileRestrictionsApi } from "./instructor-mobile-restrictions.api";

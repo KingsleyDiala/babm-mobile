@@ -14,6 +14,7 @@ import {
   Platform,
   UIManager,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -29,7 +30,7 @@ import {
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { useAvailability, type AvailabilityByDay } from "@/hooks";
+import { useAvailability, useMobileRestrictions, type AvailabilityByDay } from "@/hooks";
 import { BottomSheet, Button, BlurredHeaderScreen, ToggleSwitch } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { Day } from "@/types/instructor";
@@ -649,17 +650,28 @@ export default function AvailabilityScreen() {
     updateError,
   } = useAvailability();
 
+  // Mobile restrictions
+  const { canEditAvailability } = useMobileRestrictions();
+
   const [selectedDay, setSelectedDay] = useState<AvailabilityByDay | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [savingDay, setSavingDay] = useState<Day | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const handleDayPress = useCallback((dayData: AvailabilityByDay) => {
-    // Haptic feedback on press
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedDay(dayData);
-    setModalVisible(true);
-  }, []);
+  const handleDayPress = useCallback(
+    (dayData: AvailabilityByDay) => {
+      if (!canEditAvailability) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        Alert.alert(t("restrictions.featureUnavailable"), t("restrictions.contactAdmin"));
+        return;
+      }
+      // Haptic feedback on press
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setSelectedDay(dayData);
+      setModalVisible(true);
+    },
+    [canEditAvailability, t]
+  );
 
   const handleCloseModal = useCallback(() => {
     setModalVisible(false);
@@ -748,6 +760,14 @@ export default function AvailabilityScreen() {
         <LoadingSkeleton />
       ) : (
         <>
+          {/* Restriction Warning */}
+          {!canEditAvailability && (
+            <View style={styles.updateErrorBanner}>
+              <AlertCircle size={16} color={colors.warning ?? colors.error} />
+              <Text style={styles.updateErrorText}>{t("restrictions.featureUnavailable")}</Text>
+            </View>
+          )}
+
           {/* Stats Header */}
           <StatsHeader availableDays={availableDays} />
 

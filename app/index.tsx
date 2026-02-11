@@ -3,9 +3,9 @@
  * Handles user type selection or redirects to appropriate section
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import { View, Text, Pressable, ActivityIndicator, Animated, StyleSheet } from "react-native";
-import { router, useRootNavigationState } from "expo-router";
+import { router, useRootNavigationState, useFocusEffect } from "expo-router";
 import { useAtom, useAtomValue } from "jotai";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { User, CheckCircle, ChevronRight, Settings } from "lucide-react-native";
@@ -34,6 +34,10 @@ export default function IndexScreen() {
   const isLoading = useAtomValue(authLoadingAtom);
   const user = useAtomValue(authUserAtom);
   const [userTypePreference, setUserTypePreference] = useAtom(userTypePreferenceAtom);
+
+  // Track whether we've already auto-redirected to login.
+  // Prevents double-push and allows detecting back-navigation from login.
+  const hasRedirected = useRef(false);
 
   // Animation values - smooth staggered enter
   const logoFadeAnim = useRef(new Animated.Value(0)).current;
@@ -110,36 +114,54 @@ export default function IndexScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, navigationReady, userTypePreference]);
 
-  useEffect(() => {
-    // Wait for navigation to be ready and auth to finish loading
-    // CRITICAL: Don't redirect while isLoading is true - auth may still be restoring
-    if (!navigationReady || isLoading) return undefined;
+  // Handle auth-based redirects. Uses useFocusEffect instead of useEffect so that
+  // navigation actions only dispatch when this screen is focused — prevents issues
+  // when index is in the back stack (e.g., after login pushes to dashboard).
+  useFocusEffect(
+    useCallback(() => {
+      // Wait for navigation to be ready and auth to finish loading
+      if (!navigationReady || isLoading) return undefined;
 
-    // If authenticated, redirect to appropriate section
-    // Small delay prevents navigation race conditions during route mounting
-    if (isAuthenticated && user) {
-      const timeout = setTimeout(() => {
-        if (user.userType === "student") {
-          router.replace("/(student)/(tabs)" as never);
-        } else if (user.userType === "instructor") {
-          router.replace("/(instructor)/(tabs)" as never);
-        } else {
-          router.replace("/(admin)/(tabs)" as never);
-        }
-      }, 100);
-      return () => clearTimeout(timeout);
-    }
+      // If authenticated, redirect to appropriate section
+      // Small delay prevents navigation race conditions during route mounting
+      if (isAuthenticated && user) {
+        const timeout = setTimeout(() => {
+          if (user.userType === "student") {
+            router.replace("/(student)/(tabs)" as never);
+          } else if (user.userType === "instructor") {
+            router.replace("/(instructor)/(tabs)" as never);
+          } else {
+            router.replace("/(admin)/(tabs)" as never);
+          }
+        }, 100);
+        return () => clearTimeout(timeout);
+      }
 
-    // Only redirect to login if:
-    // 1. Not authenticated (confirmed, not just loading)
-    // 2. Has a user type preference (has used app before)
-    // 3. Auth is done loading (isLoading is false)
-    if (!isAuthenticated && userTypePreference) {
-      router.replace("/(auth)/login");
-    }
+      // Not authenticated with preference and haven't redirected yet:
+      // Push to login (keeps index in back stack for swipe-back navigation).
+      if (userTypePreference && !hasRedirected.current) {
+        hasRedirected.current = true;
+        router.push("/(auth)/login");
+        return undefined;
+      }
 
-    return undefined;
-  }, [navigationReady, isAuthenticated, isLoading, user, userTypePreference]);
+      // Returning from login (via back button or swipe gesture):
+      // Clear preference so user type selection shows with entrance animations.
+      if (hasRedirected.current) {
+        hasRedirected.current = false;
+        setUserTypePreference(null);
+      }
+
+      return undefined;
+    }, [
+      navigationReady,
+      isLoading,
+      isAuthenticated,
+      user,
+      userTypePreference,
+      setUserTypePreference,
+    ])
+  );
 
   const handlePressIn = (scaleAnim: Animated.Value) => {
     Animated.timing(scaleAnim, {
@@ -158,6 +180,7 @@ export default function IndexScreen() {
   };
 
   const handleUserTypeSelect = (type: "student" | "instructor" | "admin") => {
+    hasRedirected.current = true;
     setUserTypePreference(type);
     router.push("/(auth)/login");
   };
@@ -177,6 +200,16 @@ export default function IndexScreen() {
   // This handles the brief moment during logout when auth is cleared but navigation is transitioning
   if (!navigationReady) {
     return null;
+  }
+
+  // Show spinner while auto-redirecting to login (prevents flash of user type selection
+  // when returning user or post-logout redirect pushes to login screen)
+  if (!isAuthenticated && userTypePreference) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
   }
 
   // Show user type selection

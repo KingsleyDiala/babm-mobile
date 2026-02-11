@@ -363,6 +363,7 @@ export default function StudentMoreScreen() {
   const { isEnabled: isStripeEnabled } = useStripeEnabled();
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -429,11 +430,16 @@ export default function StudentMoreScreen() {
       })
     : "";
 
-  const handleLogout = async () => {
+  const handleLogout = useCallback(async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    setShowLogoutConfirm(false);
-    await logout();
-  };
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      // Reset in case logout fails and component doesn't unmount
+      setIsLoggingOut(false);
+    }
+  }, [logout]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -789,11 +795,18 @@ export default function StudentMoreScreen() {
 
           {/* Buttons */}
           <View style={styles.logoutButtons}>
-            <Button title={t("auth.logout")} color="danger" onPress={handleLogout} fullWidth />
+            <Button
+              title={t("auth.logout")}
+              color="danger"
+              onPress={handleLogout}
+              loading={isLoggingOut}
+              fullWidth
+            />
             <Button
               title={t("common.cancel")}
               variant="outline"
               onPress={() => setShowLogoutConfirm(false)}
+              disabled={isLoggingOut}
               fullWidth
             />
           </View>

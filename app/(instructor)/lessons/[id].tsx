@@ -81,6 +81,7 @@ import { instructorApi, completeAppointment } from "@/api/instructor.api";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { instructorQueryKeys } from "@/hooks/useInstructorProfile";
+import { useMobileRestrictions } from "@/hooks/useMobileRestrictions";
 import { useStripeTerminal } from "@/hooks/useStripeTerminal";
 import { TapToPayButton, PaymentSuccessSheet } from "@/components/payment";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -1591,6 +1592,10 @@ export default function LessonDetailScreen() {
   const { showSuccess, showError, showWarning, FeedbackModalComponent } = useFeedback();
   const { confirm, ConfirmationModalComponent } = useConfirmation();
 
+  // Mobile restrictions
+  const { lessonManagementMode } = useMobileRestrictions();
+  const isReadOnly = lessonManagementMode === "READ_ONLY";
+
   const instructorId = user?.entityId || "";
 
   // Fetch lesson data
@@ -1970,9 +1975,11 @@ export default function LessonDetailScreen() {
       scrollable={false}
       contentPadding={0}
       rightElement={
-        <Pressable style={styles.moreButton} onPress={handleMorePress}>
-          <MoreHorizontal size={20} color={colors.text} />
-        </Pressable>
+        !isReadOnly ? (
+          <Pressable style={styles.moreButton} onPress={handleMorePress}>
+            <MoreHorizontal size={20} color={colors.text} />
+          </Pressable>
+        ) : undefined
       }
     >
       <ScrollView
@@ -2372,24 +2379,26 @@ export default function LessonDetailScreen() {
         )}
       </ScrollView>
 
-      {/* Bottom Action - Button that opens completion flow */}
-      {lessonDisplay.status !== "COMPLETED" && lessonDisplay.status !== "CANCELLED" && (
-        <View style={styles.bottomAction}>
-          {lessonDisplay.isFuture ? (
-            <View style={[styles.completeButton, styles.completeButtonDisabled]}>
-              <Clock size={20} color={colors.textSecondary} />
-              <Text style={styles.completeButtonTextDisabled}>
-                {t("lessonDetail.futureLesson")}
-              </Text>
-            </View>
-          ) : (
-            <Pressable style={styles.completeButton} onPress={handleMarkCompletePress}>
-              <CheckCircle size={20} color="#FFFFFF" />
-              <Text style={styles.completeButtonText}>{t("lessonDetail.markAsComplete")}</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
+      {/* Bottom Action - Button that opens completion flow (hidden in read-only mode) */}
+      {!isReadOnly &&
+        lessonDisplay.status !== "COMPLETED" &&
+        lessonDisplay.status !== "CANCELLED" && (
+          <View style={styles.bottomAction}>
+            {lessonDisplay.isFuture ? (
+              <View style={[styles.completeButton, styles.completeButtonDisabled]}>
+                <Clock size={20} color={colors.textSecondary} />
+                <Text style={styles.completeButtonTextDisabled}>
+                  {t("lessonDetail.futureLesson")}
+                </Text>
+              </View>
+            ) : (
+              <Pressable style={styles.completeButton} onPress={handleMarkCompletePress}>
+                <CheckCircle size={20} color="#FFFFFF" />
+                <Text style={styles.completeButtonText}>{t("lessonDetail.markAsComplete")}</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
 
       {/* More Options Sheet */}
       <MoreOptionsSheet

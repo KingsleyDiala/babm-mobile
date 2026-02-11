@@ -47,16 +47,16 @@ import {
   isQueryCacheHydrated,
 } from "@/services/offline";
 import { ThemeProvider, useThemeMode, useStyles } from "@/styles";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth, performLocalLogoutCleanup } from "@/hooks/useAuth";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useBiometricAuth } from "@/hooks/useBiometricAuth";
 import { BiometricLockScreen } from "@/components/BiometricLockScreen";
 import { LessonRatingGate } from "@/components/student";
 import { StripeProvider } from "@/providers";
-import { tokenManager } from "@/api";
-import { useAtomValue } from "jotai";
-import { languagePreferenceAtom } from "@/store";
+import { tokenManager, setOnSessionExpired } from "@/api";
+import { useAtomValue, useSetAtom } from "jotai";
+import { languagePreferenceAtom, clearAuthAtom } from "@/store";
 import { setLocale, getDeviceLocale } from "@/i18n";
 import { logger } from "@/utils/logger";
 import {
@@ -285,9 +285,24 @@ const APP_READY_DELAY = 300;
  */
 function AuthInitializer({ children }: ChildrenProps): JSX.Element | null {
   const { setUser, setLoading } = useAuth();
+  const clearAuth = useSetAtom(clearAuthAtom);
   // Initialize state from module-level flags to survive StrictMode remounts
   const [isAuthInitialized, setIsAuthInitialized] = useState(_authInitialized);
   const [isCacheHydrated, setIsCacheHydrated] = useState(isQueryCacheHydrated());
+
+  // Register session-expired callback so the API client can perform full cleanup
+  // when token refresh fails (e.g., admin revoked mobile sessions).
+  // Skips API calls since the backend already revoked sessions and cleared push token.
+  useEffect(() => {
+    setOnSessionExpired(() => {
+      logger.auth("Session expired — performing local cleanup and clearing auth state");
+      clearAuth(); // Clear auth state immediately to prevent stale UI
+      performLocalLogoutCleanup().catch((err) =>
+        logger.warn("Local cleanup error during forced logout", { context: { error: err } })
+      );
+    });
+    return () => setOnSessionExpired(null);
+  }, [clearAuth]);
 
   // Subscribe to cache hydration completion (only once globally)
   useEffect(() => {

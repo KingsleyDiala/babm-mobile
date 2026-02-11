@@ -287,3 +287,6 @@ export {
   useSepaSetupPaymentMethod,
   useStudentPayments,
 } from "./useStudentPayments";
+
+// Mobile restrictions hook (instructor feature restrictions)
+export { useMobileRestrictions, mobileRestrictionsQueryKeys } from "./useMobileRestrictions";

@@ -143,7 +143,14 @@
     "student": "Fahrschüler",
     "instructor": "Fahrlehrer",
     "loginFailed": "Anmeldung fehlgeschlagen",
-    "accountDeactivated": "Konto deaktiviert"
+    "accountDeactivated": "Konto deaktiviert",
+    "mobileAccessDisabledTitle": "App-Zugriff deaktiviert"
+  },
+  "restrictions": {
+    "featureUnavailable": "Diese Funktion ist für Ihr Konto nicht verfügbar",
+    "contactAdmin": "Bitte wenden Sie sich an Ihre Fahrschule",
+    "readOnlyMode": "Nur-Ansicht-Modus",
+    "documentAccessRestricted": "Dokumentenzugriff ist eingeschränkt"
   },
   "userType": {
     "title": "Willkommen!",

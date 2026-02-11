@@ -30,6 +30,19 @@ import { logger } from "@/utils/logger";
 import type { UserType, AccountRole } from "@/types";
 
 /**
+ * Perform all local logout cleanup (no API calls).
+ * Clears calendar sync, notification preferences, biometric settings, and tokens.
+ * Used by both manual logout and forced logout (session revoked by admin).
+ */
+export async function performLocalLogoutCleanup(): Promise<void> {
+  calendarSyncService.clearStateOnLogout();
+  await notificationPreferencesStorage.clear();
+  await biometricService.setEnabled(false).catch(() => {});
+  resetBiometricState();
+  await tokenManager.clearAll();
+}
+
+/**
  * Permission check helpers based on user role
  */
 function createPermissions(role: AccountRole | undefined) {
@@ -151,36 +164,22 @@ export function useAuth(): UseAuthReturn {
   );
 
   const logout = useCallback(async () => {
+    logger.auth("Logout initiated");
+    // Remove push token from backend first (before clearing auth)
+    await removePushTokenFromBackend().catch((err) => {
+      logger.warn("Failed to remove push token during logout", { context: { error: err } });
+    });
     try {
-      logger.auth("Logout initiated");
-      // Remove push token from backend first (before clearing auth)
-      await removePushTokenFromBackend().catch((err) => {
-        logger.warn("Failed to remove push token during logout", { context: { error: err } });
-      });
-      // Clear calendar sync in-memory state (user settings are preserved for re-login)
-      calendarSyncService.clearStateOnLogout();
-      // Clear notification preferences from local storage (so next user doesn't see previous settings)
-      await notificationPreferencesStorage.clear();
-      // Clear biometric settings (each user should explicitly enable)
-      await biometricService.setEnabled(false);
-      resetBiometricState();
       // Call API to clear server session
       await logoutFromServer();
-      // Clear tokens from secure storage
-      await tokenManager.clearAll();
-      // Clear auth state — AuthGuard detects isAuthenticated=false and resets
-      // the root navigator to the index screen via navigationRef.resetRoot()
-      clearAuthAction();
-      logger.auth("Logout completed successfully");
-    } catch (err) {
-      logger.error("Logout error", err);
-      // Still clear state even if token/API clear fails
-      await notificationPreferencesStorage.clear();
-      // Still clear biometric settings even on error
-      await biometricService.setEnabled(false).catch(() => {});
-      resetBiometricState();
-      clearAuthAction();
+    } catch {
+      // If the API call fails (e.g., 401 from revoked session),
+      // the interceptor may have already handled cleanup
     }
+    // Always ensure cleanup happens (idempotent operations)
+    await performLocalLogoutCleanup();
+    clearAuthAction();
+    logger.auth("Logout completed successfully");
   }, [clearAuthAction]);
 
   return {

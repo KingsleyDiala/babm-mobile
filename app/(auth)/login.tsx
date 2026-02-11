@@ -278,6 +278,8 @@ export default function LoginScreen() {
           alertTitle = t("auth.loginFailed");
         } else if (errorCode === "ACCOUNT_DEACTIVATED") {
           alertTitle = t("auth.accountDeactivated");
+        } else if (errorCode === "MOBILE_ACCESS_DISABLED") {
+          alertTitle = t("auth.mobileAccessDisabledTitle");
         }
       }
 
@@ -297,12 +299,16 @@ export default function LoginScreen() {
   };
 
   const handleBackToUserType = () => {
-    // Clear the preference so the user type selection shows again
-    setUserTypePreference(null);
     Keyboard.dismiss();
-    // Navigate directly to user type selection instead of router.back()
-    // This avoids "onUnhandledAction" errors when there's no navigation history
-    router.replace("/");
+    // Clear preference so index shows user type selection when it regains focus
+    setUserTypePreference(null);
+    // Navigate back to index. Index is in the back stack because it uses
+    // router.push (not replace) when redirecting to login.
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
   };
 
   const dismissKeyboard = () => {
