@@ -25,13 +25,21 @@ import { logger } from "@/utils/logger";
  */
 function getSecureApiUrl(): string {
   const configuredUrl =
-    Constants.expoConfig?.extra?.apiUrl ||
     process.env.EXPO_PUBLIC_API_URL ||
+    Constants.expoConfig?.extra?.apiUrl ||
     "http://localhost:8000/api/v1";
 
-  // In development, allow HTTP for local testing
-  if (__DEV__) {
-    return configuredUrl;
+  // In development, the configured LAN IP can become stale (DHCP changes)
+  // because it's baked at build time. Replace the IP with a stable hostname:
+  // - Simulator: use localhost (runs on the same machine as the backend)
+  // - Physical device: use mDNS hostname (.local) which resolves via Bonjour
+  //   regardless of the current IP address
+  if (__DEV__ && configuredUrl.includes("://192.168.")) {
+    const url = new URL(configuredUrl);
+    url.hostname = Device.isDevice
+      ? process.env.EXPO_PUBLIC_DEV_HOSTNAME || "localhost"
+      : "localhost";
+    return url.toString().replace(/\/$/, "");
   }
 
   // In production, enforce HTTPS

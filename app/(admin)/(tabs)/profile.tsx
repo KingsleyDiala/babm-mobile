@@ -66,6 +66,7 @@ export default function AdminProfileScreen() {
   const displayName = fullName && fullName.trim() ? fullName : user?.email?.split("@")[0] || "";
 
   const handleLogout = useCallback(async () => {
+    setShowLogoutConfirm(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     setIsLoggingOut(true);
     try {

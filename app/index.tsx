@@ -114,9 +114,29 @@ export default function IndexScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, navigationReady, userTypePreference]);
 
-  // Handle auth-based redirects. Uses useFocusEffect instead of useEffect so that
-  // navigation actions only dispatch when this screen is focused — prevents issues
-  // when index is in the back stack (e.g., after login pushes to dashboard).
+  // Redirect to login when not authenticated but have a user type preference.
+  // Uses useEffect (not useFocusEffect) because after AuthGuard's resetRoot(),
+  // the focus event does NOT re-fire for the reused index screen component.
+  // The 150ms delay ensures AuthGuard's resetRoot (which fires in the same effect
+  // cycle but ~10ms later) completes before we push, preventing the resetRoot from
+  // undoing our navigation. The cleanup cancels the timeout if deps change.
+  useEffect(() => {
+    if (!navigationReady || isLoading || isAuthenticated) return;
+    if (userTypePreference && !hasRedirected.current) {
+      const timeout = setTimeout(() => {
+        if (!hasRedirected.current) {
+          hasRedirected.current = true;
+          router.push("/(auth)/login");
+        }
+      }, 150);
+      return () => clearTimeout(timeout);
+    }
+    return undefined;
+  }, [navigationReady, isLoading, isAuthenticated, userTypePreference]);
+
+  // Handle authenticated redirects and back-navigation from login.
+  // Uses useFocusEffect so navigation only dispatches when this screen is focused —
+  // prevents issues when index is in the back stack (e.g., after login pushes to dashboard).
   useFocusEffect(
     useCallback(() => {
       // Wait for navigation to be ready and auth to finish loading
@@ -137,14 +157,6 @@ export default function IndexScreen() {
         return () => clearTimeout(timeout);
       }
 
-      // Not authenticated with preference and haven't redirected yet:
-      // Push to login (keeps index in back stack for swipe-back navigation).
-      if (userTypePreference && !hasRedirected.current) {
-        hasRedirected.current = true;
-        router.push("/(auth)/login");
-        return undefined;
-      }
-
       // Returning from login (via back button or swipe gesture):
       // Clear preference so user type selection shows with entrance animations.
       if (hasRedirected.current) {
@@ -153,14 +165,7 @@ export default function IndexScreen() {
       }
 
       return undefined;
-    }, [
-      navigationReady,
-      isLoading,
-      isAuthenticated,
-      user,
-      userTypePreference,
-      setUserTypePreference,
-    ])
+    }, [navigationReady, isLoading, isAuthenticated, user, setUserTypePreference])
   );
 
   const handlePressIn = (scaleAnim: Animated.Value) => {

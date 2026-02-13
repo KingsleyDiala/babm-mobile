@@ -11,6 +11,7 @@ export {
   authErrorAtom,
   userTypePreferenceAtom,
   biometricEnabledAtom,
+  biometricLockedAtom,
   setAuthUserAtom,
   setAuthLoadingAtom,
   setAuthErrorAtom,

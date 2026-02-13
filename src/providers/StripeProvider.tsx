@@ -50,16 +50,12 @@ if (!isExpoGo && !stripeModule) {
  * </StripeProvider>
  * ```
  */
-export function StripeProvider({ children }: StripeProviderProps): React.JSX.Element {
+export function StripeProvider({ children }: StripeProviderProps): React.JSX.Element | null {
   const [isReady, setIsReady] = useState(false);
   const isAuthenticated = useAtomValue(isAuthenticatedAtom);
 
   // Fetch Stripe configuration from backend (only when authenticated)
-  const {
-    data: config,
-    isLoading,
-    error,
-  } = useQuery({
+  const { data: config, error } = useQuery({
     queryKey: stripeQueryKeys.config(),
     queryFn: stripeApi.getStripeConfig,
     staleTime: 1000 * 60 * 10, // 10 minutes
@@ -168,9 +164,17 @@ export function StripeProvider({ children }: StripeProviderProps): React.JSX.Ele
   }, [isReady, config?.enabled]);
 
   // If not authenticated, render children without Stripe context (query won't run)
-  // Also render children while loading or not ready
-  if (!isAuthenticated || isLoading || !isReady) {
+  if (!isAuthenticated) {
     return <>{children}</>;
+  }
+
+  // While authenticated and Stripe decision is pending, delay rendering children.
+  // This prevents the Fragment → StripeSDKProvider wrapper switch that causes
+  // React to unmount and remount the entire children subtree.
+  // The delay is imperceptible because AuthInitializer already gates rendering
+  // until auth + cache are ready, and the Stripe config is cached via TanStack Query.
+  if (!isReady) {
+    return null;
   }
 
   // If Stripe is disabled, no publishable key, or native modules not available
@@ -181,7 +185,7 @@ export function StripeProvider({ children }: StripeProviderProps): React.JSX.Ele
     return <>{children}</>;
   }
 
-  // Wrap with Stripe SDK provider
+  // Wrap with Stripe SDK provider (children render for the first time under this wrapper)
   return (
     <StripeSDKProvider
       publishableKey={config.publishableKey}

@@ -28,7 +28,6 @@ import { tokenManager } from "@/api/token-manager";
 import { apiClient } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import type { Invoice } from "@/types/invoice";
-import Constants from "expo-constants";
 import { logger } from "@/utils/logger";
 
 /**
@@ -203,11 +202,9 @@ export function InvoicePDFViewer({ visible, invoice, onClose }: InvoicePDFViewer
           throw new Error("No auth token available");
         }
 
-        // Construct PDF URL using student-specific endpoint
-        const apiUrl =
-          Constants.expoConfig?.extra?.apiUrl ||
-          process.env.EXPO_PUBLIC_API_URL ||
-          "http://localhost:8000/api/v1";
+        // Construct PDF URL using the same base URL as apiClient
+        // (apiClient resolves mDNS hostnames, stale IPs, HTTPS enforcement, etc.)
+        const apiUrl = apiClient.defaults.baseURL || "http://localhost:8000/api/v1";
         const pdfUrl = `${apiUrl}/fahrschule/students/${studentId}/invoices/${invoice.id}/pdf`;
 
         // Download using react-native-blob-util

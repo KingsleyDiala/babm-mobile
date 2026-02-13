@@ -82,8 +82,10 @@ import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { instructorQueryKeys } from "@/hooks/useInstructorProfile";
 import { useMobileRestrictions } from "@/hooks/useMobileRestrictions";
+import { useAtom } from "jotai";
 import { useStripeTerminal } from "@/hooks/useStripeTerminal";
-import { TapToPayButton, PaymentSuccessSheet } from "@/components/payment";
+import { TapToPayButton, PaymentSuccessSheet, TapToPayOnboarding } from "@/components/payment";
+import { tapToPayOnboardingCompletedAtom } from "@/store/tap-to-pay.atom";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
 
@@ -344,6 +346,8 @@ function LessonCompletionSheet({
   const [showPaymentSuccess, setShowPaymentSuccess] = useState(false);
   const [translatedPaymentError, setTranslatedPaymentError] = useState<string | null>(null);
   const [isCompletingLesson, setIsCompletingLesson] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [onboardingCompleted, setOnboardingCompleted] = useAtom(tapToPayOnboardingCompletedAtom);
 
   // Check if payment step should be shown
   const showPaymentOption = !isPaid && lessonPrice && lessonPrice > 0 && studentId;
@@ -578,10 +582,22 @@ function LessonCompletionSheet({
     onClose(); // Close the completion sheet
   }, [onClose]);
 
+  // Handle Tap to Pay onboarding completion
+  const handleOnboardingComplete = useCallback(() => {
+    setOnboardingCompleted(true);
+    setShowOnboarding(false);
+  }, [setOnboardingCompleted]);
+
   // Handle collect payment via Tap to Pay
   // Flow: Payment → Complete lesson on backend → Show success sheet
   const handleCollectPayment = useCallback(async () => {
     if (!studentId || !lessonPrice) return;
+
+    // Gate: show onboarding wizard on first use
+    if (!onboardingCompleted) {
+      setShowOnboarding(true);
+      return;
+    }
 
     // Validate signature is captured before starting payment
     if (!signaturePng) {
@@ -656,6 +672,7 @@ function LessonCompletionSheet({
     collectPayment,
     onComplete,
     handlePaymentSuccess,
+    onboardingCompleted,
     t,
   ]);
 
@@ -965,6 +982,13 @@ function LessonCompletionSheet({
         studentName={studentName}
         description={`Fahrstunde mit ${studentName}`}
         onDone={handlePaymentSuccessDone}
+      />
+
+      {/* Tap to Pay Onboarding Wizard - shown on first use */}
+      <TapToPayOnboarding
+        visible={showOnboarding}
+        onClose={() => setShowOnboarding(false)}
+        onComplete={handleOnboardingComplete}
       />
     </Modal>
   );
@@ -2544,7 +2568,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   // Lesson Summary Card
   lessonSummaryCard: {
     backgroundColor: colors.surface,
-    marginHorizontal: 16,
     marginBottom: 16,
     borderRadius: 16,
     padding: 16,
@@ -2697,7 +2720,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   // Info Card
   infoCard: {
     backgroundColor: colors.surface,
-    marginHorizontal: 16,
     borderRadius: 16,
     padding: 20,
     shadowColor: "#000",
@@ -2752,7 +2774,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   // Route Card
   routeCard: {
     backgroundColor: colors.surface,
-    marginHorizontal: 16,
     marginTop: 16,
     borderRadius: 16,
     padding: 20,

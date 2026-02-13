@@ -17,7 +17,15 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { BookOpen, Calendar, Clock, GraduationCap, Filter } from "lucide-react-native";
+import {
+  BookOpen,
+  Calendar,
+  Clock,
+  GraduationCap,
+  Filter,
+  PenLine,
+  ScanLine,
+} from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { format, parseISO } from "date-fns";
 import { de, enUS } from "date-fns/locale";
@@ -41,14 +49,17 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 type TabType = "upcoming" | "past";
 
+type LessonCardStatus = "scheduled" | "attended" | "missed" | "cancelled" | "pending";
+
 interface TheoryLessonCardData {
   id: string;
   dateLabel: string;
   fullDate: string;
   timeRange: string;
   duration: string;
-  status: "scheduled" | "attended" | "missed" | "cancelled";
+  status: LessonCardStatus;
   statusColor: string;
+  isSigned: boolean;
 }
 
 export default function StudentTheoryScreen() {
@@ -192,13 +203,15 @@ export default function StudentTheoryScreen() {
     router.push("/(student)/profile/personal-info" as never);
   }, []);
 
+  // Navigate to QR scanner for attendance
+  const handleScanPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/(student)/scan-attendance" as never);
+  }, []);
+
   // Map attendance status to card status
   const mapStatus = useCallback(
-    (
-      attendanceStatus: string,
-      lessonStatus: string,
-      isPast: boolean
-    ): "scheduled" | "attended" | "missed" | "cancelled" => {
+    (attendanceStatus: string, lessonStatus: string, isPast: boolean): LessonCardStatus => {
       // Check lesson status first
       if (lessonStatus.toUpperCase() === "CANCELLED") return "cancelled";
 
@@ -210,9 +223,10 @@ export default function StudentTheoryScreen() {
           case "ABSENT":
             return "missed";
           case "EXCUSED":
-            return "attended"; // Excused is treated as attended for display
+            return "attended";
+          case "PENDING":
           default:
-            return "missed";
+            return "pending";
         }
       }
 
@@ -223,13 +237,15 @@ export default function StudentTheoryScreen() {
 
   // Get status color
   const getStatusColor = useCallback(
-    (status: "scheduled" | "attended" | "missed" | "cancelled"): string => {
+    (status: LessonCardStatus): string => {
       switch (status) {
         case "attended":
           return colors.success;
         case "missed":
         case "cancelled":
           return colors.error;
+        case "pending":
+          return colors.warning ?? "#FF9500";
         case "scheduled":
         default:
           return colors.primary;
@@ -272,6 +288,7 @@ export default function StudentTheoryScreen() {
         duration: formatDuration(durationMinutes),
         status,
         statusColor: getStatusColor(status),
+        isSigned: lesson.signed_at !== null,
       };
     },
     [
@@ -310,7 +327,7 @@ export default function StudentTheoryScreen() {
   });
 
   // Get status label
-  const getStatusLabel = (status: "scheduled" | "attended" | "missed" | "cancelled"): string => {
+  const getStatusLabel = (status: LessonCardStatus): string => {
     switch (status) {
       case "attended":
         return t("student.theory.attended");
@@ -318,6 +335,8 @@ export default function StudentTheoryScreen() {
         return t("student.theory.missed");
       case "cancelled":
         return t("status.cancelled");
+      case "pending":
+        return t("status.pending");
       case "scheduled":
       default:
         return t("student.theory.scheduled");
@@ -384,9 +403,19 @@ export default function StudentTheoryScreen() {
           <Text style={styles.title}>{t("student.theory.title")}</Text>
           <Text style={styles.subtitle}>{t("student.theory.subtitle")}</Text>
         </View>
-        <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
-          <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            style={({ pressed }) => [styles.scanButton, pressed && { opacity: 0.7 }]}
+            onPress={handleScanPress}
+            accessibilityRole="button"
+            accessibilityLabel={t("student.attendance.scanTitle")}
+          >
+            <ScanLine size={20} color={colors.primary} />
+          </Pressable>
+          <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
+            <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
+          </Pressable>
+        </View>
       </Animated.View>
 
       {/* Progress Card - Uses required hours from TrainingProgress */}
@@ -549,11 +578,23 @@ export default function StudentTheoryScreen() {
                     </View>
                   </View>
                   <Text style={styles.lessonFullDate}>{lesson.fullDate}</Text>
-                  <View style={styles.lessonTimeRow}>
-                    <Clock size={14} color={colors.textSecondary} />
-                    <Text style={styles.lessonTimeText}>
-                      {lesson.timeRange} • {lesson.duration}
-                    </Text>
+                  <View style={styles.lessonFooter}>
+                    <View style={styles.lessonTimeRow}>
+                      <Clock size={14} color={colors.textSecondary} />
+                      <Text style={styles.lessonTimeText}>
+                        {lesson.timeRange} • {lesson.duration}
+                      </Text>
+                    </View>
+                    {lesson.isSigned && (
+                      <View
+                        style={[styles.signedBadge, { backgroundColor: `${colors.success}15` }]}
+                      >
+                        <PenLine size={12} color={colors.success} />
+                        <Text style={[styles.signedBadgeText, { color: colors.success }]}>
+                          {t("student.theory.signed")}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 </Pressable>
               </Animated.View>
@@ -581,9 +622,20 @@ const useScreenStyles = createThemedStyles((colors) => ({
   headerContent: {
     flex: 1,
   },
-  avatarContainer: {
-    marginLeft: 16,
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
+  scanButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: `${colors.primary}12`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarContainer: {},
   title: {
     fontSize: 26,
     fontWeight: "700",
@@ -680,7 +732,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingBottom: 32,
+    paddingBottom: 100,
   },
   emptyContainer: {
     flex: 1,
@@ -747,6 +799,11 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.textSecondary,
     marginBottom: 4,
   },
+  lessonFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   lessonTimeRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -755,5 +812,17 @@ const useScreenStyles = createThemedStyles((colors) => ({
   lessonTimeText: {
     fontSize: 13,
     color: colors.textSecondary,
+  },
+  signedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    gap: 4,
+  },
+  signedBadgeText: {
+    fontSize: 11,
+    fontWeight: "600",
   },
 }));

@@ -21,6 +21,9 @@
       },
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://ba-server-ltvb.onrender.com/api/v1"
       }
     },
     "production": {
@@ -30,14 +33,17 @@
       },
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://ba-server-ltvb.onrender.com/api/v1"
       }
     }
   },
   "submit": {
     "production": {
       "ios": {
-        "appleId": "your-apple-id@email.com",
-        "ascAppId": "your-app-store-connect-app-id"
+        "appleId": "donbuski2@gmail.com",
+        "ascAppId": "6759093387"
       },
       "android": {
         "serviceAccountKeyPath": "./google-service-account.json",

@@ -23,7 +23,10 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
-import { useTranslation, setLocale, getCurrentLocale, type Locale } from "@/i18n";
+import { useSetAtom } from "jotai";
+
+import { useTranslation, getCurrentLocale, type Locale } from "@/i18n";
+import { setLanguageAtom } from "@/store";
 import { BlurredHeaderScreen, IconBackground, BottomSheet } from "@/components/ui";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
 import { useCalendarSync } from "@/hooks";
@@ -33,6 +36,7 @@ export default function SettingsScreen() {
   const { colors } = useStyles();
   const { t, locale } = useTranslation();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
+  const setLanguage = useSetAtom(setLanguageAtom);
   const currentLocale = getCurrentLocale();
   const dateLocale = currentLocale === "de" ? de : enUS;
 
@@ -66,10 +70,13 @@ export default function SettingsScreen() {
   const [showThemeSheet, setShowThemeSheet] = useState(false);
 
   // Handle language selection
-  const handleLanguageSelect = useCallback((selectedLocale: Locale) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setLocale(selectedLocale);
-  }, []);
+  const handleLanguageSelect = useCallback(
+    (selectedLocale: Locale) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setLanguage(selectedLocale);
+    },
+    [setLanguage]
+  );
 
   // Handle theme selection
   const handleThemeSelect = useCallback(

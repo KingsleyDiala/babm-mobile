@@ -552,7 +552,24 @@
       "topicsCovered": "Topics Covered",
       "instructor": "Instructor",
       "theoryInstructor": "Theory Instructor",
-      "notes": "Notes"
+      "notes": "Notes",
+      "signed": "Signed"
+    },
+    "attendance": {
+      "scanTitle": "Scan QR Code",
+      "scanInstructions": "Point your camera at your instructor's QR code",
+      "signToConfirm": "Sign to confirm",
+      "signatureInfo": "Your signature confirms your attendance",
+      "success": "Attendance confirmed",
+      "successMessage": "Your attendance has been successfully recorded and signed",
+      "invalidQr": "Invalid QR Code",
+      "invalidQrMessage": "The QR code is invalid or expired. Please scan the current code.",
+      "loading": "Processing...",
+      "permissionTitle": "Camera access required",
+      "permissionMessage": "Please allow camera access to scan QR codes",
+      "grantPermission": "Grant access",
+      "alreadyConfirmed": "Already confirmed",
+      "alreadyConfirmedMessage": "Your attendance has already been recorded and signed"
     },
     "progress": {
       "title": "My Progress",
@@ -2114,6 +2131,60 @@
         "timeError": "End time must be after start time"
       }
     },
+    "attendance": {
+      "title": "Attendance",
+      "present": "Present",
+      "absent": "Absent",
+      "excused": "Excused",
+      "pending": "Pending",
+      "signed": "Signed",
+      "noStudents": "No students in this lesson",
+      "markAllPresent": "Mark all present",
+      "bulkSign": "Sign all",
+      "changeStatus": "Change status",
+      "signStudent": "Sign",
+      "qrTitle": "Attendance QR Code",
+      "qrInstructions": "Students scan this code to confirm their attendance",
+      "refreshingIn": "Refreshing in {{seconds}}s",
+      "signatureTitle": "Signature",
+      "signatureSubtitle": "Capture student signature",
+      "bulkSignTitle": "Sign all",
+      "bulkSignSubtitle": "Signature for all present students",
+      "confirmBulkPresent": "Mark all as present",
+      "confirmBulkPresentMessage": "Mark all students as present?",
+      "unknownStudent": "Unknown student"
+    },
+    "theory": {
+      "title": "Theory",
+      "subtitle": "{{count}} lessons",
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "noUpcoming": "No upcoming theory lessons",
+      "noPast": "No past theory lessons",
+      "attendanceSummary": "{{present}}/{{total}} present · {{signed}} signed",
+      "manageAttendance": "Manage attendance",
+      "allSigned": "All signed",
+      "chapters": "Topics",
+      "lessonDetails": "Lesson Details",
+      "theoryLesson": "Theory Lesson",
+      "startTime": "Start",
+      "minutes": "Minutes",
+      "students": "Students",
+      "attendanceOverview": "Attendance Overview",
+      "present": "Present",
+      "absent": "Absent",
+      "excused": "Excused",
+      "pending": "Pending",
+      "signed": "Signed",
+      "of": "of",
+      "timeAndClass": "Time & Class",
+      "time": "Time",
+      "licenseClass": "License Class",
+      "topicsCovered": "Topics Covered",
+      "notes": "Notes",
+      "lessonNotFound": "Lesson not found",
+      "enrolledStudents": "Enrolled Students"
+    },
     "settings": {
       "title": "Settings",
       "notifications": "Notifications",
@@ -2500,7 +2571,7 @@
     "unpaid": "Unpaid",
     "paymentDetails": "Payment Details",
     "paymentMethod": "Payment Method",
-    "tapToPay": "Tap to Pay (NFC)",
+    "tapToPay": "Tap to Pay on iPhone",
     "onlinePayment": "Online Payment",
     "cardPayment": "Card Payment",
     "sepaPayment": "SEPA Direct Debit",
@@ -2636,6 +2707,45 @@
           "title": "Payment cancelled"
         },
         "accessibilityHint": "Tap to start NFC payment"
+      },
+      "tapToPayOnboarding": {
+        "welcome": {
+          "title": "Tap to Pay on iPhone",
+          "subtitle": "Accept contactless payments directly on your iPhone",
+          "features": {
+            "noHardware": "No additional card reader required",
+            "fast": "Fast and secure payment processing",
+            "instant": "Instant payment confirmation",
+            "cards": "Supports contactless credit and debit cards"
+          }
+        },
+        "howItWorks": {
+          "title": "How It Works",
+          "subtitle": "In three simple steps",
+          "step1": "Complete the lesson and start payment",
+          "step2": "The student holds their card to the top of your iPhone",
+          "step3": "Payment is confirmed instantly"
+        },
+        "pinEducation": {
+          "title": "PIN Entry",
+          "subtitle": "Important Information",
+          "description": "For certain transactions — especially higher amounts — the cardholder may be asked to enter their PIN directly on your iPhone screen.",
+          "normal": "This is a normal and secure process required by payment networks.",
+          "oneReader": "Note: Only one Tap to Pay reader can be active per iPhone at a time."
+        },
+        "terms": {
+          "title": "Terms & Conditions",
+          "subtitle": "Please read and accept the terms",
+          "description": "To use Tap to Pay on iPhone, you must accept the terms and conditions.",
+          "acceptLabel": "I accept the Terms & Conditions for Tap to Pay on iPhone",
+          "viewTerms": "View Terms & Conditions"
+        },
+        "navigation": {
+          "next": "Next",
+          "back": "Back",
+          "done": "Done",
+          "stepOf": "Step {{current}} of {{total}}"
+        }
       }
     },
     "cancelSheet": {

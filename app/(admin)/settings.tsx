@@ -10,7 +10,10 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Globe, Palette, Check } from "lucide-react-native";
 
-import { useTranslation, setLocale, type Locale } from "@/i18n";
+import { useSetAtom } from "jotai";
+
+import { useTranslation, type Locale } from "@/i18n";
+import { setLanguageAtom } from "@/store";
 import { BottomSheet, IconBackground, BlurredHeaderScreen } from "@/components/ui";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
 
@@ -234,15 +237,19 @@ export default function AdminSettingsScreen() {
   const { colors } = useStyles();
   const { t, locale } = useTranslation();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
+  const setLanguage = useSetAtom(setLanguageAtom);
 
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
 
   // Handle language selection
-  const handleLanguageSelect = useCallback((selectedLocale: Locale) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setLocale(selectedLocale);
-  }, []);
+  const handleLanguageSelect = useCallback(
+    (selectedLocale: Locale) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setLanguage(selectedLocale);
+    },
+    [setLanguage]
+  );
 
   // Handle theme selection
   const handleThemeSelect = useCallback(

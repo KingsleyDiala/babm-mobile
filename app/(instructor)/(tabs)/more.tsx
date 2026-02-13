@@ -196,6 +196,7 @@ export default function MoreScreen() {
   }, [refetch]);
 
   const handleLogout = useCallback(async () => {
+    setShowLogoutConfirm(false);
     setIsLoggingOut(true);
     try {
       await logout();

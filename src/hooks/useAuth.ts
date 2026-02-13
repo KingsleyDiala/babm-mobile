@@ -165,21 +165,29 @@ export function useAuth(): UseAuthReturn {
 
   const logout = useCallback(async () => {
     logger.auth("Logout initiated");
-    // Remove push token from backend first (before clearing auth)
-    await removePushTokenFromBackend().catch((err) => {
-      logger.warn("Failed to remove push token during logout", { context: { error: err } });
-    });
-    try {
-      // Call API to clear server session
-      await logoutFromServer();
-    } catch {
-      // If the API call fails (e.g., 401 from revoked session),
-      // the interceptor may have already handled cleanup
-    }
-    // Always ensure cleanup happens (idempotent operations)
-    await performLocalLogoutCleanup();
+    // Clear auth state IMMEDIATELY for instant UI feedback.
+    // This triggers AuthGuard → navigation to login without waiting for network I/O.
     clearAuthAction();
-    logger.auth("Logout completed successfully");
+
+    // Backend cleanup runs in the background — tokens still exist in secure store
+    // so API calls can still authenticate until performLocalLogoutCleanup() clears them.
+    Promise.all([
+      removePushTokenFromBackend().catch((err) => {
+        logger.warn("Failed to remove push token during logout", { context: { error: err } });
+      }),
+      logoutFromServer().catch(() => {
+        // If the API call fails (e.g., 401 from revoked session), that's OK
+      }),
+    ])
+      .then(() => performLocalLogoutCleanup())
+      .catch((err) => {
+        logger.warn("Logout cleanup error", { context: { error: err } });
+        // Ensure tokens are cleared even if something fails
+        return tokenManager.clearAll();
+      })
+      .finally(() => {
+        logger.auth("Logout cleanup completed");
+      });
   }, [clearAuthAction]);
 
   return {

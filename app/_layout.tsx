@@ -57,7 +57,7 @@ import { StripeProvider } from "@/providers";
 import { tokenManager, setOnSessionExpired } from "@/api";
 import { useAtomValue, useSetAtom } from "jotai";
 import { languagePreferenceAtom, clearAuthAtom } from "@/store";
-import { setLocale, getDeviceLocale } from "@/i18n";
+import { setLocale, getDeviceLocale, useTranslation } from "@/i18n";
 import { logger } from "@/utils/logger";
 import {
   createBaseScreenOptions,
@@ -476,20 +476,64 @@ function LessonRatingOverlay(): JSX.Element {
 /**
  * Biometric lock screen overlay component
  * Renders as a sibling to NavigationStack to prevent re-render cascades
- * when biometric async operations complete
+ * when biometric async operations complete.
+ *
+ * This is the SINGLE orchestrator for biometric auth:
+ * - Detects when isLocked transitions false→true
+ * - Auto-triggers Face ID after a short delay (so the opaque lock screen renders first)
+ * - Passes all props to the pure-presentation BiometricLockScreen
  */
 function BiometricLockOverlay(): JSX.Element | null {
   const { isAuthenticated } = useAuth();
-  const { isEnabled, isLocked, unlock } = useBiometricAuth();
+  const { t } = useTranslation();
+  const { isEnabled, isLocked, isAuthenticating, biometricType, biometricTypeName, authenticate } =
+    useBiometricAuth();
+
+  // Track lock transitions to auto-prompt only once per lock event
+  const prevIsLockedRef = useRef(false);
+  const hasAutoPromptedRef = useRef(false);
 
   // Only show lock screen if user is authenticated, biometric is enabled, and app is locked
   const showLockScreen = isAuthenticated && isEnabled && isLocked;
+
+  // Auto-prompt Face ID when isLocked transitions false→true
+  // The 300ms delay ensures the opaque lock screen renders before the system dialog appears
+  useEffect(() => {
+    if (isLocked && !prevIsLockedRef.current) {
+      // false→true transition: reset auto-prompt flag
+      hasAutoPromptedRef.current = false;
+    }
+    prevIsLockedRef.current = isLocked;
+
+    if (!showLockScreen || hasAutoPromptedRef.current) {
+      return;
+    }
+
+    hasAutoPromptedRef.current = true;
+
+    const timer = setTimeout(() => {
+      authenticate(t("security.biometric.unlockPrompt"));
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [showLockScreen, isLocked, authenticate, t]);
+
+  const handleAuthenticate = useCallback(() => {
+    authenticate(t("security.biometric.unlockPrompt"));
+  }, [authenticate, t]);
 
   if (!showLockScreen) {
     return null;
   }
 
-  return <BiometricLockScreen onUnlock={unlock} />;
+  return (
+    <BiometricLockScreen
+      onAuthenticate={handleAuthenticate}
+      isAuthenticating={isAuthenticating}
+      biometricType={biometricType}
+      biometricTypeName={biometricTypeName}
+    />
+  );
 }
 
 // =============================================================================

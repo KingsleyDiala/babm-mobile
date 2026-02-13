@@ -81,6 +81,7 @@ const ALLOWED_NOTIFICATION_ROUTES: readonly string[] = [
   "/(instructor)/appointments",
   "/(instructor)/requests-offers",
   "/(instructor)/notifications",
+  "/(instructor)/lessons/attendance",
 ] as const;
 
 /**

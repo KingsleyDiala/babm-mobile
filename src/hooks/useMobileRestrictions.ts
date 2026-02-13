@@ -28,7 +28,7 @@ const UNRESTRICTED: MobileRestrictions = {
 const RESTRICTED: MobileRestrictions = {
   availability_self_edit: false,
   student_contact_visible: false,
-  lesson_management_mode: "READ_ONLY" as const,
+  lesson_management_mode: "READ_ONLY",
   document_access_enabled: false,
   offline_caching_enabled: false,
 };
@@ -48,9 +48,9 @@ export function useMobileRestrictions() {
     refetchOnWindowFocus: true,
   });
 
-  // Return unrestricted for non-instructors, restricted while loading for instructors
+  // Return unrestricted for non-instructors, restricted while loading/error for instructors
   const restrictions = isInstructor
-    ? isLoading
+    ? isLoading || isError
       ? RESTRICTED
       : (data ?? UNRESTRICTED)
     : UNRESTRICTED;

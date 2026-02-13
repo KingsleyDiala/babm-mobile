@@ -846,3 +846,109 @@ export const getStudentRequestCounts = async (
   );
   return response.data.data;
 };
+
+// ============================================================================
+// Instructor Theory Lessons API
+// ============================================================================
+
+/**
+ * Instructor theory lesson with attendance summary
+ */
+export interface InstructorTheoryLesson {
+  id: string;
+  description: string | null;
+  start: string;
+  end: string;
+  status: string;
+  chapters: Array<{ id: string; name: string }>;
+  class: { id: string; name: string } | null;
+  is_past: boolean;
+  attendance_summary: {
+    total: number;
+    present: number;
+    absent: number;
+    excused: number;
+    pending: number;
+    signed: number;
+  };
+}
+
+/**
+ * Response shape for instructor theory lessons
+ */
+export interface InstructorTheoryLessonsResponse {
+  data: InstructorTheoryLesson[];
+  meta: {
+    total: number;
+    upcoming_count: number;
+    past_count: number;
+    page: number;
+    limit: number;
+  };
+}
+
+/**
+ * Get instructor's theory lessons
+ * @param instructorId - Instructor ID
+ * @param params - Optional filters (status, page, limit)
+ * @returns Theory lessons with attendance summaries
+ */
+export const getInstructorTheoryLessons = async (
+  instructorId: string,
+  params?: { status?: string; page?: number; limit?: number }
+): Promise<InstructorTheoryLessonsResponse> => {
+  const response = await apiClient.get<InstructorTheoryLessonsResponse>(
+    `/fahrschule/lessons/instructor-theory/${instructorId}`,
+    { params }
+  );
+  return response.data;
+};
+
+/**
+ * Full lesson detail for instructor view
+ * Uses the generic lesson detail endpoint which returns all relations
+ */
+export interface InstructorLessonDetail {
+  id: string;
+  description: string | null;
+  start: string;
+  end: string;
+  status: string;
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    telephone: string;
+    image: { url: string } | null;
+  };
+  chapters: Array<{ id: string; name: string; description: string | null }>;
+  training_course: {
+    id: string;
+    name: string;
+    classes: Array<{ id: string; name: string }>;
+  };
+  attendances: Array<{
+    id: string;
+    status: string;
+    signature_id: string | null;
+    student: {
+      id: string;
+      first_name: string;
+      last_name: string;
+      image: { url: string } | null;
+    };
+  }>;
+}
+
+/**
+ * Get a single lesson detail for instructor view
+ * @param lessonId - Lesson ID
+ * @returns Full lesson detail with attendances, chapters, and training course
+ */
+export const getInstructorLessonDetail = async (
+  lessonId: string
+): Promise<InstructorLessonDetail> => {
+  const response = await apiClient.get(`/fahrschule/lessons/${lessonId}`);
+  return response.data?.data || response.data;
+};

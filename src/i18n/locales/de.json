@@ -652,7 +652,24 @@
       "topicsCovered": "Behandelte Themen",
       "instructor": "Fahrlehrer",
       "theoryInstructor": "Theorielehrer",
-      "notes": "Notizen"
+      "notes": "Notizen",
+      "signed": "Unterschrieben"
+    },
+    "attendance": {
+      "scanTitle": "QR-Code scannen",
+      "scanInstructions": "Richte die Kamera auf den QR-Code deines Fahrlehrers",
+      "signToConfirm": "Unterschreiben zur Bestätigung",
+      "signatureInfo": "Mit deiner Unterschrift bestätigst du deine Anwesenheit",
+      "success": "Anwesenheit bestätigt",
+      "successMessage": "Deine Anwesenheit wurde erfolgreich erfasst und unterschrieben",
+      "invalidQr": "Ungültiger QR-Code",
+      "invalidQrMessage": "Der QR-Code ist ungültig oder abgelaufen. Bitte scanne den aktuellen Code.",
+      "loading": "Wird verarbeitet...",
+      "permissionTitle": "Kamerazugriff benötigt",
+      "permissionMessage": "Bitte erlaube den Kamerazugriff, um QR-Codes scannen zu können",
+      "grantPermission": "Zugriff erlauben",
+      "alreadyConfirmed": "Bereits bestätigt",
+      "alreadyConfirmedMessage": "Deine Anwesenheit wurde bereits erfasst und unterschrieben"
     },
     "progress": {
       "title": "Mein Fortschritt",
@@ -2119,6 +2136,60 @@
         "timeError": "Endzeit muss nach der Startzeit liegen"
       }
     },
+    "attendance": {
+      "title": "Anwesenheit",
+      "present": "Anwesend",
+      "absent": "Abwesend",
+      "excused": "Entschuldigt",
+      "pending": "Ausstehend",
+      "signed": "Unterschrieben",
+      "noStudents": "Keine Schüler in dieser Stunde",
+      "markAllPresent": "Alle anwesend",
+      "bulkSign": "Alle unterschreiben",
+      "changeStatus": "Status ändern",
+      "signStudent": "Unterschreiben",
+      "qrTitle": "QR-Code für Anwesenheit",
+      "qrInstructions": "Schüler scannen diesen Code, um ihre Anwesenheit zu bestätigen",
+      "refreshingIn": "Aktualisierung in {{seconds}}s",
+      "signatureTitle": "Unterschrift",
+      "signatureSubtitle": "Unterschrift des Schülers erfassen",
+      "bulkSignTitle": "Alle unterschreiben",
+      "bulkSignSubtitle": "Unterschrift für alle anwesenden Schüler",
+      "confirmBulkPresent": "Alle als anwesend markieren",
+      "confirmBulkPresentMessage": "Alle Schüler als anwesend markieren?",
+      "unknownStudent": "Unbekannter Schüler"
+    },
+    "theory": {
+      "title": "Theorie",
+      "subtitle": "{{count}} Unterrichtsstunden",
+      "upcoming": "Anstehend",
+      "past": "Vergangen",
+      "noUpcoming": "Keine anstehenden Theoriestunden",
+      "noPast": "Keine vergangenen Theoriestunden",
+      "attendanceSummary": "{{present}}/{{total}} anwesend · {{signed}} unterschrieben",
+      "manageAttendance": "Anwesenheit verwalten",
+      "allSigned": "Alle unterschrieben",
+      "chapters": "Themen",
+      "lessonDetails": "Unterrichtsdetails",
+      "theoryLesson": "Theorieunterricht",
+      "startTime": "Beginn",
+      "minutes": "Minuten",
+      "students": "Schüler",
+      "attendanceOverview": "Anwesenheitsübersicht",
+      "present": "Anwesend",
+      "absent": "Abwesend",
+      "excused": "Entschuldigt",
+      "pending": "Ausstehend",
+      "signed": "Unterschrieben",
+      "of": "von",
+      "timeAndClass": "Zeit & Klasse",
+      "time": "Uhrzeit",
+      "licenseClass": "Führerscheinklasse",
+      "topicsCovered": "Behandelte Themen",
+      "notes": "Notizen",
+      "lessonNotFound": "Unterrichtsstunde nicht gefunden",
+      "enrolledStudents": "Eingeschriebene Schüler"
+    },
     "settings": {
       "title": "Einstellungen",
       "notifications": "Benachrichtigungen",
@@ -2515,7 +2586,7 @@
     "unpaid": "Unbezahlt",
     "paymentDetails": "Zahlungsdetails",
     "paymentMethod": "Zahlungsart",
-    "tapToPay": "Tap to Pay (NFC)",
+    "tapToPay": "Tap to Pay auf dem iPhone",
     "onlinePayment": "Online-Zahlung",
     "cardPayment": "Kartenzahlung",
     "sepaPayment": "SEPA-Lastschrift",
@@ -2651,6 +2722,45 @@
           "title": "Zahlung abgebrochen"
         },
         "accessibilityHint": "Tippen, um die NFC-Zahlung zu starten"
+      },
+      "tapToPayOnboarding": {
+        "welcome": {
+          "title": "Tap to Pay auf dem iPhone",
+          "subtitle": "Akzeptieren Sie kontaktlose Zahlungen direkt auf Ihrem iPhone",
+          "features": {
+            "noHardware": "Kein zusätzliches Lesegerät erforderlich",
+            "fast": "Schnelle und sichere Zahlungsabwicklung",
+            "instant": "Sofortige Zahlungsbestätigung",
+            "cards": "Unterstützt kontaktlose Kredit- und Debitkarten"
+          }
+        },
+        "howItWorks": {
+          "title": "So funktioniert's",
+          "subtitle": "In drei einfachen Schritten",
+          "step1": "Fahrstunde abschließen und Zahlung starten",
+          "step2": "Der Schüler hält seine Karte an die Oberkante Ihres iPhones",
+          "step3": "Die Zahlung wird sofort bestätigt"
+        },
+        "pinEducation": {
+          "title": "PIN-Eingabe",
+          "subtitle": "Wichtige Information",
+          "description": "Bei bestimmten Transaktionen — insbesondere bei höheren Beträgen — kann der Karteninhaber aufgefordert werden, seine PIN direkt auf dem Bildschirm Ihres iPhones einzugeben.",
+          "normal": "Dies ist ein normaler und sicherer Vorgang, der von den Zahlungsnetzwerken vorgeschrieben wird.",
+          "oneReader": "Hinweis: Pro iPhone kann nur ein Tap to Pay-Lesegerät gleichzeitig aktiv sein."
+        },
+        "terms": {
+          "title": "Nutzungsbedingungen",
+          "subtitle": "Bitte lesen und akzeptieren Sie die Bedingungen",
+          "description": "Um Tap to Pay auf dem iPhone nutzen zu können, müssen Sie die Nutzungsbedingungen akzeptieren.",
+          "acceptLabel": "Ich akzeptiere die Nutzungsbedingungen für Tap to Pay auf dem iPhone",
+          "viewTerms": "Nutzungsbedingungen anzeigen"
+        },
+        "navigation": {
+          "next": "Weiter",
+          "back": "Zurück",
+          "done": "Fertig",
+          "stepOf": "Schritt {{current}} von {{total}}"
+        }
       }
     },
     "cancelSheet": {

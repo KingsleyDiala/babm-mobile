@@ -113,26 +113,14 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     );
   }
 
-  // Not authenticated (e.g., after logout): keep children mounted but hidden behind
-  // a fullscreen overlay. This is critical because unmounting children would also
-  // unmount the child Stack navigator, causing router.replace("/") from the logout
-  // function to fail silently (the navigation action has no navigator to handle it).
-  // The useEffect above handles the redirect to "/".
+  // Not authenticated (e.g., after logout): show a brief loading spinner while
+  // the useEffect above resets navigation to the index/login screen.
+  // Navigation uses resetRoot() on the NavigationContainer ref, which works
+  // regardless of child navigator mount state, so children don't need to stay mounted.
   if (!isAuthenticated) {
     return (
-      <View style={styles.flex}>
-        <View style={styles.hiddenChildren} pointerEvents="none">
-          {children}
-        </View>
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            styles.container,
-            { backgroundColor: colors.background },
-          ]}
-        >
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -166,13 +154,6 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  hiddenChildren: {
-    flex: 1,
-    opacity: 0,
-  },
   container: {
     flex: 1,
     justifyContent: "center",

@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus } from "react-native";
 import { useAtom, useAtomValue } from "jotai";
-import { biometricEnabledAtom, isAuthenticatedAtom } from "@/store";
+import { biometricEnabledAtom, biometricLockedAtom, isAuthenticatedAtom } from "@/store";
 import {
   biometricService,
   BiometricAvailability,
@@ -83,6 +83,9 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
   // Jotai state for UI reactivity
   const [isEnabled, setIsEnabled] = useAtom(biometricEnabledAtom);
 
+  // Jotai atom for lock state — survives component remounts (Face ID dialog causes remounts)
+  const [isLocked, setIsLocked] = useAtom(biometricLockedAtom);
+
   // Local state
   const [availability, setAvailability] = useState<BiometricAvailability>({
     available: false,
@@ -91,11 +94,15 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
     primaryType: BiometricType.NONE,
   });
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [isLocked, setIsLocked] = useState(false);
 
   // Track app state for foreground detection
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
   const hasCheckedOnForeground = useRef(false);
+
+  // Track whether a Face ID prompt is currently active (system dialog showing)
+  // This prevents the app state handler from firing a second prompt when the
+  // Face ID dialog causes an inactive->active transition
+  const isAuthPromptActiveRef = useRef(false);
 
   // Check biometric availability on mount
   useEffect(() => {
@@ -120,44 +127,26 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
   }, [isEnabled, setIsEnabled]);
 
   // Check if biometric lock is needed on cold start (app first opens)
-  // On cold start, ALWAYS prompt for biometric when enabled - this is a security requirement
-  // The needsReauth() check is only for background->foreground transitions
-  // Uses module-level flag in biometric-state service to prevent double-prompting
+  // On cold start, ALWAYS lock when biometric is enabled - this is a security requirement
+  // The actual Face ID prompt is triggered by BiometricLockOverlay after the lock screen renders
+  // Uses module-level flag in biometric-state service to prevent double-locking
   useEffect(() => {
-    // Only run once globally, and only if user is authenticated and biometric is enabled
     if (hasCheckedColdStart() || !isAuthenticated || !isEnabled) {
       return;
     }
 
-    const checkOnColdStart = async () => {
-      // Set flag immediately to prevent other hook instances from triggering
-      markColdStartChecked();
+    // Set flag immediately to prevent other hook instances from triggering
+    markColdStartChecked();
 
-      // On cold start, always require biometric authentication for security
-      // This is different from background->foreground which uses needsReauth() time check
-      logger.info("Biometric authentication required on app launch (cold start)");
-      setIsLocked(true);
-
-      // Automatically prompt for biometric
-      const result = await biometricService.authenticate(t("security.biometric.unlockPrompt"), {
-        fallbackLabel: t("security.biometric.usePasscode"),
-        cancelLabel: t("common.cancel"),
-      });
-
-      if (result.success) {
-        setIsLocked(false);
-        logger.info("Biometric unlock successful on app launch");
-      } else if (result.cancelled) {
-        // User cancelled - keep locked, they can tap to retry
-        logger.debug("User cancelled biometric prompt on app launch");
-      }
-    };
-
-    checkOnColdStart();
-  }, [isAuthenticated, isEnabled, t]);
+    // Lock the app — the overlay will trigger Face ID after rendering the opaque lock screen
+    logger.info("Biometric lock required on app launch (cold start)");
+    setIsLocked(true);
+  }, [isAuthenticated, isEnabled, setIsLocked]);
 
   /**
    * Perform biometric authentication
+   * Sets isAuthPromptActiveRef to prevent the app state handler from
+   * triggering a duplicate prompt while the Face ID system dialog is showing
    */
   const authenticate = useCallback(
     async (promptMessage?: string): Promise<BiometricAuthResult> => {
@@ -166,6 +155,7 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
       }
 
       setIsAuthenticating(true);
+      isAuthPromptActiveRef.current = true;
       try {
         const result = await biometricService.authenticate(
           promptMessage || t("security.biometric.authenticatePrompt"),
@@ -177,14 +167,21 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
 
         if (result.success) {
           setIsLocked(false);
+          // Await to ensure timestamp is written before any app state handler reads it
+          await biometricService.updateLastAuth();
         }
 
         return result;
       } finally {
         setIsAuthenticating(false);
+        // Keep the ref true for a short window to absorb the inactive->active
+        // transition that occurs when the Face ID dialog dismisses
+        setTimeout(() => {
+          isAuthPromptActiveRef.current = false;
+        }, 500);
       }
     },
-    [isAuthenticating, t]
+    [isAuthenticating, t, setIsLocked]
   );
 
   /**
@@ -216,15 +213,15 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
     await biometricService.setEnabled(false);
     setIsEnabled(false);
     setIsLocked(false);
-  }, [setIsEnabled]);
+  }, [setIsEnabled, setIsLocked]);
 
   /**
    * Unlock the app (call after successful authentication)
    */
   const unlock = useCallback(() => {
     setIsLocked(false);
-    biometricService.updateLastAuth();
-  }, []);
+    // updateLastAuth is now awaited inside authenticate() to prevent race conditions
+  }, [setIsLocked]);
 
   /**
    * Handle app state changes for biometric lock
@@ -237,24 +234,22 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
     const handleAppStateChange = async (nextAppState: AppStateStatus) => {
       // Coming back to foreground from background
       if (appStateRef.current.match(/inactive|background/) && nextAppState === "active") {
-        // Check if re-authentication is needed
+        // Skip if a Face ID prompt is currently active (e.g., cold start or retry)
+        // The Face ID dialog causes an inactive->active transition when dismissed
+        if (isAuthPromptActiveRef.current) {
+          appStateRef.current = nextAppState;
+          return;
+        }
+
+        // Check if re-authentication is needed (5-min inactivity timer)
         const needsReauth = await biometricService.needsReauth();
 
         if (needsReauth && !hasCheckedOnForeground.current) {
           hasCheckedOnForeground.current = true;
           setIsLocked(true);
+          // Face ID will be auto-triggered by BiometricLockOverlay
 
-          // Automatically prompt for biometric
-          const result = await authenticate(t("security.biometric.unlockPrompt"));
-
-          if (result.success) {
-            setIsLocked(false);
-          } else if (result.cancelled) {
-            // User cancelled - keep locked but don't prompt again immediately
-            logger.debug("User cancelled biometric prompt");
-          }
-
-          // Reset flag after a short delay to allow re-prompting
+          // Reset flag after a short delay to allow re-prompting on next bg->fg
           setTimeout(() => {
             hasCheckedOnForeground.current = false;
           }, 1000);
@@ -262,8 +257,9 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
       }
 
       // Going to background - update last interaction time
-      if (nextAppState.match(/inactive|background/)) {
-        biometricService.updateLastAuth();
+      // Skip if auth prompt is active (Face ID dialog causes inactive state)
+      if (nextAppState.match(/inactive|background/) && !isAuthPromptActiveRef.current) {
+        await biometricService.updateLastAuth();
       }
 
       appStateRef.current = nextAppState;
@@ -274,7 +270,7 @@ export function useBiometricAuth(): UseBiometricAuthReturn {
     return () => {
       subscription.remove();
     };
-  }, [isEnabled, isAuthenticated, authenticate, t]);
+  }, [isEnabled, isAuthenticated, setIsLocked]);
 
   // Get biometric type name based on locale
   const biometricTypeName = biometricService.getTypeName(

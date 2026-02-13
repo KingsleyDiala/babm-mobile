@@ -3,7 +3,7 @@
  * Tab navigation for the main instructor screens
  * Uses frosted glass effect for Apple-style liquid design
  *
- * 4 visible tabs: Home, Schedule, Students, More
+ * 5 visible tabs: Home, Schedule, Students, Theory, More
  *
  * Note: The tab bar is positioned absolutely with blur effect.
  * Individual screens should use ScreenContainer with extraBottomPadding
@@ -12,7 +12,7 @@
 
 import { View, StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
-import { Home, Calendar, Users, MoreHorizontal } from "lucide-react-native";
+import { Home, Calendar, Users, BookOpen, MoreHorizontal } from "lucide-react-native";
 
 import { useTheme } from "@/hooks/useTheme";
 import { useTranslation } from "@/i18n";
@@ -64,6 +64,15 @@ export default function InstructorTabsLayout() {
             title: t("navigation.students"),
             tabBarIcon: ({ color, focused }) => (
               <Users size={22} color={color} strokeWidth={focused ? 2.5 : 2} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="theory"
+          options={{
+            title: t("navigation.theory"),
+            tabBarIcon: ({ color, focused }) => (
+              <BookOpen size={22} color={color} strokeWidth={focused ? 2.5 : 2} />
             ),
           }}
         />

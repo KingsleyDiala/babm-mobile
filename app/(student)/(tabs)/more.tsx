@@ -38,7 +38,10 @@ import {
 import * as StoreReview from "expo-store-review";
 import Constants from "expo-constants";
 
-import { useTranslation, setLocale, type Locale } from "@/i18n";
+import { useSetAtom } from "jotai";
+
+import { useTranslation, type Locale } from "@/i18n";
+import { setLanguageAtom } from "@/store";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
 import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
@@ -357,6 +360,7 @@ export default function StudentMoreScreen() {
   const { profile, fullName, isLoading, refetch, isRefetching } = useStudentProfile();
   const insets = useSafeAreaInsets();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
+  const setLanguage = useSetAtom(setLanguageAtom);
   // Only show badge for offers (requires student action), not requests (waiting on instructor)
   const { count: offersCount } = useStudentLessonOffersCount();
   // Check if Stripe payments are enabled
@@ -431,6 +435,7 @@ export default function StudentMoreScreen() {
     : "";
 
   const handleLogout = useCallback(async () => {
+    setShowLogoutConfirm(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     setIsLoggingOut(true);
     try {
@@ -454,10 +459,13 @@ export default function StudentMoreScreen() {
   }, []);
 
   // Handle language selection
-  const handleLanguageSelect = useCallback((selectedLocale: Locale) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setLocale(selectedLocale);
-  }, []);
+  const handleLanguageSelect = useCallback(
+    (selectedLocale: Locale) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setLanguage(selectedLocale);
+    },
+    [setLanguage]
+  );
 
   // Handle theme selection
   const handleThemeSelect = useCallback(

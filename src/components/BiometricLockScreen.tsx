@@ -5,7 +5,6 @@
 
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Fingerprint, ScanFace, Lock } from "lucide-react-native";
-import { useBiometricAuth } from "@/hooks/useBiometricAuth";
 import { BiometricType } from "@/services/biometric-auth";
 import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
@@ -13,20 +12,24 @@ import { textStyles } from "@/theme";
 import { colors as brandColors } from "@/theme/colors";
 
 interface BiometricLockScreenProps {
-  onUnlock: () => void;
+  /** Trigger biometric authentication */
+  onAuthenticate: () => void;
+  /** Whether authentication is currently in progress */
+  isAuthenticating: boolean;
+  /** The primary biometric type */
+  biometricType: BiometricType;
+  /** User-friendly name for the biometric type */
+  biometricTypeName: string;
 }
 
-export function BiometricLockScreen({ onUnlock }: BiometricLockScreenProps) {
-  const { colors, isDark } = useStyles();
+export function BiometricLockScreen({
+  onAuthenticate,
+  isAuthenticating,
+  biometricType,
+  biometricTypeName,
+}: BiometricLockScreenProps) {
+  const { colors } = useStyles();
   const { t } = useTranslation();
-  const { biometricType, biometricTypeName, isAuthenticating, authenticate } = useBiometricAuth();
-
-  const handleAuthenticate = async () => {
-    const result = await authenticate(t("security.biometric.unlockPrompt"));
-    if (result.success) {
-      onUnlock();
-    }
-  };
 
   const renderIcon = () => {
     const iconSize = 64;
@@ -42,13 +45,10 @@ export function BiometricLockScreen({ onUnlock }: BiometricLockScreenProps) {
     }
   };
 
-  // Use a semi-transparent overlay (expo-blur not installed)
-  const overlayColor = isDark ? "rgba(0, 0, 0, 0.95)" : "rgba(255, 255, 255, 0.95)";
-
   return (
-    <View style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: overlayColor }]}>
+    <View style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: colors.background }]}>
       <View style={styles.container}>
-        <View style={[styles.content, { backgroundColor: colors.surface + "F0" }]}>
+        <View style={[styles.content, { backgroundColor: colors.card }]}>
           {/* Icon */}
           <View
             style={[styles.iconContainer, { backgroundColor: brandColors.primary.cyan + "15" }]}
@@ -69,7 +69,7 @@ export function BiometricLockScreen({ onUnlock }: BiometricLockScreenProps) {
           {/* Authenticate Button */}
           <TouchableOpacity
             style={[styles.button, { backgroundColor: brandColors.primary.cyan }]}
-            onPress={handleAuthenticate}
+            onPress={onAuthenticate}
             disabled={isAuthenticating}
             activeOpacity={0.8}
           >
@@ -97,6 +97,7 @@ export function BiometricLockScreen({ onUnlock }: BiometricLockScreenProps) {
 const styles = StyleSheet.create({
   overlay: {
     zIndex: 100,
+    elevation: 100,
   },
   container: {
     flex: 1,
