@@ -18,7 +18,8 @@ export type NotificationType =
   | "WARNING"
   | "SUCCESS"
   | "ERROR"
-  | "INFO";
+  | "INFO"
+  | "SECURITY_ALERT";
 
 /**
  * Notification priority levels

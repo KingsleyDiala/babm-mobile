@@ -234,9 +234,19 @@ export interface StripeRefund {
   id: string;
   stripeRefundId: string;
   amount: number;
+  currency: string;
   status: StripeRefundStatus;
   type: "FULL" | "PARTIAL";
   destination: StripeRefundDestination;
+  reason: string | null;
+  reason_text: string | null;
+  created_at: string;
+  succeeded_at: string | null;
+  failed_at: string | null;
+  initiated_by: {
+    id: string;
+    email: string;
+  } | null;
 }
 
 // ============================================

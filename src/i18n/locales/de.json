@@ -2761,6 +2761,24 @@
           "done": "Fertig",
           "stepOf": "Schritt {{current}} von {{total}}"
         }
+      },
+      "refunds": {
+        "title": "Rückerstattungen",
+        "fullRefund": "Vollständige Rückerstattung",
+        "partialRefund": "Teilweise Rückerstattung",
+        "toCard": "Auf Karte",
+        "toBalance": "Auf Guthaben",
+        "reasons": {
+          "duplicate": "Doppelte Zahlung",
+          "fraudulent": "Betrugsverdacht",
+          "requested_by_customer": "Auf Kundenwunsch"
+        },
+        "status": {
+          "PENDING": "Ausstehend",
+          "SUCCEEDED": "Erfolgreich",
+          "FAILED": "Fehlgeschlagen",
+          "CANCELED": "Abgebrochen"
+        }
       }
     },
     "cancelSheet": {
@@ -3016,6 +3034,20 @@
       "success": "Ihr Datenexport wird erstellt und in Kürze an Ihre E-Mail-Adresse gesendet.",
       "error": "Der Datenexport konnte nicht angefordert werden. Bitte versuchen Sie es später erneut."
     },
+    "account_locked_title": "Konto gesperrt",
+    "account_locked_message": "Ihr Konto wurde nach zu vielen fehlgeschlagenen Anmeldeversuchen gesperrt. Es wird in {{minutes}} Minuten automatisch entsperrt.",
+    "new_device_login_title": "Neue Geräteanmeldung",
+    "new_device_login_message": "Wir haben eine Anmeldung von einem neuen Gerät ({{device}}) in {{location}} festgestellt. Falls Sie das nicht waren, ändern Sie bitte Ihr Passwort.",
+    "new_location_login_title": "Anmeldung von neuem Standort",
+    "new_location_login_message": "Wir haben eine Anmeldung von einem neuen Standort ({{location}}) festgestellt. Falls Sie das nicht waren, ändern Sie bitte Ihr Passwort.",
+    "suspicious_activity_title": "Verdächtige Aktivität erkannt",
+    "suspicious_activity_message": "Wir haben ungewöhnliche Aktivitäten in Ihrem Konto festgestellt. Bitte überprüfen Sie Ihre letzten Anmeldungen.",
+    "password_changed_title": "Passwort geändert",
+    "password_changed_message": "Ihr Passwort wurde erfolgreich geändert.",
+    "two_factor_enabled_title": "Zwei-Faktor-Authentifizierung aktiviert",
+    "two_factor_enabled_message": "Die Zwei-Faktor-Authentifizierung wurde für Ihr Konto aktiviert.",
+    "two_factor_disabled_title": "Zwei-Faktor-Authentifizierung deaktiviert",
+    "two_factor_disabled_message": "Die Zwei-Faktor-Authentifizierung wurde für Ihr Konto deaktiviert.",
     "accountSection": "Konto",
     "accountDeletion": {
       "title": "Konto löschen",

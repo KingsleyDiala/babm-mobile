@@ -42,6 +42,7 @@ import type {
   PaymentSheetParams,
   PaymentSheetResponse,
   CreatePaymentSheetRequest,
+  StripeRefund,
 } from "@/types/stripe";
 
 // ============================================
@@ -489,6 +490,30 @@ export const getCheckoutSession = async (
 };
 
 // ============================================
+// REFUNDS (view-only for instructors)
+// ============================================
+
+/**
+ * Get refunds for a payment intent
+ * GET /api/stripe/payment-intents/:id/refunds
+ */
+async function getRefundsForPayment(paymentIntentId: string): Promise<StripeRefund[]> {
+  const response = await apiClient.get<{ data: StripeRefund[] }>(
+    `/stripe/payment-intents/${paymentIntentId}/refunds`
+  );
+  return response.data.data;
+}
+
+/**
+ * Get a single refund by ID
+ * GET /api/stripe/refunds/:id
+ */
+async function getRefundById(refundId: string): Promise<StripeRefund> {
+  const response = await apiClient.get<{ data: StripeRefund }>(`/stripe/refunds/${refundId}`);
+  return response.data.data;
+}
+
+// ============================================
 // EXPORT API OBJECT
 // ============================================
 
@@ -542,6 +567,10 @@ export const stripeApi = {
   // Pay Now Links
   createPayNowLink,
   getCheckoutSession,
+
+  // Refunds
+  getRefundsForPayment,
+  getRefundById,
 };
 
 export default stripeApi;

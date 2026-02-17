@@ -84,7 +84,12 @@ import { instructorQueryKeys } from "@/hooks/useInstructorProfile";
 import { useMobileRestrictions } from "@/hooks/useMobileRestrictions";
 import { useAtom } from "jotai";
 import { useStripeTerminal } from "@/hooks/useStripeTerminal";
-import { TapToPayButton, PaymentSuccessSheet, TapToPayOnboarding } from "@/components/payment";
+import {
+  TapToPayButton,
+  PaymentSuccessSheet,
+  TapToPayOnboarding,
+  RefundSection,
+} from "@/components/payment";
 import { tapToPayOnboardingCompletedAtom } from "@/store/tap-to-pay.atom";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
@@ -2335,6 +2340,11 @@ export default function LessonDetailScreen() {
                 </View>
               </View>
             </>
+          )}
+
+          {/* Refund history for this payment */}
+          {lessonDisplay.isPaid && lessonDisplay.paymentDetails?.paymentIntentId && (
+            <RefundSection paymentIntentId={lessonDisplay.paymentDetails.paymentIntentId} />
           )}
 
           {/* Show lesson price for unpaid lessons */}

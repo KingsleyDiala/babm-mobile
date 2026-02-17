@@ -21,10 +21,12 @@ import {
   Bell,
   Archive,
   Trash2,
+  ShieldAlert,
   type LucideIcon,
 } from "lucide-react-native";
 
 import { createThemedStyles, useStyles, type ThemeColors } from "@/styles";
+import { useTranslation } from "@/i18n";
 import type { Notification, NotificationType, NotificationPriority } from "@/types/notification";
 
 // ============================================================================
@@ -82,6 +84,7 @@ function getNotificationIcon(
     ERROR: { Icon: AlertTriangle, color: colors.error },
     SUCCESS: { Icon: CheckCircle, color: colors.success },
     INFO: { Icon: Info, color: colors.info },
+    SECURITY_ALERT: { Icon: ShieldAlert, color: colors.error },
   };
 
   return typeConfig[type] ?? { Icon: Bell, color: colors.textSecondary };
@@ -99,6 +102,30 @@ function getPriorityBorderColor(
     HIGH: colors.warning,
   };
   return priorityColors[priority];
+}
+
+/**
+ * Resolve notification text that may be a translation key
+ * Backend stores keys like "security.new_location_login_title" for translatable notifications
+ */
+function resolveNotificationText(
+  text: string,
+  metadata: Record<string, unknown> | undefined,
+  t: (key: string, options?: Record<string, string | number>) => string
+): string {
+  if (/^[a-z]+\.[a-z_]+$/i.test(text)) {
+    const params: Record<string, string | number> = {};
+    if (metadata) {
+      for (const [key, value] of Object.entries(metadata)) {
+        if (typeof value === "string" || typeof value === "number") {
+          params[key] = value;
+        }
+      }
+    }
+    const translated = t(text, params);
+    if (translated !== text) return translated;
+  }
+  return text;
 }
 
 /**
@@ -139,6 +166,7 @@ export function NotificationCard({
 }: NotificationCardProps) {
   const styles = useCardStyles();
   const { colors } = useStyles();
+  const { t } = useTranslation();
   const swipeableRef = useRef<Swipeable>(null);
 
   const { Icon, color: iconColor } = getNotificationIcon(
@@ -247,10 +275,10 @@ export function NotificationCard({
         {/* Content */}
         <View style={styles.content}>
           <Text style={styles.title} numberOfLines={1}>
-            {notification.title}
+            {resolveNotificationText(notification.title, notification.metadata, t)}
           </Text>
           <Text style={styles.message} numberOfLines={2}>
-            {notification.message}
+            {resolveNotificationText(notification.message, notification.metadata, t)}
           </Text>
           <Text style={styles.time}>{formatRelativeTime(notification)}</Text>
         </View>

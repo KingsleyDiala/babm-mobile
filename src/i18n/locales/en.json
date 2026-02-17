@@ -2746,6 +2746,24 @@
           "done": "Done",
           "stepOf": "Step {{current}} of {{total}}"
         }
+      },
+      "refunds": {
+        "title": "Refunds",
+        "fullRefund": "Full Refund",
+        "partialRefund": "Partial Refund",
+        "toCard": "To Card",
+        "toBalance": "To Balance",
+        "reasons": {
+          "duplicate": "Duplicate payment",
+          "fraudulent": "Suspected fraud",
+          "requested_by_customer": "Customer request"
+        },
+        "status": {
+          "PENDING": "Pending",
+          "SUCCEEDED": "Succeeded",
+          "FAILED": "Failed",
+          "CANCELED": "Canceled"
+        }
       }
     },
     "cancelSheet": {
@@ -3011,6 +3029,20 @@
       "success": "Your data export is being generated and will be sent to your email address shortly.",
       "error": "Could not request the data export. Please try again later."
     },
+    "account_locked_title": "Account Locked",
+    "account_locked_message": "Your account has been locked after too many failed login attempts. It will automatically unlock in {{minutes}} minutes.",
+    "new_device_login_title": "New Device Login",
+    "new_device_login_message": "We detected a login from a new device ({{device}}) in {{location}}. If this wasn't you, please change your password.",
+    "new_location_login_title": "Login from New Location",
+    "new_location_login_message": "We detected a login from a new location ({{location}}). If this wasn't you, please change your password.",
+    "suspicious_activity_title": "Suspicious Activity Detected",
+    "suspicious_activity_message": "We detected unusual activity on your account. Please review your recent login sessions.",
+    "password_changed_title": "Password Changed",
+    "password_changed_message": "Your password has been successfully changed.",
+    "two_factor_enabled_title": "Two-Factor Authentication Enabled",
+    "two_factor_enabled_message": "Two-factor authentication has been enabled on your account.",
+    "two_factor_disabled_title": "Two-Factor Authentication Disabled",
+    "two_factor_disabled_message": "Two-factor authentication has been disabled on your account.",
     "accountSection": "Account",
     "accountDeletion": {
       "title": "Delete Account",

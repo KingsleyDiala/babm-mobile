@@ -38,11 +38,14 @@ import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/ani
 import { useCompanySettings } from "@/hooks";
 import { useFeedback } from "@/hooks/useFeedback";
 
-// App configuration
+// App configuration - reads from Expo config at runtime (auto-updated by EAS Build)
 const APP_CONFIG = {
-  version: Constants.expoConfig?.version || "2.4.1",
-  build: "2024.10.24",
-  platform: "iOS & Android",
+  version: Constants.expoConfig?.version || "1.0.0",
+  build:
+    Platform.OS === "ios"
+      ? Constants.expoConfig?.ios?.buildNumber || "1"
+      : Constants.expoConfig?.android?.versionCode?.toString() || "1",
+  platform: Platform.OS === "ios" ? "iOS" : "Android",
 };
 
 // Fallback company info (used when API data is not available)
