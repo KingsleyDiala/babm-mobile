@@ -18,3 +18,13 @@ export const tapToPayOnboardingCompletedAtom = atomWithStorage<boolean>(
   false,
   booleanStorage
 );
+
+/**
+ * Tracks whether the one-time TTPOi launch notification has been shown.
+ * Persisted so the instructor only sees it once.
+ */
+export const tapToPayNotificationShownAtom = atomWithStorage<boolean>(
+  "tap-to-pay-notification-shown",
+  false,
+  booleanStorage
+);

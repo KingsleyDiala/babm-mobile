@@ -21,6 +21,7 @@ import {
   InputAccessoryView,
   Linking,
   Alert,
+  Share,
 } from "react-native";
 import {
   useRef,
@@ -362,9 +363,13 @@ function LessonCompletionSheet({
     collectPayment,
     paymentStatus,
     paymentError,
+    connectionStatus: terminalConnectionStatus,
     isConnected: isTerminalConnected,
     resetPaymentStatus,
-  } = useStripeTerminal({ autoFetchConfig: !!showPaymentOption });
+  } = useStripeTerminal({
+    autoFetchConfig: !!showPaymentOption,
+    autoInitialize: !!showPaymentOption,
+  });
 
   const scrollViewRef = useRef<ScrollView>(null);
   const signatureCanvasRef = useRef<SignatureCanvasRef>(null);
@@ -586,6 +591,36 @@ function LessonCompletionSheet({
     setShowPaymentSuccess(false);
     onClose(); // Close the completion sheet
   }, [onClose]);
+
+  // Share payment receipt via native share sheet
+  const handleShareReceipt = useCallback(async () => {
+    const formattedAmount = new Intl.NumberFormat("de-DE", {
+      style: "currency",
+      currency: "EUR",
+    }).format(lessonPrice || 0);
+
+    const timestamp = new Date().toLocaleString("de-DE", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+    const shortRef = paymentIntentId
+      ? paymentIntentId.replace("pi_", "").slice(0, 8).toUpperCase()
+      : "";
+
+    const message = t("lessonDetail.payment.shareReceipt.message", {
+      amount: formattedAmount,
+      student: studentName || "",
+      date: timestamp,
+      reference: shortRef,
+    });
+
+    try {
+      await Share.share({ message });
+    } catch {
+      // User cancelled share — no action needed
+    }
+  }, [lessonPrice, paymentIntentId, studentName, t]);
 
   // Handle Tap to Pay onboarding completion
   const handleOnboardingComplete = useCallback(() => {
@@ -941,6 +976,7 @@ function LessonCompletionSheet({
                 status={isCompletingLesson ? "completing" : paymentStatus}
                 amount={lessonPrice ?? null}
                 isConnected={isTerminalConnected}
+                connectionStatus={terminalConnectionStatus}
                 onPress={handleCollectPayment}
                 disabled={
                   isCompletingLesson || (paymentStatus !== "idle" && paymentStatus !== "failed")
@@ -987,6 +1023,7 @@ function LessonCompletionSheet({
         studentName={studentName}
         description={`Fahrstunde mit ${studentName}`}
         onDone={handlePaymentSuccessDone}
+        onShare={handleShareReceipt}
       />
 
       {/* Tap to Pay Onboarding Wizard - shown on first use */}

@@ -19,15 +19,18 @@ import {
   Check,
   CalendarSync,
   RefreshCw,
+  BookOpen,
 } from "lucide-react-native";
 import { formatDistanceToNow } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
-import { useSetAtom } from "jotai";
+import { useSetAtom, useAtom } from "jotai";
 
 import { useTranslation, getCurrentLocale, type Locale } from "@/i18n";
 import { setLanguageAtom } from "@/store";
+import { tapToPayOnboardingCompletedAtom } from "@/store/tap-to-pay.atom";
 import { BlurredHeaderScreen, IconBackground, BottomSheet } from "@/components/ui";
+import { TapToPayOnboarding } from "@/components/payment";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
 import { useCalendarSync } from "@/hooks";
 
@@ -68,6 +71,8 @@ export default function SettingsScreen() {
   // Bottom sheet visibility
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
+  const [showTapToPayEducation, setShowTapToPayEducation] = useState(false);
+  const [, setOnboardingCompleted] = useAtom(tapToPayOnboardingCompletedAtom);
 
   // Handle language selection
   const handleLanguageSelect = useCallback(
@@ -265,6 +270,23 @@ export default function SettingsScreen() {
         </View>
       </View>
 
+      {/* Tap to Pay */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t("settings.tapToPay.title")}</Text>
+        <View style={styles.card}>
+          {renderNavigationItem(
+            {
+              icon: BookOpen,
+              label: t("settings.tapToPay.viewEducation"),
+              subtitle: t("settings.tapToPay.viewEducationDesc"),
+              onPress: () => setShowTapToPayEducation(true),
+              iconColor: colors.primary,
+            },
+            true
+          )}
+        </View>
+      </View>
+
       {/* Calendar Sync */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{t("calendar.syncTitle")}</Text>
@@ -340,6 +362,16 @@ export default function SettingsScreen() {
         onClose={() => setShowThemeSheet(false)}
         currentTheme={themeMode}
         onSelect={handleThemeSelect}
+      />
+
+      {/* Tap to Pay Education (re-access from settings) */}
+      <TapToPayOnboarding
+        visible={showTapToPayEducation}
+        onClose={() => setShowTapToPayEducation(false)}
+        onComplete={() => {
+          setShowTapToPayEducation(false);
+          setOnboardingCompleted(true);
+        }}
       />
     </BlurredHeaderScreen>
   );

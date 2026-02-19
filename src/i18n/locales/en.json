@@ -2230,7 +2230,11 @@
     "lessonCancelled": "Lesson has been cancelled",
     "changeRequestReceived": "Change request received",
     "changeRequestApproved": "Change request approved",
-    "changeRequestRejected": "Change request rejected"
+    "changeRequestRejected": "Change request rejected",
+    "tapToPay": {
+      "title": "Tap to Pay on iPhone Available",
+      "body": "Accept contactless payments directly on your iPhone. Tap here to learn more."
+    }
   },
   "more": {
     "sections": {
@@ -2318,7 +2322,12 @@
     "termsConditions": "Terms & Conditions",
     "termsConditionsDesc": "Legal terms and policies",
     "privacyPolicy": "Privacy Policy",
-    "privacyPolicyDesc": "How we protect your data"
+    "privacyPolicyDesc": "How we protect your data",
+    "tapToPay": {
+      "title": "Tap to Pay on iPhone",
+      "viewEducation": "View Guide",
+      "viewEducationDesc": "How Tap to Pay on iPhone works"
+    }
   },
   "helpSupport": {
     "title": "Help & Support",
@@ -2660,20 +2669,48 @@
         "reference": "Reference",
         "emailNote": "A detailed receipt will be automatically sent to the student via email."
       },
+      "successSheet": {
+        "title": "Payment Successful!",
+        "subtitle": "The payment has been completed successfully.",
+        "amount": "Amount",
+        "student": "Student",
+        "description": "Description",
+        "date": "Date",
+        "paymentMethod": "Payment Method",
+        "receipt": "Receipt",
+        "receiptAccessibility": "View payment receipt",
+        "receiptHint": "Opens the detailed payment receipt",
+        "share": "Share",
+        "shareAccessibility": "Share payment receipt",
+        "shareHint": "Shares the payment receipt via the share menu",
+        "done": "Done",
+        "doneAccessibility": "Close payment confirmation",
+        "reference": "Reference: {{id}}",
+        "paymentMethodValue": "Tap to Pay on iPhone"
+      },
       "terminalErrors": {
-        "notAvailableExpoGo": "Tap to Pay requires a development build. It is not available in Expo Go.",
+        "notAvailableExpoGo": "Tap to Pay on iPhone requires a development build. It is not available in Expo Go.",
         "nativeModulesFailed": "Stripe Terminal failed to load. Please ensure the app is built with native modules.",
         "notEnabled": "Stripe payments are not enabled",
-        "noReadersFound": "No Tap to Pay reader found. Please enable NFC.",
+        "noReadersFound": "No Tap to Pay on iPhone reader found. Please enable NFC.",
         "connectionFailed": "Terminal connection failed. Please try again.",
         "readerNotAvailable": "Reader not available",
-        "unexpectedError": "An unexpected error occurred. Please try again."
+        "unexpectedError": "An unexpected error occurred. Please try again.",
+        "osVersionNotSupported": "Tap to Pay on iPhone requires iOS 16.0 or later. Please update your device."
       },
       "tapToPayButton": {
         "idle": {
-          "title": "Tap to Pay",
+          "title": "Tap to Pay on iPhone",
           "subtitleConnected": "Tap card to pay",
           "subtitleNotConnected": "Tap to connect and pay"
+        },
+        "configuring": {
+          "title": "Configuring terminal...",
+          "subtitle": "Preparing Tap to Pay on iPhone"
+        },
+        "discovering": {
+          "title": "Searching for reader...",
+          "subtitle": "Detecting NFC reader"
         },
         "creating": {
           "title": "Preparing payment...",
@@ -2716,7 +2753,8 @@
             "noHardware": "No additional card reader required",
             "fast": "Fast and secure payment processing",
             "instant": "Instant payment confirmation",
-            "cards": "Supports contactless credit and debit cards"
+            "cards": "Supports contactless credit and debit cards",
+            "wallets": "Apple Pay and other digital wallets"
           }
         },
         "howItWorks": {
@@ -2724,21 +2762,29 @@
           "subtitle": "In three simple steps",
           "step1": "Complete the lesson and start payment",
           "step2": "The student holds their card to the top of your iPhone",
-          "step3": "Payment is confirmed instantly"
+          "step3": "Payment is confirmed instantly",
+          "fallback": "If the card can't be read, use online payment as an alternative"
         },
         "pinEducation": {
           "title": "PIN Entry",
           "subtitle": "Important Information",
           "description": "For certain transactions — especially higher amounts — the cardholder may be asked to enter their PIN directly on your iPhone screen.",
           "normal": "This is a normal and secure process required by payment networks.",
+          "accessibility": "PIN entry supports accessibility features like VoiceOver for barrier-free use.",
           "oneReader": "Note: Only one Tap to Pay reader can be active per iPhone at a time."
         },
         "terms": {
           "title": "Terms & Conditions",
-          "subtitle": "Please read and accept the terms",
-          "description": "To use Tap to Pay on iPhone, you must accept the terms and conditions.",
-          "acceptLabel": "I accept the Terms & Conditions for Tap to Pay on iPhone",
-          "viewTerms": "View Terms & Conditions"
+          "subtitle": "Important information before use",
+          "description": "Tap to Pay on iPhone is subject to Apple and Stripe Terms & Conditions. On first use, the official terms will be presented directly on your device for acceptance.",
+          "systemNote": "The Terms & Conditions are automatically presented by the system — you only need to accept them once.",
+          "viewTerms": "Preview Terms & Conditions"
+        },
+        "nonAdminGuard": {
+          "title": "Administrator Required",
+          "description": "Tap to Pay on iPhone must first be set up by an administrator of your account.",
+          "contactAdmin": "Please contact your driving school owner to enable Tap to Pay.",
+          "dismiss": "Got It"
         },
         "navigation": {
           "next": "Next",
@@ -2746,6 +2792,9 @@
           "done": "Done",
           "stepOf": "Step {{current}} of {{total}}"
         }
+      },
+      "shareReceipt": {
+        "message": "Payment Receipt\n\nAmount: {{amount}}\nStudent: {{student}}\nDate: {{date}}\nPayment Method: Tap to Pay on iPhone\nReference: {{reference}}"
       },
       "refunds": {
         "title": "Refunds",

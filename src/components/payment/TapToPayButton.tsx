@@ -10,14 +10,23 @@
  */
 
 import { useRef, useEffect } from "react";
-import { View, Text, Pressable, Animated, ActivityIndicator, ViewStyle } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  Animated,
+  ActivityIndicator,
+  ViewStyle,
+  Platform,
+} from "react-native";
 import { Nfc, CheckCircle, XCircle, AlertCircle } from "lucide-react-native";
+import { SymbolView } from "expo-symbols";
 import * as Haptics from "expo-haptics";
 
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 import { useTranslation } from "@/i18n";
-import type { PaymentCollectionStatus } from "@/hooks/useStripeTerminal";
+import type { PaymentCollectionStatus, TerminalConnectionStatus } from "@/hooks/useStripeTerminal";
 
 interface TapToPayButtonProps {
   /** Current payment status */
@@ -26,6 +35,8 @@ interface TapToPayButtonProps {
   amount: number | null;
   /** Whether the terminal is connected */
   isConnected: boolean;
+  /** Terminal connection status for configuration progress */
+  connectionStatus?: TerminalConnectionStatus;
   /** Callback when button is pressed */
   onPress: () => void;
   /** Optional style override */
@@ -108,6 +119,7 @@ export function TapToPayButton({
   status,
   amount,
   isConnected,
+  connectionStatus,
   onPress,
   style,
   disabled = false,
@@ -168,9 +180,10 @@ export function TapToPayButton({
 
   // Determine button state
   // "completing" is a custom status for when backend completion is in progress
-  const isProcessing = ["creating", "collecting", "processing", "capturing", "completing"].includes(
-    status
-  );
+  const isConfiguring = connectionStatus === "connecting" || connectionStatus === "discovering";
+  const isProcessing =
+    isConfiguring ||
+    ["creating", "collecting", "processing", "capturing", "completing"].includes(status);
   const isSuccess = status === "succeeded";
   const isFailed = status === "failed" || status === "canceled";
   const isReady = status === "idle" && isConnected && !disabled;
@@ -204,12 +217,40 @@ export function TapToPayButton({
     if (!isConnected) {
       return <AlertCircle size={iconSize} color={iconColor} />;
     }
+    // Apple requires wave.3.right.circle or wave.3.right.circle.fill (SF Symbol) for TTPOi button
+    if (Platform.OS === "ios") {
+      return (
+        <SymbolView
+          name="wave.3.right.circle.fill"
+          size={iconSize}
+          tintColor={iconColor}
+          accessibilityLabel={t("lessonDetail.payment.tapToPayButton.idle.title")}
+        />
+      );
+    }
     return <Nfc size={iconSize} color={iconColor} />;
   };
 
   // Get status text - uses i18n for localization
   const getStatusText = (): { title: string; subtitle: string } => {
     const prefix = "lessonDetail.payment.tapToPayButton";
+
+    // Show terminal configuration progress (3.9.1 compliance)
+    if (isConfiguring) {
+      if (connectionStatus === "connecting") {
+        return {
+          title: t(`${prefix}.configuring.title`),
+          subtitle: t(`${prefix}.configuring.subtitle`),
+        };
+      }
+      if (connectionStatus === "discovering") {
+        return {
+          title: t(`${prefix}.discovering.title`),
+          subtitle: t(`${prefix}.discovering.subtitle`),
+        };
+      }
+    }
+
     switch (status) {
       case "creating":
         return {
@@ -285,7 +326,7 @@ export function TapToPayButton({
         onPressOut={handlePressOut}
         disabled={isButtonDisabled}
         accessibilityRole="button"
-        accessibilityLabel={`Tap to Pay${formattedAmount ? ` ${formattedAmount}` : ""}`}
+        accessibilityLabel={`${t("lessonDetail.payment.tapToPayButton.idle.title")}${formattedAmount ? ` ${formattedAmount}` : ""}`}
         accessibilityHint={t("lessonDetail.payment.tapToPayButton.accessibilityHint")}
         accessibilityState={{ disabled: isButtonDisabled }}
       >

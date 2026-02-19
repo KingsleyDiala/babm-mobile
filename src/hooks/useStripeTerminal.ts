@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { Platform } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 
@@ -42,6 +43,7 @@ export const TERMINAL_ERROR_CODES = {
   NO_READERS_FOUND: "noReadersFound",
   CONNECTION_FAILED: "connectionFailed",
   READER_NOT_AVAILABLE: "readerNotAvailable",
+  OS_VERSION_NOT_SUPPORTED: "osVersionNotSupported",
 } as const;
 
 export type TerminalErrorCode = (typeof TERMINAL_ERROR_CODES)[keyof typeof TERMINAL_ERROR_CODES];
@@ -327,6 +329,13 @@ function useTerminalSDKInternal(
     logger.info("Terminal connection status changed", { context: { status } });
   }, []);
 
+  // Apple TTPOi requirement 1.6: Track T&C acceptance from the Apple SDK
+  // This fires when the user accepts the T&C through the native Apple-provided UI
+  // (presented by the SDK during connectReader with tosAcceptancePermitted: true)
+  const onDidAcceptTermsOfService = useCallback(() => {
+    logger.info("[TTPOi] Terms of Service accepted via Apple SDK");
+  }, []);
+
   // Call the SDK hook if available - this is always called in the same order
   // When loadedTerminalModule is null, we skip this hook call entirely at the module level
   if (!loadedTerminalModule) {
@@ -336,6 +345,7 @@ function useTerminalSDKInternal(
   return loadedTerminalModule.useStripeTerminal({
     onUpdateDiscoveredReaders,
     onDidChangeConnectionStatus,
+    onDidAcceptTermsOfService,
   });
 }
 
@@ -521,6 +531,23 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         LocalMobileValue: DiscoveryMethod?.LocalMobile ?? "not available",
       },
     });
+
+    // Check iOS version (Tap to Pay requires iOS 16.0+)
+    if (
+      Platform.OS === "ios" &&
+      typeof Platform.Version === "string" &&
+      parseFloat(Platform.Version) < 16
+    ) {
+      const errorCode = TERMINAL_ERROR_CODES.OS_VERSION_NOT_SUPPORTED;
+      const error = "Tap to Pay on iPhone requires iOS 16.0 or later. Please update your device.";
+      logger.warn("[initializeTerminal] iOS version not supported", {
+        context: { version: Platform.Version },
+      });
+      setConnectionError(error);
+      setConnectionStatus("error");
+      isInitializingRef.current = false;
+      return { success: false, error, errorCode };
+    }
 
     // Check if SDK is available first
     if (!loadedTerminalModule) {
@@ -725,10 +752,14 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
 
       // Connect using the same discovery method enum value
       // For LocalMobile, locationId is optional but recommended for accounting purposes
+      // Apple TTPOi requirement 1.6: tosAcceptancePermitted enables the SDK to present
+      // Apple T&C natively when connecting — this is the authoritative T&C acceptance,
+      // not a local flag. The SDK handles persistence of acceptance state.
       const { error: connectError } = await connectReader(
         {
           reader,
           locationId: locationId || undefined,
+          tosAcceptancePermitted: true,
         },
         discoveryMethod
       );
@@ -984,10 +1015,19 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
         // Final safety check - verify we have a reader tracked before collecting payment
         // Use connectedReaderRef which is set directly when connection succeeds
         if (!connectedReaderRef.current) {
-          logger.error(
-            "[collectPayment] connectedReaderRef became null before collectPaymentMethod"
-          );
-          throw new Error("No reader is connected. Please try again.");
+          // The ref was cleared mid-payment (likely by a concurrent auto-init or connection sync).
+          // Check if the SDK still reports a connected reader and recover if possible.
+          const latestSdkReader = sdkHookRef.current?.connectedReader;
+          if (latestSdkReader) {
+            logger.warn(
+              "[collectPayment] connectedReaderRef was null but SDK still has reader - recovering",
+              { context: { readerId: latestSdkReader.serialNumber } }
+            );
+            connectedReaderRef.current = latestSdkReader;
+          } else {
+            logger.error("[collectPayment] connectedReaderRef became null and SDK has no reader");
+            throw new Error("No reader is connected. Please try again.");
+          }
         }
 
         const { paymentIntent: collectedPI, error: collectError } = await collectPaymentMethod({
@@ -1222,17 +1262,31 @@ export function useStripeTerminal(options: UseStripeTerminalOptions = {}): UseSt
   // ============================================
 
   // Auto-initialize terminal if requested
+  // IMPORTANT: Skip auto-init while a payment is in progress to prevent race conditions.
+  // The "AlreadyConnectedToReader" cleanup path in initializeTerminal clears connectedReaderRef,
+  // which causes the in-flight payment to fail with "No reader is connected".
   useEffect(() => {
-    if (autoInitialize && isEnabled && connectionStatus === "disconnected") {
+    if (
+      autoInitialize &&
+      isEnabled &&
+      connectionStatus === "disconnected" &&
+      !isPaymentInProgressRef.current
+    ) {
       initializeTerminal();
     }
   }, [autoInitialize, isEnabled, connectionStatus, initializeTerminal]);
 
   // Update connection status based on SDK's connectedReader
+  // Skip syncing to "disconnected" while a payment is in progress to prevent
+  // the auto-init effect from triggering and clearing the reader ref mid-payment.
   useEffect(() => {
     if (connectedReader && connectionStatus !== "connected") {
       setConnectionStatus("connected");
-    } else if (!connectedReader && connectionStatus === "connected") {
+    } else if (
+      !connectedReader &&
+      connectionStatus === "connected" &&
+      !isPaymentInProgressRef.current
+    ) {
       setConnectionStatus("disconnected");
     }
   }, [connectedReader, connectionStatus]);

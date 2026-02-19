@@ -25,6 +25,7 @@ import {
   Hash,
   ChevronRight,
   ExternalLink,
+  UserX,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import * as WebBrowser from "expo-web-browser";
@@ -42,8 +43,9 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 const STRIPE_TERMINAL_TERMS_URL = "https://stripe.com/legal/terminal";
 
 // Step definitions
-type OnboardingStep = "welcome" | "howItWorks" | "pinEducation" | "terms";
-const STEPS: OnboardingStep[] = ["welcome", "howItWorks", "pinEducation", "terms"];
+// Apple TTPOi requirement 4.1: Education must come AFTER Terms & Conditions acceptance
+type OnboardingStep = "welcome" | "terms" | "howItWorks" | "pinEducation";
+const STEPS: OnboardingStep[] = ["welcome", "terms", "howItWorks", "pinEducation"];
 const TOTAL_STEPS = STEPS.length;
 
 // Spring animation config matching app patterns
@@ -66,15 +68,28 @@ interface TapToPayOnboardingProps {
   visible: boolean;
   onClose: () => void;
   onComplete: () => void;
+  /**
+   * Whether the current instructor is the account owner/admin who can accept T&C.
+   * Apple TTPOi requirement 3.8.1/5.10: Non-admin users must see a message
+   * directing them to contact their admin to set up Tap to Pay.
+   *
+   * Defaults to true until the backend provides admin detection.
+   * Set to false for non-admin instructors once the backend field is available.
+   */
+  isAccountOwner?: boolean;
 }
 
-export function TapToPayOnboarding({ visible, onClose, onComplete }: TapToPayOnboardingProps) {
+export function TapToPayOnboarding({
+  visible,
+  onClose,
+  onComplete,
+  isAccountOwner = true,
+}: TapToPayOnboardingProps) {
   const { t } = useTranslation();
   const styles = useOnboardingStyles();
   const { colors } = useStyles();
 
   const [currentStep, setCurrentStep] = useState<OnboardingStep>("welcome");
-  const [termsAccepted, setTermsAccepted] = useState(false);
 
   // Fade animation for step content
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -113,7 +128,6 @@ export function TapToPayOnboarding({ visible, onClose, onComplete }: TapToPayOnb
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // Reset state for potential future re-use
       setCurrentStep("welcome");
-      setTermsAccepted(false);
       onComplete();
     } else {
       const nextStep = STEPS[currentStepIndex + 1] as OnboardingStep;
@@ -131,14 +145,8 @@ export function TapToPayOnboarding({ visible, onClose, onComplete }: TapToPayOnb
   const handleClose = useCallback(() => {
     // Reset state on close
     setCurrentStep("welcome");
-    setTermsAccepted(false);
     onClose();
   }, [onClose]);
-
-  const handleToggleTerms = useCallback(() => {
-    Haptics.selectionAsync();
-    setTermsAccepted((prev) => !prev);
-  }, []);
 
   const handleViewTerms = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -146,6 +154,45 @@ export function TapToPayOnboarding({ visible, onClose, onComplete }: TapToPayOnb
   }, []);
 
   const prefix = "lessonDetail.payment.tapToPayOnboarding";
+
+  // Apple TTPOi requirement 3.8.1/5.10 — non-admin users see a guard message
+  if (!isAccountOwner) {
+    const guardFooter = (
+      <View style={styles.footer}>
+        <View />
+        <Pressable
+          style={({ pressed }) => [styles.nextButton, pressed && styles.buttonPressed]}
+          onPress={handleClose}
+          accessibilityRole="button"
+          accessibilityLabel={t(`${prefix}.nonAdminGuard.dismiss`)}
+        >
+          <Text style={styles.nextButtonText}>{t(`${prefix}.nonAdminGuard.dismiss`)}</Text>
+        </Pressable>
+      </View>
+    );
+
+    return (
+      <BottomSheet
+        visible={visible}
+        onClose={handleClose}
+        showCloseButton
+        showHandle
+        footer={guardFooter}
+        testID="tap-to-pay-non-admin-guard"
+      >
+        <View style={styles.iconContainer}>
+          <View style={[styles.iconCircle, styles.iconCircleWarning]}>
+            <UserX size={40} color="#D97706" />
+          </View>
+        </View>
+        <Text style={styles.stepTitle}>{t(`${prefix}.nonAdminGuard.title`)}</Text>
+        <Text style={styles.stepSubtitle}>{t(`${prefix}.nonAdminGuard.description`)}</Text>
+        <View style={styles.infoCard}>
+          <Text style={styles.infoCardText}>{t(`${prefix}.nonAdminGuard.contactAdmin`)}</Text>
+        </View>
+      </BottomSheet>
+    );
+  }
 
   // Footer with navigation buttons
   const footer = (
@@ -163,24 +210,14 @@ export function TapToPayOnboarding({ visible, onClose, onComplete }: TapToPayOnb
         <View />
       )}
       <Pressable
-        style={({ pressed }) => [
-          styles.nextButton,
-          pressed && styles.buttonPressed,
-          isLastStep && !termsAccepted && styles.nextButtonDisabled,
-        ]}
+        style={({ pressed }) => [styles.nextButton, pressed && styles.buttonPressed]}
         onPress={handleNext}
-        disabled={isLastStep && !termsAccepted}
         accessibilityRole="button"
         accessibilityLabel={
           isLastStep ? t(`${prefix}.navigation.done`) : t(`${prefix}.navigation.next`)
         }
       >
-        <Text
-          style={[
-            styles.nextButtonText,
-            isLastStep && !termsAccepted && styles.nextButtonTextDisabled,
-          ]}
-        >
+        <Text style={styles.nextButtonText}>
           {isLastStep ? t(`${prefix}.navigation.done`) : t(`${prefix}.navigation.next`)}
         </Text>
         {!isLastStep && <ChevronRight size={18} color="#FFFFFF" />}
@@ -217,14 +254,11 @@ export function TapToPayOnboarding({ visible, onClose, onComplete }: TapToPayOnb
         ))}
       </View>
 
-      {/* Step content */}
+      {/* Step content — order: Welcome → Terms → How It Works → PIN Education
+           Apple TTPOi req 4.1: education screens shown AFTER T&C acceptance */}
       <Animated.View style={{ opacity: fadeAnim }}>
         {currentStep === "welcome" && (
           <WelcomeStep t={t} prefix={prefix} colors={colors} styles={styles} />
-        )}
-        {currentStep === "howItWorks" && <HowItWorksStep t={t} prefix={prefix} styles={styles} />}
-        {currentStep === "pinEducation" && (
-          <PinEducationStep t={t} prefix={prefix} colors={colors} styles={styles} />
         )}
         {currentStep === "terms" && (
           <TermsStep
@@ -232,10 +266,12 @@ export function TapToPayOnboarding({ visible, onClose, onComplete }: TapToPayOnb
             prefix={prefix}
             colors={colors}
             styles={styles}
-            termsAccepted={termsAccepted}
-            onToggleTerms={handleToggleTerms}
             onViewTerms={handleViewTerms}
           />
+        )}
+        {currentStep === "howItWorks" && <HowItWorksStep t={t} prefix={prefix} styles={styles} />}
+        {currentStep === "pinEducation" && (
+          <PinEducationStep t={t} prefix={prefix} colors={colors} styles={styles} />
         )}
       </Animated.View>
     </BottomSheet>
@@ -257,6 +293,7 @@ function WelcomeStep({ t, prefix, colors, styles }: StepProps) {
     { icon: Shield, key: "fast" },
     { icon: CheckCircle, key: "instant" },
     { icon: CreditCard, key: "cards" },
+    { icon: Wifi, key: "wallets" },
   ] as const;
 
   return (
@@ -290,6 +327,7 @@ function HowItWorksStep({ t, prefix, styles }: Pick<StepProps, "t" | "prefix" | 
     { number: "1", key: "step1" },
     { number: "2", key: "step2" },
     { number: "3", key: "step3" },
+    { number: "!", key: "fallback" },
   ] as const;
 
   return (
@@ -341,6 +379,13 @@ function PinEducationStep({ t, prefix, colors, styles }: StepProps) {
 
       <View style={styles.infoCardSecondary}>
         <AlertCircle size={16} color={colors.textSecondary} />
+        <Text style={styles.infoCardSecondaryText}>
+          {t(`${prefix}.pinEducation.accessibility`)}
+        </Text>
+      </View>
+
+      <View style={styles.infoCardSecondary}>
+        <AlertCircle size={16} color={colors.textSecondary} />
         <Text style={styles.infoCardSecondaryText}>{t(`${prefix}.pinEducation.oneReader`)}</Text>
       </View>
     </View>
@@ -348,20 +393,10 @@ function PinEducationStep({ t, prefix, colors, styles }: StepProps) {
 }
 
 interface TermsStepProps extends StepProps {
-  termsAccepted: boolean;
-  onToggleTerms: () => void;
   onViewTerms: () => void;
 }
 
-function TermsStep({
-  t,
-  prefix,
-  colors,
-  styles,
-  termsAccepted,
-  onToggleTerms,
-  onViewTerms,
-}: TermsStepProps) {
+function TermsStep({ t, prefix, colors, styles, onViewTerms }: TermsStepProps) {
   return (
     <View>
       <View style={styles.iconContainer}>
@@ -377,6 +412,12 @@ function TermsStep({
         <Text style={styles.infoCardText}>{t(`${prefix}.terms.description`)}</Text>
       </View>
 
+      {/* System T&C note */}
+      <View style={styles.infoCardSecondary}>
+        <CheckCircle size={16} color={colors.primary} />
+        <Text style={styles.infoCardSecondaryText}>{t(`${prefix}.terms.systemNote`)}</Text>
+      </View>
+
       {/* View Terms Link */}
       <Pressable
         style={({ pressed }) => [styles.termsLink, pressed && styles.buttonPressed]}
@@ -386,20 +427,6 @@ function TermsStep({
       >
         <ExternalLink size={16} color={colors.primary} />
         <Text style={styles.termsLinkText}>{t(`${prefix}.terms.viewTerms`)}</Text>
-      </Pressable>
-
-      {/* Checkbox */}
-      <Pressable
-        style={styles.checkboxRow}
-        onPress={onToggleTerms}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: termsAccepted }}
-        accessibilityLabel={t(`${prefix}.terms.acceptLabel`)}
-      >
-        <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
-          {termsAccepted && <CheckCircle size={18} color="#FFFFFF" />}
-        </View>
-        <Text style={styles.checkboxLabel}>{t(`${prefix}.terms.acceptLabel`)}</Text>
       </Pressable>
     </View>
   );

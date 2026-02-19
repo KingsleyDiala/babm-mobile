@@ -182,6 +182,8 @@ export type TerminalPaymentIntentType = {
 export type TerminalSDKHookOptions = {
   onUpdateDiscoveredReaders?: (readers: TerminalReaderType[]) => void;
   onDidChangeConnectionStatus?: (status: string) => void;
+  /** Apple TTPOi req 1.6: Fires when the user accepts T&C through the native Apple UI */
+  onDidAcceptTermsOfService?: () => void;
 };
 
 export type TerminalSDKError = {
@@ -199,7 +201,12 @@ export type TerminalSDKHook = {
     simulated?: boolean;
   }) => Promise<{ error?: TerminalSDKError }>;
   connectReader: (
-    params: { reader: TerminalReaderType; locationId?: string },
+    params: {
+      reader: TerminalReaderType;
+      locationId?: string;
+      /** Apple TTPOi req 1.6: Permit SDK to present Apple T&C natively */
+      tosAcceptancePermitted?: boolean;
+    },
     method: string | number
   ) => Promise<{ error?: TerminalSDKError }>;
   disconnectReader: () => Promise<void>;

@@ -2245,7 +2245,11 @@
     "lessonCancelled": "Fahrstunde wurde storniert",
     "changeRequestReceived": "Änderungsanfrage erhalten",
     "changeRequestApproved": "Änderungsanfrage genehmigt",
-    "changeRequestRejected": "Änderungsanfrage abgelehnt"
+    "changeRequestRejected": "Änderungsanfrage abgelehnt",
+    "tapToPay": {
+      "title": "Tap to Pay on iPhone verfügbar",
+      "body": "Akzeptieren Sie kontaktlose Zahlungen direkt auf Ihrem iPhone. Tippen Sie hier, um mehr zu erfahren."
+    }
   },
   "more": {
     "sections": {
@@ -2333,7 +2337,12 @@
     "termsConditions": "Allgemeine Geschäftsbedingungen",
     "termsConditionsDesc": "Rechtliche Bedingungen und Richtlinien",
     "privacyPolicy": "Datenschutzrichtlinie",
-    "privacyPolicyDesc": "Wie wir Ihre Daten schützen"
+    "privacyPolicyDesc": "Wie wir Ihre Daten schützen",
+    "tapToPay": {
+      "title": "Tap to Pay auf dem iPhone",
+      "viewEducation": "Anleitung anzeigen",
+      "viewEducationDesc": "So funktioniert Tap to Pay auf dem iPhone"
+    }
   },
   "helpSupport": {
     "title": "Hilfe & Support",
@@ -2675,20 +2684,48 @@
         "reference": "Referenz",
         "emailNote": "Ein detaillierter Beleg wird automatisch per E-Mail an den Schüler gesendet."
       },
+      "successSheet": {
+        "title": "Zahlung erfolgreich!",
+        "subtitle": "Die Zahlung wurde erfolgreich abgeschlossen.",
+        "amount": "Betrag",
+        "student": "Schüler",
+        "description": "Beschreibung",
+        "date": "Datum",
+        "paymentMethod": "Zahlungsart",
+        "receipt": "Beleg",
+        "receiptAccessibility": "Zahlungsbeleg anzeigen",
+        "receiptHint": "Öffnet den detaillierten Zahlungsbeleg",
+        "share": "Teilen",
+        "shareAccessibility": "Zahlungsbeleg teilen",
+        "shareHint": "Teilt den Zahlungsbeleg über das Teilen-Menü",
+        "done": "Fertig",
+        "doneAccessibility": "Zahlungsbestätigung schließen",
+        "reference": "Referenz: {{id}}",
+        "paymentMethodValue": "Tap to Pay auf dem iPhone"
+      },
       "terminalErrors": {
-        "notAvailableExpoGo": "Tap to Pay erfordert einen Development Build. Es ist nicht in Expo Go verfügbar.",
+        "notAvailableExpoGo": "Tap to Pay auf dem iPhone erfordert einen Development Build. Es ist nicht in Expo Go verfügbar.",
         "nativeModulesFailed": "Stripe Terminal konnte nicht geladen werden. Bitte stellen Sie sicher, dass die App mit nativen Modulen gebaut wurde.",
         "notEnabled": "Stripe-Zahlungen sind nicht aktiviert",
-        "noReadersFound": "Kein Tap to Pay-Leser gefunden. Bitte aktivieren Sie NFC.",
+        "noReadersFound": "Kein Tap to Pay auf dem iPhone-Leser gefunden. Bitte aktivieren Sie NFC.",
         "connectionFailed": "Terminal-Verbindung fehlgeschlagen. Bitte versuchen Sie es erneut.",
         "readerNotAvailable": "Leser nicht verfügbar",
-        "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut."
+        "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+        "osVersionNotSupported": "Tap to Pay auf dem iPhone erfordert iOS 16.0 oder neuer. Bitte aktualisieren Sie Ihr Gerät."
       },
       "tapToPayButton": {
         "idle": {
-          "title": "Tap to Pay",
+          "title": "Tap to Pay auf dem iPhone",
           "subtitleConnected": "Karte tippen zum Bezahlen",
           "subtitleNotConnected": "Tippen zum Verbinden und Bezahlen"
+        },
+        "configuring": {
+          "title": "Terminal wird konfiguriert...",
+          "subtitle": "Tap to Pay auf dem iPhone wird vorbereitet"
+        },
+        "discovering": {
+          "title": "Leser wird gesucht...",
+          "subtitle": "NFC-Leser wird erkannt"
         },
         "creating": {
           "title": "Zahlung wird vorbereitet...",
@@ -2731,7 +2768,8 @@
             "noHardware": "Kein zusätzliches Lesegerät erforderlich",
             "fast": "Schnelle und sichere Zahlungsabwicklung",
             "instant": "Sofortige Zahlungsbestätigung",
-            "cards": "Unterstützt kontaktlose Kredit- und Debitkarten"
+            "cards": "Unterstützt kontaktlose Kredit- und Debitkarten",
+            "wallets": "Apple Pay und andere digitale Wallets"
           }
         },
         "howItWorks": {
@@ -2739,21 +2777,29 @@
           "subtitle": "In drei einfachen Schritten",
           "step1": "Fahrstunde abschließen und Zahlung starten",
           "step2": "Der Schüler hält seine Karte an die Oberkante Ihres iPhones",
-          "step3": "Die Zahlung wird sofort bestätigt"
+          "step3": "Die Zahlung wird sofort bestätigt",
+          "fallback": "Falls die Karte nicht gelesen werden kann, nutzen Sie die Online-Zahlung als Alternative"
         },
         "pinEducation": {
           "title": "PIN-Eingabe",
           "subtitle": "Wichtige Information",
           "description": "Bei bestimmten Transaktionen — insbesondere bei höheren Beträgen — kann der Karteninhaber aufgefordert werden, seine PIN direkt auf dem Bildschirm Ihres iPhones einzugeben.",
           "normal": "Dies ist ein normaler und sicherer Vorgang, der von den Zahlungsnetzwerken vorgeschrieben wird.",
+          "accessibility": "Die PIN-Eingabe unterstützt Bedienungshilfen wie VoiceOver für barrierefreie Nutzung.",
           "oneReader": "Hinweis: Pro iPhone kann nur ein Tap to Pay-Lesegerät gleichzeitig aktiv sein."
         },
         "terms": {
           "title": "Nutzungsbedingungen",
-          "subtitle": "Bitte lesen und akzeptieren Sie die Bedingungen",
-          "description": "Um Tap to Pay auf dem iPhone nutzen zu können, müssen Sie die Nutzungsbedingungen akzeptieren.",
-          "acceptLabel": "Ich akzeptiere die Nutzungsbedingungen für Tap to Pay auf dem iPhone",
-          "viewTerms": "Nutzungsbedingungen anzeigen"
+          "subtitle": "Wichtige Information vor der Nutzung",
+          "description": "Für Tap to Pay auf dem iPhone gelten die Nutzungsbedingungen von Apple und Stripe. Bei der ersten Nutzung werden Ihnen die offiziellen Bedingungen direkt auf Ihrem Gerät zur Annahme angezeigt.",
+          "systemNote": "Die Nutzungsbedingungen werden automatisch vom System angezeigt — Sie müssen sie nur einmal akzeptieren.",
+          "viewTerms": "Nutzungsbedingungen vorab lesen"
+        },
+        "nonAdminGuard": {
+          "title": "Administrator erforderlich",
+          "description": "Tap to Pay auf dem iPhone muss zunächst von einem Administrator Ihres Kontos eingerichtet werden.",
+          "contactAdmin": "Bitte wenden Sie sich an Ihren Fahrschulinhaber, um Tap to Pay zu aktivieren.",
+          "dismiss": "Verstanden"
         },
         "navigation": {
           "next": "Weiter",
@@ -2761,6 +2807,9 @@
           "done": "Fertig",
           "stepOf": "Schritt {{current}} von {{total}}"
         }
+      },
+      "shareReceipt": {
+        "message": "Zahlungsbeleg\n\nBetrag: {{amount}}\nSchüler: {{student}}\nDatum: {{date}}\nZahlungsart: Tap to Pay auf dem iPhone\nReferenz: {{reference}}"
       },
       "refunds": {
         "title": "Rückerstattungen",

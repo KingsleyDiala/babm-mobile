@@ -17,6 +17,7 @@ import * as Haptics from "expo-haptics";
 import { BottomSheet, type BottomSheetProps } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
+import { useTranslation } from "@/i18n";
 
 interface PaymentSuccessSheetProps extends Omit<BottomSheetProps, "children" | "title"> {
   /** Amount captured (in EUR) */
@@ -158,6 +159,8 @@ export function PaymentSuccessSheet({
 }: PaymentSuccessSheetProps) {
   const styles = useSuccessSheetStyles();
   const { colors, iconSizes } = useStyles();
+  const { t } = useTranslation();
+  const prefix = "lessonDetail.payment.successSheet";
 
   // Animation values
   const scaleAnim = useRef(new Animated.Value(0)).current;
@@ -231,12 +234,17 @@ export function PaymentSuccessSheet({
           </Animated.View>
         </Animated.View>
 
-        <Text style={styles.title}>Zahlung erfolgreich!</Text>
-        <Text style={styles.subtitle}>Die Zahlung wurde erfolgreich abgeschlossen.</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          {t(`${prefix}.title`)}
+        </Text>
+        <Text style={styles.subtitle}>{t(`${prefix}.subtitle`)}</Text>
 
         {/* Amount display */}
-        <View style={styles.amountContainer}>
-          <Text style={styles.amountLabel}>Betrag</Text>
+        <View
+          style={styles.amountContainer}
+          accessibilityLabel={`${t(`${prefix}.amount`)}: ${formattedAmount}`}
+        >
+          <Text style={styles.amountLabel}>{t(`${prefix}.amount`)}</Text>
           <Text style={styles.amountValue}>{formattedAmount}</Text>
         </View>
 
@@ -244,7 +252,7 @@ export function PaymentSuccessSheet({
         <View style={styles.detailsContainer}>
           {studentName && (
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Schüler</Text>
+              <Text style={styles.detailLabel}>{t(`${prefix}.student`)}</Text>
               <Text style={styles.detailValue} numberOfLines={1}>
                 {studentName}
               </Text>
@@ -253,7 +261,7 @@ export function PaymentSuccessSheet({
 
           {description && (
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Beschreibung</Text>
+              <Text style={styles.detailLabel}>{t(`${prefix}.description`)}</Text>
               <Text style={styles.detailValue} numberOfLines={1}>
                 {description}
               </Text>
@@ -261,13 +269,13 @@ export function PaymentSuccessSheet({
           )}
 
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Datum</Text>
+            <Text style={styles.detailLabel}>{t(`${prefix}.date`)}</Text>
             <Text style={styles.detailValue}>{timestamp}</Text>
           </View>
 
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Zahlungsart</Text>
-            <Text style={styles.detailValue}>Tap to Pay (NFC)</Text>
+            <Text style={styles.detailLabel}>{t(`${prefix}.paymentMethod`)}</Text>
+            <Text style={styles.detailValue}>{t(`${prefix}.paymentMethodValue`)}</Text>
           </View>
         </View>
 
@@ -278,12 +286,14 @@ export function PaymentSuccessSheet({
           {onViewReceipt && (
             <View style={styles.actionButton}>
               <Button
-                title="Beleg"
+                title={t(`${prefix}.receipt`)}
                 variant="outline"
                 color="primary"
                 size="md"
                 onPress={onViewReceipt}
                 leftIcon={<Receipt size={iconSizes.sm} color={colors.primary} />}
+                accessibilityLabel={t(`${prefix}.receiptAccessibility`)}
+                accessibilityHint={t(`${prefix}.receiptHint`)}
                 fullWidth
               />
             </View>
@@ -292,12 +302,14 @@ export function PaymentSuccessSheet({
           {onShare && (
             <View style={styles.actionButton}>
               <Button
-                title="Teilen"
+                title={t(`${prefix}.share`)}
                 variant="outline"
                 color="primary"
                 size="md"
                 onPress={onShare}
                 leftIcon={<Share2 size={iconSizes.sm} color={colors.primary} />}
+                accessibilityLabel={t(`${prefix}.shareAccessibility`)}
+                accessibilityHint={t(`${prefix}.shareHint`)}
                 fullWidth
               />
             </View>
@@ -307,15 +319,20 @@ export function PaymentSuccessSheet({
         {/* Done button */}
         <View style={styles.footer}>
           <Button
-            title="Fertig"
+            title={t(`${prefix}.done`)}
             variant="solid"
             color="success"
             size="lg"
             onPress={onDone}
+            accessibilityLabel={t(`${prefix}.doneAccessibility`)}
             fullWidth
           />
 
-          {shortReference && <Text style={styles.referenceText}>Referenz: {shortReference}</Text>}
+          {shortReference && (
+            <Text style={styles.referenceText}>
+              {t(`${prefix}.reference`, { id: shortReference })}
+            </Text>
+          )}
         </View>
       </View>
     </BottomSheet>

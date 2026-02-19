@@ -15,15 +15,19 @@
     },
     "ios": {
       "supportsTablet": true,
+      "deploymentTarget": "16.0",
       "bundleIdentifier": "com.bafahrschule.mobile",
+      "entitlements": {
+        "com.apple.developer.proximity-reader.payment.acceptance": true
+      },
       "infoPlist": {
         "NSFaceIDUsageDescription": "Zur schnellen Anmeldung mit Face ID",
         "NSCameraUsageDescription": "Zum Hochladen von Dokumentenfotos",
         "NSPhotoLibraryUsageDescription": "Zum Auswählen von Dokumentenfotos",
         "NSCalendarsUsageDescription": "Um Fahrstunden in Ihrem Kalender anzuzeigen",
         "NSCalendarsFullAccessUsageDescription": "Um Fahrstunden in Ihrem Kalender zu synchronisieren",
-        "NSLocationWhenInUseUsageDescription": "Für Tap to Pay Standortüberprüfung",
-        "NFCReaderUsageDescription": "Für Tap to Pay Zahlungen mit NFC",
+        "NSLocationWhenInUseUsageDescription": "Für Tap to Pay on iPhone Standortüberprüfung",
+        "NFCReaderUsageDescription": "Für Tap to Pay on iPhone Zahlungen mit NFC",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -81,7 +85,7 @@
         "@stripe/stripe-terminal-react-native",
         {
           "bluetoothBackgroundMode": true,
-          "locationWhenInUsePermission": "Für Tap to Pay Standortüberprüfung"
+          "locationWhenInUsePermission": "Für Tap to Pay on iPhone Standortüberprüfung"
         }
       ],
       [
@@ -120,7 +124,7 @@
       "expo-web-browser"
     ],
     "extra": {
-      "apiUrl": "http://192.168.178.68:8000/api/v1",
+      "apiUrl": "http://192.168.178.72:8000/api/v1",
       "router": {
         "origin": false
       },
