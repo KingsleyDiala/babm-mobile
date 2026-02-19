@@ -72,6 +72,30 @@
       "goBack": "Go back",
       "showPassword": "Show password",
       "hidePassword": "Hide password"
+    },
+    "issueType": {
+      "FIRST_ISSUE": "First Issue",
+      "EXTENSION": "Extension",
+      "CONVERSION": "Conversion",
+      "REISSUANCE": "Reissuance",
+      "SCHOOL_TRANSFER": "School Transfer",
+      "CLASS_UPGRADE": "Class Upgrade",
+      "KEY_NUMBER": "Key Number (B196/B96)",
+      "RENEWAL": "Renewal",
+      "PROFESSIONAL_QUALIFICATION": "Professional Qualification (BKrFQG)"
+    },
+    "reissuanceSubType": {
+      "COURT_REVOCATION": "After Court Revocation",
+      "ADMINISTRATIVE_REVOCATION": "After Administrative Revocation",
+      "VOLUNTARY_SURRENDER": "After Voluntary Surrender"
+    },
+    "keyNumberType": {
+      "B196": "B196 – 125cc Light Motorcycles",
+      "B96": "B96 – Heavy Trailers"
+    },
+    "profQualType": {
+      "INITIAL_QUALIFICATION": "Initial Qualification (140 Hours)",
+      "REFRESHER": "Refresher (35 Hours / 5 Modules)"
     }
   },
   "lessonTypes": {
@@ -514,7 +538,8 @@
       "filterByDate": "Filter by date",
       "request": "request",
       "requestsPlural": "requests",
-      "viewRequests": "View Requests"
+      "viewRequests": "View Requests",
+      "rejectionReason": "Rejection Reason"
     },
     "theory": {
       "title": "Theory Lessons",
@@ -660,7 +685,27 @@
         "hours20": "Fantastic! You've already driven 20 hours!",
         "hours30": "Excellent! 30 hours of driving experience - almost ready for the exam!"
       },
-      "practiceNow": "Practice Now"
+      "practiceNow": "Practice Now",
+      "courseOverview": {
+        "title": "Course Overview",
+        "ofHours": "of {{total}} hours",
+        "remainingHours": "hours remaining"
+      },
+      "trainingProgress": {
+        "title": "Training Progress",
+        "completed": "Completed",
+        "mandatory": "Mandatory",
+        "progress": "Progress",
+        "noData": "No training data available"
+      },
+      "attendanceStats": {
+        "title": "Attendance Statistics",
+        "attendanceRate": "Attendance Rate",
+        "completed": "Completed",
+        "cancelled": "Cancelled",
+        "noShows": "No-Shows",
+        "total": "Total"
+      }
     },
     "offers": {
       "title": "Lesson Offers",
@@ -1904,8 +1949,8 @@
       "requestFailed": "Request failed",
       "incoming": "Incoming",
       "outgoing": "Outgoing",
-      "incomingRequests": "Incoming Requests",
-      "outgoingRequests": "Sent Requests",
+      "incomingRequests": "Incoming Student Transfers",
+      "outgoingRequests": "Outgoing Student Transfers",
       "noIncomingRequests": "No incoming requests",
       "noIncomingRequestsDesc": "When other instructors request your students, the requests will appear here.",
       "noOutgoingRequests": "No sent requests",
@@ -3686,6 +3731,126 @@
       "logout": "Log Out",
       "logoutConfirm": "Log Out?",
       "logoutMessage": "Are you sure you want to log out?"
+    }
+  },
+  "onboarding": {
+    "common": {
+      "skip": "Skip",
+      "next": "Next",
+      "getStarted": "Get Started"
+    },
+    "student": {
+      "welcome": {
+        "title": "Welcome to BA Fahrschule",
+        "subtitle": "Your journey to getting your driver's license starts here. Discover all the features that will support you along the way.",
+        "features": {
+          "schedule": "Book and manage driving lessons",
+          "theory": "Learn theory and track your progress",
+          "documents": "Sign documents digitally",
+          "payments": "View and pay invoices"
+        }
+      },
+      "lessons": {
+        "title": "Lessons & Appointments",
+        "subtitle": "Everything about your driving lessons — clear and simple.",
+        "features": {
+          "book": "Browse available slots and book directly",
+          "calendar": "View all lessons in your calendar at a glance",
+          "manage": "Reschedule or cancel appointments",
+          "reminders": "Automatic reminders before each lesson"
+        }
+      },
+      "theory": {
+        "title": "Theory & Progress",
+        "subtitle": "Learn at your own pace and keep track of your progress.",
+        "features": {
+          "content": "Access all theory content",
+          "progress": "View your learning progress anytime",
+          "overview": "Overview of completed and open topics",
+          "flexible": "Learn flexibly — whenever and wherever you want"
+        }
+      },
+      "documents": {
+        "title": "Documents & Payments",
+        "subtitle": "Everything digital and secure — signatures and invoices.",
+        "features": {
+          "sign": "Sign contracts and documents digitally",
+          "invoices": "View and download invoices",
+          "payments": "Make payments securely through the app",
+          "overview": "Complete overview of all transactions"
+        }
+      }
+    },
+    "instructor": {
+      "welcome": {
+        "title": "Welcome to BA Fahrschule",
+        "subtitle": "Your digital toolkit for driving instruction. All important features at a glance.",
+        "features": {
+          "calendar": "Schedule planning and calendar overview",
+          "students": "Manage and support your students",
+          "lessons": "Document and rate driving lessons",
+          "payments": "Collect payments on the spot"
+        }
+      },
+      "schedule": {
+        "title": "Calendar & Students",
+        "subtitle": "Keep an overview of your teaching schedule and students.",
+        "features": {
+          "calendar": "Day, week, and month views",
+          "students": "Student list with contact details",
+          "availability": "Adjust availability flexibly",
+          "attendance": "Track attendance automatically"
+        }
+      },
+      "lessons": {
+        "title": "Manage Lessons",
+        "subtitle": "Document every driving lesson professionally and efficiently.",
+        "features": {
+          "complete": "Complete lessons with a single tap",
+          "rate": "Rate students after each lesson",
+          "progress": "Track training progress",
+          "notes": "Add notes and comments"
+        }
+      },
+      "payments": {
+        "title": "Collect Payments",
+        "subtitle": "Collect payments on the spot — simple and secure.",
+        "features": {
+          "tapToPay": "Accept contactless payments with Tap to Pay",
+          "invoices": "Create and send invoices",
+          "overview": "All transactions at a glance",
+          "secure": "Secure payment processing via Stripe"
+        }
+      }
+    },
+    "admin": {
+      "welcome": {
+        "title": "Welcome to BA Fahrschule",
+        "subtitle": "Your administration hub for the driving school. All admin features at a glance.",
+        "features": {
+          "scanner": "Scan QR codes for document verification",
+          "profile": "Manage profile and settings",
+          "settings": "Customize app settings"
+        }
+      },
+      "scanner": {
+        "title": "QR Scanner",
+        "subtitle": "Scan QR codes for quick document verification.",
+        "features": {
+          "scan": "Scan student QR codes",
+          "verify": "Verify documents instantly",
+          "fast": "Quick and secure verification"
+        }
+      },
+      "settings": {
+        "title": "Profile & Settings",
+        "subtitle": "Manage your profile and customize the app to your needs.",
+        "features": {
+          "profile": "Update personal information",
+          "app": "Customize app settings",
+          "security": "Manage security settings"
+        }
+      }
     }
   }
 }

@@ -290,3 +290,6 @@ export {
 
 // Mobile restrictions hook (instructor feature restrictions)
 export { useMobileRestrictions, mobileRestrictionsQueryKeys } from "./useMobileRestrictions";
+
+// Onboarding completion hook
+export { useCompleteOnboarding } from "./useCompleteOnboarding";

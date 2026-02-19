@@ -5,7 +5,7 @@
 
 import { Alert } from "react-native";
 import { useMutation, useQuery, useQueryClient, UseMutationResult } from "@tanstack/react-query";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom } from "jotai";
 
 import { bookingApi } from "@/api/booking.api";
 import {
@@ -13,7 +13,7 @@ import {
   type CreateBookingRequestInput,
   type BookingRequest,
 } from "@/types/booking";
-import { bookingStateAtom, setBookingStepAtom } from "@/store/booking.atom";
+import { bookingStateAtom } from "@/store/booking.atom";
 import { useTranslation } from "@/i18n";
 
 /** Default slot duration in minutes */
@@ -61,8 +61,8 @@ interface UseBookingRequestResult {
   createBooking: CreateBookingMutation;
   /** Cancel booking mutation */
   cancelBooking: CancelBookingMutation;
-  /** Submit the current booking from wizard state */
-  submitBooking: () => Promise<void>;
+  /** Submit the current booking from wizard state, returns created request or null */
+  submitBooking: () => Promise<BookingRequest | null>;
   /** Whether submission is in progress */
   isSubmitting: boolean;
 }
@@ -81,7 +81,6 @@ export function useBookingRequest({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [bookingState] = useAtom(bookingStateAtom);
-  const setStep = useSetAtom(setBookingStepAtom);
 
   // List booking requests
   const listQuery = useQuery({
@@ -98,9 +97,6 @@ export function useBookingRequest({
       // Invalidate relevant queries
       queryClient.invalidateQueries({ queryKey: bookingQueryKeys.bookingRequests(studentId) });
       queryClient.invalidateQueries({ queryKey: bookingQueryKeys.studentLessons(studentId) });
-
-      // Move to success step - no dialog needed, success screen handles UI
-      setStep("success");
     },
     onError: (error: ApiError) => {
       Alert.alert(
@@ -123,32 +119,34 @@ export function useBookingRequest({
   });
 
   // Submit booking from wizard state
-  // Errors are handled silently with Alert dialogs - no exceptions thrown
-  const submitBooking = async () => {
+  // Returns the created BookingRequest on success, null on failure
+  const submitBooking = async (): Promise<BookingRequest | null> => {
     const { product, lessonType, instructor, slot, pickupLocation, notes } = bookingState;
 
     // Validate required fields - prefer product but allow lessonType fallback
     if ((!product && !lessonType) || !instructor || !slot) {
       Alert.alert(t("common.error"), t("booking.incompleteData"));
-      return;
+      return null;
     }
 
     if (!classId) {
       Alert.alert(t("common.error"), t("booking.noClassAssigned"));
-      return;
+      return null;
     }
 
     // Build datetime from slot data
     const requestedStart = `${slot.date}T${slot.startTime}:00`;
     const requestedEnd = `${slot.date}T${slot.endTime}:00`;
 
-    // Calculate price based on number of slots selected
-    const numberOfSlots =
-      slot.selectedTimes.length || Math.ceil(slot.durationMins / DEFAULT_SLOT_DURATION_MINS);
-    const price = numberOfSlots * basePricePerSlot;
+    // Use the pre-calculated price from booking state (set by usePriceCalculation)
+    // Falls back to slot-based calculation if price wasn't calculated
+    const price =
+      bookingState.price ??
+      (slot.selectedTimes.length || Math.ceil(slot.durationMins / DEFAULT_SLOT_DURATION_MINS)) *
+        basePricePerSlot;
 
     try {
-      await createMutation.mutateAsync({
+      const result = await createMutation.mutateAsync({
         instructor_id: instructor.id,
         class_id: classId,
         product_id: product?.id || "", // Required - use product_id for direct price lookup
@@ -159,9 +157,10 @@ export function useBookingRequest({
         pickup_location: pickupLocation || undefined,
         notes: notes || undefined,
       });
+      return result.data;
     } catch {
       // Error is already handled by mutation onError callback
-      // Silently catch to prevent unhandled rejection
+      return null;
     }
   };
 

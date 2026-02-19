@@ -29,6 +29,38 @@ export enum StudentStatus {
 export type StudentStatusType = keyof typeof StudentStatus | `${StudentStatus}`;
 
 /**
+ * Issue type enum values matching backend Prisma schema
+ */
+export type IssueType =
+  | "FIRST_ISSUE"
+  | "EXTENSION"
+  | "CONVERSION"
+  | "REISSUANCE"
+  | "SCHOOL_TRANSFER"
+  | "CLASS_UPGRADE"
+  | "KEY_NUMBER"
+  | "RENEWAL"
+  | "PROFESSIONAL_QUALIFICATION";
+
+/**
+ * Reissuance sub-type enum
+ */
+export type ReissuanceSubType =
+  | "COURT_REVOCATION"
+  | "ADMINISTRATIVE_REVOCATION"
+  | "VOLUNTARY_SURRENDER";
+
+/**
+ * Key number type enum
+ */
+export type KeyNumberType = "B196" | "B96";
+
+/**
+ * Professional qualification type enum
+ */
+export type ProfessionalQualificationType = "INITIAL_QUALIFICATION" | "REFRESHER";
+
+/**
  * Document status
  */
 export type DocumentStatus =
@@ -364,6 +396,8 @@ export interface CancellationRequest {
 export interface BookingRequest {
   id: string;
   status: string;
+  rejection_reason_enum?: string;
+  rejection_reason?: string;
 }
 
 /**
@@ -501,11 +535,31 @@ export interface Student {
 
   // Administrative info
   status: StudentStatus | StudentStatusType | string;
-  issue_type?: string;
+  issue_type?: IssueType;
   test_center?: string;
   return_number?: string;
   booking_restricted: boolean;
   restriction_reason?: string;
+
+  // Registration type-specific fields
+  reissuance_sub_type?: ReissuanceSubType;
+  sperrfrist_end?: string;
+  mpu_required?: boolean;
+  mpu_completed_at?: string;
+  revocation_date?: string;
+  revocation_authority?: string;
+  previous_school_name?: string;
+  previous_school_city?: string;
+  transfer_certificate_date?: string;
+  transfer_certificate_file_id?: string;
+  previous_application_ref?: string;
+  upgrade_from_class_id?: string;
+  upgrade_holding_since?: string;
+  upgrade_qualifies_short?: boolean;
+  key_number_type?: KeyNumberType;
+  renewal_expiry_date?: string;
+  prof_qual_type?: ProfessionalQualificationType;
+  prof_qual_modules_completed?: number;
 
   // Financial info
   balance: number;

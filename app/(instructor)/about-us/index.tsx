@@ -407,7 +407,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   // Header Card
   headerCard: {
     backgroundColor: colors.surface,
-    marginHorizontal: 16,
     marginTop: 8,
     borderRadius: 16,
     padding: 24,
@@ -465,7 +464,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   // Section
   section: {
     marginTop: 24,
-    paddingHorizontal: 16,
   },
   sectionTitle: {
     fontSize: 15,
@@ -574,7 +572,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   footer: {
     alignItems: "center" as const,
     marginTop: 32,
-    paddingHorizontal: 16,
   },
   copyright: {
     fontSize: 13,

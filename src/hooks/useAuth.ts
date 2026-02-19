@@ -166,7 +166,7 @@ export function useAuth(): UseAuthReturn {
   const logout = useCallback(async () => {
     logger.auth("Logout initiated");
     // Clear auth state IMMEDIATELY for instant UI feedback.
-    // This triggers AuthGuard → navigation to login without waiting for network I/O.
+    // This triggers AuthGuard → <Redirect> to login without waiting for network I/O.
     clearAuthAction();
 
     // Backend cleanup runs in the background — tokens still exist in secure store

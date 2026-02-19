@@ -114,6 +114,17 @@ export async function requestDataExport(): Promise<{ message: string }> {
   return response.data;
 }
 
+/**
+ * Mark onboarding as completed for the current account
+ * Calls PATCH /accounts/onboarding/complete-wizard
+ */
+export async function completeOnboardingWizard(): Promise<{ message: string }> {
+  const response = await apiClient.patch<{ success: boolean; message: string }>(
+    "/accounts/onboarding/complete-wizard"
+  );
+  return response.data;
+}
+
 export const authApi = {
   changePassword,
   logout: logoutFromServer,
@@ -122,4 +133,5 @@ export const authApi = {
   getDeletionRequestStatus,
   cancelDeletionRequest,
   requestDataExport,
+  completeOnboardingWizard,
 };

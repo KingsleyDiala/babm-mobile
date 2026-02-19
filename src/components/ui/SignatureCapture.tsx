@@ -608,7 +608,7 @@ const useSignatureStyles = (isTablet: boolean, screenWidth: number) => {
       flex: 1,
     },
     sheet: {
-      backgroundColor: colors.card,
+      backgroundColor: colors.sheet,
       borderTopLeftRadius: isTablet ? 32 : 28,
       borderTopRightRadius: isTablet ? 32 : 28,
       paddingHorizontal: isTablet ? 40 : 24,

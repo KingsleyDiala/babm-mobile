@@ -132,7 +132,12 @@ export default function LoginScreen() {
       // Check if 2FA is required
       if (responseData.two_factor_required && responseData.partialToken) {
         // Navigate to 2FA verification screen
-        const detectedUserType = account.entity_type === "STUDENT" ? "student" : "instructor";
+        const detectedUserType =
+          account.entity_type === "STUDENT"
+            ? "student"
+            : account.entity_type === "INSTRUCTOR"
+              ? "instructor"
+              : "admin";
         router.push({
           pathname: "/(auth)/two-factor-verify",
           params: {
@@ -142,6 +147,7 @@ export default function LoginScreen() {
             entityId: account.entity_id,
             accountId: account.id,
             userType: detectedUserType,
+            onboardingCompletedAt: account.onboarding_completed_at || "",
           },
         });
         return;
@@ -149,7 +155,12 @@ export default function LoginScreen() {
 
       // Check if 2FA setup is required (enforcement)
       if (responseData.two_factor_setup_required && responseData.partialToken) {
-        const detectedUserType = account.entity_type === "STUDENT" ? "student" : "instructor";
+        const detectedUserType =
+          account.entity_type === "STUDENT"
+            ? "student"
+            : account.entity_type === "INSTRUCTOR"
+              ? "instructor"
+              : "admin";
         router.push({
           pathname: "/(auth)/two-factor-setup" as never,
           params: {
@@ -159,6 +170,7 @@ export default function LoginScreen() {
             entityId: account.entity_id,
             accountId: account.id,
             userType: detectedUserType,
+            onboardingCompletedAt: account.onboarding_completed_at || "",
           },
         });
         return;
@@ -251,6 +263,7 @@ export default function LoginScreen() {
         role: account.entity_type as import("@/types").AccountRole,
         userType: detectedUserType as "student" | "instructor" | "admin",
         profileImage,
+        onboardingCompletedAt: account.onboarding_completed_at || null,
       };
 
       await tokenManager.setUserData(userData);

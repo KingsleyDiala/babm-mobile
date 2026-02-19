@@ -21,6 +21,7 @@ export interface AuthUser {
   userType: UserType;
   profileImage?: string;
   phone?: string;
+  onboardingCompletedAt?: string | null;
 }
 
 // Auth state interface

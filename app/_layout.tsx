@@ -354,6 +354,7 @@ function AuthInitializer({ children }: ChildrenProps): JSX.Element | null {
             role: userData.role as AccountRole,
             userType: userData.userType,
             profileImage: userData.profileImage,
+            onboardingCompletedAt: userData.onboardingCompletedAt || null,
           });
         } else {
           // Token exists but no user data - clear and start fresh

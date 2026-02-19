@@ -21,7 +21,13 @@ export {
   type ImagePickerFile,
   type InstructorSuccessRateResponse,
 } from "./instructor.api";
-export { authApi, changePassword, logoutFromServer, logoutAllDevices } from "./auth.api";
+export {
+  authApi,
+  changePassword,
+  logoutFromServer,
+  logoutAllDevices,
+  completeOnboardingWizard,
+} from "./auth.api";
 export {
   sessionApi,
   getActiveSessions,

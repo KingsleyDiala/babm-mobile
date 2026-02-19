@@ -1,6 +1,7 @@
 /**
  * Entry Point Screen
  * Handles user type selection or redirects to appropriate section
+ * Glassmorphism design with gradient background and frosted-glass cards
  */
 
 import { useEffect, useRef, useCallback } from "react";
@@ -8,9 +9,11 @@ import { View, Text, Pressable, ActivityIndicator, Animated, StyleSheet } from "
 import { router, useRootNavigationState, useFocusEffect } from "expo-router";
 import { useAtom, useAtomValue } from "jotai";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { User, CheckCircle, ChevronRight, Settings } from "lucide-react-native";
+import { GraduationCap, ClipboardCheck, ShieldCheck, ArrowRight } from "lucide-react-native";
+import { BlurView } from "expo-blur";
+import * as Haptics from "expo-haptics";
 
-import { useStyles, primary, iconSizes } from "@/styles";
+import { useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
 import {
   isAuthenticatedAtom,
@@ -19,10 +22,17 @@ import {
   userTypePreferenceAtom,
 } from "@/store";
 import { ANIMATION_DURATION, ANIMATION_EASING, SCALE, STAGGER_DELAY } from "@/utils/animations";
-import { BrandLogo } from "@/components/ui";
+import { BrandLogo, GradientBackground } from "@/components/ui";
+
+// Accent colors for each user type
+const ACCENT_COLORS = {
+  student: "#00A8CC",
+  instructor: "#003D82",
+  admin: "#7C3AED",
+} as const;
 
 export default function IndexScreen() {
-  const { colors } = useStyles();
+  const { colors, isDark } = useStyles();
   const { t } = useTranslation();
 
   // Check if navigation is ready
@@ -185,10 +195,14 @@ export default function IndexScreen() {
   };
 
   const handleUserTypeSelect = (type: "student" | "instructor" | "admin") => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     hasRedirected.current = true;
     setUserTypePreference(type);
     router.push("/(auth)/login");
   };
+
+  // Glass card styles based on theme
+  const glassBackground = isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(255, 255, 255, 0.75)";
 
   // Show loading only while auth is loading
   // When auth is done loading but navigation isn't ready yet, return null to prevent
@@ -217,9 +231,74 @@ export default function IndexScreen() {
     );
   }
 
+  // Render a glass card
+  const renderGlassCard = (config: {
+    type: "student" | "instructor" | "admin";
+    icon: React.ReactNode;
+    accentColor: string;
+    fadeAnim: Animated.Value;
+    slideAnim: Animated.Value;
+    scaleAnim: Animated.Value;
+  }) => {
+    const { type, icon, accentColor, fadeAnim, slideAnim, scaleAnim } = config;
+    return (
+      <Pressable
+        onPress={() => handleUserTypeSelect(type)}
+        onPressIn={() => handlePressIn(scaleAnim)}
+        onPressOut={() => handlePressOut(scaleAnim)}
+      >
+        <Animated.View
+          style={[
+            styles.glassCard,
+            {
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }, { scale: scaleAnim }],
+            },
+          ]}
+        >
+          {/* Glass background */}
+          <BlurView
+            intensity={isDark ? 20 : 40}
+            tint={isDark ? "dark" : "light"}
+            style={StyleSheet.absoluteFill}
+          />
+          {/* Semi-transparent overlay for consistent look */}
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: glassBackground,
+                borderRadius: 16,
+              },
+            ]}
+          />
+          {/* Left accent stripe */}
+          <View style={[styles.accentStripe, { backgroundColor: accentColor }]} />
+          {/* Card content */}
+          <View style={styles.glassCardInner}>
+            <View style={[styles.iconCircle, { backgroundColor: accentColor + "18" }]}>{icon}</View>
+            <View style={styles.cardContent}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>
+                {t(`userType.${type}`)}
+              </Text>
+              <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>
+                {t(`userType.${type}Desc`)}
+              </Text>
+            </View>
+            <View style={[styles.arrowCircle, { backgroundColor: accentColor + "12" }]}>
+              <ArrowRight size={18} color={accentColor} />
+            </View>
+          </View>
+        </Animated.View>
+      </Pressable>
+    );
+  };
+
   // Show user type selection
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <GradientBackground />
+
       <SafeAreaView style={styles.safeArea}>
         {/* Logo with Brand Text */}
         <Animated.View
@@ -252,101 +331,32 @@ export default function IndexScreen() {
 
         {/* User Type Cards */}
         <View style={styles.cardsContainer}>
-          {/* Student Card */}
-          <Pressable
-            onPress={() => handleUserTypeSelect("student")}
-            onPressIn={() => handlePressIn(studentScaleAnim)}
-            onPressOut={() => handlePressOut(studentScaleAnim)}
-          >
-            <Animated.View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.card,
-                  opacity: studentCardFadeAnim,
-                  transform: [{ translateY: studentCardSlideAnim }, { scale: studentScaleAnim }],
-                },
-              ]}
-            >
-              <View style={[styles.iconContainer, { backgroundColor: primary.cyan + "20" }]}>
-                <User size={iconSizes.lg} color={primary.cyan} />
-              </View>
-              <View style={styles.cardContent}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  {t("userType.student")}
-                </Text>
-                <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>
-                  {t("userType.studentDesc")}
-                </Text>
-              </View>
-              <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
-            </Animated.View>
-          </Pressable>
+          {renderGlassCard({
+            type: "student",
+            accentColor: ACCENT_COLORS.student,
+            icon: <GraduationCap size={26} color={ACCENT_COLORS.student} />,
+            fadeAnim: studentCardFadeAnim,
+            slideAnim: studentCardSlideAnim,
+            scaleAnim: studentScaleAnim,
+          })}
 
-          {/* Instructor Card */}
-          <Pressable
-            onPress={() => handleUserTypeSelect("instructor")}
-            onPressIn={() => handlePressIn(instructorScaleAnim)}
-            onPressOut={() => handlePressOut(instructorScaleAnim)}
-          >
-            <Animated.View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.card,
-                  opacity: instructorCardFadeAnim,
-                  transform: [
-                    { translateY: instructorCardSlideAnim },
-                    { scale: instructorScaleAnim },
-                  ],
-                },
-              ]}
-            >
-              <View style={[styles.iconContainer, { backgroundColor: primary.navy + "15" }]}>
-                <CheckCircle size={iconSizes.lg} color={primary.navy} />
-              </View>
-              <View style={styles.cardContent}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  {t("userType.instructor")}
-                </Text>
-                <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>
-                  {t("userType.instructorDesc")}
-                </Text>
-              </View>
-              <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
-            </Animated.View>
-          </Pressable>
+          {renderGlassCard({
+            type: "instructor",
+            accentColor: ACCENT_COLORS.instructor,
+            icon: <ClipboardCheck size={26} color={ACCENT_COLORS.instructor} />,
+            fadeAnim: instructorCardFadeAnim,
+            slideAnim: instructorCardSlideAnim,
+            scaleAnim: instructorScaleAnim,
+          })}
 
-          {/* Admin Card */}
-          <Pressable
-            onPress={() => handleUserTypeSelect("admin")}
-            onPressIn={() => handlePressIn(adminScaleAnim)}
-            onPressOut={() => handlePressOut(adminScaleAnim)}
-          >
-            <Animated.View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.card,
-                  opacity: adminCardFadeAnim,
-                  transform: [{ translateY: adminCardSlideAnim }, { scale: adminScaleAnim }],
-                },
-              ]}
-            >
-              <View style={[styles.iconContainer, { backgroundColor: primary.cyan + "15" }]}>
-                <Settings size={iconSizes.lg} color={primary.cyan} />
-              </View>
-              <View style={styles.cardContent}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
-                  {t("userType.admin")}
-                </Text>
-                <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>
-                  {t("userType.adminDesc")}
-                </Text>
-              </View>
-              <ChevronRight size={iconSizes.md} color={colors.textSecondary} />
-            </Animated.View>
-          </Pressable>
+          {renderGlassCard({
+            type: "admin",
+            accentColor: ACCENT_COLORS.admin,
+            icon: <ShieldCheck size={26} color={ACCENT_COLORS.admin} />,
+            fadeAnim: adminCardFadeAnim,
+            slideAnim: adminCardSlideAnim,
+            scaleAnim: adminScaleAnim,
+          })}
         </View>
 
         {/* Footer Note */}
@@ -371,69 +381,92 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     maxWidth: 500,
     width: "100%",
     alignSelf: "center",
   },
   logoContainer: {
     alignItems: "center",
-    marginTop: 128,
-    marginBottom: 24,
+    marginTop: 100,
+    marginBottom: 20,
   },
   titleContainer: {
     alignItems: "center",
-    marginBottom: 32,
+    marginBottom: 16,
   },
   title: {
     textAlign: "center",
-    marginBottom: 4,
-    fontSize: 36,
+    marginBottom: 6,
+    fontSize: 32,
     fontWeight: "bold",
+    letterSpacing: -0.5,
   },
   subtitle: {
     textAlign: "center",
     fontSize: 16,
+    lineHeight: 22,
   },
   cardsContainer: {
-    gap: 16,
-    marginTop: 40,
+    gap: 14,
+    marginTop: 36,
   },
-  card: {
+  glassCard: {
+    borderRadius: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)",
+  },
+  accentStripe: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
+    borderTopLeftRadius: 16,
+    borderBottomLeftRadius: 16,
+  },
+  glassCardInner: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 20,
-    borderRadius: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    paddingVertical: 18,
+    paddingLeft: 20,
+    paddingRight: 16,
   },
-  iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+  iconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   cardContent: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 14,
   },
   cardTitle: {
-    marginBottom: 2,
-    fontSize: 18,
+    marginBottom: 3,
+    fontSize: 17,
     fontWeight: "600",
+    letterSpacing: -0.2,
   },
   cardDescription: {
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  arrowCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
   },
   footer: {
     position: "absolute",
     bottom: 32,
-    left: 20,
-    right: 20,
+    left: 24,
+    right: 24,
     alignItems: "center",
   },
   footerText: {

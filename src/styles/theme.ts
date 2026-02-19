@@ -66,6 +66,7 @@ const lightTheme = {
   surface: "#FFFFFF",
   surfaceElevated: "#FFFFFF",
   card: "#FFFFFF",
+  sheet: "#F0F2F5",
   border: "#E0E0E0",
   borderLight: "#F0F0F0",
   text: "#333333",
@@ -82,6 +83,7 @@ const darkTheme = {
   surface: "#1E1E1E",
   surfaceElevated: "#2D2D2D",
   card: "#2D2D2D",
+  sheet: "#1E1E1E",
   border: "#3D3D3D",
   borderLight: "#2D2D2D",
   text: "#FFFFFF",
@@ -110,6 +112,7 @@ export interface ThemeColors {
   surface: string;
   surfaceElevated: string;
   card: string;
+  sheet: string;
   border: string;
   borderLight: string;
   text: string;

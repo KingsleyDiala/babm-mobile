@@ -213,6 +213,8 @@ export interface BookingRequest extends WithId {
   pickup_location?: string;
   notes?: string;
   status: BookingRequestStatus;
+  rejection_reason_enum?: string;
+  rejection_reason?: string;
   expires_at: ISODateTimeString;
   created_at: ISODateTimeString;
   updated_at?: ISODateTimeString;

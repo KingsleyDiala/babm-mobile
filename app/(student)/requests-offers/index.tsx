@@ -39,7 +39,7 @@ import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
-import { EmptyState, SkeletonBox } from "@/components/ui";
+import { EmptyState, SkeletonBox, BottomSheet } from "@/components/ui";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import {
@@ -128,8 +128,16 @@ export default function RequestsOffersScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  // Get initial tab from deep link query params
-  const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>();
+  // Get initial tab, status filter, and optional new request ID from query params
+  const {
+    tab: initialTab,
+    status: initialStatus,
+    newRequestId,
+  } = useLocalSearchParams<{
+    tab?: string;
+    status?: string;
+    newRequestId?: string;
+  }>();
 
   // Helper to get initial tab
   const getInitialTab = (): TabType => {
@@ -139,9 +147,18 @@ export default function RequestsOffersScreen() {
     return "incoming";
   };
 
+  // Helper to get initial status tab
+  const getInitialStatus = (): StatusTabType => {
+    const validStatuses: StatusTabType[] = ["pending", "approved", "rejected", "expired"];
+    if (initialStatus && validStatuses.includes(initialStatus as StatusTabType)) {
+      return initialStatus as StatusTabType;
+    }
+    return "pending";
+  };
+
   // State - initialize from query param if present
   const [activeTab, setActiveTab] = useState<TabType>(getInitialTab());
-  const [activeStatusTab, setActiveStatusTab] = useState<StatusTabType>("pending");
+  const [activeStatusTab, setActiveStatusTab] = useState<StatusTabType>(getInitialStatus());
   const [refreshing, setRefreshing] = useState(false);
   const [processingOfferId, setProcessingOfferId] = useState<string | null>(null);
   const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
@@ -155,6 +172,10 @@ export default function RequestsOffersScreen() {
   );
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const dateScrollRef = useRef<ScrollView>(null);
+
+  // New request bottom sheet state (shown after booking wizard completes)
+  const [showNewRequestSheet, setShowNewRequestSheet] = useState(!!newRequestId);
+  const sheetShownRef = useRef(false);
 
   // Animation values
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -170,14 +191,14 @@ export default function RequestsOffersScreen() {
 
   // Data hooks
   const {
-    requests,
+    requests: allRequests,
     isLoading: isLoadingRequests,
     refetch: refetchRequests,
     cancel: cancelRequest,
   } = useStudentRequests();
 
   const {
-    offers,
+    offers: allOffers,
     isLoading: isLoadingOffers,
     refetch: refetchOffers,
     accept: acceptOffer,
@@ -185,7 +206,7 @@ export default function RequestsOffersScreen() {
   } = useStudentLessonOffers();
 
   const {
-    requests: rescheduleRequests,
+    requests: allRescheduleRequests,
     isLoading: isLoadingReschedules,
     refetch: refetchReschedules,
     approve: approveReschedule,
@@ -193,12 +214,50 @@ export default function RequestsOffersScreen() {
   } = useStudentRescheduleRequests();
 
   const {
-    requests: adminRequests,
+    requests: allAdminRequests,
     isLoading: isLoadingAdminRequests,
     refetch: refetchAdminRequests,
     approve: approveAdminRequest,
     reject: rejectAdminRequest,
   } = useStudentAdminRequests();
+
+  // Limit displayed data to the 14-day date window (matches date filter range)
+  const dateWindowEnd = useMemo(() => addDays(startOfDay(new Date()), DATE_RANGE_DAYS), []);
+
+  const requests = useMemo(
+    () => allRequests.filter((r) => parseISO(r.requested_start) < dateWindowEnd),
+    [allRequests, dateWindowEnd]
+  );
+  const offers = useMemo(
+    () => allOffers.filter((o) => parseISO(o.requested_start) < dateWindowEnd),
+    [allOffers, dateWindowEnd]
+  );
+  const rescheduleRequests = useMemo(
+    () => allRescheduleRequests.filter((r) => parseISO(r.requested_start) < dateWindowEnd),
+    [allRescheduleRequests, dateWindowEnd]
+  );
+  const adminRequests = useMemo(
+    () => allAdminRequests.filter((r) => parseISO(r.requested_start) < dateWindowEnd),
+    [allAdminRequests, dateWindowEnd]
+  );
+
+  // Find the newly created request to display in the bottom sheet
+  const newRequest = useMemo(() => {
+    if (!newRequestId) return null;
+    return requests.find((r) => r.id === newRequestId) ?? null;
+  }, [newRequestId, requests]);
+
+  // Show the sheet once when the new request is found
+  useEffect(() => {
+    if (newRequest && newRequestId && !sheetShownRef.current) {
+      sheetShownRef.current = true;
+      setShowNewRequestSheet(true);
+    }
+  }, [newRequest, newRequestId]);
+
+  const handleCloseNewRequestSheet = useCallback(() => {
+    setShowNewRequestSheet(false);
+  }, []);
 
   const isLoading =
     isLoadingRequests || isLoadingOffers || isLoadingReschedules || isLoadingAdminRequests;
@@ -284,53 +343,66 @@ export default function RequestsOffersScreen() {
   );
 
   // Calculate counts for each status (for status tabs badges)
+  // When a date is selected, counts reflect only items for that date
   const requestCounts = useMemo(() => {
-    const pending = requests.filter(
+    const filtered = selectedDate
+      ? requests.filter((r) => isSameDay(parseISO(r.requested_start), selectedDate))
+      : requests;
+    const pending = filtered.filter(
       (r) => r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
     ).length;
-    const approved = requests.filter((r) => r.status === "APPROVED").length;
-    const rejected = requests.filter((r) => r.status === "REJECTED").length;
-    const expired = requests.filter(
+    const approved = filtered.filter((r) => r.status === "APPROVED").length;
+    const rejected = filtered.filter((r) => r.status === "REJECTED").length;
+    const expired = filtered.filter(
       (r) => r.status === "PENDING" && r.expires_at && isPast(parseISO(r.expires_at))
     ).length;
     return { pending, approved, rejected, expired };
-  }, [requests]);
+  }, [requests, selectedDate]);
 
   const adminCounts = useMemo(() => {
-    const pending = adminRequests.filter(
+    const filtered = selectedDate
+      ? adminRequests.filter((r) => isSameDay(parseISO(r.requested_start), selectedDate))
+      : adminRequests;
+    const pending = filtered.filter(
       (r) => r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
     ).length;
-    const approved = adminRequests.filter((r) => r.status === "APPROVED").length;
-    const rejected = adminRequests.filter((r) => r.status === "REJECTED").length;
-    const expired = adminRequests.filter(
+    const approved = filtered.filter((r) => r.status === "APPROVED").length;
+    const rejected = filtered.filter((r) => r.status === "REJECTED").length;
+    const expired = filtered.filter(
       (r) => r.status === "PENDING" && r.expires_at && isPast(parseISO(r.expires_at))
     ).length;
     return { pending, approved, rejected, expired };
-  }, [adminRequests]);
+  }, [adminRequests, selectedDate]);
 
   const offerCounts = useMemo(() => {
-    const pending = offers.filter(
+    const filtered = selectedDate
+      ? offers.filter((o) => isSameDay(parseISO(o.requested_start), selectedDate))
+      : offers;
+    const pending = filtered.filter(
       (o) => o.status === "PENDING" && (!o.expires_at || !isPast(parseISO(o.expires_at)))
     ).length;
-    const approved = offers.filter((o) => o.status === "APPROVED").length;
-    const rejected = offers.filter((o) => o.status === "REJECTED").length;
-    const expired = offers.filter(
+    const approved = filtered.filter((o) => o.status === "APPROVED").length;
+    const rejected = filtered.filter((o) => o.status === "REJECTED").length;
+    const expired = filtered.filter(
       (o) => o.status === "PENDING" && o.expires_at && isPast(parseISO(o.expires_at))
     ).length;
     return { pending, approved, rejected, expired };
-  }, [offers]);
+  }, [offers, selectedDate]);
 
   const rescheduleCounts = useMemo(() => {
-    const pending = rescheduleRequests.filter(
+    const filtered = selectedDate
+      ? rescheduleRequests.filter((r) => isSameDay(parseISO(r.requested_start), selectedDate))
+      : rescheduleRequests;
+    const pending = filtered.filter(
       (r) => r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
     ).length;
-    const approved = rescheduleRequests.filter((r) => r.status === "APPROVED").length;
-    const rejected = rescheduleRequests.filter((r) => r.status === "REJECTED").length;
-    const expired = rescheduleRequests.filter(
+    const approved = filtered.filter((r) => r.status === "APPROVED").length;
+    const rejected = filtered.filter((r) => r.status === "REJECTED").length;
+    const expired = filtered.filter(
       (r) => r.status === "PENDING" && r.expires_at && isPast(parseISO(r.expires_at))
     ).length;
     return { pending, approved, rejected, expired };
-  }, [rescheduleRequests]);
+  }, [rescheduleRequests, selectedDate]);
 
   // Combined counts for incoming tab (offers + reschedules + admin)
   const incomingCounts = useMemo(
@@ -545,15 +617,19 @@ export default function RequestsOffersScreen() {
     [clearButtonAnim]
   );
 
-  // Handle deep link tab parameter changes (when screen is already mounted)
+  // Handle deep link tab/status parameter changes (when screen is already mounted)
   useEffect(() => {
     const newTab = getInitialTab();
+    const newStatus = getInitialStatus();
     if (newTab !== activeTab) {
       LayoutAnimation.configureNext(TAB_SWITCH_ANIMATION);
       setActiveTab(newTab);
     }
+    if (newStatus !== activeStatusTab) {
+      setActiveStatusTab(newStatus);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTab]);
+  }, [initialTab, initialStatus]);
 
   // Entrance animations
   useEffect(() => {
@@ -957,7 +1033,7 @@ export default function RequestsOffersScreen() {
         <View style={styles.headerRight}>
           {pendingCount > 0 && (
             <View style={styles.totalBadge}>
-              <Text style={styles.totalBadgeText}>{pendingCount}</Text>
+              <Text style={styles.totalBadgeText}>{pendingCount > 99 ? "99+" : pendingCount}</Text>
             </View>
           )}
         </View>
@@ -986,7 +1062,7 @@ export default function RequestsOffersScreen() {
             <TabButton
               tab="incoming"
               activeTab={activeTab}
-              count={offers.length + rescheduleRequests.length + adminRequests.length}
+              count={incomingCounts.pending}
               icon={Gift}
               label={t("student.requestsOffers.tabs.incoming")}
               onPress={() => handleTabPress("incoming")}
@@ -994,7 +1070,7 @@ export default function RequestsOffersScreen() {
             <TabButton
               tab="outgoing"
               activeTab={activeTab}
-              count={requests.length}
+              count={outgoingCounts.pending}
               icon={Send}
               label={t("student.requestsOffers.tabs.outgoing")}
               onPress={() => handleTabPress("outgoing")}
@@ -1206,6 +1282,16 @@ export default function RequestsOffersScreen() {
       {/* Modals */}
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
+
+      {/* New booking request bottom sheet */}
+      <BottomSheet
+        visible={showNewRequestSheet && !!newRequest}
+        onClose={handleCloseNewRequestSheet}
+        title={t("student.booking.requestSent")}
+        subtitle={t("student.booking.requestCreated")}
+      >
+        {newRequest && <StudentRequestCard request={newRequest} />}
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -1231,7 +1317,9 @@ function TabButton({ tab, activeTab, count, icon: Icon, label, onPress }: TabBut
       <Text style={[styles.tabText, isActive && styles.tabTextActive]}>{label}</Text>
       {count > 0 && (
         <View style={[styles.tabBadge, isActive && styles.tabBadgeActive]}>
-          <Text style={[styles.tabBadgeText, isActive && styles.tabBadgeTextActive]}>{count}</Text>
+          <Text style={[styles.tabBadgeText, isActive && styles.tabBadgeTextActive]}>
+            {count > 99 ? "99+" : count}
+          </Text>
         </View>
       )}
     </Pressable>

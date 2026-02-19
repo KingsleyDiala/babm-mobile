@@ -43,7 +43,7 @@ import {
 
 import { useTranslation } from "@/i18n";
 import { useStyles, spacing } from "@/styles";
-import { Button, EmptyState, SuccessScreen, SkeletonLayouts, Skeleton } from "@/components/ui";
+import { Button, EmptyState, SkeletonLayouts, Skeleton } from "@/components/ui";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import {
   LessonTypeCard,
@@ -348,6 +348,13 @@ export default function BookingScreen() {
     }
   }, [studentProfile, pickupLocation, setBookingDetails]);
 
+  // Store calculated price in booking state so submitBooking() uses the correct value
+  useEffect(() => {
+    if (totalPrice !== null) {
+      setBookingDetails({ price: totalPrice });
+    }
+  }, [totalPrice, setBookingDetails]);
+
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
@@ -510,18 +517,15 @@ export default function BookingScreen() {
 
   const handleConfirmBooking = useCallback(async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await submitBooking();
-  }, [submitBooking]);
-
-  const handleBookingComplete = useCallback(() => {
-    resetBooking();
-    router.push("/(student)/(tabs)/lessons");
-  }, [resetBooking]);
-
-  const handleBookAnother = useCallback(() => {
-    resetBooking();
-    setSelectedDate(null);
-  }, [resetBooking]);
+    const createdRequest = await submitBooking();
+    if (createdRequest) {
+      resetBooking();
+      router.replace({
+        pathname: "/(student)/requests-offers",
+        params: { tab: "outgoing", newRequestId: createdRequest.id },
+      });
+    }
+  }, [submitBooking, resetBooking]);
 
   const handleClose = useCallback(async () => {
     // If in the middle of booking, confirm before closing
@@ -632,22 +636,6 @@ export default function BookingScreen() {
       return slot;
     });
   }, [selectedDate, availableDays, slotSettings?.minNoticeHours]);
-
-  // Render success screen
-  if (step === "success") {
-    return (
-      <SuccessScreen
-        title={t("student.booking.success")}
-        message={t("student.booking.successMessage")}
-        buttonText={t("student.booking.viewLessons")}
-        onButtonPress={handleBookingComplete}
-        secondaryButtonText={t("student.booking.bookAnother")}
-        onSecondaryButtonPress={handleBookAnother}
-        icon={<CalendarCheck2 size={48} color="#FFFFFF" strokeWidth={2} />}
-        iconBackgroundColor={colors.success}
-      />
-    );
-  }
 
   // Show blocking state if student cannot book (documents not signed or booking restricted)
   if (showEligibilityBlock) {
@@ -1157,7 +1145,6 @@ export default function BookingScreen() {
                   title={t("common.next")}
                   onPress={handleConfirmSlots}
                   disabled={!slot}
-                  size="sm"
                   fullWidth
                 />
               </View>

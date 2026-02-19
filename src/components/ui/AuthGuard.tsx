@@ -5,7 +5,7 @@
  */
 
 import { useEffect } from "react";
-import { router, useRootNavigationState, useNavigationContainerRef } from "expo-router";
+import { Redirect, router, useRootNavigationState, useNavigationContainerRef } from "expo-router";
 import { View, Text, ActivityIndicator, StyleSheet } from "react-native";
 import { ShieldAlert } from "lucide-react-native";
 
@@ -51,12 +51,7 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  // Get root NavigationContainer ref for reliable navigation from nested screens.
-  // router.replace() dispatches StackActions.replace which only targets the focused
-  // Stack navigator and does NOT bubble up. From inside (student)/(tabs)/..., the
-  // focused Stack is the student Stack — which has no "index" route — so
-  // router.replace("/") silently fails. Using the container ref's resetRoot()
-  // directly resets the root navigator's state, working from any depth.
+  // NavigationContainer ref for wrong-role fallback redirect
   const navigationRef = useNavigationContainerRef();
 
   // Check if navigation is ready before attempting any navigation
@@ -64,24 +59,11 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
   const navigationReady =
     rootNavigationState?.key !== null && rootNavigationState?.key !== undefined;
 
+  // Handle wrong-role redirects via useEffect (only when authenticated but wrong role)
   useEffect(() => {
-    // Wait for navigation to be ready and auth to finish loading
-    // CRITICAL: Don't redirect until navigation is ready - prevents "route not found" errors
-    if (!navigationReady || isLoading) return undefined;
+    if (!navigationReady || isLoading || !isAuthenticated) return undefined;
 
-    // If not authenticated, reset the root navigator to the index screen.
-    // The index screen will then redirect to the login screen.
-    if (!isAuthenticated) {
-      navigationRef.resetRoot({
-        index: 0,
-        routes: [{ name: "index" }],
-      });
-      return undefined;
-    }
-
-    // If role is required and user has wrong role, redirect to correct dashboard
     if (requiredRole && user?.userType !== requiredRole) {
-      // Small delay to prevent navigation race conditions
       const timeout = setTimeout(() => {
         if (user?.userType === "student") {
           router.replace("/(student)/(tabs)" as never);
@@ -90,7 +72,6 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
         } else if (user?.userType === "admin") {
           router.replace("/(admin)/(tabs)" as never);
         } else {
-          // Fallback to root if userType is unknown (handles login redirect)
           navigationRef.resetRoot({
             index: 0,
             routes: [{ name: "index" }],
@@ -113,20 +94,14 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     );
   }
 
-  // Not authenticated (e.g., after logout): show a brief loading spinner while
-  // the useEffect above resets navigation to the index/login screen.
-  // Navigation uses resetRoot() on the NavigationContainer ref, which works
-  // regardless of child navigator mount state, so children don't need to stay mounted.
+  // Not authenticated (e.g., after logout): use Expo Router's <Redirect> to navigate
+  // directly to the login screen. This works from any navigator depth, unlike
+  // resetRoot() which silently fails from nested navigators.
   if (!isAuthenticated) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+    return <Redirect href="/(auth)/login" />;
   }
 
   // If navigation isn't ready yet but user is authenticated, return null to prevent flicker
-  // The navigation will complete shortly and children will render
   if (!navigationReady) {
     return null;
   }

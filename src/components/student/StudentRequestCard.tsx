@@ -23,8 +23,8 @@ import { useStyles, spacing, borderRadius, shadows } from "@/styles";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 import { Badge, Avatar } from "@/components/ui";
 import { useTranslation } from "@/i18n";
-import { getLessonTypeLabel } from "@/types/booking";
-import type { BookingRequest, BookingRequestStatus } from "@/types/booking";
+import { getLessonTypeLabel, getRejectionReasonLabel } from "@/types/booking";
+import type { BookingRequest, BookingRequestStatus, RejectionReasonEnum } from "@/types/booking";
 
 interface StudentRequestCardProps {
   request: BookingRequest;
@@ -262,6 +262,23 @@ export function StudentRequestCard({
           </View>
         </View>
 
+        {/* Rejection Reason (only for rejected requests) */}
+        {request.status === "REJECTED" && request.rejection_reason_enum && (
+          <View style={[styles.rejectionContainer, { backgroundColor: colors.error + "10" }]}>
+            <Text style={[styles.rejectionLabel, { color: colors.error }]}>
+              {t("student.requests.rejectionReason")}
+            </Text>
+            <Text style={[styles.rejectionText, { color: colors.text }]}>
+              {getRejectionReasonLabel(request.rejection_reason_enum as RejectionReasonEnum)}
+            </Text>
+            {request.rejection_reason && request.rejection_reason_enum === "OTHER" && (
+              <Text style={[styles.rejectionCustomText, { color: colors.textSecondary }]}>
+                {request.rejection_reason}
+              </Text>
+            )}
+          </View>
+        )}
+
         {/* Notes if any */}
         {request.notes && (
           <View style={[styles.notesContainer, { backgroundColor: colors.surface }]}>
@@ -388,6 +405,27 @@ const styles = StyleSheet.create({
   instructorName: {
     fontSize: 14,
     fontWeight: "600",
+  },
+  rejectionContainer: {
+    padding: spacing[3],
+    borderRadius: borderRadius.sm,
+    marginTop: spacing[3],
+  },
+  rejectionLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginBottom: spacing[1],
+  },
+  rejectionText: {
+    fontSize: 13,
+    fontWeight: "500",
+    lineHeight: 18,
+  },
+  rejectionCustomText: {
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: spacing[1],
+    fontStyle: "italic",
   },
   notesContainer: {
     padding: spacing[3],

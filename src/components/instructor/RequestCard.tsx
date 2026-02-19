@@ -30,8 +30,17 @@ export function RequestCard({ request, onPress, testID }: RequestCardProps) {
   const [timeLeft, setTimeLeft] = useState<string>("");
   const [isExpiringSoon, setIsExpiringSoon] = useState(false);
 
-  // Calculate and update expiry countdown
+  // Only show expiry countdown for pending requests
+  const isPending = request.status === "PENDING";
+
+  // Calculate and update expiry countdown (only for pending requests)
   useEffect(() => {
+    if (!isPending) {
+      setTimeLeft("");
+      setIsExpiringSoon(false);
+      return;
+    }
+
     const updateCountdown = () => {
       const now = new Date();
       const expiresAt = parseISO(request.expires_at);
@@ -57,7 +66,7 @@ export function RequestCard({ request, onPress, testID }: RequestCardProps) {
     updateCountdown();
     const interval = setInterval(updateCountdown, 60000); // Update every minute
     return () => clearInterval(interval);
-  }, [request.expires_at, t]);
+  }, [request.expires_at, request.status, isPending, t]);
 
   const handlePressIn = () => {
     if (onPress) {
@@ -111,31 +120,35 @@ export function RequestCard({ request, onPress, testID }: RequestCardProps) {
         styles.container,
         {
           backgroundColor: colors.card,
-          borderColor: isExpiringSoon ? colors.warning : colors.border,
-          borderWidth: isExpiringSoon ? 1.5 : 1,
+          borderColor: isPending && isExpiringSoon ? colors.warning : colors.border,
+          borderWidth: isPending && isExpiringSoon ? 1.5 : 1,
         },
         { transform: [{ scale: scaleAnim }] },
       ]}
       testID={testID}
     >
-      {/* Header: Expiry timer + Status badge */}
+      {/* Header: Expiry timer (pending only) + Status badge */}
       <View style={styles.header}>
-        <View
-          style={[
-            styles.expiryBadge,
-            { backgroundColor: isExpiringSoon ? colors.warningLight + "30" : colors.surface },
-          ]}
-        >
-          <Timer size={14} color={isExpiringSoon ? colors.warning : colors.textSecondary} />
-          <Text
+        {isPending && timeLeft ? (
+          <View
             style={[
-              styles.expiryText,
-              { color: isExpiringSoon ? colors.warning : colors.textSecondary },
+              styles.expiryBadge,
+              { backgroundColor: isExpiringSoon ? colors.warningLight + "30" : colors.surface },
             ]}
           >
-            {timeLeft}
-          </Text>
-        </View>
+            <Timer size={14} color={isExpiringSoon ? colors.warning : colors.textSecondary} />
+            <Text
+              style={[
+                styles.expiryText,
+                { color: isExpiringSoon ? colors.warning : colors.textSecondary },
+              ]}
+            >
+              {timeLeft}
+            </Text>
+          </View>
+        ) : (
+          <View />
+        )}
         <Badge
           label={t(`status.${request.status.toLowerCase()}`)}
           variant={getStatusVariant()}

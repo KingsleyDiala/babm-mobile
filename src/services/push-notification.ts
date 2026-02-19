@@ -70,6 +70,7 @@ const ALLOWED_NOTIFICATION_ROUTES: readonly string[] = [
   "/(student)/(tabs)/profile",
   "/(student)/appointments",
   "/(student)/booking",
+  "/(student)/lessons",
   "/(student)/notifications",
   "/(student)/requests-offers",
   // Instructor routes
@@ -160,10 +161,12 @@ export async function requestNotificationPermissions(): Promise<boolean> {
 }
 
 /**
- * Get the Expo push token for this device
- * @returns The push token or null if unavailable
+ * Get the native device push token (APNs for iOS, FCM for Android)
+ * Uses native tokens instead of Expo tokens so notifications always open
+ * the app directly rather than routing through Expo.
+ * @returns The native push token or null if unavailable
  */
-export async function getExpoPushToken(): Promise<string | null> {
+export async function getDevicePushToken(): Promise<string | null> {
   // Early exit for Expo Go - avoids noisy errors
   if (isExpoGo) {
     return null;
@@ -178,21 +181,14 @@ export async function getExpoPushToken(): Promise<string | null> {
       return null;
     }
 
-    // Get the project ID from app config
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+    // Get native device push token (APNs on iOS, FCM on Android)
+    const tokenData = await Notifications.getDevicePushTokenAsync();
 
-    if (!projectId) {
-      logger.error("Missing EAS project ID in app config");
-      return null;
-    }
-
-    // Get push token
-    const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId,
+    logger.notification("Native device push token obtained", {
+      platform: tokenData.type,
+      token: String(tokenData.data).substring(0, 20) + "...",
     });
-
-    logger.notification("Push token obtained", { token: tokenData.data.substring(0, 20) + "..." });
-    return tokenData.data;
+    return String(tokenData.data);
   } catch (error) {
     // Check if this is an expected error (missing entitlements in Expo Go or simulator)
     const errorMessage = error instanceof Error ? error.message : String(error);
@@ -206,11 +202,16 @@ export async function getExpoPushToken(): Promise<string | null> {
         "Push notifications not available - requires development build with entitlements"
       );
     } else {
-      logger.error("Failed to get push token", error);
+      logger.error("Failed to get device push token", error);
     }
     return null;
   }
 }
+
+/**
+ * @deprecated Use getDevicePushToken() instead. Kept for backward compatibility.
+ */
+export const getExpoPushToken = getDevicePushToken;
 
 /**
  * Register the push token with the backend (multi-device support)
@@ -283,8 +284,8 @@ export async function removePushTokenFromBackend(): Promise<boolean> {
  */
 export async function initializePushNotifications(): Promise<string | null> {
   try {
-    // Get the push token
-    const token = await getExpoPushToken();
+    // Get the native device push token (APNs/FCM)
+    const token = await getDevicePushToken();
 
     if (!token) {
       return null;
@@ -293,7 +294,7 @@ export async function initializePushNotifications(): Promise<string | null> {
     // Set up Android notification channel
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
-        name: "default",
+        name: "BA Fahrschule",
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: "#FF6B35",

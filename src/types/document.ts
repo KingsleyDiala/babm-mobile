@@ -67,6 +67,8 @@ export interface StudentDocument {
   document_type_translated: string;
   status: StudentDocumentStatus;
   signature_required: boolean;
+  required_signatures_count?: number;
+  completed_signatures_count?: number;
   signed_at?: string | null;
   expires_at?: string | null;
   created_at: string;
@@ -184,14 +186,22 @@ export const isDocumentSigned = (document: StudentDocument): boolean => {
 
 /**
  * Check if document requires action (signature)
+ * Uses required_signatures_count when available (accounts for templates
+ * where only drivingSchool placeholders exist and no user signature is needed)
  */
 export const documentRequiresAction = (document: StudentDocument): boolean => {
-  return (
-    document.signature_required &&
-    document.status !== "SIGNED" &&
-    document.status !== "COMPLETED" &&
-    document.status !== "ARCHIVED"
-  );
+  if (
+    document.status === "SIGNED" ||
+    document.status === "COMPLETED" ||
+    document.status === "ARCHIVED"
+  ) {
+    return false;
+  }
+
+  const requiredCount = document.required_signatures_count ?? (document.signature_required ? 1 : 0);
+  const completedCount = document.completed_signatures_count ?? 0;
+
+  return requiredCount > 0 && completedCount < requiredCount;
 };
 
 /**

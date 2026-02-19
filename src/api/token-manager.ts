@@ -21,6 +21,7 @@ export interface StoredUserData {
   role: string;
   userType: "student" | "instructor" | "admin";
   profileImage?: string;
+  onboardingCompletedAt?: string | null;
 }
 
 /**

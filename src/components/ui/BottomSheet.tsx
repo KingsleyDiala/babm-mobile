@@ -63,6 +63,8 @@ export interface BottomSheetProps {
   visible: boolean;
   /** Callback when the sheet should close */
   onClose: () => void;
+  /** Callback fired after the sheet Modal is fully dismissed (animation complete + Modal unmounted) */
+  onDismissed?: () => void;
   /** Sheet title */
   title?: string;
   /** Sheet subtitle (displayed below title) */
@@ -86,6 +88,7 @@ export interface BottomSheetProps {
 export function BottomSheet({
   visible,
   onClose,
+  onDismissed,
   title,
   subtitle,
   children,
@@ -120,6 +123,10 @@ export function BottomSheet({
     [backdropAnim]
   );
 
+  // Keep a stable ref to onDismissed to avoid re-creating animateOut
+  const onDismissedRef = useRef(onDismissed);
+  onDismissedRef.current = onDismissed;
+
   // Animate out then hide modal
   const animateOut = useCallback(
     (shouldCallOnClose: boolean) => {
@@ -139,6 +146,8 @@ export function BottomSheet({
         if (shouldCallOnClose) {
           onClose();
         }
+        // Notify parent that the Modal is fully dismissed
+        onDismissedRef.current?.();
       });
     },
     [slideAnim, backdropAnim, onClose]
@@ -352,7 +361,7 @@ const useSheetStyles = createThemedStyles((colors) => ({
     justifyContent: "flex-end" as const,
   },
   sheet: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.sheet,
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
     shadowColor: common.black,

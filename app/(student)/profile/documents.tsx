@@ -55,6 +55,7 @@ import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/ani
 import { useStudentDocuments, useSignDocument, useStudentComplianceDocuments } from "@/hooks";
 import { useFeedback } from "@/hooks/useFeedback";
 import type { StudentDocument, DocumentType, StudentDocumentStatus } from "@/types/document";
+import { documentRequiresAction } from "@/types/document";
 import type {
   ComplianceDocument,
   ComplianceDocumentType,
@@ -122,6 +123,9 @@ export default function DocumentsScreen() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
+
+  // Pending action to execute after BottomSheet Modal is fully dismissed
+  const pendingActionRef = useRef<(() => void) | null>(null);
 
   // Compliance document upload state
   const [showUploadSheet, setShowUploadSheet] = useState(false);
@@ -321,28 +325,49 @@ export default function DocumentsScreen() {
   const handleCloseSheet = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowActionSheet(false);
-    // Delay clearing selected document for animation
-    setTimeout(() => setSelectedDocument(null), 300);
+  }, []);
+
+  // Called when BottomSheet Modal is fully dismissed (animation done + Modal unmounted)
+  const handleSheetDismissed = useCallback(() => {
+    // Execute any pending action (e.g., open PDF viewer or signature modal)
+    if (pendingActionRef.current) {
+      const action = pendingActionRef.current;
+      pendingActionRef.current = null;
+      action();
+    } else {
+      // No pending action, clear selected document
+      setSelectedDocument(null);
+    }
   }, []);
 
   // View document (opens PDF viewer)
-  const handleViewDocument = useCallback(async () => {
-    if (!selectedDocument) return;
+  const handleViewDocument = useCallback(() => {
+    if (!selectedDocument) {
+      return;
+    }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setShowActionSheet(false);
-    setLoadingPdf(true);
-    setPdfError(null);
-    setShowPDFViewer(true);
 
-    try {
-      const url = await getDocumentUrl(selectedDocument.id);
-      setPdfUrl(url);
-    } catch (error) {
-      setPdfError(error instanceof Error ? error.message : t("documents.downloadFailed"));
-    } finally {
-      setLoadingPdf(false);
-    }
+    // Store the document ID before closing the sheet (closure safety)
+    const docId = selectedDocument.id;
+
+    // Schedule PDF viewer to open AFTER BottomSheet Modal is fully dismissed
+    pendingActionRef.current = async () => {
+      setLoadingPdf(true);
+      setPdfError(null);
+      setShowPDFViewer(true);
+
+      try {
+        const url = await getDocumentUrl(docId);
+        setPdfUrl(url);
+      } catch (error) {
+        setPdfError(error instanceof Error ? error.message : t("documents.downloadFailed"));
+      } finally {
+        setLoadingPdf(false);
+      }
+    };
+
+    setShowActionSheet(false);
   }, [selectedDocument, getDocumentUrl, t]);
 
   // Download document handler - downloads and opens share sheet to save
@@ -479,11 +504,11 @@ export default function DocumentsScreen() {
   // Open signature modal
   const handleSignDocument = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setShowActionSheet(false);
-    // Small delay to allow bottom sheet to close
-    setTimeout(() => {
+    // Schedule signature modal to open AFTER BottomSheet Modal is fully dismissed
+    pendingActionRef.current = () => {
       setShowSignatureModal(true);
-    }, 300);
+    };
+    setShowActionSheet(false);
   }, []);
 
   // Close signature modal
@@ -616,8 +641,7 @@ export default function DocumentsScreen() {
                   const statusConfig = getStatusConfig(doc.status);
                   const StatusIcon = statusConfig.icon;
                   const iconColor = getDocumentIconColor(doc.document_type);
-                  const needsSignature =
-                    doc.signature_required && doc.status !== "SIGNED" && doc.status !== "COMPLETED";
+                  const needsSignature = documentRequiresAction(doc);
 
                   return (
                     <Animated.View key={doc.id} style={getAnimStyle(index)}>
@@ -716,6 +740,7 @@ export default function DocumentsScreen() {
       <BottomSheet
         visible={showActionSheet}
         onClose={handleCloseSheet}
+        onDismissed={handleSheetDismissed}
         title={getDocumentTitle(selectedDocument)}
         showHandle
       >
@@ -803,31 +828,29 @@ export default function DocumentsScreen() {
           </Pressable>
 
           {/* Sign Document Option - only show for unsigned documents that require signature */}
-          {selectedDocument?.signature_required &&
-            selectedDocument.status !== "SIGNED" &&
-            selectedDocument.status !== "COMPLETED" && (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.sheetOption,
-                  styles.signOption,
-                  pressed && styles.sheetOptionPressed,
-                ]}
-                onPress={handleSignDocument}
-              >
-                <IconBackground size="medium" color={colors.warning} opacity={15}>
-                  <PenLine size={22} color={colors.warning} />
-                </IconBackground>
-                <View style={styles.sheetOptionContent}>
-                  <Text style={styles.sheetOptionTitle}>
-                    {locale === "de" ? "Dokument unterschreiben" : "Sign Document"}
-                  </Text>
-                  <Text style={styles.sheetOptionSubtitle}>
-                    {locale === "de" ? "Digital unterschreiben" : "Sign digitally"}
-                  </Text>
-                </View>
-                <ChevronRight size={20} color={colors.textSecondary} />
-              </Pressable>
-            )}
+          {selectedDocument && documentRequiresAction(selectedDocument) && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.sheetOption,
+                styles.signOption,
+                pressed && styles.sheetOptionPressed,
+              ]}
+              onPress={handleSignDocument}
+            >
+              <IconBackground size="medium" color={colors.warning} opacity={15}>
+                <PenLine size={22} color={colors.warning} />
+              </IconBackground>
+              <View style={styles.sheetOptionContent}>
+                <Text style={styles.sheetOptionTitle}>
+                  {locale === "de" ? "Dokument unterschreiben" : "Sign Document"}
+                </Text>
+                <Text style={styles.sheetOptionSubtitle}>
+                  {locale === "de" ? "Digital unterschreiben" : "Sign digitally"}
+                </Text>
+              </View>
+              <ChevronRight size={20} color={colors.textSecondary} />
+            </Pressable>
+          )}
         </View>
       </BottomSheet>
 

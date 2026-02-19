@@ -72,6 +72,30 @@
       "goBack": "Zurück",
       "showPassword": "Passwort anzeigen",
       "hidePassword": "Passwort verbergen"
+    },
+    "issueType": {
+      "FIRST_ISSUE": "Erstausfertigung",
+      "EXTENSION": "Erweiterung",
+      "CONVERSION": "Umschreibung",
+      "REISSUANCE": "Neuerteilung",
+      "SCHOOL_TRANSFER": "Fahrschulwechsel",
+      "CLASS_UPGRADE": "Aufstieg / Stufenaufstieg",
+      "KEY_NUMBER": "Schlüsselzahl (B196/B96)",
+      "RENEWAL": "Verlängerung",
+      "PROFESSIONAL_QUALIFICATION": "BKrFQG (Berufskraftfahrerqualifikation)"
+    },
+    "reissuanceSubType": {
+      "COURT_REVOCATION": "Nach gerichtlichem Entzug",
+      "ADMINISTRATIVE_REVOCATION": "Nach behördlichem Entzug",
+      "VOLUNTARY_SURRENDER": "Nach freiwilligem Verzicht"
+    },
+    "keyNumberType": {
+      "B196": "B196 – 125ccm Leichtkrafträder",
+      "B96": "B96 – Schwere Anhänger"
+    },
+    "profQualType": {
+      "INITIAL_QUALIFICATION": "Grundqualifikation (140 Stunden)",
+      "REFRESHER": "Weiterbildung (35 Stunden / 5 Module)"
     }
   },
   "lessonTypes": {
@@ -518,7 +542,8 @@
       "filterByDate": "Nach Datum filtern",
       "request": "Anfrage",
       "requestsPlural": "Anfragen",
-      "viewRequests": "Anfragen anzeigen"
+      "viewRequests": "Anfragen anzeigen",
+      "rejectionReason": "Ablehnungsgrund"
     },
     "offers": {
       "title": "Terminangebote",
@@ -762,7 +787,27 @@
         "hours20": "Fantastisch! Sie haben schon 20 Stunden gefahren!",
         "hours30": "Ausgezeichnet! 30 Stunden Fahrerfahrung - fast bereit für die Prüfung!"
       },
-      "practiceNow": "Jetzt üben"
+      "practiceNow": "Jetzt üben",
+      "courseOverview": {
+        "title": "Kursübersicht",
+        "ofHours": "von {{total}} Stunden",
+        "remainingHours": "Stunden verbleibend"
+      },
+      "trainingProgress": {
+        "title": "Ausbildungsfortschritt",
+        "completed": "Absolviert",
+        "mandatory": "Pflicht",
+        "progress": "Fortschritt",
+        "noData": "Keine Ausbildungsdaten vorhanden"
+      },
+      "attendanceStats": {
+        "title": "Anwesenheitsstatistik",
+        "attendanceRate": "Anwesenheitsrate",
+        "completed": "Absolviert",
+        "cancelled": "Abgesagt",
+        "noShows": "Nicht erschienen",
+        "total": "Gesamt"
+      }
     },
     "documents": {
       "alertTitle": "{{count}} Dokument(e) benötigen Unterschrift",
@@ -1908,8 +1953,8 @@
       "requestFailed": "Anfrage fehlgeschlagen",
       "incoming": "Eingehend",
       "outgoing": "Ausgehend",
-      "incomingRequests": "Eingehende Anfragen",
-      "outgoingRequests": "Gesendete Anfragen",
+      "incomingRequests": "Eingehende Schülertransfers",
+      "outgoingRequests": "Ausgehende Schülertransfers",
       "noIncomingRequests": "Keine eingehenden Anfragen",
       "noIncomingRequestsDesc": "Wenn andere Fahrlehrer Ihre Schüler anfordern, erscheinen die Anfragen hier.",
       "noOutgoingRequests": "Keine gesendeten Anfragen",
@@ -3691,6 +3736,126 @@
       "logout": "Abmelden",
       "logoutConfirm": "Abmelden?",
       "logoutMessage": "Sind Sie sicher, dass Sie sich abmelden möchten?"
+    }
+  },
+  "onboarding": {
+    "common": {
+      "skip": "Überspringen",
+      "next": "Weiter",
+      "getStarted": "Los geht's"
+    },
+    "student": {
+      "welcome": {
+        "title": "Willkommen bei BA Fahrschule",
+        "subtitle": "Ihr Weg zum Führerschein beginnt hier. Entdecken Sie alle Funktionen, die Sie auf Ihrem Weg begleiten.",
+        "features": {
+          "schedule": "Fahrstunden buchen und verwalten",
+          "theory": "Theorie lernen und Fortschritt verfolgen",
+          "documents": "Dokumente digital unterschreiben",
+          "payments": "Rechnungen einsehen und bezahlen"
+        }
+      },
+      "lessons": {
+        "title": "Fahrstunden & Termine",
+        "subtitle": "Alles rund um Ihre Fahrstunden — übersichtlich und einfach.",
+        "features": {
+          "book": "Freie Termine einsehen und direkt buchen",
+          "calendar": "Alle Fahrstunden im Kalender auf einen Blick",
+          "manage": "Termine verschieben oder absagen",
+          "reminders": "Automatische Erinnerungen vor jeder Stunde"
+        }
+      },
+      "theory": {
+        "title": "Theorie & Fortschritt",
+        "subtitle": "Lernen Sie in Ihrem eigenen Tempo und behalten Sie den Überblick.",
+        "features": {
+          "content": "Zugang zu allen Theorieinhalten",
+          "progress": "Ihren Lernfortschritt jederzeit einsehen",
+          "overview": "Übersicht über absolvierte und offene Themen",
+          "flexible": "Flexibel lernen — wann und wo Sie möchten"
+        }
+      },
+      "documents": {
+        "title": "Dokumente & Zahlungen",
+        "subtitle": "Alles digital und sicher — Unterschriften und Rechnungen.",
+        "features": {
+          "sign": "Verträge und Dokumente digital unterschreiben",
+          "invoices": "Rechnungen einsehen und herunterladen",
+          "payments": "Zahlungen sicher über die App durchführen",
+          "overview": "Vollständige Übersicht aller Transaktionen"
+        }
+      }
+    },
+    "instructor": {
+      "welcome": {
+        "title": "Willkommen bei BA Fahrschule",
+        "subtitle": "Ihr digitaler Werkzeugkasten für den Fahrunterricht. Alle wichtigen Funktionen auf einen Blick.",
+        "features": {
+          "calendar": "Terminplanung und Kalenderübersicht",
+          "students": "Fahrschüler verwalten und betreuen",
+          "lessons": "Fahrstunden dokumentieren und bewerten",
+          "payments": "Zahlungen direkt vor Ort kassieren"
+        }
+      },
+      "schedule": {
+        "title": "Kalender & Fahrschüler",
+        "subtitle": "Behalten Sie den Überblick über Ihren Unterrichtsplan und Ihre Fahrschüler.",
+        "features": {
+          "calendar": "Tages-, Wochen- und Monatsansicht",
+          "students": "Fahrschülerliste mit Kontaktdaten",
+          "availability": "Verfügbarkeiten flexibel anpassen",
+          "attendance": "Anwesenheit automatisch erfassen"
+        }
+      },
+      "lessons": {
+        "title": "Fahrstunden verwalten",
+        "subtitle": "Dokumentieren Sie jede Fahrstunde professionell und effizient.",
+        "features": {
+          "complete": "Fahrstunden mit einem Tipp abschließen",
+          "rate": "Fahrschüler nach jeder Stunde bewerten",
+          "progress": "Ausbildungsfortschritt im Blick behalten",
+          "notes": "Notizen und Bemerkungen hinzufügen"
+        }
+      },
+      "payments": {
+        "title": "Zahlungen kassieren",
+        "subtitle": "Kassieren Sie Zahlungen direkt vor Ort — einfach und sicher.",
+        "features": {
+          "tapToPay": "Kontaktlos mit Tap to Pay kassieren",
+          "invoices": "Rechnungen erstellen und versenden",
+          "overview": "Alle Transaktionen auf einen Blick",
+          "secure": "Sichere Zahlungsabwicklung über Stripe"
+        }
+      }
+    },
+    "admin": {
+      "welcome": {
+        "title": "Willkommen bei BA Fahrschule",
+        "subtitle": "Ihre Verwaltungszentrale für die Fahrschule. Alle Admin-Funktionen auf einen Blick.",
+        "features": {
+          "scanner": "QR-Codes scannen für Dokumentenprüfung",
+          "profile": "Profil und Einstellungen verwalten",
+          "settings": "App-Einstellungen anpassen"
+        }
+      },
+      "scanner": {
+        "title": "QR-Scanner",
+        "subtitle": "Scannen Sie QR-Codes für die schnelle Dokumentenprüfung.",
+        "features": {
+          "scan": "QR-Codes der Fahrschüler scannen",
+          "verify": "Dokumente sofort verifizieren",
+          "fast": "Schnelle und sichere Prüfung"
+        }
+      },
+      "settings": {
+        "title": "Profil & Einstellungen",
+        "subtitle": "Verwalten Sie Ihr Profil und passen Sie die App an Ihre Bedürfnisse an.",
+        "features": {
+          "profile": "Persönliche Daten aktualisieren",
+          "app": "App-Einstellungen anpassen",
+          "security": "Sicherheitseinstellungen verwalten"
+        }
+      }
     }
   }
 }

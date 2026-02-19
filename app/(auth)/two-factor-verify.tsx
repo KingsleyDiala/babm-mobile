@@ -58,6 +58,7 @@ export default function TwoFactorVerifyScreen() {
     entityId: string;
     accountId: string;
     userType: string;
+    onboardingCompletedAt: string;
   }>();
 
   // State
@@ -144,22 +145,31 @@ export default function TwoFactorVerifyScreen() {
         // Store tokens
         await tokenManager.setTokens(tokens.accessToken, tokens.refreshToken);
 
-        // Fetch entity profile
-        const entityEndpoint =
-          params.userType === "student"
-            ? `/fahrschule/students/${params.entityId}`
-            : `/fahrschule/instructors/${params.entityId}`;
-
+        // Fetch entity profile based on user type
         let firstName = "";
         let lastName = "";
         let profileImage: string | undefined;
 
         try {
-          const entityResponse = await apiClient.get(entityEndpoint);
-          const entityData = entityResponse.data;
-          firstName = entityData.first_name || "";
-          lastName = entityData.last_name || "";
-          profileImage = entityData.image?.url || entityData.profile_image || entityData.image_url;
+          if (params.userType === "admin") {
+            // Admin users (entity_type = USER) - fetch from users endpoint
+            const userResponse = await apiClient.get(`/users/${params.entityId}`);
+            const userData = userResponse.data?.data || userResponse.data;
+            firstName = userData.first_name || "";
+            lastName = userData.last_name || "";
+            profileImage = userData.image?.url || userData.profile_image || undefined;
+          } else {
+            const entityEndpoint =
+              params.userType === "student"
+                ? `/fahrschule/students/${params.entityId}`
+                : `/fahrschule/instructors/${params.entityId}`;
+            const entityResponse = await apiClient.get(entityEndpoint);
+            const entityData = entityResponse.data;
+            firstName = entityData.first_name || "";
+            lastName = entityData.last_name || "";
+            profileImage =
+              entityData.image?.url || entityData.profile_image || entityData.image_url;
+          }
         } catch {
           firstName = params.email?.split("@")[0] || "";
         }
@@ -172,8 +182,9 @@ export default function TwoFactorVerifyScreen() {
           firstName,
           lastName,
           role: params.entityType as import("@/types").AccountRole,
-          userType: params.userType as "student" | "instructor",
+          userType: params.userType as "student" | "instructor" | "admin",
           profileImage,
+          onboardingCompletedAt: params.onboardingCompletedAt || null,
         };
 
         await tokenManager.setUserData(userData);
@@ -182,8 +193,10 @@ export default function TwoFactorVerifyScreen() {
         // Navigate to appropriate section
         if (params.userType === "student") {
           router.replace("/(student)/(tabs)");
-        } else {
+        } else if (params.userType === "instructor") {
           router.replace("/(instructor)/(tabs)");
+        } else {
+          router.replace("/(admin)/(tabs)");
         }
         return true;
       } catch (err) {

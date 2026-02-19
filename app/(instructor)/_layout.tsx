@@ -7,17 +7,40 @@
  * - Stack (enables swipe-back gestures)
  *   - (tabs) - Tab navigator with visible tabs
  *   - profile, settings, lessons, etc. - Stack screens with swipe-back
+ * - AppOnboarding overlay on first login (sequences before TTPOi)
+ * - TapToPayOnboarding after general onboarding completes (iOS only)
  */
 
 import { useMemo, useState, useCallback, useEffect, memo, type JSX } from "react";
 import { Platform } from "react-native";
 import { Stack } from "expo-router";
 import { useAtom } from "jotai";
+import { useAuth } from "@/hooks/useAuth";
+import { useCompleteOnboarding } from "@/hooks/useCompleteOnboarding";
+import {
+  Briefcase,
+  Calendar,
+  Users,
+  ClipboardList,
+  Wallet,
+  CalendarDays,
+  UserCheck,
+  Clock,
+  CheckCircle,
+  Star,
+  TrendingUp,
+  MessageSquare,
+  Smartphone,
+  Receipt,
+  BarChart3,
+  ShieldCheck,
+} from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";
 import { AuthGuard } from "@/components/ui";
 import { ShakeReportProvider } from "@/components/shake-report";
 import { StripeTerminalProvider } from "@/providers";
 import { TapToPayOnboarding } from "@/components/payment";
+import { AppOnboarding, type OnboardingPageData } from "@/components/onboarding";
 import { tapToPayOnboardingCompletedAtom } from "@/store/tap-to-pay.atom";
 import {
   createBaseScreenOptions,
@@ -26,6 +49,7 @@ import {
 } from "@/utils/navigation-config";
 import { useTapToPayLaunchNotification } from "@/hooks/useTapToPayLaunchNotification";
 import { useTapToPayWarmUp } from "@/hooks/useTapToPayWarmUp";
+import { useTranslation } from "@/i18n";
 
 /**
  * Renders a Stack.Screen component from configuration
@@ -61,49 +85,128 @@ const InstructorNavigationStack = memo(function InstructorNavigationStack(): JSX
  * - Lesson completion payment collection
  * - In-person payment processing
  *
+ * Onboarding sequencing:
+ * 1. General app onboarding shows first (if not completed)
+ * 2. After general onboarding completes, TTPOi onboarding triggers (iOS only)
+ *
  * Apple TTPOi requirement 3.4: Display TTPOi onboarding at the end of every
- * new merchant onboarding flow. For BABM, this means showing the onboarding
- * wizard proactively when an instructor first enters the app (not deferred
- * to the first payment attempt).
+ * new merchant onboarding flow.
  */
 export default function InstructorLayout(): JSX.Element {
+  const { t } = useTranslation();
+
   // Apple TTPOi requirement 6.3 — one-time launch notification
   useTapToPayLaunchNotification();
 
   // Apple TTPOi requirement 1.4 — warm up terminal SDK at launch/foreground
   useTapToPayWarmUp();
 
-  // Apple TTPOi requirement 3.4 — proactive onboarding on first launch
-  const [onboardingCompleted, setOnboardingCompleted] = useAtom(tapToPayOnboardingCompletedAtom);
-  const [showOnboarding, setShowOnboarding] = useState(false);
+  // General app onboarding state (server-side)
+  const { user } = useAuth();
+  const { completeOnboarding } = useCompleteOnboarding();
+  const generalOnboardingCompleted = !!user?.onboardingCompletedAt;
+  const [showGeneralOnboarding, setShowGeneralOnboarding] = useState(false);
 
-  // Show onboarding wizard on first instructor layout mount if not completed (iOS only)
+  // Apple TTPOi requirement 3.4 — proactive onboarding on first launch (device-local)
+  const [ttpOnboardingCompleted, setTtpOnboardingCompleted] = useAtom(
+    tapToPayOnboardingCompletedAtom
+  );
+  const [showTtpOnboarding, setShowTtpOnboarding] = useState(false);
+
+  // Show general onboarding first if not completed
   useEffect(() => {
-    if (Platform.OS === "ios" && !onboardingCompleted) {
-      // Small delay to let the navigation settle before showing the modal
-      const timer = setTimeout(() => {
-        setShowOnboarding(true);
-      }, 1500);
+    if (!generalOnboardingCompleted) {
+      const timer = setTimeout(() => setShowGeneralOnboarding(true), 500);
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [onboardingCompleted]);
+  }, [generalOnboardingCompleted]);
 
-  const handleOnboardingComplete = useCallback(() => {
-    setOnboardingCompleted(true);
-    setShowOnboarding(false);
-  }, [setOnboardingCompleted]);
+  // After general onboarding completes, show TTPOi onboarding (iOS only)
+  useEffect(() => {
+    if (Platform.OS === "ios" && generalOnboardingCompleted && !ttpOnboardingCompleted) {
+      const timer = setTimeout(() => setShowTtpOnboarding(true), 1500);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [generalOnboardingCompleted, ttpOnboardingCompleted]);
+
+  const handleGeneralOnboardingComplete = useCallback(() => {
+    completeOnboarding();
+    setShowGeneralOnboarding(false);
+  }, [completeOnboarding]);
+
+  const handleTtpOnboardingComplete = useCallback(() => {
+    setTtpOnboardingCompleted(true);
+    setShowTtpOnboarding(false);
+  }, [setTtpOnboardingCompleted]);
+
+  const pages: OnboardingPageData[] = useMemo(
+    () => [
+      {
+        icon: Briefcase,
+        title: t("onboarding.instructor.welcome.title"),
+        subtitle: t("onboarding.instructor.welcome.subtitle"),
+        features: [
+          { icon: Calendar, text: t("onboarding.instructor.welcome.features.calendar") },
+          { icon: Users, text: t("onboarding.instructor.welcome.features.students") },
+          { icon: ClipboardList, text: t("onboarding.instructor.welcome.features.lessons") },
+          { icon: Wallet, text: t("onboarding.instructor.welcome.features.payments") },
+        ],
+      },
+      {
+        icon: CalendarDays,
+        title: t("onboarding.instructor.schedule.title"),
+        subtitle: t("onboarding.instructor.schedule.subtitle"),
+        features: [
+          { icon: Calendar, text: t("onboarding.instructor.schedule.features.calendar") },
+          { icon: Users, text: t("onboarding.instructor.schedule.features.students") },
+          { icon: Clock, text: t("onboarding.instructor.schedule.features.availability") },
+          { icon: UserCheck, text: t("onboarding.instructor.schedule.features.attendance") },
+        ],
+      },
+      {
+        icon: ClipboardList,
+        title: t("onboarding.instructor.lessons.title"),
+        subtitle: t("onboarding.instructor.lessons.subtitle"),
+        features: [
+          { icon: CheckCircle, text: t("onboarding.instructor.lessons.features.complete") },
+          { icon: Star, text: t("onboarding.instructor.lessons.features.rate") },
+          { icon: TrendingUp, text: t("onboarding.instructor.lessons.features.progress") },
+          { icon: MessageSquare, text: t("onboarding.instructor.lessons.features.notes") },
+        ],
+      },
+      {
+        icon: Wallet,
+        title: t("onboarding.instructor.payments.title"),
+        subtitle: t("onboarding.instructor.payments.subtitle"),
+        features: [
+          { icon: Smartphone, text: t("onboarding.instructor.payments.features.tapToPay") },
+          { icon: Receipt, text: t("onboarding.instructor.payments.features.invoices") },
+          { icon: BarChart3, text: t("onboarding.instructor.payments.features.overview") },
+          { icon: ShieldCheck, text: t("onboarding.instructor.payments.features.secure") },
+        ],
+      },
+    ],
+    [t]
+  );
 
   return (
     <AuthGuard requiredRole="instructor">
       <ShakeReportProvider>
         <StripeTerminalProvider>
           <InstructorNavigationStack />
-          {/* Apple TTPOi req 3.4 — proactive onboarding wizard on first launch */}
+          {/* General app onboarding — shown first on initial login */}
+          <AppOnboarding
+            visible={showGeneralOnboarding}
+            onComplete={handleGeneralOnboardingComplete}
+            pages={pages}
+          />
+          {/* Apple TTPOi req 3.4 — shown after general onboarding completes */}
           <TapToPayOnboarding
-            visible={showOnboarding}
-            onClose={() => setShowOnboarding(false)}
-            onComplete={handleOnboardingComplete}
+            visible={showTtpOnboarding}
+            onClose={() => setShowTtpOnboarding(false)}
+            onComplete={handleTtpOnboardingComplete}
           />
         </StripeTerminalProvider>
       </ShakeReportProvider>

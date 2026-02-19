@@ -1380,18 +1380,25 @@ export default function RequestsOffersScreen() {
   const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Deep link params
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; status?: string }>();
   const getInitialTab = (): TopTabType => {
     if (params.tab === "outgoing") return "outgoing";
     // Handle "student-requests" deep link - defaults to incoming where pending requests appear
     if (params.tab === "student-requests") return "incoming";
     return "incoming";
   };
+  const getInitialStatus = (): StatusTabType => {
+    const validStatuses: StatusTabType[] = ["pending", "approved", "rejected", "expired"];
+    if (params.status && validStatuses.includes(params.status as StatusTabType)) {
+      return params.status as StatusTabType;
+    }
+    return "pending";
+  };
   const initialTab = getInitialTab();
 
   // State
   const [activeTopTab, setActiveTopTab] = useState<TopTabType>(initialTab);
-  const [activeStatusTab, setActiveStatusTab] = useState<StatusTabType>("pending");
+  const [activeStatusTab, setActiveStatusTab] = useState<StatusTabType>(getInitialStatus());
   const [refreshing, setRefreshing] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<InstructorBookingRequest | null>(null);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
@@ -1409,11 +1416,10 @@ export default function RequestsOffersScreen() {
 
   // Data hooks
   const {
-    pendingRequests,
-    approvedRequests,
-    rejectedRequests,
-    expiredRequests,
-    pendingCount: requestPendingCount,
+    pendingRequests: allPendingRequests,
+    approvedRequests: allApprovedRequests,
+    rejectedRequests: allRejectedRequests,
+    expiredRequests: allExpiredRequests,
     isLoading: isLoadingRequests,
     refetch: refetchRequests,
     approve,
@@ -1423,15 +1429,13 @@ export default function RequestsOffersScreen() {
   } = useInstructorRequests();
 
   const {
-    offers,
-    counts: offerCounts,
+    offers: allOffers,
     isLoading: isLoadingOffers,
     refetch: refetchOffers,
   } = useInstructorLessonOffers();
 
   const {
-    requests: rescheduleRequests,
-    pendingCount: reschedulePendingCount,
+    requests: allRescheduleRequests,
     isLoading: isLoadingReschedules,
     refetch: refetchReschedules,
     withdraw: withdrawReschedule,
@@ -1439,8 +1443,7 @@ export default function RequestsOffersScreen() {
   } = useInstructorRescheduleRequests();
 
   const {
-    requests: adminRequests,
-    count: adminRequestsCount,
+    requests: allAdminRequests,
     isLoading: isLoadingAdminRequests,
     refetch: refetchAdminRequests,
     approve: approveAdminRequest,
@@ -1449,6 +1452,42 @@ export default function RequestsOffersScreen() {
     isRejecting: isRejectingAdmin,
     processingRequestId: processingAdminRequestId,
   } = useInstructorAdminRequests();
+
+  // Limit displayed data to the 14-day date window (matches date filter range)
+  const dateWindowEnd = useMemo(() => addDays(startOfDay(new Date()), DATE_RANGE_DAYS), []);
+
+  const pendingRequests = useMemo(
+    () => allPendingRequests.filter((r) => parseISO(r.requested_start) < dateWindowEnd),
+    [allPendingRequests, dateWindowEnd]
+  );
+  const approvedRequests = useMemo(
+    () => allApprovedRequests.filter((r) => parseISO(r.requested_start) < dateWindowEnd),
+    [allApprovedRequests, dateWindowEnd]
+  );
+  const rejectedRequests = useMemo(
+    () => allRejectedRequests.filter((r) => parseISO(r.requested_start) < dateWindowEnd),
+    [allRejectedRequests, dateWindowEnd]
+  );
+  const expiredRequests = useMemo(
+    () => allExpiredRequests.filter((r) => parseISO(r.requested_start) < dateWindowEnd),
+    [allExpiredRequests, dateWindowEnd]
+  );
+  const offers = useMemo(
+    () =>
+      allOffers.filter((o: InstructorLessonOffer) => parseISO(o.requested_start) < dateWindowEnd),
+    [allOffers, dateWindowEnd]
+  );
+  const rescheduleRequests = useMemo(
+    () =>
+      allRescheduleRequests.filter(
+        (r: RescheduleRequest) => parseISO(r.requested_start) < dateWindowEnd
+      ),
+    [allRescheduleRequests, dateWindowEnd]
+  );
+  const adminRequests = useMemo(
+    () => allAdminRequests.filter((r: AdminRequest) => parseISO(r.requested_start) < dateWindowEnd),
+    [allAdminRequests, dateWindowEnd]
+  );
 
   // Student transfer requests (incoming - other instructors requesting your students)
   const {
@@ -1488,15 +1527,7 @@ export default function RequestsOffersScreen() {
     isLoadingIncomingStudentRequests ||
     isLoadingOutgoingStudentRequests;
 
-  // Calculate offer counts with expiration handling
-  const expiredOfferCount = useMemo(
-    () =>
-      offers.filter(
-        (offer: InstructorLessonOffer) => offer.status === "PENDING" && isOfferExpired(offer)
-      ).length,
-    [offers]
-  );
-
+  // Calculate non-expired pending offer count for header badge
   const adjustedOfferPendingCount = useMemo(
     () =>
       offers.filter(
@@ -1505,24 +1536,32 @@ export default function RequestsOffersScreen() {
     [offers]
   );
 
-  // Total pending count for header badge (only unresolved items)
-  const totalPendingCount = useMemo(
-    () =>
-      requestPendingCount + // Student booking requests
-      adminRequestsCount + // Admin/school created requests
-      adjustedOfferPendingCount + // Lesson offers (non-expired pending)
-      reschedulePendingCount + // Reschedule changes
-      studentPendingIncoming + // Incoming student transfer requests
-      studentPendingOutgoing, // Outgoing student transfer requests
-    [
-      requestPendingCount,
-      adminRequestsCount,
-      adjustedOfferPendingCount,
-      reschedulePendingCount,
-      studentPendingIncoming,
-      studentPendingOutgoing,
-    ]
-  );
+  // Total pending count for header badge (windowed to 14-day range)
+  const totalPendingCount = useMemo(() => {
+    const pendingAdmin = adminRequests.filter(
+      (r: AdminRequest) =>
+        r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
+    ).length;
+    const pendingReschedule = rescheduleRequests.filter(
+      (r: RescheduleRequest) =>
+        r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
+    ).length;
+    return (
+      pendingRequests.length + // Student booking requests (already pending + windowed)
+      pendingAdmin + // Admin/school created requests
+      adjustedOfferPendingCount + // Lesson offers (non-expired pending, windowed via offers)
+      pendingReschedule + // Reschedule changes
+      studentPendingIncoming + // Incoming student transfers (no date to window)
+      studentPendingOutgoing // Outgoing student transfers (no date to window)
+    );
+  }, [
+    pendingRequests,
+    adminRequests,
+    adjustedOfferPendingCount,
+    rescheduleRequests,
+    studentPendingIncoming,
+    studentPendingOutgoing,
+  ]);
 
   // Generate date range for filter
   const dateRange = useMemo(() => generateDateRange(DATE_RANGE_DAYS), []);
@@ -1688,24 +1727,25 @@ export default function RequestsOffersScreen() {
     });
   }, [rescheduleRequests, activeStatusTab, selectedDate]);
 
-  // Calculate reschedule counts by status
+  // Calculate reschedule counts by status (date-filtered when a day is selected)
   const rescheduleCounts = useMemo(() => {
-    const pending = rescheduleRequests.filter(
+    const filtered = selectedDate
+      ? rescheduleRequests.filter((r: RescheduleRequest) =>
+          isSameDay(parseISO(r.requested_start), selectedDate)
+        )
+      : rescheduleRequests;
+    const pending = filtered.filter(
       (r: RescheduleRequest) =>
         r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
     ).length;
-    const approved = rescheduleRequests.filter(
-      (r: RescheduleRequest) => r.status === "APPROVED"
-    ).length;
-    const rejected = rescheduleRequests.filter(
-      (r: RescheduleRequest) => r.status === "REJECTED"
-    ).length;
-    const expired = rescheduleRequests.filter(
+    const approved = filtered.filter((r: RescheduleRequest) => r.status === "APPROVED").length;
+    const rejected = filtered.filter((r: RescheduleRequest) => r.status === "REJECTED").length;
+    const expired = filtered.filter(
       (r: RescheduleRequest) =>
         r.status === "PENDING" && r.expires_at && isPast(parseISO(r.expires_at))
     ).length;
     return { pending, approved, rejected, expired };
-  }, [rescheduleRequests]);
+  }, [rescheduleRequests, selectedDate]);
 
   // Filter admin requests by status and selected date
   const currentAdminRequests = useMemo(() => {
@@ -1740,19 +1780,24 @@ export default function RequestsOffersScreen() {
     });
   }, [adminRequests, activeStatusTab, selectedDate]);
 
-  // Calculate admin request counts by status
+  // Calculate admin request counts by status (date-filtered when a day is selected)
   const adminCounts = useMemo(() => {
-    const pending = adminRequests.filter(
+    const filtered = selectedDate
+      ? adminRequests.filter((r: AdminRequest) =>
+          isSameDay(parseISO(r.requested_start), selectedDate)
+        )
+      : adminRequests;
+    const pending = filtered.filter(
       (r: AdminRequest) =>
         r.status === "PENDING" && (!r.expires_at || !isPast(parseISO(r.expires_at)))
     ).length;
-    const approved = adminRequests.filter((r: AdminRequest) => r.status === "APPROVED").length;
-    const rejected = adminRequests.filter((r: AdminRequest) => r.status === "REJECTED").length;
-    const expired = adminRequests.filter(
+    const approved = filtered.filter((r: AdminRequest) => r.status === "APPROVED").length;
+    const rejected = filtered.filter((r: AdminRequest) => r.status === "REJECTED").length;
+    const expired = filtered.filter(
       (r: AdminRequest) => r.status === "PENDING" && r.expires_at && isPast(parseISO(r.expires_at))
     ).length;
     return { pending, approved, rejected, expired };
-  }, [adminRequests]);
+  }, [adminRequests, selectedDate]);
 
   // Filter incoming student requests by status
   const currentIncomingStudentRequests = useMemo(() => {
@@ -1791,6 +1836,7 @@ export default function RequestsOffersScreen() {
   }, [outgoingStudentRequests, activeStatusTab]);
 
   // Calculate incoming counts (booking requests + admin requests + incoming student transfers)
+  // Date-filtered when a day is selected (student transfers don't have dates, so unfiltered)
   const incomingCounts = useMemo(() => {
     const incomingStudentCounts = {
       pending: incomingStudentRequests.filter(
@@ -1806,22 +1852,37 @@ export default function RequestsOffersScreen() {
         (r: StudentInstructorRequest) => r.status === "CANCELLED" || r.status === "ESCALATED"
       ).length,
     };
+    // Date-filter booking requests
+    const filteredPending = selectedDate
+      ? pendingRequests.filter((r) => isSameDay(parseISO(r.requested_start), selectedDate))
+      : pendingRequests;
+    const filteredApproved = selectedDate
+      ? approvedRequests.filter((r) => isSameDay(parseISO(r.requested_start), selectedDate))
+      : approvedRequests;
+    const filteredRejected = selectedDate
+      ? rejectedRequests.filter((r) => isSameDay(parseISO(r.requested_start), selectedDate))
+      : rejectedRequests;
+    const filteredExpired = selectedDate
+      ? expiredRequests.filter((r) => isSameDay(parseISO(r.requested_start), selectedDate))
+      : expiredRequests;
     return {
-      pending: pendingRequests.length + adminCounts.pending + incomingStudentCounts.pending,
-      approved: approvedRequests.length + adminCounts.approved + incomingStudentCounts.approved,
-      rejected: rejectedRequests.length + adminCounts.rejected + incomingStudentCounts.rejected,
-      expired: expiredRequests.length + adminCounts.expired + incomingStudentCounts.expired,
+      pending: filteredPending.length + adminCounts.pending + incomingStudentCounts.pending,
+      approved: filteredApproved.length + adminCounts.approved + incomingStudentCounts.approved,
+      rejected: filteredRejected.length + adminCounts.rejected + incomingStudentCounts.rejected,
+      expired: filteredExpired.length + adminCounts.expired + incomingStudentCounts.expired,
     };
   }, [
-    pendingRequests.length,
-    approvedRequests.length,
-    rejectedRequests.length,
-    expiredRequests.length,
+    pendingRequests,
+    approvedRequests,
+    rejectedRequests,
+    expiredRequests,
     adminCounts,
     incomingStudentRequests,
+    selectedDate,
   ]);
 
   // Calculate outgoing counts (offers + reschedules + outgoing student transfers)
+  // Date-filtered when a day is selected (student transfers don't have dates, so unfiltered)
   const outgoingCounts = useMemo(() => {
     const outgoingStudentCounts = {
       pending: outgoingStudentRequests.filter(
@@ -1837,19 +1898,31 @@ export default function RequestsOffersScreen() {
         (r: StudentInstructorRequest) => r.status === "CANCELLED" || r.status === "ESCALATED"
       ).length,
     };
+    // Date-filter offers
+    const filteredOffers = selectedDate
+      ? offers.filter((o: InstructorLessonOffer) =>
+          isSameDay(parseISO(o.requested_start), selectedDate)
+        )
+      : offers;
+    const filteredOfferPending = filteredOffers.filter(
+      (o: InstructorLessonOffer) => o.status === "PENDING" && !isOfferExpired(o)
+    ).length;
+    const filteredOfferApproved = filteredOffers.filter(
+      (o: InstructorLessonOffer) => o.status === "APPROVED"
+    ).length;
+    const filteredOfferRejected = filteredOffers.filter(
+      (o: InstructorLessonOffer) => o.status === "REJECTED"
+    ).length;
+    const filteredOfferExpired = filteredOffers.filter(
+      (o: InstructorLessonOffer) => o.status === "PENDING" && isOfferExpired(o)
+    ).length;
     return {
-      pending: adjustedOfferPendingCount + rescheduleCounts.pending + outgoingStudentCounts.pending,
-      approved: offerCounts.approved + rescheduleCounts.approved + outgoingStudentCounts.approved,
-      rejected: offerCounts.rejected + rescheduleCounts.rejected + outgoingStudentCounts.rejected,
-      expired: expiredOfferCount + rescheduleCounts.expired + outgoingStudentCounts.expired,
+      pending: filteredOfferPending + rescheduleCounts.pending + outgoingStudentCounts.pending,
+      approved: filteredOfferApproved + rescheduleCounts.approved + outgoingStudentCounts.approved,
+      rejected: filteredOfferRejected + rescheduleCounts.rejected + outgoingStudentCounts.rejected,
+      expired: filteredOfferExpired + rescheduleCounts.expired + outgoingStudentCounts.expired,
     };
-  }, [
-    adjustedOfferPendingCount,
-    offerCounts,
-    expiredOfferCount,
-    rescheduleCounts,
-    outgoingStudentRequests,
-  ]);
+  }, [offers, rescheduleCounts, outgoingStudentRequests, selectedDate]);
 
   // Status tabs configuration
   const statusTabs = useMemo((): StatusTabConfig[] => {
@@ -1922,6 +1995,20 @@ export default function RequestsOffersScreen() {
   );
 
   // Effects
+
+  // Handle deep link tab/status parameter changes (when screen is already mounted)
+  useEffect(() => {
+    const newTab = getInitialTab();
+    const newStatus = getInitialStatus();
+    if (newTab !== activeTopTab) {
+      LayoutAnimation.configureNext(TAB_SWITCH_ANIMATION);
+      setActiveTopTab(newTab);
+    }
+    if (newStatus !== activeStatusTab) {
+      setActiveStatusTab(newStatus);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.tab, params.status]);
 
   // Animate clear button in/out
   useEffect(() => {
