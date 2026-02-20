@@ -17,9 +17,6 @@
       "supportsTablet": true,
       "deploymentTarget": "16.0",
       "bundleIdentifier": "com.bafahrschule.mobile",
-      "entitlements": {
-        "com.apple.developer.proximity-reader.payment.acceptance": true
-      },
       "infoPlist": {
         "NSFaceIDUsageDescription": "Zur schnellen Anmeldung mit Face ID",
         "NSCameraUsageDescription": "Zum Hochladen von Dokumentenfotos",
