@@ -4,49 +4,93 @@
     "slug": "ba-fahrschule",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/logo.png",
+    "icon": "./assets/images/app-icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "scheme": "ba-fahrschule",
+    "scheme": "babm",
     "splash": {
       "image": "./assets/images/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#003D82"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
+      "deploymentTarget": "16.0",
       "bundleIdentifier": "com.bafahrschule.mobile",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Zur schnellen Anmeldung mit Face ID",
         "NSCameraUsageDescription": "Zum Hochladen von Dokumentenfotos",
-        "NSPhotoLibraryUsageDescription": "Zum Auswählen von Dokumentenfotos"
+        "NSPhotoLibraryUsageDescription": "Zum Auswählen von Dokumentenfotos",
+        "NSCalendarsUsageDescription": "Um Fahrstunden in Ihrem Kalender anzuzeigen",
+        "NSCalendarsFullAccessUsageDescription": "Um Fahrstunden in Ihrem Kalender zu synchronisieren",
+        "NSLocationWhenInUseUsageDescription": "Für Tap to Pay on iPhone Standortüberprüfung",
+        "NFCReaderUsageDescription": "Für Tap to Pay on iPhone Zahlungen mit NFC",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/logo.png",
-        "backgroundColor": "#003D82"
+        "foregroundImage": "./assets/images/app-icon.png",
+        "backgroundColor": "#FFFFFF"
       },
       "package": "com.bafahrschule.mobile",
       "edgeToEdgeEnabled": true,
       "permissions": [
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE",
-        "USE_BIOMETRIC",
-        "USE_FINGERPRINT",
-        "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "babm",
+              "host": "admin",
+              "pathPrefix": "/sign-documents"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
       ]
     },
     "web": {
-      "favicon": "./assets/images/logo.png",
+      "favicon": "./assets/images/app-icon.png",
       "bundler": "metro"
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-localization",
+      "expo-calendar",
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.bafahrschule.mobile",
+          "enableGooglePay": true
+        }
+      ],
+      [
+        "@stripe/stripe-terminal-react-native",
+        {
+          "bluetoothBackgroundMode": true,
+          "locationWhenInUsePermission": "Für Tap to Pay on iPhone Standortüberprüfung"
+        }
+      ],
+      [
+        "expo-system-ui",
+        {
+          "userInterfaceStyle": "automatic"
+        }
+      ],
       [
         "expo-local-authentication",
         {
@@ -72,18 +116,22 @@
         {
           "iCloudContainerEnvironment": "Production"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-web-browser"
     ],
     "extra": {
+      "apiUrl": "http://192.168.178.72:8000/api/v1",
       "router": {
         "origin": false
       },
       "eas": {
-        "projectId": "your-project-id"
+        "projectId": "c5b48d78-bd57-4a9d-bc88-9a1aa8a901fc"
       }
     },
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "owner": "kingsley.d.c"
   }
 }

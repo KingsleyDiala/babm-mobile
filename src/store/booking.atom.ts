@@ -4,7 +4,7 @@
  */
 
 import { atom } from "jotai";
-import type { LessonType } from "@/types";
+import type { LessonType, SelectedProduct } from "@/types";
 
 // Booking step
 export type BookingStep = "lesson-type" | "instructor" | "datetime" | "confirm" | "success";
@@ -18,19 +18,28 @@ export interface SelectedInstructor {
   rating?: number;
 }
 
-// Selected slot data
+// Individual time slot data
+export interface TimeSlot {
+  time: string; // HH:mm start time
+  endTime: string; // HH:mm end time
+  durationMins: number;
+}
+
+// Selected slot data (combined from multiple consecutive slots)
 export interface SelectedSlot {
   id: string;
   date: string; // ISO date string
-  startTime: string; // HH:mm
-  endTime: string; // HH:mm
-  durationMins: number;
+  startTime: string; // HH:mm - earliest start time
+  endTime: string; // HH:mm - latest end time
+  durationMins: number; // Total combined duration
+  selectedTimes: string[]; // Array of individual slot start times selected
 }
 
 // Booking wizard state
 export interface BookingState {
   step: BookingStep;
-  lessonType: LessonType | null;
+  product: SelectedProduct | null; // NEW: Selected product from price list (includes product_id)
+  lessonType: LessonType | null; // Kept for backwards compatibility / display
   instructor: SelectedInstructor | null;
   slot: SelectedSlot | null;
   pickupLocation: string;
@@ -41,6 +50,7 @@ export interface BookingState {
 // Initial booking state
 const initialBookingState: BookingState = {
   step: "lesson-type",
+  product: null,
   lessonType: null,
   instructor: null,
   slot: null,
@@ -52,64 +62,91 @@ const initialBookingState: BookingState = {
 // Core booking state atom
 export const bookingStateAtom = atom<BookingState>(initialBookingState);
 
-// Derived atoms
+// Derived atoms for accessing individual state properties
 export const bookingStepAtom = atom((get) => get(bookingStateAtom).step);
+export const selectedProductAtom = atom((get) => get(bookingStateAtom).product);
 export const selectedLessonTypeAtom = atom((get) => get(bookingStateAtom).lessonType);
 export const selectedInstructorAtom = atom((get) => get(bookingStateAtom).instructor);
 export const selectedSlotAtom = atom((get) => get(bookingStateAtom).slot);
 
-// Check if booking is complete
+// Check if all required booking fields are filled
 export const isBookingCompleteAtom = atom((get) => {
-  const state = get(bookingStateAtom);
-  return state.lessonType !== null && state.instructor !== null && state.slot !== null;
+  const { product, instructor, slot } = get(bookingStateAtom);
+  return product !== null && instructor !== null && slot !== null;
 });
 
-// Action atoms
+// Action atoms for updating booking state
 export const setBookingStepAtom = atom(null, (get, set, step: BookingStep) => {
-  const currentState = get(bookingStateAtom);
-  set(bookingStateAtom, { ...currentState, step });
+  set(bookingStateAtom, { ...get(bookingStateAtom), step });
 });
 
-export const setLessonTypeAtom = atom(null, (get, set, lessonType: LessonType) => {
-  const currentState = get(bookingStateAtom);
+// Set product (preferred - includes product_id for direct price lookup)
+export const setProductAtom = atom(null, (get, set, product: SelectedProduct) => {
+  // Map category to LessonType for backwards compatibility
+  const categoryToLessonType: Record<string, LessonType> = {
+    PRACTICE: "NORMAL",
+    SPECIAL_TRIP: "SPECIAL",
+    THEORY: "THEORY",
+    EXAM: "EXAM",
+  };
+  const lessonType = categoryToLessonType[product.category] || "NORMAL";
+
   set(bookingStateAtom, {
-    ...currentState,
+    ...get(bookingStateAtom),
+    product,
+    lessonType,
+    step: "instructor",
+  });
+});
+
+// Legacy: Set lesson type only (deprecated - use setProductAtom instead)
+export const setLessonTypeAtom = atom(null, (get, set, lessonType: LessonType) => {
+  set(bookingStateAtom, {
+    ...get(bookingStateAtom),
     lessonType,
     step: "instructor",
   });
 });
 
 export const setInstructorAtom = atom(null, (get, set, instructor: SelectedInstructor) => {
-  const currentState = get(bookingStateAtom);
   set(bookingStateAtom, {
-    ...currentState,
+    ...get(bookingStateAtom),
     instructor,
     step: "datetime",
   });
 });
 
-export const setSlotAtom = atom(null, (get, set, slot: SelectedSlot) => {
+// Set slot without auto-advancing (for multi-slot selection)
+export const setSlotAtom = atom(null, (get, set, slot: SelectedSlot | null) => {
+  set(bookingStateAtom, { ...get(bookingStateAtom), slot });
+});
+
+// Confirm slot selection and advance to confirm step
+export const confirmSlotSelectionAtom = atom(null, (get, set) => {
   const currentState = get(bookingStateAtom);
-  set(bookingStateAtom, {
-    ...currentState,
-    slot,
-    step: "confirm",
-  });
+  if (currentState.slot) {
+    set(bookingStateAtom, { ...currentState, step: "confirm" });
+  }
 });
 
 export const setBookingDetailsAtom = atom(
   null,
   (get, set, details: { pickupLocation?: string; notes?: string; price?: number }) => {
-    const currentState = get(bookingStateAtom);
-    set(bookingStateAtom, {
-      ...currentState,
-      ...details,
-    });
+    set(bookingStateAtom, { ...get(bookingStateAtom), ...details });
   }
 );
 
 export const resetBookingAtom = atom(null, (_, set) => {
   set(bookingStateAtom, initialBookingState);
+});
+
+// Clear just the product selection (for class change in student booking)
+export const clearProductAtom = atom(null, (get, set) => {
+  set(bookingStateAtom, {
+    ...get(bookingStateAtom),
+    product: null,
+    lessonType: null,
+  });
 });
 
 // Pre-fill booking from past lesson (for "Book Again" feature)
@@ -119,6 +156,7 @@ export const prefillBookingAtom = atom(
     _,
     set,
     data: {
+      product?: SelectedProduct;
       lessonType: LessonType;
       instructor: SelectedInstructor;
       pickupLocation?: string;
@@ -126,6 +164,7 @@ export const prefillBookingAtom = atom(
   ) => {
     set(bookingStateAtom, {
       ...initialBookingState,
+      product: data.product || null,
       lessonType: data.lessonType,
       instructor: data.instructor,
       pickupLocation: data.pickupLocation || "",

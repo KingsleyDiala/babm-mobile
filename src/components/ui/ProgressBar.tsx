@@ -3,11 +3,8 @@
  * Linear progress indicator with optional label
  */
 
-import React from "react";
-import { View, Text, StyleSheet, ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
-import { useTheme } from "@/hooks/useTheme";
-import { spacing, borderRadius, textStyles } from "@/theme";
+import { View, Text, ViewStyle } from "react-native";
+import { createThemedStyles, useStyles } from "@/styles";
 
 type ProgressVariant = "primary" | "secondary" | "success" | "warning" | "error";
 type ProgressSize = "sm" | "md" | "lg";
@@ -19,10 +16,50 @@ interface ProgressBarProps {
   showLabel?: boolean;
   labelPosition?: "top" | "right" | "inside";
   label?: string;
-  animated?: boolean;
   style?: ViewStyle;
   testID?: string;
 }
+
+const useProgressBarStyles = createThemedStyles((colors) => ({
+  topLabelContainer: {},
+  labelText: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: colors.text,
+    marginBottom: 4,
+  },
+  rowContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  track: {
+    flex: 1,
+    overflow: "hidden",
+    position: "relative",
+  },
+  fill: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+  },
+  insideLabel: {
+    fontSize: 10,
+    fontWeight: "600",
+    position: "absolute",
+    left: 8,
+    top: 0,
+    bottom: 0,
+    color: "#FFFFFF",
+  },
+  rightLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginLeft: 8,
+    minWidth: 40,
+    textAlign: "right",
+  },
+}));
 
 export function ProgressBar({
   progress,
@@ -31,11 +68,11 @@ export function ProgressBar({
   showLabel = false,
   labelPosition = "right",
   label,
-  animated = true,
   style,
   testID,
 }: ProgressBarProps) {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
+  const styles = useProgressBarStyles();
 
   // Clamp progress between 0 and 100
   const clampedProgress = Math.min(Math.max(progress, 0), 100);
@@ -43,7 +80,7 @@ export function ProgressBar({
   const getVariantColor = (): string => {
     switch (variant) {
       case "secondary":
-        return colors.secondary;
+        return colors.primary;
       case "success":
         return colors.success;
       case "warning":
@@ -70,44 +107,26 @@ export function ProgressBar({
 
   const progressColor = getVariantColor();
   const height = getHeight();
-
-  const animatedStyle = useAnimatedStyle(() => {
-    return {
-      width: animated
-        ? withTiming(`${clampedProgress}%`, {
-            duration: 500,
-            easing: Easing.out(Easing.cubic),
-          })
-        : `${clampedProgress}%`,
-    };
-  }, [clampedProgress, animated]);
-
   const displayLabel = label ?? `${Math.round(clampedProgress)}%`;
 
+  const trackStyle: ViewStyle = {
+    height,
+    backgroundColor: colors.surface,
+    borderRadius: height / 2,
+  };
+
+  const fillStyle: ViewStyle = {
+    width: `${clampedProgress}%`,
+    height,
+    backgroundColor: progressColor,
+    borderRadius: height / 2,
+  };
+
   const renderProgress = () => (
-    <View
-      style={[
-        styles.track,
-        {
-          height,
-          backgroundColor: colors.surface,
-          borderRadius: height / 2,
-        },
-      ]}
-    >
-      <Animated.View
-        style={[
-          styles.fill,
-          {
-            height,
-            backgroundColor: progressColor,
-            borderRadius: height / 2,
-          },
-          animatedStyle,
-        ]}
-      />
+    <View style={[styles.track, trackStyle]}>
+      <View style={[styles.fill, fillStyle as ViewStyle]} />
       {showLabel && labelPosition === "inside" && size === "lg" && (
-        <Text style={[styles.insideLabel, { color: colors.common.white }]}>{displayLabel}</Text>
+        <Text style={styles.insideLabel}>{displayLabel}</Text>
       )}
     </View>
   );
@@ -122,9 +141,9 @@ export function ProgressBar({
 
   if (labelPosition === "top") {
     return (
-      <View style={style} testID={testID}>
-        <View style={styles.topLabelContainer}>
-          <Text style={[styles.label, { color: colors.text }]}>{displayLabel}</Text>
+      <View style={[styles.topLabelContainer, style]} testID={testID}>
+        <View>
+          <Text style={styles.labelText}>{displayLabel}</Text>
         </View>
         {renderProgress()}
       </View>
@@ -132,48 +151,9 @@ export function ProgressBar({
   }
 
   return (
-    <View style={[styles.horizontalContainer, style]} testID={testID}>
+    <View style={[styles.rowContainer, style]} testID={testID}>
       {renderProgress()}
-      <Text style={[styles.rightLabel, { color: colors.textSecondary }]}>{displayLabel}</Text>
+      <Text style={styles.rightLabel}>{displayLabel}</Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  track: {
-    flex: 1,
-    overflow: "hidden",
-    position: "relative",
-  },
-  fill: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-  },
-  horizontalContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  topLabelContainer: {
-    marginBottom: spacing.xs,
-  },
-  label: {
-    ...textStyles.labelSmall,
-  },
-  rightLabel: {
-    ...textStyles.caption,
-    marginLeft: spacing.sm,
-    minWidth: 40,
-    textAlign: "right",
-  },
-  insideLabel: {
-    ...textStyles.captionSmall,
-    fontWeight: "600",
-    position: "absolute",
-    left: spacing.sm,
-    top: 0,
-    bottom: 0,
-    textAlignVertical: "center",
-  },
-});

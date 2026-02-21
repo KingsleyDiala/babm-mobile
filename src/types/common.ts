@@ -27,19 +27,20 @@ export interface BaseComponentProps extends WithChildren, WithTestId {
 }
 
 // User types
-export type UserType = "student" | "instructor";
+export type UserType = "student" | "instructor" | "admin";
 
-// Account roles (from backend)
-export type AccountRole =
-  | "ADMIN"
-  | "SUPER_ADMIN"
-  | "DRIVING_INSTRUCTOR"
-  | "STUDENT"
-  | "DRIVING_SCHOOL_ADMIN"
-  | "SECRETARY";
+// Account roles (from backend EntityType enum)
+export type AccountRole = "USER" | "STUDENT" | "INSTRUCTOR";
 
 // Lesson types
-export type LessonType = "NORMAL" | "NIGHT" | "HIGHWAY" | "OVERLAND" | "SPECIAL" | "EXAM";
+export type LessonType =
+  | "NORMAL"
+  | "NIGHT"
+  | "HIGHWAY"
+  | "OVERLAND"
+  | "SPECIAL"
+  | "EXAM"
+  | "THEORY";
 
 // Appointment status
 export type AppointmentStatus = "PLANNED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";

@@ -10,7 +10,10 @@ import type { UserType, AccountRole } from "@/types";
 
 // User data interface
 export interface AuthUser {
+  /** Account ID (for authentication) */
   id: string;
+  /** Entity ID - the actual instructor/student ID for fetching profile data */
+  entityId: string;
   email: string;
   firstName: string;
   lastName: string;
@@ -18,6 +21,7 @@ export interface AuthUser {
   userType: UserType;
   profileImage?: string;
   phone?: string;
+  onboardingCompletedAt?: string | null;
 }
 
 // Auth state interface
@@ -63,6 +67,11 @@ export const biometricEnabledAtom = atomWithStorage<boolean>(
   booleanStorage
 );
 
+// Biometric lock state (in-memory only — survives component remounts but not app restarts)
+// This MUST be a Jotai atom (not useState) because the BiometricLockOverlay component
+// can remount during Face ID dialog transitions (active→inactive), which resets useState.
+export const biometricLockedAtom = atom<boolean>(false);
+
 // Action atoms for updating auth state
 export const setAuthUserAtom = atom(null, (get, set, user: AuthUser | null) => {
   const currentState = get(authStateAtom);
@@ -100,4 +109,7 @@ export const clearAuthAtom = atom(null, (_, set) => {
     ...initialAuthState,
     isLoading: false,
   });
+  set(biometricLockedAtom, false);
+  // NOTE: We intentionally keep userTypePreferenceAtom so user is redirected
+  // to the correct login screen (student/instructor) after logout
 });

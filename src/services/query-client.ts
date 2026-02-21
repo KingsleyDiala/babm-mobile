@@ -1,35 +1,68 @@
 /**
  * TanStack Query Client Configuration
+ * Configured for offline-first support with MMKV persistence
  */
 
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, onlineManager } from "@tanstack/react-query";
+
+/**
+ * Setup network status tracking with NetInfo
+ * Deferred to avoid crashes in Expo Go where native modules aren't available
+ */
+function setupNetworkStatusTracking(): void {
+  try {
+    const NetInfo = require("@react-native-community/netinfo").default;
+    // Test if the native module actually works by calling fetch
+    NetInfo.fetch()
+      .then(() => {
+        // Native module works, set up the event listener
+        onlineManager.setEventListener((setOnline) => {
+          return NetInfo.addEventListener(
+            (state: { isConnected: boolean | null; isInternetReachable: boolean | null }) => {
+              const isOnline = state.isConnected === true && state.isInternetReachable !== false;
+              setOnline(isOnline);
+            }
+          );
+        });
+      })
+      .catch(() => {
+        // Native module failed - silently fall back to online status
+      });
+  } catch {
+    // Module couldn't be loaded - silently fall back to online status
+  }
+}
+
+// Initialize network tracking (safe to call in Expo Go)
+setupNetworkStatusTracking();
 
 /**
  * Create and configure the QueryClient
+ * Optimized for offline-first mobile experience
  */
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Stale time: data is considered fresh for 30 seconds
       staleTime: 30 * 1000,
-      // Cache time: unused data is garbage collected after 5 minutes
-      gcTime: 5 * 60 * 1000,
+      // Cache time: extended to 24 hours for offline support
+      gcTime: 24 * 60 * 60 * 1000,
       // Retry failed requests up to 3 times
       retry: 3,
       // Retry delay with exponential backoff
       retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
       // Refetch on window focus (useful for stale data)
       refetchOnWindowFocus: true,
-      // Don't refetch on reconnect by default
-      refetchOnReconnect: true,
-      // Network mode
-      networkMode: "online",
+      // Refetch when coming back online
+      refetchOnReconnect: "always",
+      // Offline-first: use cached data while fetching
+      networkMode: "offlineFirst",
     },
     mutations: {
       // Retry mutations once on failure
       retry: 1,
-      // Network mode
-      networkMode: "online",
+      // Offline-first: allow mutations to be queued
+      networkMode: "offlineFirst",
     },
   },
 });

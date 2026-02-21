@@ -1,22 +1,23 @@
 /**
  * Card Component
- * Container component with consistent styling and shadow
+ * Container component with consistent styling, shadow, and animations
  */
 
-import React from "react";
-import { View, StyleSheet, TouchableOpacity, ViewStyle, Pressable } from "react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { spacing, borderRadius, shadows, cardPadding } from "@/theme";
+import React, { useRef } from "react";
+import { View, ViewStyle, Pressable, StyleProp, Animated } from "react-native";
+import { useStyles } from "@/styles";
+import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 
 type CardVariant = "default" | "elevated" | "outlined" | "ghost";
-type CardPadding = "sm" | "base" | "lg" | "none";
+type CardPadding = "none" | "xs" | "sm" | "base" | "md" | "lg" | "xl";
 
-interface CardProps {
+export interface CardProps {
   children: React.ReactNode;
   variant?: CardVariant;
   padding?: CardPadding;
   onPress?: () => void;
-  style?: ViewStyle;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
@@ -25,17 +26,34 @@ export function Card({
   variant = "default",
   padding = "base",
   onPress,
+  disabled = false,
   style,
   testID,
 }: CardProps) {
-  const { colors, isDark } = useTheme();
+  const { colors, shadows, spacing, borderRadius } = useStyles();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
 
-  const getVariantStyles = (): ViewStyle => {
+  const handlePressIn = () => {
+    Animated.timing(scaleAnim, {
+      toValue: SCALE.pressed,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.timing(scaleAnim, {
+      toValue: SCALE.normal,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const getVariantStyle = (): ViewStyle => {
     switch (variant) {
       case "elevated":
         return {
           backgroundColor: colors.card,
-          ...shadows.md,
         };
       case "outlined":
         return {
@@ -51,58 +69,65 @@ export function Card({
       default:
         return {
           backgroundColor: colors.card,
-          ...shadows.base,
         };
     }
   };
 
   const getPaddingValue = (): number => {
     switch (padding) {
-      case "sm":
-        return cardPadding.sm;
-      case "lg":
-        return cardPadding.lg;
       case "none":
         return 0;
+      case "xs":
+        return spacing[1];
+      case "sm":
+        return spacing[2];
+      case "md":
+        return spacing[3];
+      case "lg":
+        return spacing[5];
+      case "xl":
+        return spacing[6];
       case "base":
       default:
-        return cardPadding.base;
+        return spacing[4];
     }
   };
 
-  const cardStyles: ViewStyle[] = [
-    styles.container,
-    getVariantStyles(),
-    { padding: getPaddingValue() },
-    ...(style ? [style] : []),
-  ];
+  const getShadowStyle = (): ViewStyle => {
+    if (variant === "ghost") return shadows.none;
+    if (variant === "elevated") return shadows.md;
+    // Default and outlined both get shadow for better visibility
+    return shadows.base;
+  };
+
+  const cardStyle: ViewStyle = {
+    borderRadius: borderRadius.base,
+    overflow: "hidden",
+    ...getVariantStyle(),
+    padding: getPaddingValue(),
+    ...getShadowStyle(),
+    ...(disabled && { opacity: 0.6 }),
+  };
 
   if (onPress) {
     return (
       <Pressable
         onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
         testID={testID}
-        style={({ pressed }) => [...cardStyles, pressed && styles.pressed]}
       >
-        {children}
+        <Animated.View style={[cardStyle, style, { transform: [{ scale: scaleAnim }] }]}>
+          {children}
+        </Animated.View>
       </Pressable>
     );
   }
 
   return (
-    <View style={cardStyles} testID={testID}>
+    <View style={[cardStyle, style]} testID={testID}>
       {children}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    borderRadius: borderRadius.base,
-    overflow: "hidden",
-  },
-  pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
-  },
-});

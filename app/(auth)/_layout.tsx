@@ -4,10 +4,10 @@
  */
 
 import { Stack } from "expo-router";
-import { useTheme } from "@/hooks/useTheme";
+import { useStyles } from "@/styles";
 
 export default function AuthLayout() {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
 
   return (
     <Stack
@@ -17,12 +17,16 @@ export default function AuthLayout() {
           backgroundColor: colors.background,
         },
         animation: "slide_from_right",
+        gestureEnabled: true,
+        gestureDirection: "horizontal",
       }}
     >
       <Stack.Screen name="login" />
       <Stack.Screen name="forgot-password" />
       <Stack.Screen name="verify-otp" />
       <Stack.Screen name="reset-password" />
+      <Stack.Screen name="two-factor-verify" />
+      <Stack.Screen name="two-factor-setup" />
     </Stack>
   );
 }

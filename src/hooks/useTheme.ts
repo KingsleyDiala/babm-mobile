@@ -1,59 +1,25 @@
 /**
  * Theme hook for accessing themed colors and dark mode state
+ * Re-exports from the central styles system for consistency
  */
 
-import { useColorScheme } from "react-native";
-import { useAtom } from "jotai";
-import { atomWithStorage, createJSONStorage } from "jotai/utils";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getThemedColors, ColorScheme } from "@/theme/colors";
-
-// Custom storage for jotai persistence
-const storage = createJSONStorage<ColorScheme | "system">(() => AsyncStorage);
-
-// Theme preference atom (persisted)
-export const themePreferenceAtom = atomWithStorage<ColorScheme | "system">(
-  "theme-preference",
-  "system",
-  storage
-);
+import { useStyles } from "@/styles";
+import { useThemeMode } from "@/styles/ThemeProvider";
 
 /**
  * Hook for accessing theme colors and dark mode toggle
+ * Uses the centralized theme system from @/styles
  */
 export function useTheme() {
-  const systemColorScheme = useColorScheme();
-  const [themePreference, setThemePreference] = useAtom(themePreferenceAtom);
-
-  // Determine actual color scheme
-  const colorScheme: ColorScheme =
-    themePreference === "system"
-      ? systemColorScheme === "dark"
-        ? "dark"
-        : "light"
-      : themePreference;
-
-  const isDark = colorScheme === "dark";
-  const colors = getThemedColors(colorScheme);
-
-  const setTheme = (theme: ColorScheme | "system") => {
-    setThemePreference(theme);
-  };
-
-  const toggleTheme = () => {
-    if (themePreference === "system") {
-      setThemePreference(isDark ? "light" : "dark");
-    } else {
-      setThemePreference(themePreference === "dark" ? "light" : "dark");
-    }
-  };
+  const { colors, isDark } = useStyles();
+  const { mode, setMode, toggleTheme } = useThemeMode();
 
   return {
-    colorScheme,
+    colorScheme: isDark ? ("dark" as const) : ("light" as const),
     isDark,
     colors,
-    themePreference,
-    setTheme,
+    themePreference: mode,
+    setTheme: setMode,
     toggleTheme,
   };
 }

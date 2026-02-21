@@ -108,10 +108,10 @@ export const buttonHeights = {
   sm: 32,
   /** 40px */
   md: 40,
-  /** 48px */
-  base: 48,
-  /** 56px */
-  lg: 56,
+  /** 52px */
+  base: 52,
+  /** 60px */
+  lg: 60,
 } as const;
 
 // Input heights

@@ -1,28 +1,44 @@
 /**
  * Button Component
- * Primary UI button with multiple variants and states
+ * Primary UI button with multiple variants, colors, sizes, and animations
+ *
+ * Variants:
+ * - solid (default): Filled background with white text
+ * - outline: Transparent with colored border and text
+ * - ghost: Transparent with colored text, no border
+ * - soft: Light colored background with colored text
+ *
+ * Colors:
+ * - primary (default): Navy blue
+ * - secondary: Cyan
+ * - danger: Red
+ * - success: Green
+ * - warning: Orange
+ *
+ * Sizes:
+ * - sm: Compact (padding 12, fontSize 14)
+ * - md (default): Standard (padding 16, fontSize 16) - matches logout button
+ * - lg: Large (padding 20, fontSize 18)
  */
 
-import React from "react";
-import {
-  TouchableOpacity,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  View,
-  ViewStyle,
-  TextStyle,
-} from "react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { spacing, borderRadius, buttonHeights, textStyles } from "@/theme";
+import React, { useRef } from "react";
+import { Pressable, Text, ActivityIndicator, ViewStyle, TextStyle, Animated } from "react-native";
+import { createThemedStyles } from "@/styles";
+import { useStyles } from "@/styles";
+import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type ButtonVariant = "solid" | "outline" | "ghost" | "soft";
+type ButtonColor = "primary" | "secondary" | "danger" | "success" | "warning";
 type ButtonSize = "sm" | "md" | "lg";
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
+  /** Button style variant. Defaults to "solid" */
   variant?: ButtonVariant;
+  /** Button color scheme. Defaults to "primary" */
+  color?: ButtonColor;
+  /** Button size. Defaults to "md" */
   size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
@@ -32,12 +48,33 @@ interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   testID?: string;
+  /** Accessibility label for screen readers. Defaults to title if not provided */
+  accessibilityLabel?: string;
+  /** Accessibility hint describing what happens when pressed */
+  accessibilityHint?: string;
 }
+
+const useButtonStyles = createThemedStyles(() => ({
+  baseContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 999,
+    gap: 8,
+  },
+  text: {
+    textAlign: "center",
+  },
+  fullWidth: {
+    width: "100%",
+  },
+}));
 
 export function Button({
   title,
   onPress,
-  variant = "primary",
+  variant = "solid",
+  color = "primary",
   size = "md",
   disabled = false,
   loading = false,
@@ -47,38 +84,69 @@ export function Button({
   style,
   textStyle,
   testID,
+  accessibilityLabel,
+  accessibilityHint,
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const { colors } = useStyles();
+  const styles = useButtonStyles();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.timing(scaleAnim, {
+      toValue: SCALE.pressed,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.timing(scaleAnim, {
+      toValue: SCALE.normal,
+      duration: ANIMATION_DURATION.instant,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  // Get the color value based on color prop
+  const getColorValue = (): string => {
+    switch (color) {
+      case "primary":
+        return colors.primary;
+      case "secondary":
+        return colors.primaryNavy;
+      case "danger":
+        return colors.error;
+      case "success":
+        return colors.success;
+      case "warning":
+        return colors.warning;
+      default:
+        return colors.primary;
+    }
+  };
+
+  const colorValue = getColorValue();
 
   const getVariantStyles = (): { container: ViewStyle; text: TextStyle } => {
     switch (variant) {
-      case "primary":
+      case "solid":
         return {
           container: {
-            backgroundColor: disabled ? colors.disabled : colors.primary,
+            backgroundColor: disabled ? colors.disabled : colorValue,
           },
           text: {
-            color: colors.common.white,
-          },
-        };
-      case "secondary":
-        return {
-          container: {
-            backgroundColor: disabled ? colors.disabled : colors.secondary,
-          },
-          text: {
-            color: colors.common.white,
+            color: "#FFFFFF",
           },
         };
       case "outline":
         return {
           container: {
-            backgroundColor: "transparent",
+            backgroundColor: colors.surface,
             borderWidth: 1,
-            borderColor: disabled ? colors.disabled : colors.primary,
+            borderColor: disabled ? colors.disabled : colorValue,
           },
           text: {
-            color: disabled ? colors.textTertiary : colors.primary,
+            color: disabled ? colors.textTertiary : colorValue,
           },
         };
       case "ghost":
@@ -87,16 +155,16 @@ export function Button({
             backgroundColor: "transparent",
           },
           text: {
-            color: disabled ? colors.textTertiary : colors.primary,
+            color: disabled ? colors.textTertiary : colorValue,
           },
         };
-      case "danger":
+      case "soft":
         return {
           container: {
-            backgroundColor: disabled ? colors.disabled : colors.error,
+            backgroundColor: disabled ? colors.disabled + "20" : colorValue + "15",
           },
           text: {
-            color: colors.common.white,
+            color: disabled ? colors.textTertiary : colorValue,
           },
         };
       default:
@@ -112,32 +180,36 @@ export function Button({
       case "sm":
         return {
           container: {
-            height: buttonHeights.sm,
-            paddingHorizontal: spacing.md,
+            paddingVertical: 10,
+            paddingHorizontal: 16,
           },
           text: {
-            ...textStyles.buttonSmall,
+            fontSize: 14,
+            fontWeight: "600",
           },
         };
       case "lg":
         return {
           container: {
-            height: buttonHeights.lg,
-            paddingHorizontal: spacing.xl,
+            paddingVertical: 18,
+            paddingHorizontal: 28,
           },
           text: {
-            ...textStyles.button,
+            fontSize: 18,
+            fontWeight: "600",
           },
         };
       case "md":
       default:
+        // Default matches the logout button style: padding 16, fontSize 16
         return {
           container: {
-            height: buttonHeights.base,
-            paddingHorizontal: spacing.base,
+            paddingVertical: 16,
+            paddingHorizontal: 24,
           },
           text: {
-            ...textStyles.button,
+            fontSize: 16,
+            fontWeight: "600",
           },
         };
     }
@@ -146,58 +218,47 @@ export function Button({
   const variantStyles = getVariantStyles();
   const sizeStyles = getSizeStyles();
 
+  // Get the appropriate loading indicator color
+  const loadingColor = variant === "solid" ? "#FFFFFF" : (variantStyles.text.color as string);
+
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       disabled={disabled || loading}
-      activeOpacity={0.7}
       testID={testID}
-      style={[
-        styles.container,
-        sizeStyles.container,
-        variantStyles.container,
-        fullWidth && styles.fullWidth,
-        style,
-      ]}
+      style={[fullWidth && styles.fullWidth, style]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || title}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{
+        disabled: disabled,
+        busy: loading,
+      }}
     >
-      {loading ? (
-        <ActivityIndicator
-          color={variantStyles.text.color}
-          size={size === "sm" ? "small" : "small"}
-        />
-      ) : (
-        <View style={styles.content}>
-          {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
-          <Text style={[styles.text, sizeStyles.text, variantStyles.text, textStyle]}>{title}</Text>
-          {rightIcon && <View style={styles.rightIcon}>{rightIcon}</View>}
-        </View>
-      )}
-    </TouchableOpacity>
+      <Animated.View
+        style={[
+          styles.baseContainer,
+          sizeStyles.container,
+          variantStyles.container,
+          { transform: [{ scale: scaleAnim }] },
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={loadingColor} size="small" />
+        ) : (
+          <>
+            {leftIcon}
+            <Text style={[styles.text, sizeStyles.text, variantStyles.text, textStyle]}>
+              {title}
+            </Text>
+            {rightIcon}
+          </>
+        )}
+      </Animated.View>
+    </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: borderRadius.base,
-  },
-  fullWidth: {
-    width: "100%",
-  },
-  content: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  text: {
-    textAlign: "center",
-  },
-  leftIcon: {
-    marginRight: spacing.sm,
-  },
-  rightIcon: {
-    marginLeft: spacing.sm,
-  },
-});
+export default Button;

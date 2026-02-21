@@ -8,7 +8,6 @@ import {
   Modal as RNModal,
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   TouchableWithoutFeedback,
   KeyboardAvoidingView,
@@ -17,8 +16,7 @@ import {
   ScrollView,
 } from "react-native";
 import { X } from "lucide-react-native";
-import { useTheme } from "@/hooks/useTheme";
-import { spacing, borderRadius, textStyles, iconSizes, shadows } from "@/theme";
+import { createThemedStyles, useStyles } from "@/styles";
 
 interface ModalProps {
   visible: boolean;
@@ -33,6 +31,60 @@ interface ModalProps {
   testID?: string;
 }
 
+const useModalStyles = createThemedStyles((colors) => ({
+  backdrop: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+  },
+  keyboardAvoidingView: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    width: "100%",
+  },
+  modalContainer: {
+    backgroundColor: colors.card,
+    overflow: "hidden",
+  },
+  modalDefault: {
+    borderRadius: 12,
+    maxHeight: "90%",
+  },
+  modalFull: {
+    borderRadius: 0,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: colors.text,
+    flex: 1,
+  },
+  closeButton: {
+    padding: 4,
+    marginLeft: 8,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  footer: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+}));
+
 export function Modal({
   visible,
   onClose,
@@ -45,7 +97,8 @@ export function Modal({
   style,
   testID,
 }: ModalProps) {
-  const { colors } = useTheme();
+  const { colors, shadows, iconSizes } = useStyles();
+  const styles = useModalStyles();
 
   const getSizeStyle = (): ViewStyle => {
     switch (size) {
@@ -54,7 +107,7 @@ export function Modal({
       case "lg":
         return { width: "95%", maxWidth: 600 };
       case "full":
-        return { width: "100%", height: "100%", borderRadius: 0 };
+        return { width: "100%", height: "100%" };
       case "md":
       default:
         return { width: "90%", maxWidth: 480 };
@@ -67,6 +120,8 @@ export function Modal({
     }
   };
 
+  const isFull = size === "full";
+
   return (
     <RNModal
       visible={visible}
@@ -76,17 +131,17 @@ export function Modal({
       testID={testID}
     >
       <TouchableWithoutFeedback onPress={handleBackdropPress}>
-        <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+        <View style={styles.backdrop}>
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={styles.keyboardView}
+            style={styles.keyboardAvoidingView}
           >
             <TouchableWithoutFeedback>
               <View
                 style={[
-                  styles.container,
+                  styles.modalContainer,
+                  isFull ? styles.modalFull : styles.modalDefault,
                   getSizeStyle(),
-                  { backgroundColor: colors.card },
                   shadows.xl,
                   style,
                 ]}
@@ -94,7 +149,7 @@ export function Modal({
                 {/* Header */}
                 {(title || showCloseButton) && (
                   <View style={styles.header}>
-                    {title && <Text style={[styles.title, { color: colors.text }]}>{title}</Text>}
+                    {title && <Text style={styles.title}>{title}</Text>}
                     {showCloseButton && (
                       <TouchableOpacity
                         onPress={onClose}
@@ -109,17 +164,15 @@ export function Modal({
 
                 {/* Content */}
                 <ScrollView
-                  style={styles.content}
-                  contentContainerStyle={styles.contentContainer}
+                  style={{ flexGrow: 0 }}
+                  contentContainerStyle={styles.scrollContent}
                   showsVerticalScrollIndicator={false}
                 >
                   {children}
                 </ScrollView>
 
                 {/* Footer */}
-                {footer && (
-                  <View style={[styles.footer, { borderTopColor: colors.border }]}>{footer}</View>
-                )}
+                {footer && <View style={styles.footer}>{footer}</View>}
               </View>
             </TouchableWithoutFeedback>
           </KeyboardAvoidingView>
@@ -128,50 +181,3 @@ export function Modal({
     </RNModal>
   );
 }
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  keyboardView: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    width: "100%",
-  },
-  container: {
-    borderRadius: borderRadius.lg,
-    maxHeight: "90%",
-    overflow: "hidden",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.base,
-    paddingTop: spacing.base,
-    paddingBottom: spacing.md,
-  },
-  title: {
-    ...textStyles.h4,
-    flex: 1,
-  },
-  closeButton: {
-    padding: spacing.xs,
-    marginLeft: spacing.sm,
-  },
-  content: {
-    flexGrow: 0,
-  },
-  contentContainer: {
-    paddingHorizontal: spacing.base,
-    paddingBottom: spacing.base,
-  },
-  footer: {
-    borderTopWidth: 1,
-    paddingHorizontal: spacing.base,
-    paddingVertical: spacing.md,
-  },
-});

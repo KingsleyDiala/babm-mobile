@@ -2,32 +2,43 @@
  * Instructor Lessons Screen - Placeholder
  */
 
-import { View, Text, StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useTheme } from "@/hooks/useTheme";
+import { View } from "react-native";
+import { useRouter } from "expo-router";
+import { Clock } from "lucide-react-native";
 import { useTranslation } from "@/i18n";
-import { spacing, textStyles } from "@/theme";
+import { EmptyState, BlurredHeaderScreen } from "@/components/ui";
+import { createThemedStyles } from "@/styles";
 
 export default function InstructorLessonsScreen() {
-  const { colors } = useTheme();
+  const styles = useScreenStyles();
   const { t } = useTranslation();
+  const router = useRouter();
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      edges={["top"]}
+    <BlurredHeaderScreen
+      title={t("instructor.lessons.title")}
+      onBack={() => router.back()}
+      scrollable={false}
     >
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>{t("instructor.lessons.title")}</Text>
-        <Text style={[styles.placeholder, { color: colors.textSecondary }]}>Coming soon...</Text>
+        <EmptyState
+          icon={<Clock size={48} color={styles.icon.color} />}
+          title={t("student.lessons.noLessons")}
+          asCard={false}
+        />
       </View>
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { flex: 1, padding: spacing.base, justifyContent: "center", alignItems: "center" },
-  title: { ...textStyles.h3, marginBottom: spacing.md },
-  placeholder: { ...textStyles.body },
-});
+const useScreenStyles = createThemedStyles((colors) => ({
+  content: {
+    flex: 1,
+    padding: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  icon: {
+    color: colors.textSecondary,
+  },
+}));

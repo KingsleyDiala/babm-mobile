@@ -1,0 +1,766 @@
+/**
+ * Calendar Sync Service
+ * Manages syncing lessons to device calendar with change detection
+ */
+
+import * as Calendar from "expo-calendar";
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { logger } from "@/utils/logger";
+import type { StudentLesson } from "@/types/booking";
+import type { InstructorAppointment } from "@/api/instructor.api";
+import type { AvailabilityOverride, BlockReason } from "@/types/availability-override";
+
+// Storage key prefixes (user-specific keys are generated dynamically)
+const CALENDAR_ID_KEY = "ba-fahrschule-calendar-id";
+const SYNCED_EVENTS_KEY_PREFIX = "ba-fahrschule-synced-events";
+const CALENDAR_SYNC_ENABLED_KEY_PREFIX = "calendar-sync-enabled";
+const LAST_CALENDAR_SYNC_KEY_PREFIX = "last-calendar-sync";
+
+/**
+ * User-specific settings stored in AsyncStorage
+ */
+interface UserCalendarSettings {
+  enabled: boolean;
+  lastSync: string | null;
+}
+
+// Calendar metadata
+const CALENDAR_NAME = "BA Fahrschule";
+const CALENDAR_COLOR = "#003D82"; // Brand color
+
+/**
+ * Synced event record for change detection
+ */
+interface SyncedEvent {
+  lessonId: string;
+  eventId: string;
+  hash: string;
+}
+
+/**
+ * Unified lesson data for calendar sync
+ */
+interface LessonData {
+  id: string;
+  type: string;
+  start: string;
+  end: string;
+  status: string;
+  instructor?: {
+    first_name: string;
+    last_name: string;
+  } | null;
+  student?: {
+    first_name: string;
+    last_name: string;
+  } | null;
+  pickup_location?: string | null;
+  notes?: string | null;
+  vehicle?: {
+    name?: string;
+    license_plate?: string | null;
+  } | null;
+  class?: {
+    name: string;
+  } | null;
+}
+
+/**
+ * Calendar Sync Service
+ */
+class CalendarSyncService {
+  private calendarId: string | null = null;
+  private syncedEvents: Map<string, SyncedEvent> = new Map();
+  private isInitialized = false;
+  private currentUserId: string | null = null;
+
+  /**
+   * Get user-specific storage keys
+   */
+  private getStorageKeys(userId: string) {
+    return {
+      syncedEvents: `${SYNCED_EVENTS_KEY_PREFIX}-${userId}`,
+      enabled: `${CALENDAR_SYNC_ENABLED_KEY_PREFIX}-${userId}`,
+      lastSync: `${LAST_CALENDAR_SYNC_KEY_PREFIX}-${userId}`,
+    };
+  }
+
+  /**
+   * Set the current user ID for user-specific storage
+   * Call this when user logs in
+   */
+  setCurrentUser(userId: string | null): void {
+    if (this.currentUserId !== userId) {
+      // User changed, reset in-memory state
+      this.syncedEvents.clear();
+      this.isInitialized = false;
+      this.currentUserId = userId;
+      logger.info("Calendar sync user changed", { context: { userId } });
+    }
+  }
+
+  /**
+   * Get the current user ID
+   */
+  getCurrentUserId(): string | null {
+    return this.currentUserId;
+  }
+
+  /**
+   * Load user-specific settings from storage
+   */
+  async loadUserSettings(userId: string): Promise<UserCalendarSettings> {
+    try {
+      const keys = this.getStorageKeys(userId);
+      const results = await AsyncStorage.multiGet([keys.enabled, keys.lastSync]);
+
+      const enabledValue = results[0]?.[1];
+      const lastSyncValue = results[1]?.[1];
+
+      return {
+        enabled: enabledValue === "true",
+        lastSync: lastSyncValue || null,
+      };
+    } catch (error) {
+      logger.error("Failed to load user calendar settings", error);
+      return { enabled: false, lastSync: null };
+    }
+  }
+
+  /**
+   * Save user-specific settings to storage
+   */
+  async saveUserSettings(userId: string, settings: Partial<UserCalendarSettings>): Promise<void> {
+    try {
+      const keys = this.getStorageKeys(userId);
+      const updates: [string, string][] = [];
+
+      if (settings.enabled !== undefined) {
+        updates.push([keys.enabled, String(settings.enabled)]);
+      }
+      if (settings.lastSync !== undefined) {
+        updates.push([keys.lastSync, settings.lastSync || ""]);
+      }
+
+      if (updates.length > 0) {
+        await AsyncStorage.multiSet(updates);
+      }
+    } catch (error) {
+      logger.error("Failed to save user calendar settings", error);
+    }
+  }
+
+  /**
+   * Request calendar permissions
+   */
+  async requestPermissions(): Promise<boolean> {
+    try {
+      const { status } = await Calendar.requestCalendarPermissionsAsync();
+      logger.info("Calendar permissions requested", { context: { status } });
+      return status === "granted";
+    } catch (error) {
+      logger.error("Failed to request calendar permissions", error);
+      return false;
+    }
+  }
+
+  /**
+   * Check if calendar permissions are granted
+   */
+  async hasPermissions(): Promise<boolean> {
+    try {
+      const { status } = await Calendar.getCalendarPermissionsAsync();
+      return status === "granted";
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Get or create the dedicated app calendar
+   */
+  async getOrCreateCalendar(): Promise<string | null> {
+    try {
+      // Check cached ID first
+      const cachedId = await AsyncStorage.getItem(CALENDAR_ID_KEY);
+      if (cachedId) {
+        // Verify calendar still exists
+        const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+        if (calendars.find((c) => c.id === cachedId)) {
+          this.calendarId = cachedId;
+          logger.info("Using existing BA Fahrschule calendar", {
+            context: { calendarId: cachedId },
+          });
+          return cachedId;
+        }
+      }
+
+      // Create new calendar
+      const defaultCalendarSource = await this.getDefaultCalendarSource();
+
+      if (!defaultCalendarSource) {
+        logger.error("No calendar source available");
+        return null;
+      }
+
+      const newCalendarId = await Calendar.createCalendarAsync({
+        title: CALENDAR_NAME,
+        color: CALENDAR_COLOR,
+        entityType: Calendar.EntityTypes.EVENT,
+        sourceId: defaultCalendarSource.id,
+        source: defaultCalendarSource,
+        name: CALENDAR_NAME,
+        ownerAccount: "personal",
+        accessLevel: Calendar.CalendarAccessLevel.OWNER,
+      });
+
+      await AsyncStorage.setItem(CALENDAR_ID_KEY, newCalendarId);
+      this.calendarId = newCalendarId;
+
+      logger.info("Created BA Fahrschule calendar", { context: { calendarId: newCalendarId } });
+      return newCalendarId;
+    } catch (error) {
+      logger.error("Failed to get/create calendar", error);
+      return null;
+    }
+  }
+
+  /**
+   * Get default calendar source based on platform
+   */
+  private async getDefaultCalendarSource(): Promise<Calendar.Source | null> {
+    try {
+      const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+
+      if (Platform.OS === "ios") {
+        // Try to find iCloud or local source
+        const defaultCalendar = calendars.find(
+          (c) =>
+            c.source.type === Calendar.SourceType.LOCAL ||
+            c.source.type === Calendar.SourceType.CALDAV
+        );
+        return defaultCalendar?.source || null;
+      } else {
+        // Android: use local account
+        const localCalendar = calendars.find(
+          (c) => c.accessLevel === Calendar.CalendarAccessLevel.OWNER
+        );
+        if (localCalendar) {
+          return localCalendar.source;
+        }
+        // Fallback to creating a local source
+        return {
+          isLocalAccount: true,
+          name: CALENDAR_NAME,
+          type: Calendar.SourceType.LOCAL,
+        } as Calendar.Source;
+      }
+    } catch (error) {
+      logger.error("Failed to get calendar source", error);
+      return null;
+    }
+  }
+
+  /**
+   * Generate hash for change detection
+   */
+  private generateHash(lesson: LessonData): string {
+    const data = `${lesson.start}|${lesson.end}|${lesson.type}|${lesson.status}|${lesson.pickup_location || ""}|${lesson.notes || ""}`;
+    // Simple hash function
+    let hash = 0;
+    for (let i = 0; i < data.length; i++) {
+      const char = data.charCodeAt(i);
+      hash = (hash << 5) - hash + char;
+      hash = hash & hash;
+    }
+    return hash.toString(16);
+  }
+
+  /**
+   * Get lesson type label in German
+   */
+  private getLessonTypeLabel(type: string): string {
+    const labels: Record<string, string> = {
+      NORMAL: "Fahrstunde",
+      HIGHWAY: "Autobahn",
+      OVERLAND: "Überland",
+      NIGHT: "Nachtfahrt",
+      SPECIAL: "Sonderfahrt",
+      EXAM: "Prüfung",
+    };
+    return labels[type] || type;
+  }
+
+  /**
+   * Convert lesson to calendar event
+   */
+  private lessonToEvent(lesson: LessonData, isInstructor: boolean): Partial<Calendar.Event> {
+    // Build title based on user type
+    let title: string;
+    if (isInstructor && lesson.student) {
+      title = `${this.getLessonTypeLabel(lesson.type)}: ${lesson.student.first_name} ${lesson.student.last_name}`;
+    } else if (!isInstructor && lesson.instructor) {
+      title = `${this.getLessonTypeLabel(lesson.type)} mit ${lesson.instructor.first_name} ${lesson.instructor.last_name}`;
+    } else {
+      title = this.getLessonTypeLabel(lesson.type);
+    }
+
+    // Build notes with details
+    const notesParts: string[] = [];
+    if (lesson.class?.name) {
+      notesParts.push(`Klasse: ${lesson.class.name}`);
+    }
+    if (lesson.vehicle) {
+      const vehicleInfo = [lesson.vehicle.name, lesson.vehicle.license_plate]
+        .filter(Boolean)
+        .join(" - ");
+      if (vehicleInfo) {
+        notesParts.push(`Fahrzeug: ${vehicleInfo}`);
+      }
+    }
+    if (lesson.notes) {
+      notesParts.push(`\n${lesson.notes}`);
+    }
+
+    return {
+      title,
+      startDate: new Date(lesson.start),
+      endDate: new Date(lesson.end),
+      location: lesson.pickup_location || undefined,
+      notes: notesParts.join("\n") || undefined,
+      timeZone: "Europe/Berlin",
+      alarms: [{ relativeOffset: -60 }], // 1 hour reminder
+    };
+  }
+
+  /**
+   * Convert StudentLesson to unified format
+   */
+  private studentLessonToData(lesson: StudentLesson): LessonData {
+    return {
+      id: lesson.id,
+      type: lesson.type,
+      start: lesson.start,
+      end: lesson.end,
+      status: lesson.status,
+      instructor: lesson.instructor
+        ? { first_name: lesson.instructor.first_name, last_name: lesson.instructor.last_name }
+        : null,
+      pickup_location: lesson.pickup_location,
+      notes: lesson.notes,
+      vehicle: lesson.vehicle
+        ? { name: lesson.vehicle.name, license_plate: lesson.vehicle.license_plate }
+        : null,
+      class: lesson.class,
+    };
+  }
+
+  /**
+   * Convert InstructorAppointment to unified format
+   */
+  private instructorAppointmentToData(appointment: InstructorAppointment): LessonData {
+    return {
+      id: appointment.id,
+      type: appointment.type,
+      start: appointment.start,
+      end: appointment.end,
+      status: appointment.status,
+      student: appointment.student
+        ? { first_name: appointment.student.first_name, last_name: appointment.student.last_name }
+        : null,
+      pickup_location: appointment.pickup_location,
+      notes: appointment.notes || appointment.instructor_notes,
+      vehicle: appointment.vehicle
+        ? { name: appointment.vehicle.name, license_plate: appointment.vehicle.license_plate }
+        : null,
+      class: appointment.class,
+    };
+  }
+
+  /**
+   * Sync a single lesson to calendar
+   */
+  async syncLesson(lesson: LessonData, isInstructor: boolean): Promise<boolean> {
+    try {
+      // Only sync planned/future lessons
+      if (lesson.status === "CANCELLED" || lesson.status === "NO_SHOW") {
+        // Remove if was previously synced
+        await this.removeEvent(lesson.id);
+        return true;
+      }
+
+      if (!this.calendarId) {
+        this.calendarId = await this.getOrCreateCalendar();
+        if (!this.calendarId) return false;
+      }
+
+      await this.loadSyncedEvents();
+      const hash = this.generateHash(lesson);
+      const existing = this.syncedEvents.get(lesson.id);
+
+      // Skip if unchanged
+      if (existing && existing.hash === hash) {
+        return true;
+      }
+
+      const eventData = this.lessonToEvent(lesson, isInstructor);
+
+      if (existing) {
+        // Update existing event
+        await Calendar.updateEventAsync(existing.eventId, eventData);
+        this.syncedEvents.set(lesson.id, { ...existing, hash });
+        logger.info("Updated calendar event", { context: { lessonId: lesson.id } });
+      } else {
+        // Create new event
+        const eventId = await Calendar.createEventAsync(this.calendarId, eventData);
+        this.syncedEvents.set(lesson.id, { lessonId: lesson.id, eventId, hash });
+        logger.info("Created calendar event", { context: { lessonId: lesson.id } });
+      }
+
+      await this.saveSyncedEvents();
+      return true;
+    } catch (error) {
+      logger.error("Failed to sync lesson", error, { context: { lessonId: lesson.id } });
+      return false;
+    }
+  }
+
+  /**
+   * Sync multiple student lessons
+   */
+  async syncStudentLessons(lessons: StudentLesson[]): Promise<number> {
+    let synced = 0;
+    for (const lesson of lessons) {
+      const lessonData = this.studentLessonToData(lesson);
+      if (await this.syncLesson(lessonData, false)) {
+        synced++;
+      }
+    }
+    logger.info(`Synced ${synced}/${lessons.length} student lessons to calendar`);
+    return synced;
+  }
+
+  /**
+   * Sync multiple instructor appointments
+   */
+  async syncInstructorAppointments(appointments: InstructorAppointment[]): Promise<number> {
+    let synced = 0;
+    for (const appointment of appointments) {
+      const lessonData = this.instructorAppointmentToData(appointment);
+      if (await this.syncLesson(lessonData, true)) {
+        synced++;
+      }
+    }
+    logger.info(`Synced ${synced}/${appointments.length} instructor appointments to calendar`);
+    return synced;
+  }
+
+  /**
+   * Get block reason label in German
+   */
+  private getBlockReasonLabel(reason: BlockReason): string {
+    const labels: Record<BlockReason, string> = {
+      VACATION: "Urlaub",
+      SICK_LEAVE: "Krankheit",
+      PERSONAL_DAY: "Privat",
+      TRAINING: "Schulung",
+      PUBLIC_HOLIDAY: "Feiertag",
+      LUNCH_BREAK: "Mittagspause",
+      APPOINTMENT: "Termin",
+      BREAK: "Pause",
+      LATE_START: "Später Start",
+      EARLY_FINISH: "Früher Feierabend",
+      VEHICLE_UNAVAILABLE: "Kein Fahrzeug",
+      THEORY_ONLY: "Nur Theorie",
+      OTHER: "Blockiert",
+    };
+    return labels[reason] || "Blockiert";
+  }
+
+  /**
+   * Generate hash for blocked day change detection
+   */
+  private generateBlockedDayHash(override: AvailabilityOverride): string {
+    const data = `${override.date}|${override.type}|${override.block_reason || ""}|${override.reason || ""}|${override.from_time || ""}|${override.till_time || ""}`;
+    let hash = 0;
+    for (let i = 0; i < data.length; i++) {
+      const char = data.charCodeAt(i);
+      hash = (hash << 5) - hash + char;
+      hash = hash & hash;
+    }
+    return hash.toString(16);
+  }
+
+  /**
+   * Convert availability override to calendar event
+   */
+  private overrideToEvent(override: AvailabilityOverride): Partial<Calendar.Event> {
+    const date = new Date(override.date);
+
+    if (override.type === "BLOCK") {
+      // All-day event for blocked days
+      const title = override.block_reason
+        ? `🚫 ${this.getBlockReasonLabel(override.block_reason)}`
+        : "🚫 Blockiert";
+
+      return {
+        title,
+        startDate: date,
+        endDate: date,
+        allDay: true,
+        notes: override.reason || undefined,
+        timeZone: "Europe/Berlin",
+      };
+    } else {
+      // Time-range event for additions
+      const fromTimeParts = (override.from_time || "09:00").split(":");
+      const tillTimeParts = (override.till_time || "17:00").split(":");
+      const fromHour = parseInt(fromTimeParts[0] || "9", 10);
+      const fromMin = parseInt(fromTimeParts[1] || "0", 10);
+      const tillHour = parseInt(tillTimeParts[0] || "17", 10);
+      const tillMin = parseInt(tillTimeParts[1] || "0", 10);
+
+      const startDate = new Date(date);
+      startDate.setHours(fromHour, fromMin, 0, 0);
+
+      const endDate = new Date(date);
+      endDate.setHours(tillHour, tillMin, 0, 0);
+
+      return {
+        title: "✅ Zusätzliche Verfügbarkeit",
+        startDate,
+        endDate,
+        notes: override.reason || undefined,
+        timeZone: "Europe/Berlin",
+      };
+    }
+  }
+
+  /**
+   * Sync a single availability override to calendar
+   */
+  async syncAvailabilityOverride(override: AvailabilityOverride): Promise<boolean> {
+    try {
+      // Skip deleted overrides
+      if (override.deleted_at) {
+        await this.removeEvent(`override-${override.id}`);
+        return true;
+      }
+
+      if (!this.calendarId) {
+        this.calendarId = await this.getOrCreateCalendar();
+        if (!this.calendarId) return false;
+      }
+
+      await this.loadSyncedEvents();
+      const eventKey = `override-${override.id}`;
+      const hash = this.generateBlockedDayHash(override);
+      const existing = this.syncedEvents.get(eventKey);
+
+      // Skip if unchanged
+      if (existing && existing.hash === hash) {
+        return true;
+      }
+
+      const eventData = this.overrideToEvent(override);
+
+      if (existing) {
+        // Update existing event
+        await Calendar.updateEventAsync(existing.eventId, eventData);
+        this.syncedEvents.set(eventKey, { ...existing, hash });
+        logger.info("Updated calendar event for override", {
+          context: { overrideId: override.id },
+        });
+      } else {
+        // Create new event
+        const eventId = await Calendar.createEventAsync(this.calendarId, eventData);
+        this.syncedEvents.set(eventKey, { lessonId: eventKey, eventId, hash });
+        logger.info("Created calendar event for override", {
+          context: { overrideId: override.id },
+        });
+      }
+
+      await this.saveSyncedEvents();
+      return true;
+    } catch (error) {
+      logger.error("Failed to sync availability override", error, {
+        context: { overrideId: override.id },
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Sync multiple availability overrides
+   */
+  async syncAvailabilityOverrides(overrides: AvailabilityOverride[]): Promise<number> {
+    let synced = 0;
+    for (const override of overrides) {
+      if (await this.syncAvailabilityOverride(override)) {
+        synced++;
+      }
+    }
+    logger.info(`Synced ${synced}/${overrides.length} availability overrides to calendar`);
+    return synced;
+  }
+
+  /**
+   * Remove an availability override from calendar
+   */
+  async removeAvailabilityOverride(overrideId: string): Promise<boolean> {
+    return this.removeEvent(`override-${overrideId}`);
+  }
+
+  /**
+   * Remove a single event from calendar
+   */
+  async removeEvent(lessonId: string): Promise<boolean> {
+    try {
+      await this.loadSyncedEvents();
+      const existing = this.syncedEvents.get(lessonId);
+      if (!existing) return true;
+
+      try {
+        await Calendar.deleteEventAsync(existing.eventId);
+      } catch {
+        // Event may already be deleted
+      }
+
+      this.syncedEvents.delete(lessonId);
+      await this.saveSyncedEvents();
+      logger.info("Removed calendar event", { context: { lessonId } });
+      return true;
+    } catch (error) {
+      logger.error("Failed to remove event", error, { context: { lessonId } });
+      return false;
+    }
+  }
+
+  /**
+   * Remove all synced events (when disabling sync)
+   */
+  async removeAllEvents(): Promise<boolean> {
+    try {
+      await this.loadSyncedEvents();
+
+      for (const [, event] of this.syncedEvents) {
+        try {
+          await Calendar.deleteEventAsync(event.eventId);
+        } catch {
+          // Event may already be deleted
+        }
+      }
+
+      this.syncedEvents.clear();
+      await this.saveSyncedEvents();
+
+      logger.info("Removed all synced calendar events");
+      return true;
+    } catch (error) {
+      logger.error("Failed to remove all events", error);
+      return false;
+    }
+  }
+
+  /**
+   * Delete the entire app calendar
+   */
+  async deleteCalendar(): Promise<boolean> {
+    try {
+      if (!this.calendarId) {
+        this.calendarId = await AsyncStorage.getItem(CALENDAR_ID_KEY);
+      }
+
+      if (this.calendarId) {
+        try {
+          await Calendar.deleteCalendarAsync(this.calendarId);
+        } catch {
+          // Calendar may already be deleted
+        }
+        await AsyncStorage.removeItem(CALENDAR_ID_KEY);
+        this.calendarId = null;
+      }
+
+      this.syncedEvents.clear();
+      await this.saveSyncedEvents();
+
+      logger.info("Deleted BA Fahrschule calendar");
+      return true;
+    } catch (error) {
+      logger.error("Failed to delete calendar", error);
+      return false;
+    }
+  }
+
+  /**
+   * Clear in-memory state on logout
+   * User-specific settings are preserved in storage so they persist across re-logins
+   * Calendar events are NOT deleted - they remain in the calendar
+   */
+  clearStateOnLogout(): void {
+    // Only reset in-memory state, NOT persisted storage
+    // User's calendar events and preferences are preserved
+    this.syncedEvents.clear();
+    this.isInitialized = false;
+    this.currentUserId = null;
+    logger.info("Calendar sync in-memory state cleared for logout");
+  }
+
+  /**
+   * Load synced events from storage (user-specific)
+   */
+  private async loadSyncedEvents(): Promise<void> {
+    if (this.isInitialized) return;
+
+    try {
+      const storageKey = this.currentUserId
+        ? this.getStorageKeys(this.currentUserId).syncedEvents
+        : `${SYNCED_EVENTS_KEY_PREFIX}-anonymous`;
+
+      const data = await AsyncStorage.getItem(storageKey);
+      if (data) {
+        const events: SyncedEvent[] = JSON.parse(data);
+        this.syncedEvents = new Map(events.map((e) => [e.lessonId, e]));
+      }
+      this.isInitialized = true;
+    } catch {
+      this.syncedEvents = new Map();
+      this.isInitialized = true;
+    }
+  }
+
+  /**
+   * Save synced events to storage (user-specific)
+   */
+  private async saveSyncedEvents(): Promise<void> {
+    const storageKey = this.currentUserId
+      ? this.getStorageKeys(this.currentUserId).syncedEvents
+      : `${SYNCED_EVENTS_KEY_PREFIX}-anonymous`;
+
+    const data = Array.from(this.syncedEvents.values());
+    await AsyncStorage.setItem(storageKey, JSON.stringify(data));
+  }
+
+  /**
+   * Get sync statistics
+   */
+  async getSyncStats(): Promise<{ count: number }> {
+    await this.loadSyncedEvents();
+    return {
+      count: this.syncedEvents.size,
+    };
+  }
+
+  /**
+   * Reset the service state (for testing/debugging)
+   */
+  reset(): void {
+    this.calendarId = null;
+    this.syncedEvents.clear();
+    this.isInitialized = false;
+    this.currentUserId = null;
+  }
+}
+
+export const calendarSyncService = new CalendarSyncService();

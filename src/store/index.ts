@@ -11,6 +11,7 @@ export {
   authErrorAtom,
   userTypePreferenceAtom,
   biometricEnabledAtom,
+  biometricLockedAtom,
   setAuthUserAtom,
   setAuthLoadingAtom,
   setAuthErrorAtom,
@@ -43,5 +44,14 @@ export {
 // Settings atoms
 export { languagePreferenceAtom, setLanguageAtom } from "./settings.atom";
 
-// Theme atom (from hooks/useTheme)
-export { themePreferenceAtom } from "@/hooks/useTheme";
+// Calendar sync atoms
+export {
+  calendarSyncEnabledAtom,
+  calendarPermissionPromptedAtom,
+  lastCalendarSyncAtom,
+  calendarSyncingAtom,
+  syncedEventsCountAtom,
+} from "./calendar-sync.atom";
+
+// Theme atom (from styles/ThemeProvider)
+export { themePreferenceAtom } from "@/styles";
