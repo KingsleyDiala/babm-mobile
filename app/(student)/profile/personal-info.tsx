@@ -1,15 +1,16 @@
 /**
  * Personal Info Screen
- * Read-only display of student profile information
+ * Display of student profile information with profile picture upload
  * Students cannot edit their data - must contact driving school
  * Includes copy-to-clipboard functionality for key fields
  */
 
 import { useRef, useEffect, useMemo, useState, useCallback } from "react";
-import { View, Text, Animated, Pressable } from "react-native";
+import { View, Text, Animated, Pressable, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import * as Clipboard from "expo-clipboard";
+import * as ImagePicker from "expo-image-picker";
 import {
   User,
   Mail,
@@ -28,10 +29,13 @@ import {
   MapPinned,
   Copy,
   Check,
+  Camera,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
+import { updateStudentProfileImage } from "@/api";
+import { useFeedback } from "@/hooks/useFeedback";
 import { BlurredHeaderScreen, IconBackground, Button, Avatar } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
@@ -222,7 +226,80 @@ export default function PersonalInfoScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const { profile, fullName, isLoading } = useStudentProfile();
+  const { profile, fullName, isLoading, refetch } = useStudentProfile();
+
+  // Feedback hook
+  const { showError, showWarning, FeedbackModalComponent } = useFeedback();
+
+  // Image upload state
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+
+  // Handle image picker and upload
+  const handlePickImage = useCallback(async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (!profile?.id) return;
+
+    // Request permissions
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permissionResult.granted) {
+      showWarning({
+        title: t("common.permissionRequired"),
+        message: t("student.profile.galleryPermissionMessage"),
+      });
+      return;
+    }
+
+    // Launch image picker with cropping (aspect ratio 1:1 for square profile image)
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (result.canceled || !result.assets[0]) return;
+
+    const asset = result.assets[0];
+
+    // Check file size (max 5MB)
+    const MAX_SIZE = 5 * 1024 * 1024;
+    if (asset.fileSize && asset.fileSize > MAX_SIZE) {
+      showError({
+        title: t("common.error"),
+        message: t("student.profile.imageTooLarge"),
+      });
+      return;
+    }
+
+    // Prepare file data
+    const fileName = asset.uri.split("/").pop() || "profile.jpg";
+    const fileType = asset.mimeType || "image/jpeg";
+
+    try {
+      setIsUploadingImage(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      await updateStudentProfileImage(profile.id, {
+        uri: asset.uri,
+        name: fileName,
+        type: fileType,
+      });
+
+      // Refresh profile data to show new image
+      await refetch();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error("Image upload failed:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showError({
+        title: t("common.error"),
+        message: t("student.profile.imageUploadFailed"),
+      });
+    } finally {
+      setIsUploadingImage(false);
+    }
+  }, [profile?.id, t, refetch, showWarning, showError]);
 
   // Track which field was copied (reset after timeout)
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -369,7 +446,20 @@ export default function PersonalInfoScreen() {
         {isInitialLoading ? (
           <View style={styles.avatarSkeleton} />
         ) : (
-          <Avatar source={profile?.image?.url} name={fullName} size="xl" />
+          <View style={styles.avatarContainer}>
+            <Avatar source={profile?.image?.url} name={fullName} size="xl" />
+            <Pressable
+              style={[styles.cameraButton, isUploadingImage && styles.cameraButtonDisabled]}
+              onPress={handlePickImage}
+              disabled={isUploadingImage}
+            >
+              {isUploadingImage ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Camera size={14} color="#FFFFFF" />
+              )}
+            </Pressable>
+          </View>
         )}
         <Text style={styles.avatarName}>{fullName || "-"}</Text>
         <CopyableStudentId
@@ -588,6 +678,8 @@ export default function PersonalInfoScreen() {
           fullWidth
         />
       </Animated.View>
+
+      <FeedbackModalComponent />
     </BlurredHeaderScreen>
   );
 }
@@ -596,6 +688,25 @@ const useScreenStyles = createThemedStyles((colors) => ({
   avatarSection: {
     alignItems: "center" as const,
     marginBottom: 24,
+  },
+  avatarContainer: {
+    position: "relative" as const,
+  },
+  cameraButton: {
+    position: "absolute" as const,
+    bottom: 0,
+    right: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    borderWidth: 2,
+    borderColor: colors.background,
+  },
+  cameraButtonDisabled: {
+    opacity: 0.7,
   },
   avatarSkeleton: {
     width: 96,

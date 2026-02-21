@@ -96,7 +96,8 @@
     "profQualType": {
       "INITIAL_QUALIFICATION": "Initial Qualification (140 Hours)",
       "REFRESHER": "Refresher (35 Hours / 5 Modules)"
-    }
+    },
+    "permissionRequired": "Permission Required"
   },
   "lessonTypes": {
     "NORMAL": "Normal Lesson",
@@ -853,6 +854,9 @@
 
       "adminOnlyNotice": "To update your personal information, please contact your driving school.",
       "contactDrivingSchool": "Contact Driving School",
+      "galleryPermissionMessage": "Please allow access to your photo gallery to select a profile picture.",
+      "imageTooLarge": "The image is too large. Maximum size is 5MB.",
+      "imageUploadFailed": "Failed to upload profile picture. Please try again.",
 
       "documents": "Documents",
       "learnerPermit": "Learner's Permit",
@@ -3730,7 +3734,10 @@
       "appSettingsDesc": "Language, notifications, and more",
       "logout": "Log Out",
       "logoutConfirm": "Log Out?",
-      "logoutMessage": "Are you sure you want to log out?"
+      "logoutMessage": "Are you sure you want to log out?",
+      "galleryPermissionMessage": "Please allow access to your photo gallery to select a profile picture.",
+      "imageTooLarge": "The image is too large. Maximum size is 5MB.",
+      "imageUploadFailed": "Failed to upload profile picture. Please try again."
     }
   },
   "onboarding": {

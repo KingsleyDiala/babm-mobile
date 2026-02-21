@@ -16,6 +16,7 @@ import type {
   StudentProgressData,
 } from "@/types/student";
 import type { Class } from "@/types/instructor";
+import type { ImagePickerFile } from "./instructor.api";
 
 /**
  * Get student profile by ID
@@ -154,6 +155,31 @@ export const getStudentProgress = async (studentId: string): Promise<StudentProg
 };
 
 /**
+ * Update student profile image
+ * @param id - Student ID
+ * @param image - Image file from image picker
+ * @returns Updated student profile with new image
+ */
+export const updateStudentProfileImage = async (
+  id: string,
+  image: ImagePickerFile
+): Promise<Student> => {
+  const formData = new FormData();
+  formData.append("new_image", {
+    uri: image.uri,
+    name: image.name,
+    type: image.type,
+  } as unknown as Blob);
+
+  const response = await apiClient.patch<Student>(`/fahrschule/students/${id}`, formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+  return response.data;
+};
+
+/**
  * Student API endpoints object
  */
 export const studentApi = {
@@ -166,6 +192,11 @@ export const studentApi = {
    * Update student profile
    */
   updateProfile: updateStudentProfile,
+
+  /**
+   * Update student profile image
+   */
+  updateProfileImage: updateStudentProfileImage,
 
   /**
    * Get student's assigned instructors

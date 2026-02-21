@@ -39,6 +39,7 @@ export {
   studentApi,
   getStudentProfile,
   updateStudentProfile,
+  updateStudentProfileImage,
   getStudentInstructors,
   getStudentClasses,
 } from "./student.api";
@@ -157,3 +158,4 @@ export {
   type CouponData,
 } from "./coupon.api";
 export { mobileRestrictionsApi } from "./instructor-mobile-restrictions.api";
+export { updateUserProfileImage } from "./user.api";

@@ -96,7 +96,8 @@
     "profQualType": {
       "INITIAL_QUALIFICATION": "Grundqualifikation (140 Stunden)",
       "REFRESHER": "Weiterbildung (35 Stunden / 5 Module)"
-    }
+    },
+    "permissionRequired": "Berechtigung erforderlich"
   },
   "lessonTypes": {
     "NORMAL": "Normale Fahrstunde",
@@ -855,6 +856,9 @@
 
       "adminOnlyNotice": "Um Ihre persönlichen Daten zu ändern, wenden Sie sich bitte an Ihre Fahrschule.",
       "contactDrivingSchool": "Fahrschule kontaktieren",
+      "galleryPermissionMessage": "Bitte erlauben Sie den Zugriff auf Ihre Fotogalerie, um ein Profilbild auszuwählen.",
+      "imageTooLarge": "Das Bild ist zu groß. Maximale Größe beträgt 5MB.",
+      "imageUploadFailed": "Profilbild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.",
 
       "documents": "Dokumente",
       "learnerPermit": "Lernfahrausweis",
@@ -3735,7 +3739,10 @@
       "appSettingsDesc": "Sprache, Benachrichtigungen und mehr",
       "logout": "Abmelden",
       "logoutConfirm": "Abmelden?",
-      "logoutMessage": "Sind Sie sicher, dass Sie sich abmelden möchten?"
+      "logoutMessage": "Sind Sie sicher, dass Sie sich abmelden möchten?",
+      "galleryPermissionMessage": "Bitte erlauben Sie den Zugriff auf Ihre Fotogalerie, um ein Profilbild auszuwählen.",
+      "imageTooLarge": "Das Bild ist zu groß. Maximale Größe beträgt 5MB.",
+      "imageUploadFailed": "Profilbild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut."
     }
   },
   "onboarding": {

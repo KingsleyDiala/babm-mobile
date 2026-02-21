@@ -76,7 +76,19 @@ function extractErrorMessage(error: unknown): string {
   // Now we know it's an object
   const errorObj = error as Record<string, unknown>;
 
-  // Standard Error instance - check this first
+  // Axios error - extract the API response message before falling through to generic Error handling
+  if (error instanceof Error && "response" in errorObj) {
+    const response = errorObj.response as Record<string, unknown> | undefined;
+    if (response && typeof response === "object") {
+      const data = response.data as Record<string, unknown> | undefined;
+      if (data && typeof data.message === "string" && data.message) {
+        return data.message;
+      }
+    }
+    return error.message || error.name || "Error (no message)";
+  }
+
+  // Standard Error instance
   if (error instanceof Error) {
     return error.message || error.name || "Error (no message)";
   }

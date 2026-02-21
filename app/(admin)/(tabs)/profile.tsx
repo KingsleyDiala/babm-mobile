@@ -4,16 +4,19 @@
  * Matches the pattern from student/instructor more screens
  */
 
-import { View, Text, Pressable, ScrollView, Animated } from "react-native";
+import { View, Text, Pressable, ScrollView, Animated, ActivityIndicator } from "react-native";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { Settings, LogOut, ChevronRight, AlertTriangle } from "lucide-react-native";
+import * as ImagePicker from "expo-image-picker";
+import { Settings, LogOut, ChevronRight, AlertTriangle, Camera } from "lucide-react-native";
 import Constants from "expo-constants";
 
 import { useTranslation } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
+import { updateUserProfileImage } from "@/api";
+import { useFeedback } from "@/hooks/useFeedback";
 import { Avatar, BottomSheet, Button, IconBackground } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 
@@ -22,10 +25,86 @@ export default function AdminProfileScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { user, logout, fullName } = useAuth();
+  const { user, logout, fullName, setUser } = useAuth();
+
+  // Feedback hook
+  const { showError, showWarning, FeedbackModalComponent } = useFeedback();
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  // Image upload state
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+
+  // Handle image picker and upload
+  const handlePickImage = useCallback(async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (!user?.entityId) return;
+
+    // Request permissions
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permissionResult.granted) {
+      showWarning({
+        title: t("common.permissionRequired"),
+        message: t("admin.profile.galleryPermissionMessage"),
+      });
+      return;
+    }
+
+    // Launch image picker with cropping (aspect ratio 1:1 for square profile image)
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (result.canceled || !result.assets[0]) return;
+
+    const asset = result.assets[0];
+
+    // Check file size (max 5MB)
+    const MAX_SIZE = 5 * 1024 * 1024;
+    if (asset.fileSize && asset.fileSize > MAX_SIZE) {
+      showError({
+        title: t("common.error"),
+        message: t("admin.profile.imageTooLarge"),
+      });
+      return;
+    }
+
+    // Prepare file data
+    const fileName = asset.uri.split("/").pop() || "profile.jpg";
+    const fileType = asset.mimeType || "image/jpeg";
+
+    try {
+      setIsUploadingImage(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      const updatedUser = (await updateUserProfileImage(user.entityId, {
+        uri: asset.uri,
+        name: fileName,
+        type: fileType,
+      })) as { image?: { url?: string } };
+
+      // Update auth user with new profile image
+      if (user && updatedUser?.image?.url) {
+        setUser({ ...user, profileImage: updatedUser.image.url });
+      }
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error("Image upload failed:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showError({
+        title: t("common.error"),
+        message: t("admin.profile.imageUploadFailed"),
+      });
+    } finally {
+      setIsUploadingImage(false);
+    }
+  }, [user, t, setUser, showWarning, showError]);
 
   // Animation values for entry animation
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -98,7 +177,20 @@ export default function AdminProfileScreen() {
 
         {/* Profile Card */}
         <Animated.View style={[styles.profileCard, getAnimatedStyle(profileAnim)]}>
-          <Avatar source={user?.profileImage} name={displayName} size="xl" />
+          <View style={styles.avatarContainer}>
+            <Avatar source={user?.profileImage} name={displayName} size="xl" />
+            <Pressable
+              style={[styles.cameraButton, isUploadingImage && styles.cameraButtonDisabled]}
+              onPress={handlePickImage}
+              disabled={isUploadingImage}
+            >
+              {isUploadingImage ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Camera size={14} color="#FFFFFF" />
+              )}
+            </Pressable>
+          </View>
           <View style={styles.profileInfo}>
             <Text style={styles.profileName}>{displayName || "—"}</Text>
             <Text style={styles.profileEmail}>{user?.email || "—"}</Text>
@@ -182,6 +274,8 @@ export default function AdminProfileScreen() {
           </View>
         </View>
       </BottomSheet>
+
+      <FeedbackModalComponent />
     </SafeAreaView>
   );
 }
@@ -215,6 +309,25 @@ const useScreenStyles = createThemedStyles((colors) => ({
     shadowOpacity: 0.08,
     shadowRadius: 6,
     elevation: 3,
+  },
+  avatarContainer: {
+    position: "relative" as const,
+  },
+  cameraButton: {
+    position: "absolute" as const,
+    bottom: 0,
+    right: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    borderWidth: 2,
+    borderColor: colors.card,
+  },
+  cameraButtonDisabled: {
+    opacity: 0.7,
   },
   profileInfo: {
     marginTop: 16,
