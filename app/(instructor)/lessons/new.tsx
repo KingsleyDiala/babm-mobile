@@ -210,6 +210,7 @@ interface VehicleOption {
   model?: string;
   license_plate?: string;
   transmission?: string;
+  status?: string;
 }
 
 /** Slot unavailability reason for visual feedback */
@@ -308,6 +309,7 @@ export default function NewLessonScreen() {
       model: v.model,
       license_plate: v.license_plate,
       transmission: v.transmission,
+      status: v.status,
     }));
   }, [instructorProfile?.vehicles]);
 
@@ -1377,6 +1379,20 @@ export default function NewLessonScreen() {
                   </View>
                 )}
               </Pressable>
+
+              {/* Vehicle Status Warning */}
+              {selectedVehicle && selectedVehicle.status && selectedVehicle.status !== "ACTIVE" && (
+                <View style={styles.vehicleWarningBanner}>
+                  <AlertCircle size={18} color={colors.warning} strokeWidth={2} />
+                  <Text style={styles.vehicleWarningText}>
+                    {selectedVehicle.status === "IN_MAINTENANCE"
+                      ? t("instructor.vehicles.vehicleInMaintenance")
+                      : selectedVehicle.status === "ARCHIVED"
+                        ? t("instructor.vehicles.vehicleArchived")
+                        : t("instructor.vehicles.vehicleNotAvailable")}
+                  </Text>
+                </View>
+              )}
             </View>
 
             {/* Pickup Location */}
@@ -1640,39 +1656,57 @@ export default function NewLessonScreen() {
                 </Text>
               </View>
             ) : (
-              vehicles.map((vehicle) => (
-                <Pressable
-                  key={vehicle.id}
-                  style={[
-                    styles.sheetOption,
-                    selectedVehicle?.id === vehicle.id && styles.sheetOptionActive,
-                  ]}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setSelectedVehicle(vehicle);
-                    setShowVehicleSheet(false);
-                  }}
-                >
-                  <View style={[styles.vehicleIcon, { backgroundColor: colors.success + "15" }]}>
-                    <Car size={20} color={colors.success} />
-                  </View>
-                  <View style={styles.sheetOptionInfo}>
-                    <Text style={styles.sheetOptionTitle}>
-                      {vehicle.brand && vehicle.model
-                        ? `${vehicle.brand} ${vehicle.model}`
-                        : vehicle.name}
-                    </Text>
-                    <Text style={styles.sheetOptionSubtitle}>
-                      {[vehicle.license_plate, vehicle.transmission].filter(Boolean).join(" • ")}
-                    </Text>
-                  </View>
-                  {selectedVehicle?.id === vehicle.id && (
-                    <View style={styles.checkmark}>
-                      <Text style={styles.checkmarkText}>✓</Text>
+              vehicles.map((vehicle) => {
+                const isVehicleActive = !vehicle.status || vehicle.status === "ACTIVE";
+                const vehicleIconColor = isVehicleActive ? colors.success : colors.warning;
+                return (
+                  <Pressable
+                    key={vehicle.id}
+                    style={[
+                      styles.sheetOption,
+                      selectedVehicle?.id === vehicle.id && styles.sheetOptionActive,
+                    ]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setSelectedVehicle(vehicle);
+                      setShowVehicleSheet(false);
+                    }}
+                  >
+                    <View
+                      style={[styles.vehicleIcon, { backgroundColor: vehicleIconColor + "15" }]}
+                    >
+                      <Car size={20} color={vehicleIconColor} />
                     </View>
-                  )}
-                </Pressable>
-              ))
+                    <View style={styles.sheetOptionInfo}>
+                      <Text style={styles.sheetOptionTitle}>
+                        {vehicle.brand && vehicle.model
+                          ? `${vehicle.brand} ${vehicle.model}`
+                          : vehicle.name}
+                      </Text>
+                      <Text style={styles.sheetOptionSubtitle}>
+                        {[vehicle.license_plate, vehicle.transmission].filter(Boolean).join(" • ")}
+                      </Text>
+                      {!isVehicleActive && (
+                        <Text
+                          style={[
+                            styles.sheetOptionSubtitle,
+                            { color: colors.warning, fontWeight: "600", marginTop: 2 },
+                          ]}
+                        >
+                          {vehicle.status === "IN_MAINTENANCE"
+                            ? t("instructor.vehicles.vehicleInMaintenance")
+                            : t("instructor.vehicles.vehicleArchived")}
+                        </Text>
+                      )}
+                    </View>
+                    {selectedVehicle?.id === vehicle.id && (
+                      <View style={styles.checkmark}>
+                        <Text style={styles.checkmarkText}>✓</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })
             )}
           </View>
         </ScrollView>
@@ -1958,6 +1992,24 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   warningDescription: {
     fontSize: 13,
+    lineHeight: 18,
+  },
+  vehicleWarningBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: colors.warning + "15",
+    borderWidth: 1,
+    borderColor: colors.warning + "30",
+  },
+  vehicleWarningText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.warning,
+    fontWeight: "500",
     lineHeight: 18,
   },
   selectorContent: {

@@ -66,6 +66,7 @@ export interface InstructorAppointment {
     id: string;
     name: string;
     license_plate: string | null;
+    current_millage?: string;
   };
   class?: {
     id: string;

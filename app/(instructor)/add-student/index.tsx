@@ -54,6 +54,7 @@ import {
 } from "@/utils/animations";
 import type { AvailableStudent, StudentRequestReason } from "@/api/student-request.api";
 import { useFeedback } from "@/hooks/useFeedback";
+import { useMobileRestrictions } from "@/hooks";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -437,6 +438,10 @@ export default function AddStudentScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
 
+  // Mobile restrictions
+  const { lessonManagementMode } = useMobileRestrictions();
+  const isReadOnly = lessonManagementMode === "READ_ONLY";
+
   // Feedback hook
   const { showSuccess, showError, showWarning, FeedbackModalComponent } = useFeedback();
 
@@ -557,10 +562,14 @@ export default function AddStudentScreen() {
     setActiveFilter(filter);
   }, []);
 
-  const handleRequestStudent = useCallback((student: AvailableStudent) => {
-    setSelectedStudent(student);
-    setIsSheetVisible(true);
-  }, []);
+  const handleRequestStudent = useCallback(
+    (student: AvailableStudent) => {
+      if (isReadOnly) return;
+      setSelectedStudent(student);
+      setIsSheetVisible(true);
+    },
+    [isReadOnly]
+  );
 
   const handleCloseSheet = useCallback(() => {
     setIsSheetVisible(false);
@@ -569,7 +578,7 @@ export default function AddStudentScreen() {
 
   const handleSubmitRequest = useCallback(
     async (reason: StudentRequestReason, reasonText?: string) => {
-      if (!selectedStudent) return;
+      if (!selectedStudent || isReadOnly) return;
 
       try {
         await create({
@@ -604,7 +613,7 @@ export default function AddStudentScreen() {
         });
       }
     },
-    [selectedStudent, create, t, handleCloseSheet, refetch, showSuccess, showError]
+    [selectedStudent, isReadOnly, create, t, handleCloseSheet, refetch, showSuccess, showError]
   );
 
   // Render content based on loading state

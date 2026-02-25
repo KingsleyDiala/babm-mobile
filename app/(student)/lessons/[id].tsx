@@ -1050,6 +1050,47 @@ export default function LessonDetailScreen() {
                 )}
               </View>
             </View>
+            {(lesson.vehicle.brand || lesson.vehicle.model) && (
+              <View style={styles.infoRow}>
+                <View style={[styles.infoIcon, { backgroundColor: `${colors.textSecondary}15` }]}>
+                  <Car size={18} color={colors.textSecondary} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoLabel}>
+                    {t("student.lessons.detail.sections.vehicleBrandModel")}
+                  </Text>
+                  <Text style={styles.infoValue}>
+                    {[lesson.vehicle.brand, lesson.vehicle.model].filter(Boolean).join(" ")}
+                  </Text>
+                </View>
+              </View>
+            )}
+            {lesson.vehicle.transmission && (
+              <View style={styles.infoRow}>
+                <View style={[styles.infoIcon, { backgroundColor: `${colors.textSecondary}15` }]}>
+                  <Car size={18} color={colors.textSecondary} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoLabel}>
+                    {t("student.lessons.detail.sections.vehicleTransmission")}
+                  </Text>
+                  <Text style={styles.infoValue}>{lesson.vehicle.transmission}</Text>
+                </View>
+              </View>
+            )}
+            {lesson.vehicle.color && (
+              <View style={styles.infoRow}>
+                <View style={[styles.infoIcon, { backgroundColor: `${colors.textSecondary}15` }]}>
+                  <Car size={18} color={colors.textSecondary} />
+                </View>
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoLabel}>
+                    {t("student.lessons.detail.sections.vehicleColor")}
+                  </Text>
+                  <Text style={styles.infoValue}>{lesson.vehicle.color}</Text>
+                </View>
+              </View>
+            )}
           </View>
         )}
 

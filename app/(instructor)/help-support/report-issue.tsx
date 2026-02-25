@@ -510,7 +510,7 @@ export default function ReportIssueScreen() {
           {/* Info Notice */}
           <View style={styles.infoNotice}>
             <Info size={14} color={colors.textSecondary} />
-            <Text style={styles.infoText}>{t("helpSupport.faq.payments.answer")}</Text>
+            <Text style={styles.infoText}>{t("issueReport.infoNotice")}</Text>
           </View>
         </Animated.View>
       </KeyboardAvoidingView>

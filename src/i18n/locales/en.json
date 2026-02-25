@@ -97,7 +97,13 @@
       "INITIAL_QUALIFICATION": "Initial Qualification (140 Hours)",
       "REFRESHER": "Refresher (35 Hours / 5 Modules)"
     },
-    "permissionRequired": "Permission Required"
+    "permissionRequired": "Permission Required",
+    "branchWarnings": {
+      "title": "Branch Warning",
+      "crossBranchBooking": "Your selected instructor belongs to a different branch ({instructorBranch}) than your branch ({studentBranch}).",
+      "confirmProceed": "Do you want to proceed anyway?",
+      "proceedAnyway": "Proceed anyway"
+    }
   },
   "lessonTypes": {
     "NORMAL": "Normal Lesson",
@@ -438,6 +444,10 @@
           "instructor": "Instructor",
           "yourInstructor": "Your Instructor",
           "vehicle": "Vehicle",
+          "vehicleInfo": "Vehicle Information",
+          "vehicleTransmission": "Transmission",
+          "vehicleColor": "Color",
+          "vehicleBrandModel": "Make / Model",
           "licenseClass": "License Class",
           "notes": "Notes"
         },
@@ -1708,6 +1718,24 @@
         "noInstructorsAssigned": "No instructors assigned to student",
         "documentsUnsigned": "Required documents must be signed",
         "understood": "Understood"
+      },
+      "types": {
+        "normal": "Normal Lesson",
+        "highway": "Highway Driving",
+        "overland": "Overland Driving",
+        "night": "Night Driving",
+        "special": "Special Lesson",
+        "exam": "Exam Preparation",
+        "first": "First Lesson",
+        "parking": "Parking",
+        "city": "City Driving",
+        "basic": "Basic Driving Exercises"
+      },
+      "duration": {
+        "minutes": "{{count}} min",
+        "hours": "{{count}} hour",
+        "hours_plural": "{{count}} hours",
+        "hoursMinutes": "{{hours}}h {{minutes}}min"
       }
     },
     "requests": {
@@ -1926,8 +1954,84 @@
         "manual": "Manual",
         "automatic": "Automatic",
         "Schaltung": "Manual",
-        "Automatik": "Automatic"
-      }
+        "Automatik": "Automatic",
+        "Manuell": "Manual"
+      },
+      "searchPlaceholder": "Search vehicles...",
+      "noSearchResults": "No vehicles match your search",
+      "blockedDates": "Blocked Periods",
+      "noBlockedDates": "No blocked periods",
+      "blockedReason": "Reason",
+      "issueReports": "Issue Reports",
+      "reportIssue": "Report Issue",
+      "noIssues": "No open issues",
+      "issueReported": "Issue reported",
+      "issueCategory": "Category",
+      "issueSeverity": "Severity",
+      "issueDescription": "Description",
+      "categories": {
+        "mechanical": "Mechanical",
+        "electrical": "Electrical",
+        "body_damage": "Body Damage",
+        "interior": "Interior",
+        "safety": "Safety",
+        "cleanliness": "Cleanliness",
+        "other": "Other"
+      },
+      "severities": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "critical": "Critical"
+      },
+      "statuses": {
+        "open": "Open",
+        "in_progress": "In Progress",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "maintenanceHistory": "Maintenance History",
+      "noMaintenance": "No maintenance records",
+      "maintenanceTypes": {
+        "oil_change": "Oil Change",
+        "tire_change": "Tire Change",
+        "brake_service": "Brake Service",
+        "inspection": "Inspection",
+        "tuv": "TÜV",
+        "insurance_renewal": "Insurance Renewal",
+        "repair": "Repair",
+        "other": "Other"
+      },
+      "maintenanceCost": "Cost",
+      "maintenanceMileage": "Mileage",
+      "maintenancePerformedBy": "Performed by",
+      "maintenanceNextDue": "Next due",
+      "blockVehicle": "Block Vehicle",
+      "blockVehicleDesc": "Block vehicle for a time period",
+      "blockStartDate": "Start Date",
+      "blockEndDate": "End Date",
+      "blockReason": "Reason for Blocking",
+      "blockReasonPlaceholder": "e.g. Workshop visit, inspection...",
+      "blockSuccess": "Vehicle blocked successfully",
+      "blockEndBeforeStart": "End date must be after start date",
+      "addMaintenance": "Log Maintenance",
+      "maintenanceType": "Maintenance Type",
+      "maintenanceDate": "Date",
+      "maintenanceDescription": "Description",
+      "maintenanceDescPlaceholder": "Describe the maintenance performed...",
+      "maintenanceCostInput": "Cost (€)",
+      "maintenanceMileageInput": "Mileage at service",
+      "maintenancePerformedByInput": "Performed by",
+      "maintenanceSuccess": "Maintenance log created successfully",
+      "resolveIssue": "Resolve Issue",
+      "resolveIssueNotes": "Resolution Notes",
+      "resolveIssueNotesPlaceholder": "Describe how the issue was resolved...",
+      "resolveSuccess": "Issue marked as resolved successfully",
+      "openIssues": "{{count}} open issue(s)",
+      "vehicleInMaintenance": "This vehicle is currently in maintenance",
+      "vehicleArchived": "This vehicle is archived",
+      "vehicleNotAvailable": "Vehicle not available",
+      "vehicleStatusWarning": "This vehicle is currently not active ({{status}}). It cannot be booked for lessons."
     },
     "studentRequests": {
       "title": "Add Student",
@@ -2679,7 +2783,10 @@
       "errorMessage": "Could not complete the lesson. Please try again.",
       "successTitle": "Lesson Completed!",
       "successMessage": "The lesson has been successfully completed and signed.",
-      "signatureRequired": "Signature required. Please go back and capture the student's signature."
+      "signatureRequired": "Signature required. Please go back and capture the student's signature.",
+      "currentMileage": "Current reading: {{mileage}} km",
+      "currentMileageUnknown": "No current mileage recorded",
+      "mileageTooLow": "Mileage cannot be lower than the current reading ({{mileage}} km)"
     },
     "payment": {
       "collectPayment": "Collect Payment",
@@ -3421,7 +3528,8 @@
     "helpCard": {
       "title": "Report an Issue",
       "description": "Found a bug or have a suggestion? Let us know!"
-    }
+    },
+    "infoNotice": "Your report will be reviewed by our team. We will contact you if further information is needed."
   },
   "payments": {
     "title": "Payments",

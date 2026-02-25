@@ -21,7 +21,7 @@ import {
 import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
-import { useAvailabilityOverrides, useAuth, useAvailability } from "@/hooks";
+import { useAvailabilityOverrides, useAuth, useAvailability, useMobileRestrictions } from "@/hooks";
 import { BlurredHeaderScreen } from "@/components/ui";
 import { useRouter } from "expo-router";
 import { Day } from "@/types/instructor";
@@ -221,6 +221,9 @@ export default function OverridesScreen() {
   const { user } = useAuth();
   const router = useRouter();
 
+  // Mobile restrictions
+  const { canEditAvailability } = useMobileRestrictions();
+
   // Get instructor ID from auth context
   const instructorId = user?.entityId || "";
 
@@ -277,12 +280,16 @@ export default function OverridesScreen() {
   } = useAvailabilityOverrides({ daysAhead: 60 });
 
   // Handle date selection (single mode)
-  const handleSelectDate = useCallback((date: Date) => {
-    Haptics.selectionAsync();
-    setSelectedDate(date);
-    setSelectedDates([]);
-    setSheetVisible(true);
-  }, []);
+  const handleSelectDate = useCallback(
+    (date: Date) => {
+      if (!canEditAvailability) return;
+      Haptics.selectionAsync();
+      setSelectedDate(date);
+      setSelectedDates([]);
+      setSheetVisible(true);
+    },
+    [canEditAvailability]
+  );
 
   // Handle multi-select dates change
   const handleSelectDates = useCallback((dates: Date[]) => {
@@ -305,6 +312,7 @@ export default function OverridesScreen() {
 
   // Handle add new (opens sheet with today)
   const handleAddNew = useCallback(() => {
+    if (!canEditAvailability) return;
     if (multiSelectMode && selectedDates.length === 0) {
       // In multi-select mode with no selection, prompt to select dates
       return;
@@ -316,7 +324,7 @@ export default function OverridesScreen() {
       setSelectedDates([]);
       setSheetVisible(true);
     }
-  }, [multiSelectMode, selectedDates.length]);
+  }, [canEditAvailability, multiSelectMode, selectedDates.length]);
 
   // Toggle multi-select mode
   const handleToggleMultiSelect = useCallback(() => {
@@ -389,21 +397,23 @@ export default function OverridesScreen() {
         lessonRestrictionsCount={lessonRestrictionsCount}
       />
 
-      {/* Multi-select toggle */}
-      <View style={styles.multiSelectToggle}>
-        <View style={styles.multiSelectToggleLeft}>
-          <CalendarRange size={18} color={colors.textSecondary} />
-          <Text style={styles.multiSelectToggleText}>
-            {t("instructor.availability.overrides.multiSelectMode")}
-          </Text>
+      {/* Multi-select toggle (hidden when editing restricted) */}
+      {canEditAvailability && (
+        <View style={styles.multiSelectToggle}>
+          <View style={styles.multiSelectToggleLeft}>
+            <CalendarRange size={18} color={colors.textSecondary} />
+            <Text style={styles.multiSelectToggleText}>
+              {t("instructor.availability.overrides.multiSelectMode")}
+            </Text>
+          </View>
+          <Switch
+            value={multiSelectMode}
+            onValueChange={handleToggleMultiSelect}
+            trackColor={{ false: colors.border, true: `${colors.primary}60` }}
+            thumbColor={multiSelectMode ? colors.primary : colors.textTertiary}
+          />
         </View>
-        <Switch
-          value={multiSelectMode}
-          onValueChange={handleToggleMultiSelect}
-          trackColor={{ false: colors.border, true: `${colors.primary}60` }}
-          thumbColor={multiSelectMode ? colors.primary : colors.textTertiary}
-        />
-      </View>
+      )}
 
       {/* Calendar Section */}
       <View style={styles.section}>
@@ -418,8 +428,8 @@ export default function OverridesScreen() {
         />
       </View>
 
-      {/* Manage selected days button (only in multi-select mode with selections) */}
-      {multiSelectMode && selectedDates.length > 0 && (
+      {/* Manage selected days button (only in multi-select mode with selections, hidden when editing restricted) */}
+      {canEditAvailability && multiSelectMode && selectedDates.length > 0 && (
         <Pressable
           style={({ pressed }) => [
             styles.bulkBlockButton,

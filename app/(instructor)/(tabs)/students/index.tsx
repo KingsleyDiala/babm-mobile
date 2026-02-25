@@ -24,7 +24,7 @@ import * as Haptics from "expo-haptics";
 import { Search, Calendar, Phone, MessageSquare, Plus } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { useInstructorProfile, useInstructorStudents } from "@/hooks";
+import { useInstructorProfile, useInstructorStudents, useMobileRestrictions } from "@/hooks";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { Avatar, ProgressBar, Skeleton, SkeletonAvatar, SkeletonText } from "@/components/ui";
@@ -184,12 +184,14 @@ function AnimatedStudentCard({
   onCall,
   onMessage,
   onPress,
+  showContactActions = true,
 }: {
   student: DisplayStudent;
   index: number;
   onCall: () => void;
   onMessage: () => void;
   onPress: () => void;
+  showContactActions?: boolean;
 }) {
   const styles = useScreenStyles();
   const { colors } = useStyles();
@@ -293,30 +295,32 @@ function AnimatedStudentCard({
           />
         </View>
 
-        {/* Action Buttons - 50% width each */}
-        <View style={styles.actionButtons}>
-          <Pressable
-            style={styles.actionButton}
-            onPress={(e) => {
-              e.stopPropagation();
-              onCall();
-            }}
-          >
-            <Phone size={16} color={colors.primary} />
-            <Text style={styles.actionButtonText}>{t("instructor.students.call")}</Text>
-          </Pressable>
+        {/* Action Buttons - 50% width each (hidden when contacts restricted) */}
+        {showContactActions && (
+          <View style={styles.actionButtons}>
+            <Pressable
+              style={styles.actionButton}
+              onPress={(e) => {
+                e.stopPropagation();
+                onCall();
+              }}
+            >
+              <Phone size={16} color={colors.primary} />
+              <Text style={styles.actionButtonText}>{t("instructor.students.call")}</Text>
+            </Pressable>
 
-          <Pressable
-            style={[styles.actionButton, styles.actionButtonFilled]}
-            onPress={(e) => {
-              e.stopPropagation();
-              onMessage();
-            }}
-          >
-            <MessageSquare size={16} color="#FFFFFF" />
-            <Text style={styles.actionButtonTextFilled}>{t("instructor.students.message")}</Text>
-          </Pressable>
-        </View>
+            <Pressable
+              style={[styles.actionButton, styles.actionButtonFilled]}
+              onPress={(e) => {
+                e.stopPropagation();
+                onMessage();
+              }}
+            >
+              <MessageSquare size={16} color="#FFFFFF" />
+              <Text style={styles.actionButtonTextFilled}>{t("instructor.students.message")}</Text>
+            </Pressable>
+          </View>
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -328,6 +332,9 @@ export default function StudentsScreen() {
   const { t } = useTranslation();
   const { profile, fullName } = useInstructorProfile();
   const insets = useSafeAreaInsets();
+
+  // Mobile restrictions
+  const { canSeeStudentContacts } = useMobileRestrictions();
 
   // Feedback hooks
   const { showError, FeedbackModalComponent } = useFeedback();
@@ -643,6 +650,7 @@ export default function StudentsScreen() {
               onCall={() => handleCall(student)}
               onMessage={() => handleMessage(student)}
               onPress={() => handleView(student.id)}
+              showContactActions={canSeeStudentContacts}
             />
           ))
         )}

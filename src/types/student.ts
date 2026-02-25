@@ -351,6 +351,8 @@ export interface StudentInstructor {
   classes?: Array<{ id: string; name: string }>;
   /** Weekly availability schedule */
   availability?: InstructorAvailability[];
+  /** Branch the instructor belongs to */
+  branch?: Branch;
 }
 
 /**
@@ -446,6 +448,10 @@ export interface StudentLesson {
     id: string;
     name: string;
     license_plate: string | null;
+    transmission?: string;
+    color?: string;
+    brand?: string;
+    model?: string;
   } | null;
   pickup_location: string | null;
   notes: string | null;

@@ -45,22 +45,50 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 const SUPPORT_EMAIL = "support@bafahrschule.de";
 const SUPPORT_PHONE = "+49 30 1234 5678";
 
-// FAQ keys for instructor-specific content
-const FAQ_KEYS = [
-  "createLesson",
-  "manageAvailability",
-  "studentProgress",
-  "lessonTypes",
-  "cancelReschedule",
-  "payments",
-  "studentCommunication",
-  "specialTrips",
+// FAQ categories with their sub-keys matching the translation structure
+const FAQ_CATEGORIES = [
+  {
+    key: "dashboardHome",
+    items: ["homeScreen", "daySelection", "dashboardStats", "dataRefresh"],
+  },
+  {
+    key: "lessonManagement",
+    items: ["createLesson", "lessonTypes", "timeSlots", "editDeleteOffers", "viewLessonDetails"],
+  },
+  {
+    key: "studentManagement",
+    items: ["viewStudentList", "studentStatus", "studentProgress", "addNewStudents"],
+  },
+  {
+    key: "schedulingAvailability",
+    items: ["setWorkingHours", "differentHoursDays", "blockDays", "calendarSync"],
+  },
+  {
+    key: "requestsOffers",
+    items: [
+      "incomingOutgoing",
+      "approveReject",
+      "statusTabs",
+      "rescheduleLesson",
+      "studentTransfer",
+    ],
+  },
+  {
+    key: "profileSettings",
+    items: ["profileInfo", "editProfile", "vehicleManagement", "securitySettings"],
+  },
 ] as const;
 
 interface FAQ {
   id: string;
   question: string;
   answer: string;
+}
+
+interface FAQCategory {
+  key: string;
+  title: string;
+  faqs: FAQ[];
 }
 
 interface FAQItemProps {
@@ -158,16 +186,19 @@ export default function HelpSupportScreen() {
     };
   };
 
-  // Generate localized FAQ data from translation keys
-  const faqs: FAQ[] = useMemo(
-    () =>
-      FAQ_KEYS.map((key, index) => ({
-        id: String(index + 1),
-        question: t(`helpSupport.faq.${key}.question`),
-        answer: t(`helpSupport.faq.${key}.answer`),
+  // Generate localized FAQ data organized by category
+  const faqCategories: FAQCategory[] = useMemo(() => {
+    let globalIndex = 0;
+    return FAQ_CATEGORIES.map((category) => ({
+      key: category.key,
+      title: t(`helpSupport.faq.categories.${category.key}`),
+      faqs: category.items.map((itemKey) => ({
+        id: String(++globalIndex),
+        question: t(`helpSupport.faq.${category.key}.${itemKey}.question`),
+        answer: t(`helpSupport.faq.${category.key}.${itemKey}.answer`),
       })),
-    [t]
-  );
+    }));
+  }, [t]);
 
   const handleToggleFaq = useCallback((faqId: string) => {
     setExpandedFaq((prev) => (prev === faqId ? null : faqId));
@@ -329,18 +360,23 @@ export default function HelpSupportScreen() {
           <Text style={styles.sectionTitleInline}>{t("helpSupport.faqTitle")}</Text>
         </View>
 
-        <View style={styles.faqCard}>
-          {faqs.map((faq, index) => (
-            <View key={faq.id}>
-              <FAQItem
-                faq={faq}
-                isExpanded={expandedFaq === faq.id}
-                onToggle={() => handleToggleFaq(faq.id)}
-              />
-              {index < faqs.length - 1 && <View style={styles.faqDivider} />}
+        {faqCategories.map((category) => (
+          <View key={category.key} style={styles.faqCategoryContainer}>
+            <Text style={styles.faqCategoryTitle}>{category.title}</Text>
+            <View style={styles.faqCard}>
+              {category.faqs.map((faq, index) => (
+                <View key={faq.id}>
+                  <FAQItem
+                    faq={faq}
+                    isExpanded={expandedFaq === faq.id}
+                    onToggle={() => handleToggleFaq(faq.id)}
+                  />
+                  {index < category.faqs.length - 1 && <View style={styles.faqDivider} />}
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </View>
+        ))}
       </Animated.View>
 
       {/* Legal Section */}
@@ -483,6 +519,17 @@ const useScreenStyles = createThemedStyles((colors) => ({
     marginTop: 2,
   },
   // FAQ Section
+  faqCategoryContainer: {
+    marginBottom: 16,
+  },
+  faqCategoryTitle: {
+    fontSize: 14,
+    fontWeight: "600" as const,
+    color: colors.textSecondary,
+    marginBottom: 8,
+    textTransform: "uppercase" as const,
+    letterSpacing: 0.5,
+  },
   faqCard: {
     backgroundColor: colors.card,
     borderRadius: 16,

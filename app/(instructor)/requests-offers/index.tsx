@@ -71,6 +71,7 @@ import type {
 import type { RescheduleRequest, AdminRequest } from "@/api/booking.api";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
+import { useMobileRestrictions } from "@/hooks";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -1379,6 +1380,10 @@ export default function RequestsOffersScreen() {
   const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
   const { confirm, ConfirmationModalComponent } = useConfirmation();
 
+  // Mobile restrictions
+  const { lessonManagementMode } = useMobileRestrictions();
+  const isReadOnly = lessonManagementMode === "READ_ONLY";
+
   // Deep link params
   const params = useLocalSearchParams<{ tab?: string; status?: string }>();
   const getInitialTab = (): TopTabType => {
@@ -2111,11 +2116,15 @@ export default function RequestsOffersScreen() {
     setActiveStatusTab(tab);
   }, []);
 
-  const handleRequestPress = useCallback((request: InstructorBookingRequest) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedRequest(request);
-    setShowApprovalModal(true);
-  }, []);
+  const handleRequestPress = useCallback(
+    (request: InstructorBookingRequest) => {
+      if (isReadOnly) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setSelectedRequest(request);
+      setShowApprovalModal(true);
+    },
+    [isReadOnly]
+  );
 
   const handleApprove = useCallback(
     async (data: ApproveBookingRequestInput) => {
@@ -2166,13 +2175,15 @@ export default function RequestsOffersScreen() {
   );
 
   const handleCreateOffer = useCallback(() => {
+    if (isReadOnly) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push("/(instructor)/lessons/new");
-  }, []);
+  }, [isReadOnly]);
 
   // Student transfer request handlers
   const handleApproveStudentRequest = useCallback(
     async (requestId: string) => {
+      if (isReadOnly) return {} as StudentInstructorRequest;
       const confirmed = await confirm({
         type: "info",
         title: t("instructor.studentRequests.approveConfirmTitle"),
@@ -2196,11 +2207,12 @@ export default function RequestsOffersScreen() {
       // Return a promise to satisfy the type
       return {} as StudentInstructorRequest;
     },
-    [approveStudentRequest, t, confirm, showSuccess]
+    [isReadOnly, approveStudentRequest, t, confirm, showSuccess]
   );
 
   const handleRejectStudentRequest = useCallback(
     async (requestId: string) => {
+      if (isReadOnly) return;
       const confirmed = await confirm({
         type: "danger",
         title: t("instructor.studentRequests.rejectConfirmTitle"),
@@ -2222,11 +2234,12 @@ export default function RequestsOffersScreen() {
         }
       }
     },
-    [rejectStudentRequest, t, confirm, showSuccess]
+    [isReadOnly, rejectStudentRequest, t, confirm, showSuccess]
   );
 
   const handleCancelStudentRequest = useCallback(
     async (requestId: string) => {
+      if (isReadOnly) return {} as StudentInstructorRequest;
       const confirmed = await confirm({
         type: "danger",
         title: t("instructor.studentRequests.cancelConfirmTitle"),
@@ -2250,7 +2263,7 @@ export default function RequestsOffersScreen() {
       // Return a promise to satisfy the type
       return {} as StudentInstructorRequest;
     },
-    [cancelStudentRequest, t, confirm, showSuccess]
+    [isReadOnly, cancelStudentRequest, t, confirm, showSuccess]
   );
 
   const handleDateSelect = useCallback(
@@ -2603,7 +2616,7 @@ export default function RequestsOffersScreen() {
                       description={t(`instructor.offers.emptyStates.${activeStatusTab}`)}
                       asCard={false}
                     />
-                    {activeStatusTab === "pending" && (
+                    {activeStatusTab === "pending" && !isReadOnly && (
                       <Pressable
                         style={({ pressed }) => [
                           styles.createButton,

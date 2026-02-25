@@ -97,7 +97,13 @@
       "INITIAL_QUALIFICATION": "Grundqualifikation (140 Stunden)",
       "REFRESHER": "Weiterbildung (35 Stunden / 5 Module)"
     },
-    "permissionRequired": "Berechtigung erforderlich"
+    "permissionRequired": "Berechtigung erforderlich",
+    "branchWarnings": {
+      "title": "Filial-Warnung",
+      "crossBranchBooking": "Ihr ausgewählter Fahrlehrer gehört zu einer anderen Filiale ({instructorBranch}) als Ihre Filiale ({studentBranch}).",
+      "confirmProceed": "Möchten Sie trotzdem fortfahren?",
+      "proceedAnyway": "Trotzdem fortfahren"
+    }
   },
   "lessonTypes": {
     "NORMAL": "Normale Fahrstunde",
@@ -442,6 +448,10 @@
           "instructor": "Fahrlehrer",
           "yourInstructor": "Ihr Fahrlehrer",
           "vehicle": "Fahrzeug",
+          "vehicleInfo": "Fahrzeuginformationen",
+          "vehicleTransmission": "Getriebe",
+          "vehicleColor": "Farbe",
+          "vehicleBrandModel": "Marke / Modell",
           "licenseClass": "Führerscheinklasse",
           "notes": "Notizen"
         },
@@ -1712,6 +1722,24 @@
         "noInstructorsAssigned": "Dem Schüler wurden keine Fahrlehrer zugewiesen",
         "documentsUnsigned": "Erforderliche Dokumente müssen unterschrieben werden",
         "understood": "Verstanden"
+      },
+      "types": {
+        "normal": "Normale Fahrstunde",
+        "highway": "Autobahnfahrt",
+        "overland": "Überlandfahrt",
+        "night": "Nachtfahrt",
+        "special": "Sonderfahrt",
+        "exam": "Prüfungsvorbereitung",
+        "first": "Erste Fahrstunde",
+        "parking": "Einparken",
+        "city": "Stadtfahrt",
+        "basic": "Grundfahrübungen"
+      },
+      "duration": {
+        "minutes": "{{count}} Min",
+        "hours": "{{count}} Stunde",
+        "hours_plural": "{{count}} Stunden",
+        "hoursMinutes": "{{hours}},{{minutes}} Stunden"
       }
     },
     "requests": {
@@ -1930,8 +1958,84 @@
         "manual": "Schaltgetriebe",
         "automatic": "Automatik",
         "Schaltung": "Schaltgetriebe",
-        "Automatik": "Automatik"
-      }
+        "Automatik": "Automatik",
+        "Manuell": "Schaltgetriebe"
+      },
+      "searchPlaceholder": "Fahrzeuge suchen...",
+      "noSearchResults": "Keine Fahrzeuge gefunden",
+      "blockedDates": "Gesperrte Zeiträume",
+      "noBlockedDates": "Keine gesperrten Zeiträume",
+      "blockedReason": "Grund",
+      "issueReports": "Problemmeldungen",
+      "reportIssue": "Problem melden",
+      "noIssues": "Keine offenen Probleme",
+      "issueReported": "Problemmeldung erstellt",
+      "issueCategory": "Kategorie",
+      "issueSeverity": "Schweregrad",
+      "issueDescription": "Beschreibung",
+      "categories": {
+        "mechanical": "Mechanisch",
+        "electrical": "Elektrisch",
+        "body_damage": "Karosserieschaden",
+        "interior": "Innenraum",
+        "safety": "Sicherheit",
+        "cleanliness": "Sauberkeit",
+        "other": "Sonstiges"
+      },
+      "severities": {
+        "low": "Niedrig",
+        "medium": "Mittel",
+        "high": "Hoch",
+        "critical": "Kritisch"
+      },
+      "statuses": {
+        "open": "Offen",
+        "in_progress": "In Bearbeitung",
+        "resolved": "Behoben",
+        "dismissed": "Abgewiesen"
+      },
+      "maintenanceHistory": "Wartungshistorie",
+      "noMaintenance": "Keine Wartungseinträge",
+      "maintenanceTypes": {
+        "oil_change": "Ölwechsel",
+        "tire_change": "Reifenwechsel",
+        "brake_service": "Bremsenwartung",
+        "inspection": "Inspektion",
+        "tuv": "TÜV",
+        "insurance_renewal": "Versicherungserneuerung",
+        "repair": "Reparatur",
+        "other": "Sonstiges"
+      },
+      "maintenanceCost": "Kosten",
+      "maintenanceMileage": "Kilometerstand",
+      "maintenancePerformedBy": "Durchgeführt von",
+      "maintenanceNextDue": "Nächste Fälligkeit",
+      "blockVehicle": "Fahrzeug sperren",
+      "blockVehicleDesc": "Fahrzeug für einen Zeitraum sperren",
+      "blockStartDate": "Startdatum",
+      "blockEndDate": "Enddatum",
+      "blockReason": "Grund der Sperrung",
+      "blockReasonPlaceholder": "z.B. Werkstattbesuch, TÜV...",
+      "blockSuccess": "Fahrzeug erfolgreich gesperrt",
+      "blockEndBeforeStart": "Enddatum muss nach Startdatum liegen",
+      "addMaintenance": "Wartung erfassen",
+      "maintenanceType": "Wartungstyp",
+      "maintenanceDate": "Datum",
+      "maintenanceDescription": "Beschreibung",
+      "maintenanceDescPlaceholder": "Beschreiben Sie die durchgeführte Wartung...",
+      "maintenanceCostInput": "Kosten (€)",
+      "maintenanceMileageInput": "Kilometerstand bei Wartung",
+      "maintenancePerformedByInput": "Durchgeführt von",
+      "maintenanceSuccess": "Wartungseintrag erfolgreich erstellt",
+      "resolveIssue": "Problem beheben",
+      "resolveIssueNotes": "Lösungsnotizen",
+      "resolveIssueNotesPlaceholder": "Beschreiben Sie, wie das Problem behoben wurde...",
+      "resolveSuccess": "Problem erfolgreich als behoben markiert",
+      "openIssues": "{{count}} offene(s) Problem(e)",
+      "vehicleInMaintenance": "Dieses Fahrzeug ist aktuell in Wartung",
+      "vehicleArchived": "Dieses Fahrzeug ist archiviert",
+      "vehicleNotAvailable": "Fahrzeug nicht verfügbar",
+      "vehicleStatusWarning": "Dieses Fahrzeug ist derzeit nicht aktiv ({{status}}). Es kann nicht für Fahrstunden gebucht werden."
     },
     "studentRequests": {
       "title": "Schüler hinzufügen",
@@ -2694,7 +2798,10 @@
       "errorMessage": "Die Fahrstunde konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
       "successTitle": "Fahrstunde abgeschlossen!",
       "successMessage": "Die Fahrstunde wurde erfolgreich abgeschlossen und unterschrieben.",
-      "signatureRequired": "Unterschrift erforderlich. Bitte gehen Sie zurück und erfassen Sie die Unterschrift des Schülers."
+      "signatureRequired": "Unterschrift erforderlich. Bitte gehen Sie zurück und erfassen Sie die Unterschrift des Schülers.",
+      "currentMileage": "Aktueller Stand: {{mileage}} km",
+      "currentMileageUnknown": "Kein aktueller Kilometerstand hinterlegt",
+      "mileageTooLow": "Der Kilometerstand darf nicht niedriger sein als der aktuelle Stand ({{mileage}} km)"
     },
     "payment": {
       "collectPayment": "Zahlung einziehen",
@@ -3426,7 +3533,8 @@
     "helpCard": {
       "title": "Problem melden",
       "description": "Haben Sie einen Fehler gefunden oder einen Vorschlag? Teilen Sie es uns mit!"
-    }
+    },
+    "infoNotice": "Ihr Bericht wird von unserem Team geprüft. Wir melden uns bei Ihnen, falls weitere Informationen benötigt werden."
   },
   "payments": {
     "title": "Zahlungen",

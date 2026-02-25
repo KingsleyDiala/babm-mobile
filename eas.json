@@ -37,7 +37,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://ba-server-ltvb.onrender.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://ba-server-staging.up.railway.app/api/v1"
       }
     }
   },

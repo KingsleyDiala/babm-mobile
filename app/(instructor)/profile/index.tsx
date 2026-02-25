@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useState, useRef, useEffect, useCallback } from "react";
+import * as Application from "expo-application";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
@@ -361,11 +362,11 @@ export default function InstructorProfileScreen() {
               {/* Stats Row */}
               <View style={styles.statsRow}>
                 <View style={styles.statBox}>
-                  <Text style={styles.statValue}>{totalLessons.toLocaleString() || "1,240"}</Text>
+                  <Text style={styles.statValue}>{totalLessons.toLocaleString()}</Text>
                   <Text style={styles.statLabel}>{t("instructor.profile.totalLessons")}</Text>
                 </View>
                 <View style={styles.statBox}>
-                  <Text style={styles.statValue}>{totalStudents || "85"}</Text>
+                  <Text style={styles.statValue}>{totalStudents}</Text>
                   <Text style={styles.statLabel}>{t("instructor.profile.totalStudents")}</Text>
                 </View>
                 <View style={styles.statBox}>
@@ -747,7 +748,10 @@ export default function InstructorProfileScreen() {
         </Animated.View>
 
         {/* Version Info */}
-        <Text style={styles.versionText}>App-Version 2.4.1 • Build 20231015</Text>
+        <Text style={styles.versionText}>
+          App-Version {Application.nativeApplicationVersion || Application.applicationId || "1.0.0"}{" "}
+          • Build {Application.nativeBuildVersion || "1"}
+        </Text>
       </ScrollView>
 
       {/* Logout Confirmation Bottom Sheet */}

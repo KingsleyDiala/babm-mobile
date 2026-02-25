@@ -645,7 +645,7 @@ export default function StudentProfileScreen() {
   const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Mobile restrictions
-  const { canSeeStudentContacts } = useMobileRestrictions();
+  const { canSeeStudentContacts, canAccessDocuments } = useMobileRestrictions();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>("lessons");
 
@@ -1432,7 +1432,9 @@ export default function StudentProfileScreen() {
 
   const tabs: { key: ProfileTab; labelKey: string }[] = [
     { key: "lessons", labelKey: "instructor.students.lessonHistory" },
-    { key: "documents", labelKey: "instructor.students.documents" },
+    ...(canAccessDocuments
+      ? [{ key: "documents" as ProfileTab, labelKey: "instructor.students.documents" }]
+      : []),
     { key: "notes", labelKey: "instructor.students.notes" },
   ];
 

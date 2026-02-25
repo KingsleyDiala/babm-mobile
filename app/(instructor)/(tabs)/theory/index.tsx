@@ -30,7 +30,7 @@ import {
   Avatar,
   BlurredHeaderScreen,
 } from "@/components/ui";
-import { useAuth } from "@/hooks/useAuth";
+import { useInstructorProfile } from "@/hooks/useInstructorProfile";
 import { useInstructorTheoryLessons } from "@/hooks/useInstructorTheoryLessons";
 import type { InstructorTheoryLesson } from "@/api/instructor.api";
 
@@ -59,7 +59,7 @@ export default function InstructorTheoryScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
-  const { user, fullName } = useAuth();
+  const { profile, fullName } = useInstructorProfile();
   const locale = getCurrentLocale();
   const insets = useSafeAreaInsets();
   const dateLocale = locale === "de" ? de : enUS;
@@ -311,7 +311,7 @@ export default function InstructorTheoryScreen() {
           </Text>
         </View>
         <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
-          <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
+          <Avatar source={profile?.image?.url} name={fullName} size="lg" isLoading={isLoading} />
         </Pressable>
       </Animated.View>
 

@@ -333,6 +333,9 @@ export interface VehicleReference {
   license_plate?: string | null;
   make?: string;
   model?: string;
+  brand?: string;
+  transmission?: string;
+  color?: string;
 }
 
 /**

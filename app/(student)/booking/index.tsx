@@ -402,8 +402,28 @@ export default function BookingScreen() {
   );
 
   const handleInstructorSelect = useCallback(
-    (inst: (typeof instructors)[0]) => {
+    async (inst: (typeof instructors)[0]) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      // Branch mismatch warning
+      const studentBranch = studentProfile?.branch;
+      const instructorBranch = inst.branch;
+
+      if (studentBranch && instructorBranch && studentBranch.id !== instructorBranch.id) {
+        const confirmed = await confirm({
+          type: "warning",
+          title: t("common.branchWarnings.title"),
+          message: t("common.branchWarnings.crossBranchBooking", {
+            instructorBranch: instructorBranch.name,
+            studentBranch: studentBranch.name,
+          }),
+          confirmText: t("common.branchWarnings.proceedAnyway"),
+          cancelText: t("common.cancel"),
+        });
+
+        if (!confirmed) return;
+      }
+
       setInstructor({
         id: inst.id,
         firstName: inst.first_name,
@@ -411,7 +431,7 @@ export default function BookingScreen() {
         profileImage: inst.image?.url,
       });
     },
-    [setInstructor]
+    [setInstructor, studentProfile, confirm, t]
   );
 
   const handleDateSelect = useCallback((date: Date) => {
