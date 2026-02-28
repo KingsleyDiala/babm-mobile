@@ -2378,20 +2378,6 @@
     "accountLocked": "Your account has been locked for {{minutes}} minutes.",
     "accountLockedGeneric": "Your account has been temporarily locked. Please try again later."
   },
-  "notifications": {
-    "newBookingRequest": "New Booking Request",
-    "bookingApproved": "Booking Confirmed",
-    "bookingRejected": "Booking Rejected",
-    "lessonReminder": "Reminder: Lesson in {{time}}",
-    "lessonCancelled": "Lesson has been cancelled",
-    "changeRequestReceived": "Change request received",
-    "changeRequestApproved": "Change request approved",
-    "changeRequestRejected": "Change request rejected",
-    "tapToPay": {
-      "title": "Tap to Pay on iPhone Available",
-      "body": "Accept contactless payments directly on your iPhone. Tap here to learn more."
-    }
-  },
   "more": {
     "sections": {
       "account": "Account",
@@ -3275,6 +3261,18 @@
     }
   },
   "notifications": {
+    "newBookingRequest": "New Booking Request",
+    "bookingApproved": "Booking Confirmed",
+    "bookingRejected": "Booking Rejected",
+    "lessonReminder": "Reminder: Lesson in {{time}}",
+    "lessonCancelled": "Lesson has been cancelled",
+    "changeRequestReceived": "Change request received",
+    "changeRequestApproved": "Change request approved",
+    "changeRequestRejected": "Change request rejected",
+    "tapToPay": {
+      "title": "Tap to Pay on iPhone Available",
+      "body": "Accept contactless payments directly on your iPhone. Tap here to learn more."
+    },
     "title": "Notification Settings",
     "notificationChannels": "Notification Channels",
     "pushNotifications": "Push Notifications",

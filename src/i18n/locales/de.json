@@ -2393,20 +2393,6 @@
     "accountLocked": "Ihr Konto wurde für {{minutes}} Minuten gesperrt.",
     "accountLockedGeneric": "Ihr Konto wurde vorübergehend gesperrt. Bitte versuchen Sie es später erneut."
   },
-  "notifications": {
-    "newBookingRequest": "Neue Buchungsanfrage",
-    "bookingApproved": "Buchung bestätigt",
-    "bookingRejected": "Buchung abgelehnt",
-    "lessonReminder": "Erinnerung: Fahrstunde in {{time}}",
-    "lessonCancelled": "Fahrstunde wurde storniert",
-    "changeRequestReceived": "Änderungsanfrage erhalten",
-    "changeRequestApproved": "Änderungsanfrage genehmigt",
-    "changeRequestRejected": "Änderungsanfrage abgelehnt",
-    "tapToPay": {
-      "title": "Tap to Pay on iPhone verfügbar",
-      "body": "Akzeptieren Sie kontaktlose Zahlungen direkt auf Ihrem iPhone. Tippen Sie hier, um mehr zu erfahren."
-    }
-  },
   "more": {
     "sections": {
       "account": "Konto",
@@ -3280,6 +3266,18 @@
     }
   },
   "notifications": {
+    "newBookingRequest": "Neue Buchungsanfrage",
+    "bookingApproved": "Buchung bestätigt",
+    "bookingRejected": "Buchung abgelehnt",
+    "lessonReminder": "Erinnerung: Fahrstunde in {{time}}",
+    "lessonCancelled": "Fahrstunde wurde storniert",
+    "changeRequestReceived": "Änderungsanfrage erhalten",
+    "changeRequestApproved": "Änderungsanfrage genehmigt",
+    "changeRequestRejected": "Änderungsanfrage abgelehnt",
+    "tapToPay": {
+      "title": "Tap to Pay on iPhone verfügbar",
+      "body": "Akzeptieren Sie kontaktlose Zahlungen direkt auf Ihrem iPhone. Tippen Sie hier, um mehr zu erfahren."
+    },
     "title": "Benachrichtigungseinstellungen",
     "notificationChannels": "Benachrichtigungskanäle",
     "pushNotifications": "Push-Benachrichtigungen",
