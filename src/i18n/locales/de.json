@@ -2018,6 +2018,9 @@
       "blockReasonPlaceholder": "z.B. Werkstattbesuch, TÜV...",
       "blockSuccess": "Fahrzeug erfolgreich gesperrt",
       "blockEndBeforeStart": "Enddatum muss nach Startdatum liegen",
+      "unblockVehicle": "Entsperren",
+      "unblockConfirmTitle": "Sperrung aufheben",
+      "unblockConfirmMessage": "Möchten Sie diese Sperrung wirklich aufheben?",
       "addMaintenance": "Wartung erfassen",
       "maintenanceType": "Wartungstyp",
       "maintenanceDate": "Datum",
@@ -2465,6 +2468,7 @@
     "emailSettings": "E-Mail-Einstellungen",
     "emailSettingsDesc": "E-Mail-Benachrichtigungen verwalten",
     "notificationSettings": "Benachrichtigungseinstellungen",
+    "notificationSettingsDesc": "Push-, E-Mail- & SMS-Benachrichtigungen verwalten",
     "lessonReminders": "Unterrichtserinnerungen",
     "lessonRemindersDesc": "Erhalten Sie Benachrichtigungen über bevorstehende Lektionen",
     "studentUpdates": "Schüler-Updates",
@@ -3275,6 +3279,30 @@
       "cancelError": "Die Anfrage konnte nicht zurückgezogen werden. Bitte versuchen Sie es später erneut."
     }
   },
+  "notifications": {
+    "title": "Benachrichtigungseinstellungen",
+    "notificationChannels": "Benachrichtigungskanäle",
+    "pushNotifications": "Push-Benachrichtigungen",
+    "enablePushNotificationsDesc": "Erhalten Sie Benachrichtigungen auf Ihrem Gerät",
+    "emailNotifications": "E-Mail-Benachrichtigungen",
+    "enableEmailNotificationsDesc": "Benachrichtigungen per E-Mail erhalten",
+    "smsNotifications": "SMS-Benachrichtigungen",
+    "enableSmsNotificationsDesc": "Benachrichtigungen per SMS erhalten",
+    "smsComingSoon": "Demnächst verfügbar",
+    "channelPush": "Push",
+    "channelEmail": "E-Mail",
+    "channelSms": "SMS",
+    "lessonReminders": "Unterrichtserinnerungen",
+    "upcomingLessons": "Bevorstehende Lektionen",
+    "upcomingLessonsDesc": "Erhalten Sie 24 Stunden vor Ihrer geplanten Lektion eine Benachrichtigung",
+    "lessonConfirmations": "Lektionsbestätigungen",
+    "lessonConfirmationsDesc": "Erhalten Sie eine Bestätigung, wenn Lektionen gebucht werden",
+    "scheduleChanges": "Zeitplanänderungen",
+    "scheduleChangesDesc": "Benachrichtigung bei Verschiebung oder Absage von Lektionen",
+    "platformSection": "Plattform",
+    "platformUpdates": "Plattform-Updates",
+    "platformUpdatesDesc": "Wichtige Ankündigungen und Systemaktualisierungen"
+  },
   "calendar": {
     "syncTitle": "Kalender",
     "syncWithCalendar": "Mit Kalender synchronisieren",
@@ -3286,12 +3314,27 @@
     "permissionDeniedMessage": "Bitte aktivieren Sie den Kalender-Zugriff in den Einstellungen, um Fahrstunden zu synchronisieren.",
     "openSettings": "Einstellungen öffnen",
     "disableSync": "Synchronisierung deaktivieren",
-    "disableSyncMessage": "Möchten Sie die bereits synchronisierten Termine behalten oder löschen?",
+    "disableSyncMessage": "Kalendertermine werden nicht mehr automatisch aktualisiert. Sind Sie sicher?",
+    "confirmDisable": "Deaktivieren",
+    "deleteEventsTitle": "Kalendertermine entfernen?",
+    "deleteEventsMessage": "Möchten Sie die synchronisierten Termine aus Ihrem Kalender löschen oder behalten?",
     "keepEvents": "Termine behalten",
     "deleteEvents": "Termine löschen",
     "error": "Fehler",
     "createCalendarError": "Der Kalender konnte nicht erstellt werden.",
-    "enableError": "Die Synchronisierung konnte nicht aktiviert werden."
+    "enableError": "Die Synchronisierung konnte nicht aktiviert werden.",
+    "deleteError": "Einige Termine konnten nicht aus dem Kalender entfernt werden.",
+    "eventTitle": {
+      "instructorLesson": "{{type}}: {{studentName}}",
+      "studentLesson": "{{type}} mit {{instructorName}}",
+      "blocked": "🚫 {{reason}}",
+      "blockedGeneric": "🚫 Blockiert",
+      "addition": "✅ Zusätzliche Verfügbarkeit"
+    },
+    "eventNotes": {
+      "class": "Klasse: {{name}}",
+      "vehicle": "Fahrzeug: {{info}}"
+    }
   },
   "documents": {
     "title": "Dokumente",

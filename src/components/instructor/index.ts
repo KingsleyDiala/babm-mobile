@@ -15,4 +15,4 @@ export {
   VehicleListSkeleton,
   VehicleDetailSkeleton,
 } from "./VehiclesSkeletons";
-export { VehicleIllustration, VehicleIcon } from "./VehicleIllustration";
+export { VehicleIllustration, VehicleIcon, VehicleTypeIllustration } from "./VehicleIllustration";

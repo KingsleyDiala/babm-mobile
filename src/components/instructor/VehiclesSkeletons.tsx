@@ -3,48 +3,64 @@
  * Loading placeholders that match the vehicle card layouts
  */
 
-import { View, ScrollView } from "react-native";
+import { View } from "react-native";
 import { createThemedStyles, spacing, borderRadius } from "@/styles";
 import { Skeleton, SkeletonText, SkeletonBox } from "@/components/ui";
 
 /**
  * Skeleton placeholder for a vehicle card in the list view
+ * Matches the structure of VehicleCard in vehicles/index.tsx
  */
 export function VehicleCardSkeleton() {
   const styles = useVehicleSkeletonStyles();
 
   return (
     <View style={styles.card}>
-      {/* Vehicle Image Placeholder */}
-      <SkeletonBox width="100%" height={160} borderRadius={0} />
+      {/* Vehicle Image Area (relative container for status badge overlay) */}
+      <View style={styles.imageContainer}>
+        <SkeletonBox width="100%" height={160} borderRadius={0} />
+
+        {/* Status Badge (absolute, top-left) */}
+        <View style={styles.statusBadge}>
+          <SkeletonBox width={90} height={26} borderRadius={999} />
+        </View>
+      </View>
 
       {/* Vehicle Info */}
       <View style={styles.cardContent}>
-        {/* Header: Status badge and license plate */}
+        {/* Header Row: Title+Subtitle (left) | License Plate (right) */}
         <View style={styles.headerRow}>
-          <SkeletonBox width={70} height={24} borderRadius={12} />
-          <View style={styles.licensePlate}>
-            <SkeletonBox width={90} height={28} borderRadius={6} />
+          <View style={styles.titleContainer}>
+            <SkeletonText width={180} height={18} style={styles.titleText} />
+            <SkeletonText width={140} height={14} />
+          </View>
+
+          {/* License Plate */}
+          <View style={styles.licensePlateContainer}>
+            <View style={styles.licensePlate}>
+              <SkeletonBox width={80} height={22} borderRadius={4} />
+            </View>
           </View>
         </View>
 
-        {/* Make and Model */}
-        <SkeletonText width={180} height={20} style={styles.titleText} />
-        <SkeletonText width={140} height={14} style={styles.subtitleText} />
-
-        {/* Stats row */}
+        {/* Stats Row */}
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
             <Skeleton width={16} height={16} borderRadius={4} />
-            <SkeletonText width={60} height={14} />
+            <SkeletonText width={55} height={13} />
           </View>
           <View style={styles.statItem}>
             <Skeleton width={16} height={16} borderRadius={4} />
-            <SkeletonText width={70} height={14} />
+            <SkeletonText width={65} height={13} />
           </View>
           <View style={styles.statItem}>
             <Skeleton width={16} height={16} borderRadius={4} />
-            <SkeletonText width={50} height={14} />
+            <SkeletonText width={50} height={13} />
+          </View>
+
+          {/* Chevron */}
+          <View style={styles.chevronContainer}>
+            <Skeleton width={20} height={20} borderRadius={4} />
           </View>
         </View>
       </View>
@@ -54,24 +70,52 @@ export function VehicleCardSkeleton() {
 
 /**
  * Skeleton placeholder for vehicle detail header
+ * Matches headerSection in vehicles/[id].tsx: image (200px) + headerInfo below
  */
 export function VehicleDetailHeaderSkeleton() {
   const styles = useVehicleSkeletonStyles();
 
   return (
-    <View style={styles.detailHeader}>
-      {/* Large Vehicle Image */}
-      <SkeletonBox width="100%" height={220} borderRadius={0} />
+    <View style={styles.detailHeaderSection}>
+      {/* Vehicle Image (200px) */}
+      <View style={styles.detailImageContainer}>
+        <SkeletonBox width="100%" height={200} borderRadius={0} />
+      </View>
 
-      {/* Status and Info Overlay */}
-      <View style={styles.detailOverlay}>
-        <View style={styles.detailHeaderContent}>
-          <View>
-            <SkeletonText width={200} height={24} style={styles.titleText} />
-            <SkeletonText width={150} height={16} style={styles.subtitleText} />
-          </View>
-          <SkeletonBox width={80} height={28} borderRadius={14} />
+      {/* Header Info */}
+      <View style={styles.detailHeaderInfo}>
+        {/* Title Row: Vehicle Name (left) | Status Badge (right) */}
+        <View style={styles.detailHeaderTitleRow}>
+          <SkeletonText width={180} height={22} style={styles.detailVehicleName} />
+          <SkeletonBox width={90} height={26} borderRadius={999} />
         </View>
+
+        {/* License Plate Row */}
+        <View style={styles.detailLicensePlateRow}>
+          <View style={styles.detailLicensePlate}>
+            <SkeletonBox width={100} height={20} borderRadius={4} />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Single info row skeleton matching InfoRow in vehicles/[id].tsx
+ * 36x36 icon circle | label + value text
+ */
+function InfoRowSkeleton({ labelWidth, valueWidth }: { labelWidth: number; valueWidth: number }) {
+  const styles = useVehicleSkeletonStyles();
+
+  return (
+    <View style={styles.infoRowItem}>
+      {/* Icon circle (36x36) */}
+      <Skeleton width={36} height={36} borderRadius={18} />
+      {/* Text container */}
+      <View style={styles.infoRowTextContainer}>
+        <SkeletonText width={labelWidth} height={12} style={styles.infoRowLabel} />
+        <SkeletonText width={valueWidth} height={15} />
       </View>
     </View>
   );
@@ -79,50 +123,43 @@ export function VehicleDetailHeaderSkeleton() {
 
 /**
  * Skeleton placeholder for vehicle info section
+ * Matches InfoRow pattern in vehicles/[id].tsx with icon circles + label/value
  */
 export function VehicleInfoSkeleton() {
   const styles = useVehicleSkeletonStyles();
 
   return (
-    <View style={styles.infoSection}>
-      <SkeletonText width={160} height={18} style={styles.sectionTitle} />
+    <View style={styles.section}>
+      <SkeletonText width={140} height={16} style={styles.sectionTitle} />
 
-      <View style={styles.infoGrid}>
-        {/* Row 1 */}
-        <View style={styles.infoRow}>
-          <View style={styles.infoItem}>
-            <SkeletonText width={60} height={12} style={styles.labelText} />
-            <SkeletonText width={100} height={16} />
-          </View>
-          <View style={styles.infoItem}>
-            <SkeletonText width={50} height={12} style={styles.labelText} />
-            <SkeletonText width={80} height={16} />
-          </View>
-        </View>
+      <View style={styles.infoCard}>
+        <InfoRowSkeleton labelWidth={50} valueWidth={120} />
+        <InfoRowSkeleton labelWidth={55} valueWidth={100} />
+        <InfoRowSkeleton labelWidth={40} valueWidth={50} />
+        <InfoRowSkeleton labelWidth={45} valueWidth={60} />
+        <InfoRowSkeleton labelWidth={80} valueWidth={100} />
+        <InfoRowSkeleton labelWidth={60} valueWidth={80} />
+        <InfoRowSkeleton labelWidth={70} valueWidth={90} />
+        <InfoRowSkeleton labelWidth={65} valueWidth={110} />
+      </View>
+    </View>
+  );
+}
 
-        {/* Row 2 */}
-        <View style={styles.infoRow}>
-          <View style={styles.infoItem}>
-            <SkeletonText width={70} height={12} style={styles.labelText} />
-            <SkeletonText width={90} height={16} />
-          </View>
-          <View style={styles.infoItem}>
-            <SkeletonText width={40} height={12} style={styles.labelText} />
-            <SkeletonText width={60} height={16} />
-          </View>
-        </View>
+/**
+ * Skeleton placeholder for assigned tags section (instructors/classes)
+ * Matches sectionNoHorizontalPadding + horizontal ScrollView tags
+ */
+export function TagsSectionSkeleton() {
+  const styles = useVehicleSkeletonStyles();
 
-        {/* Row 3 */}
-        <View style={styles.infoRow}>
-          <View style={styles.infoItem}>
-            <SkeletonText width={80} height={12} style={styles.labelText} />
-            <SkeletonText width={110} height={16} />
-          </View>
-          <View style={styles.infoItem}>
-            <SkeletonText width={55} height={12} style={styles.labelText} />
-            <SkeletonText width={70} height={16} />
-          </View>
-        </View>
+  return (
+    <View style={styles.sectionNoHorizontalPadding}>
+      <SkeletonText width={160} height={16} style={styles.sectionTitlePadded} />
+      <View style={styles.tagScrollRow}>
+        <SkeletonBox width={120} height={36} borderRadius={999} />
+        <SkeletonBox width={100} height={36} borderRadius={999} />
+        <SkeletonBox width={110} height={36} borderRadius={999} />
       </View>
     </View>
   );
@@ -130,69 +167,134 @@ export function VehicleInfoSkeleton() {
 
 /**
  * Skeleton placeholder for availability checker section
+ * Matches AvailabilityChecker in vehicles/[id].tsx with bordered card container
  */
 export function AvailabilityCheckerSkeleton() {
   const styles = useVehicleSkeletonStyles();
 
   return (
-    <View style={styles.availabilitySection}>
-      <SkeletonText width={180} height={18} style={styles.sectionTitle} />
+    <View style={styles.section}>
+      <View style={styles.availabilityCard}>
+        <SkeletonText width={180} height={16} style={styles.availabilitySectionTitle} />
 
-      <View style={styles.dateTimeRow}>
-        <View style={styles.dateTimeItem}>
-          <SkeletonText width={50} height={12} style={styles.labelText} />
-          <SkeletonBox width="100%" height={48} borderRadius={12} />
+        {/* Date field */}
+        <View style={styles.availabilityFieldContainer}>
+          <SkeletonText width={70} height={13} style={styles.availabilityFieldLabel} />
+          <View style={styles.availabilityPickerButton}>
+            <Skeleton width={20} height={20} borderRadius={4} />
+            <SkeletonText width={150} height={15} />
+          </View>
         </View>
+
+        {/* Time row: Start + End */}
+        <View style={styles.availabilityTimeRow}>
+          <View style={styles.availabilityTimeField}>
+            <SkeletonText width={60} height={13} style={styles.availabilityFieldLabel} />
+            <View style={styles.availabilityPickerButton}>
+              <Skeleton width={20} height={20} borderRadius={4} />
+              <SkeletonText width={50} height={15} />
+            </View>
+          </View>
+          <View style={styles.availabilityTimeField}>
+            <SkeletonText width={50} height={13} style={styles.availabilityFieldLabel} />
+            <View style={styles.availabilityPickerButton}>
+              <Skeleton width={20} height={20} borderRadius={4} />
+              <SkeletonText width={50} height={15} />
+            </View>
+          </View>
+        </View>
+
+        {/* Check button */}
+        <SkeletonBox
+          width="100%"
+          height={48}
+          borderRadius={borderRadius.md}
+          style={styles.availabilityCheckButton}
+        />
       </View>
+    </View>
+  );
+}
 
-      <View style={styles.dateTimeRow}>
-        <View style={styles.dateTimeItem}>
-          <SkeletonText width={60} height={12} style={styles.labelText} />
-          <SkeletonBox width="100%" height={48} borderRadius={12} />
-        </View>
-        <View style={styles.dateTimeItem}>
-          <SkeletonText width={50} height={12} style={styles.labelText} />
-          <SkeletonBox width="100%" height={48} borderRadius={12} />
-        </View>
+/**
+ * Skeleton placeholder for blocked dates section
+ */
+export function BlockedDatesSectionSkeleton() {
+  const styles = useVehicleSkeletonStyles();
+
+  return (
+    <View style={styles.section}>
+      <SkeletonText width={130} height={16} style={styles.sectionTitle} />
+      {/* Block button placeholder */}
+      <View style={styles.blockedAddButton}>
+        <Skeleton width={18} height={18} borderRadius={4} />
+        <SkeletonText width={120} height={15} />
       </View>
+      {/* Empty state placeholder */}
+      <SkeletonBox width="100%" height={80} borderRadius={borderRadius.lg} />
+    </View>
+  );
+}
 
-      <SkeletonBox width="100%" height={48} borderRadius={12} style={styles.checkButton} />
+/**
+ * Skeleton placeholder for maintenance history section
+ */
+export function MaintenanceSectionSkeleton() {
+  const styles = useVehicleSkeletonStyles();
+
+  return (
+    <View style={styles.section}>
+      <SkeletonText width={170} height={16} style={styles.sectionTitle} />
+      <SkeletonBox width="100%" height={80} borderRadius={borderRadius.lg} />
+    </View>
+  );
+}
+
+/**
+ * Skeleton placeholder for issue reports section
+ */
+export function IssueReportsSectionSkeleton() {
+  const styles = useVehicleSkeletonStyles();
+
+  return (
+    <View style={styles.section}>
+      <SkeletonText width={130} height={16} style={styles.sectionTitle} />
+      <SkeletonBox width="100%" height={80} borderRadius={borderRadius.lg} />
     </View>
   );
 }
 
 /**
  * Skeleton placeholder for an appointment card
+ * Matches AppointmentCard in vehicles/[id].tsx
  */
 export function AppointmentCardSkeleton() {
   const styles = useVehicleSkeletonStyles();
 
   return (
     <View style={styles.appointmentCard}>
-      {/* Header: Type badge and time */}
+      {/* Header: Type badge (left) | Status text (right) */}
       <View style={styles.appointmentHeader}>
-        <SkeletonBox width={80} height={24} borderRadius={12} />
-        <SkeletonText width={70} height={14} />
+        <SkeletonBox width={80} height={24} borderRadius={999} />
+        <SkeletonText width={70} height={12} />
       </View>
 
-      {/* Date and Time */}
-      <View style={styles.appointmentRow}>
+      {/* Date row */}
+      <View style={styles.appointmentInfoRow}>
         <Skeleton width={16} height={16} borderRadius={4} />
-        <SkeletonText width={120} height={14} />
+        <SkeletonText width={150} height={14} />
       </View>
 
-      <View style={styles.appointmentRow}>
+      {/* Time row */}
+      <View style={styles.appointmentInfoRow}>
         <Skeleton width={16} height={16} borderRadius={4} />
         <SkeletonText width={100} height={14} />
       </View>
 
-      {/* Student info */}
-      <View style={styles.studentRow}>
-        <Skeleton circle height={32} />
-        <View style={styles.studentInfo}>
-          <SkeletonText width={100} height={14} />
-          <SkeletonText width={60} height={12} />
-        </View>
+      {/* Student row */}
+      <View style={styles.appointmentStudentRow}>
+        <Skeleton width={32} height={32} borderRadius={16} />
+        <SkeletonText width={120} height={14} />
       </View>
     </View>
   );
@@ -200,43 +302,66 @@ export function AppointmentCardSkeleton() {
 
 /**
  * Full vehicle list loading skeleton
+ * Renders cards directly (no ScrollView — parent BlurredHeaderScreen provides scrolling)
  */
 export function VehicleListSkeleton({ count = 2 }: { count?: number }) {
-  const styles = useVehicleSkeletonStyles();
-
   return (
-    <ScrollView style={styles.listContainer} contentContainerStyle={styles.listContent}>
+    <View>
       {Array.from({ length: count }).map((_, index) => (
         <VehicleCardSkeleton key={index} />
       ))}
-    </ScrollView>
+    </View>
   );
 }
 
 /**
  * Full vehicle detail loading skeleton
+ * No ScrollView — BlurredHeaderScreen provides scrolling
+ * Matches the section order from vehicles/[id].tsx
  */
 export function VehicleDetailSkeleton() {
   const styles = useVehicleSkeletonStyles();
 
   return (
-    <ScrollView style={styles.detailContainer} contentContainerStyle={styles.detailContent}>
+    <View>
+      {/* Header: Image + Info */}
       <VehicleDetailHeaderSkeleton />
-      <View style={styles.detailSections}>
-        <VehicleInfoSkeleton />
-        <AvailabilityCheckerSkeleton />
-        <View style={styles.appointmentsSection}>
-          <SkeletonText width={180} height={18} style={styles.sectionTitle} />
-          <AppointmentCardSkeleton />
-          <AppointmentCardSkeleton />
-        </View>
+
+      {/* Vehicle Info (InfoRow pattern) */}
+      <VehicleInfoSkeleton />
+
+      {/* Assigned Instructors Tags */}
+      <TagsSectionSkeleton />
+
+      {/* Assigned Classes Tags */}
+      <TagsSectionSkeleton />
+
+      {/* Availability Checker */}
+      <AvailabilityCheckerSkeleton />
+
+      {/* Blocked Dates */}
+      <BlockedDatesSectionSkeleton />
+
+      {/* Maintenance History */}
+      <MaintenanceSectionSkeleton />
+
+      {/* Issue Reports */}
+      <IssueReportsSectionSkeleton />
+
+      {/* Upcoming Appointments */}
+      <View style={styles.section}>
+        <SkeletonText width={180} height={16} style={styles.sectionTitle} />
+        <AppointmentCardSkeleton />
+        <AppointmentCardSkeleton />
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
-  // Card styles
+  // ============================================================
+  // Card styles (matches VehicleCard in vehicles/index.tsx)
+  // ============================================================
   card: {
     backgroundColor: colors.card,
     borderRadius: borderRadius.lg,
@@ -244,6 +369,21 @@ const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
     marginBottom: spacing[4],
     borderWidth: 1,
     borderColor: colors.border,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  imageContainer: {
+    height: 160,
+    backgroundColor: colors.surface,
+    position: "relative",
+  },
+  statusBadge: {
+    position: "absolute",
+    top: spacing[3],
+    left: spacing[3],
   },
   cardContent: {
     padding: spacing[4],
@@ -251,23 +391,34 @@ const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     marginBottom: spacing[3],
   },
-  licensePlate: {
+  titleContainer: {
+    flex: 1,
+    marginRight: spacing[3],
+  },
+  titleText: {
+    marginBottom: spacing[1],
+  },
+  licensePlateContainer: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
     padding: spacing[1],
   },
-  titleText: {
-    marginBottom: spacing[2],
-  },
-  subtitleText: {
-    marginBottom: spacing[3],
+  licensePlate: {
+    backgroundColor: colors.background,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   statsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing[4],
     paddingTop: spacing[3],
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -275,82 +426,159 @@ const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
   statItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing[2],
-  },
-
-  // Detail styles
-  detailContainer: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  detailContent: {
-    paddingBottom: spacing[6],
-  },
-  detailHeader: {
-    position: "relative",
-  },
-  detailOverlay: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    padding: spacing[4],
-  },
-  detailHeaderContent: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-  },
-  detailSections: {
-    padding: spacing[4],
-    gap: spacing[5],
-  },
-
-  // Info section styles
-  infoSection: {
-    backgroundColor: colors.card,
-    borderRadius: borderRadius.lg,
-    padding: spacing[4],
-  },
-  sectionTitle: {
-    marginBottom: spacing[4],
-  },
-  infoGrid: {
-    gap: spacing[4],
-  },
-  infoRow: {
-    flexDirection: "row",
-    gap: spacing[4],
-  },
-  infoItem: {
-    flex: 1,
     gap: spacing[1],
   },
-  labelText: {
-    marginBottom: spacing[1],
+  chevronContainer: {
+    marginLeft: "auto",
   },
 
-  // Availability section styles
-  availabilitySection: {
+  // ============================================================
+  // Detail Header styles (matches headerSection in [id].tsx)
+  // ============================================================
+  detailHeaderSection: {
+    backgroundColor: colors.card,
+    marginBottom: spacing[4],
+  },
+  detailImageContainer: {
+    height: 200,
+    backgroundColor: colors.surface,
+  },
+  detailHeaderInfo: {
+    padding: spacing[4],
+  },
+  detailHeaderTitleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: spacing[3],
+  },
+  detailVehicleName: {
+    flex: 1,
+    marginRight: spacing[3],
+  },
+  detailLicensePlateRow: {
+    flexDirection: "row",
+  },
+  detailLicensePlate: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+
+  // ============================================================
+  // Section styles (matches section in [id].tsx)
+  // ============================================================
+  section: {
+    paddingHorizontal: spacing[4],
+    marginBottom: spacing[5],
+  },
+  sectionTitle: {
+    marginBottom: spacing[3],
+  },
+  sectionNoHorizontalPadding: {
+    marginBottom: spacing[5],
+  },
+  sectionTitlePadded: {
+    paddingHorizontal: spacing[4],
+    marginBottom: spacing[3],
+  },
+
+  // ============================================================
+  // Info Card & InfoRow styles (matches InfoRow + infoCard in [id].tsx)
+  // ============================================================
+  infoCard: {
     backgroundColor: colors.card,
     borderRadius: borderRadius.lg,
     padding: spacing[4],
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  dateTimeRow: {
+  infoRowItem: {
     flexDirection: "row",
-    gap: spacing[3],
-    marginBottom: spacing[3],
+    alignItems: "center",
+    paddingVertical: spacing[3],
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  dateTimeItem: {
+  infoRowTextContainer: {
     flex: 1,
+    marginLeft: spacing[3],
+  },
+  infoRowLabel: {
+    marginBottom: 2,
+  },
+
+  // ============================================================
+  // Tags section styles (matches tag scroll in [id].tsx)
+  // ============================================================
+  tagScrollRow: {
+    flexDirection: "row",
+    paddingHorizontal: spacing[4],
     gap: spacing[2],
   },
-  checkButton: {
+
+  // ============================================================
+  // Availability checker styles (matches AvailabilityChecker in [id].tsx)
+  // ============================================================
+  availabilityCard: {
+    backgroundColor: colors.card,
+    borderRadius: borderRadius.lg,
+    padding: spacing[4],
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  availabilitySectionTitle: {
+    marginBottom: spacing[4],
+  },
+  availabilityFieldContainer: {
+    marginBottom: spacing[4],
+  },
+  availabilityFieldLabel: {
+    marginBottom: spacing[2],
+  },
+  availabilityPickerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[3],
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing[4],
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  availabilityTimeRow: {
+    flexDirection: "row",
+    gap: spacing[3],
+    marginBottom: spacing[4],
+  },
+  availabilityTimeField: {
+    flex: 1,
+  },
+  availabilityCheckButton: {
     marginTop: spacing[2],
   },
 
-  // Appointment card styles
+  // ============================================================
+  // Blocked dates section styles
+  // ============================================================
+  blockedAddButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[2],
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing[3],
+    marginBottom: spacing[3],
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+
+  // ============================================================
+  // Appointment card styles (matches AppointmentCard in [id].tsx)
+  // ============================================================
   appointmentCard: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
@@ -365,13 +593,13 @@ const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
     alignItems: "center",
     marginBottom: spacing[3],
   },
-  appointmentRow: {
+  appointmentInfoRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing[2],
     marginBottom: spacing[2],
   },
-  studentRow: {
+  appointmentStudentRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing[3],
@@ -380,31 +608,17 @@ const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
     borderTopColor: colors.border,
     marginTop: spacing[2],
   },
-  studentInfo: {
-    flex: 1,
-    gap: spacing[1],
-  },
-
-  // Appointments section
-  appointmentsSection: {
-    gap: spacing[3],
-  },
-
-  // List styles
-  listContainer: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  listContent: {
-    padding: spacing[4],
-  },
 }));
 
 export default {
   VehicleCardSkeleton,
   VehicleDetailHeaderSkeleton,
   VehicleInfoSkeleton,
+  TagsSectionSkeleton,
   AvailabilityCheckerSkeleton,
+  BlockedDatesSectionSkeleton,
+  MaintenanceSectionSkeleton,
+  IssueReportsSectionSkeleton,
   AppointmentCardSkeleton,
   VehicleListSkeleton,
   VehicleDetailSkeleton,

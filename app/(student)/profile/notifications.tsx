@@ -1,21 +1,11 @@
 /**
- * Notifications Settings Screen
+ * Student Notifications Settings Screen
  * Manage notification preferences with multi-channel support (push, email, SMS)
- *
- * Backend-supported channels:
- * - Push notifications (via Expo)
- * - Email notifications (via SendGrid)
- * - SMS notifications (UI only - Twilio not yet integrated)
- *
- * Notification types per channel:
- * - upcomingLessons (24h lesson reminders)
- * - lessonConfirmations (booking approved/rejected)
- * - scheduleChanges (cancellations/reschedules)
- * - platformUpdates (system announcements)
+ * Also includes calendar sync settings
  */
 
 import { View, Text, Switch, Animated, Pressable, ActivityIndicator } from "react-native";
-import { useRef, useEffect, memo, useCallback } from "react";
+import { useRef, useEffect, useCallback } from "react";
 import * as Haptics from "expo-haptics";
 import {
   Bell,
@@ -26,291 +16,29 @@ import {
   RefreshCw,
   CalendarSync,
   Megaphone,
-  Check,
 } from "lucide-react-native";
 import { formatDistanceToNow } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
 import { router } from "expo-router";
-import { BlurredHeaderScreen, IconBackground, Skeleton } from "@/components/ui";
-import { createThemedStyles, useStyles } from "@/styles";
+import { BlurredHeaderScreen } from "@/components/ui";
+import { useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { useCalendarSync, useNotificationPreferences } from "@/hooks";
 import { getErrorMessage } from "@/api";
 import type { NotificationChannel, ChannelPreferences } from "@/api/notification-preferences.api";
 import { useFeedback } from "@/hooks/useFeedback";
-
-// ============================================================
-// Skeleton Components
-// ============================================================
-
-function SkeletonSection({
-  itemCount = 1,
-  isFirst = false,
-}: {
-  itemCount?: number;
-  isFirst?: boolean;
-}) {
-  const styles = useScreenStyles();
-  const { colors } = useStyles();
-
-  return (
-    <View style={[styles.section, isFirst && styles.firstSection]}>
-      <View style={styles.sectionHeader}>
-        <Skeleton width={32} height={32} borderRadius={8} />
-        <Skeleton width={120} height={18} borderRadius={4} />
-      </View>
-      <View style={styles.settingsCard}>
-        {Array.from({ length: itemCount }).map((_, index) => (
-          <View key={index}>
-            <View style={styles.settingItem}>
-              <View style={styles.settingContent}>
-                <Skeleton width={140} height={16} borderRadius={4} style={{ marginBottom: 6 }} />
-                <Skeleton width={200} height={13} borderRadius={4} />
-              </View>
-              <Skeleton width={51} height={31} borderRadius={16} />
-            </View>
-            {index < itemCount - 1 && (
-              <View style={[styles.itemDivider, { backgroundColor: colors.border }]} />
-            )}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function NotificationsSkeletonContent() {
-  return (
-    <>
-      <SkeletonSection itemCount={3} isFirst />
-      <SkeletonSection itemCount={3} />
-      <SkeletonSection itemCount={1} />
-      <SkeletonSection itemCount={1} />
-    </>
-  );
-}
-
-// ============================================================
-// Components
-// ============================================================
-
-interface MasterToggleItemProps {
-  title: string;
-  description: string;
-  value: boolean;
-  onValueChange: () => void;
-  icon: React.ReactNode;
-  iconColor: string;
-  isLast?: boolean;
-  badge?: string;
-}
-
-const MasterToggleItem = memo(function MasterToggleItem({
-  title,
-  description,
-  value,
-  onValueChange,
-  icon,
-  iconColor,
-  isLast,
-  badge,
-}: MasterToggleItemProps) {
-  const styles = useScreenStyles();
-  const { colors } = useStyles();
-
-  return (
-    <>
-      <View style={styles.settingItem}>
-        <View style={styles.toggleItemLeft}>
-          <IconBackground size="small" color={iconColor} opacity={15}>
-            {icon}
-          </IconBackground>
-          <View style={styles.toggleItemContent}>
-            <View style={styles.titleRow}>
-              <Text style={styles.settingTitle}>{title}</Text>
-              {badge && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{badge}</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.settingDescription}>{description}</Text>
-          </View>
-        </View>
-        <Switch
-          value={value}
-          onValueChange={onValueChange}
-          trackColor={{ false: colors.border, true: colors.primary }}
-          thumbColor="#FFFFFF"
-        />
-      </View>
-      {!isLast && <View style={styles.itemDivider} />}
-    </>
-  );
-});
-
-interface ChannelCheckboxProps {
-  label: string;
-  checked: boolean;
-  onPress: () => void;
-  disabled?: boolean;
-}
-
-const ChannelCheckbox = memo(function ChannelCheckbox({
-  label,
-  checked,
-  onPress,
-  disabled,
-}: ChannelCheckboxProps) {
-  const styles = useScreenStyles();
-
-  return (
-    <Pressable
-      style={[styles.channelCheckbox, disabled && styles.channelCheckboxDisabled]}
-      onPress={onPress}
-      disabled={disabled}
-    >
-      <View
-        style={[
-          styles.checkbox,
-          checked && styles.checkboxChecked,
-          disabled && styles.checkboxDisabled,
-        ]}
-      >
-        {checked && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
-      </View>
-      <Text style={[styles.channelLabel, disabled && styles.textDisabled]}>{label}</Text>
-    </Pressable>
-  );
-});
-
-interface NotificationTypeRowProps {
-  title: string;
-  description: string;
-  notificationType: keyof ChannelPreferences;
-  pushValue: boolean;
-  emailValue: boolean;
-  smsValue: boolean;
-  onToggle: (channel: NotificationChannel, value: boolean) => void;
-  pushDisabled?: boolean;
-  emailDisabled?: boolean;
-  smsDisabled?: boolean;
-  isLast?: boolean;
-}
-
-const NotificationTypeRow = memo(function NotificationTypeRow({
-  title,
-  description,
-  notificationType: _notificationType,
-  pushValue,
-  emailValue,
-  smsValue,
-  onToggle,
-  pushDisabled,
-  emailDisabled,
-  smsDisabled,
-  isLast,
-}: NotificationTypeRowProps) {
-  const styles = useScreenStyles();
-  const { t } = useTranslation();
-
-  const handleToggle = useCallback(
-    (channel: NotificationChannel) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      const currentValue =
-        channel === "push" ? pushValue : channel === "email" ? emailValue : smsValue;
-      onToggle(channel, !currentValue);
-    },
-    [pushValue, emailValue, smsValue, onToggle]
-  );
-
-  return (
-    <>
-      <View style={styles.notificationTypeRow}>
-        <View style={styles.notificationTypeContent}>
-          <Text style={styles.settingTitle}>{title}</Text>
-          <Text style={styles.settingDescription}>{description}</Text>
-        </View>
-        <View style={styles.channelCheckboxes}>
-          <ChannelCheckbox
-            label={t("student.profile.channelPush")}
-            checked={pushValue}
-            onPress={() => handleToggle("push")}
-            disabled={pushDisabled}
-          />
-          <ChannelCheckbox
-            label={t("student.profile.channelEmail")}
-            checked={emailValue}
-            onPress={() => handleToggle("email")}
-            disabled={emailDisabled}
-          />
-          <ChannelCheckbox
-            label={t("student.profile.channelSms")}
-            checked={smsValue}
-            onPress={() => handleToggle("sms")}
-            disabled={smsDisabled}
-          />
-        </View>
-      </View>
-      {!isLast && <View style={styles.itemDivider} />}
-    </>
-  );
-});
-
-interface NotificationSectionProps {
-  title: string;
-  icon: React.ReactNode;
-  iconColor: string;
-  children: React.ReactNode;
-  animValue?: Animated.Value;
-  isFirst?: boolean;
-}
-
-const NotificationSection = memo(function NotificationSection({
-  title,
-  icon,
-  iconColor,
-  children,
-  animValue,
-  isFirst,
-}: NotificationSectionProps) {
-  const styles = useScreenStyles();
-
-  const animStyle = animValue
-    ? {
-        opacity: animValue,
-        transform: [
-          {
-            translateY: animValue.interpolate({
-              inputRange: [0, 1],
-              outputRange: [20, 0],
-            }),
-          },
-        ],
-      }
-    : {};
-
-  return (
-    <Animated.View style={[styles.section, isFirst && styles.firstSection, animStyle]}>
-      <View style={styles.sectionHeader}>
-        <IconBackground size="small" color={iconColor} opacity={15}>
-          {icon}
-        </IconBackground>
-        <Text style={styles.sectionTitle}>{title}</Text>
-      </View>
-      <View style={styles.settingsCard}>{children}</View>
-    </Animated.View>
-  );
-});
-
-// ============================================================
-// Main Screen
-// ============================================================
+import {
+  NotificationsSkeletonContent,
+  MasterToggleItem,
+  NotificationTypeRow,
+  NotificationSection,
+  useNotificationPreferencesStyles,
+} from "@/components/shared";
 
 export default function NotificationsScreen() {
-  const styles = useScreenStyles();
+  const styles = useNotificationPreferencesStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
   const locale = getCurrentLocale();
@@ -328,6 +56,7 @@ export default function NotificationsScreen() {
     enableSync,
     disableSync,
     syncNow,
+    CalendarSyncModals,
   } = useCalendarSync();
 
   // Format last sync time
@@ -343,9 +72,9 @@ export default function NotificationsScreen() {
     [dateLocale]
   );
 
-  // Animation values for staggered entry (5 sections)
+  // Animation values for staggered entry (4 sections: channels, reminders, platform, calendar)
   const sectionAnimations = useRef<Animated.Value[]>(
-    Array.from({ length: 5 }, () => new Animated.Value(0))
+    Array.from({ length: 4 }, () => new Animated.Value(0))
   ).current;
 
   // Track if animation has run
@@ -428,31 +157,25 @@ export default function NotificationsScreen() {
   // Show skeleton loading state when no data is available
   if (isLoading || !hasData) {
     return (
-      <BlurredHeaderScreen
-        title={t("student.profile.notificationSettings")}
-        onBack={() => router.back()}
-      >
+      <BlurredHeaderScreen title={t("notifications.title")} onBack={() => router.back()}>
         <NotificationsSkeletonContent />
       </BlurredHeaderScreen>
     );
   }
 
   return (
-    <BlurredHeaderScreen
-      title={t("student.profile.notificationSettings")}
-      onBack={() => router.back()}
-    >
+    <BlurredHeaderScreen title={t("notifications.title")} onBack={() => router.back()}>
       {/* Master Channel Toggles Section */}
       <NotificationSection
-        title={t("student.profile.notificationChannels")}
+        title={t("notifications.notificationChannels")}
         icon={<Bell size={18} color={colors.primary} />}
         iconColor={colors.primary}
         animValue={sectionAnimations[0]}
         isFirst
       >
         <MasterToggleItem
-          title={t("student.profile.pushNotifications")}
-          description={t("student.profile.enablePushNotificationsDesc")}
+          title={t("notifications.pushNotifications")}
+          description={t("notifications.enablePushNotificationsDesc")}
           value={preferences.pushEnabled}
           onValueChange={() => handleMasterToggle("push")}
           icon={
@@ -465,8 +188,8 @@ export default function NotificationsScreen() {
           iconColor={preferences.pushEnabled ? colors.primary : colors.textSecondary}
         />
         <MasterToggleItem
-          title={t("student.profile.emailNotifications")}
-          description={t("student.profile.enableEmailNotificationsDesc")}
+          title={t("notifications.emailNotifications")}
+          description={t("notifications.enableEmailNotificationsDesc")}
           value={preferences.emailEnabled}
           onValueChange={() => handleMasterToggle("email")}
           icon={
@@ -475,8 +198,8 @@ export default function NotificationsScreen() {
           iconColor={preferences.emailEnabled ? colors.info : colors.textSecondary}
         />
         <MasterToggleItem
-          title={t("student.profile.smsNotifications")}
-          description={t("student.profile.enableSmsNotificationsDesc")}
+          title={t("notifications.smsNotifications")}
+          description={t("notifications.enableSmsNotificationsDesc")}
           value={preferences.smsEnabled}
           onValueChange={() => handleMasterToggle("sms")}
           icon={
@@ -486,21 +209,21 @@ export default function NotificationsScreen() {
             />
           }
           iconColor={preferences.smsEnabled ? colors.success : colors.textSecondary}
-          badge={t("student.profile.smsComingSoon")}
+          badge={t("notifications.smsComingSoon")}
           isLast
         />
       </NotificationSection>
 
       {/* Lesson Reminders Section */}
       <NotificationSection
-        title={t("student.profile.lessonReminders")}
+        title={t("notifications.lessonReminders")}
         icon={<Calendar size={18} color={colors.primary} />}
         iconColor={colors.primary}
         animValue={sectionAnimations[1]}
       >
         <NotificationTypeRow
-          title={t("student.profile.upcomingLessons")}
-          description={t("student.profile.upcomingLessonsDesc")}
+          title={t("notifications.upcomingLessons")}
+          description={t("notifications.upcomingLessonsDesc")}
           notificationType="upcomingLessons"
           pushValue={preferences.push.upcomingLessons}
           emailValue={preferences.email.upcomingLessons}
@@ -511,8 +234,8 @@ export default function NotificationsScreen() {
           smsDisabled={smsDisabled}
         />
         <NotificationTypeRow
-          title={t("student.profile.lessonConfirmations")}
-          description={t("student.profile.lessonConfirmationsDesc")}
+          title={t("notifications.lessonConfirmations")}
+          description={t("notifications.lessonConfirmationsDesc")}
           notificationType="lessonConfirmations"
           pushValue={preferences.push.lessonConfirmations}
           emailValue={preferences.email.lessonConfirmations}
@@ -523,8 +246,8 @@ export default function NotificationsScreen() {
           smsDisabled={smsDisabled}
         />
         <NotificationTypeRow
-          title={t("student.profile.scheduleChanges")}
-          description={t("student.profile.scheduleChangesDesc")}
+          title={t("notifications.scheduleChanges")}
+          description={t("notifications.scheduleChangesDesc")}
           notificationType="scheduleChanges"
           pushValue={preferences.push.scheduleChanges}
           emailValue={preferences.email.scheduleChanges}
@@ -539,14 +262,14 @@ export default function NotificationsScreen() {
 
       {/* Platform Updates Section */}
       <NotificationSection
-        title={t("student.profile.platformSection")}
+        title={t("notifications.platformSection")}
         icon={<Megaphone size={18} color={colors.info} />}
         iconColor={colors.info}
         animValue={sectionAnimations[2]}
       >
         <NotificationTypeRow
-          title={t("student.profile.platformUpdates")}
-          description={t("student.profile.platformUpdatesDesc")}
+          title={t("notifications.platformUpdates")}
+          description={t("notifications.platformUpdatesDesc")}
           notificationType="platformUpdates"
           pushValue={preferences.push.platformUpdates}
           emailValue={preferences.email.platformUpdates}
@@ -609,143 +332,7 @@ export default function NotificationsScreen() {
         )}
       </NotificationSection>
       <FeedbackModalComponent />
+      <CalendarSyncModals />
     </BlurredHeaderScreen>
   );
 }
-
-// ============================================================
-// Styles
-// ============================================================
-
-const useScreenStyles = createThemedStyles((colors) => ({
-  section: {
-    marginBottom: 20,
-  },
-  firstSection: {
-    marginTop: 8,
-  },
-  sectionHeader: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    gap: 10,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "600" as const,
-    color: colors.text,
-  },
-  settingsCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    overflow: "hidden" as const,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  settingItem: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    justifyContent: "space-between" as const,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    minHeight: 72,
-  },
-  settingContent: {
-    flex: 1,
-    marginRight: 16,
-  },
-  settingTitle: {
-    fontSize: 15,
-    fontWeight: "600" as const,
-    color: colors.text,
-    marginBottom: 4,
-  },
-  settingDescription: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    lineHeight: 18,
-  },
-  textDisabled: {
-    color: colors.textTertiary,
-  },
-  itemDivider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginLeft: 16,
-  },
-  // Master toggle item styles
-  toggleItemLeft: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    flex: 1,
-    gap: 12,
-  },
-  toggleItemContent: {
-    flex: 1,
-  },
-  titleRow: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    gap: 8,
-    marginBottom: 4,
-  },
-  badge: {
-    backgroundColor: colors.warning + "20",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: "600" as const,
-    color: colors.warning,
-  },
-  // Notification type row styles
-  notificationTypeRow: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    minHeight: 72,
-  },
-  notificationTypeContent: {
-    marginBottom: 12,
-  },
-  channelCheckboxes: {
-    flexDirection: "row" as const,
-    gap: 16,
-  },
-  channelCheckbox: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    gap: 8,
-    paddingVertical: 4,
-  },
-  channelCheckboxDisabled: {
-    opacity: 0.5,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-    backgroundColor: colors.background,
-  },
-  checkboxChecked: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  checkboxDisabled: {
-    backgroundColor: colors.border,
-    borderColor: colors.border,
-  },
-  channelLabel: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    fontWeight: "500" as const,
-  },
-}));

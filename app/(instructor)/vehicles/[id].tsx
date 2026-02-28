@@ -39,6 +39,7 @@ import {
   Wrench,
   Lock,
   Plus,
+  Trash2,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { format, parseISO, addHours, addDays, setHours, setMinutes } from "date-fns";
@@ -47,8 +48,14 @@ import { de } from "date-fns/locale";
 import { useTranslation } from "@/i18n";
 import { sanitizeTextInput } from "@/utils/validation";
 import { EmptyState, BlurredHeaderScreen, Button } from "@/components/ui";
-import { VehicleDetailSkeleton, VehicleIllustration } from "@/components/instructor";
+import {
+  VehicleDetailSkeleton,
+  VehicleIllustration,
+  VehicleTypeIllustration,
+} from "@/components/instructor";
 import { useVehicleDetail, useVehicleAvailability } from "@/hooks/useInstructorVehicles";
+import { useConfirmation } from "@/hooks/useConfirmation";
+import { useFeedback } from "@/hooks/useFeedback";
 import { createThemedStyles, useStyles, spacing, borderRadius, common } from "@/styles";
 import type { VehicleStatus } from "@/types/instructor";
 import type {
@@ -60,6 +67,7 @@ import type {
 import {
   getVehicleAvailabilityExceptions,
   createVehicleAvailabilityException,
+  deleteVehicleAvailabilityException,
   getVehicleIssueReports,
   createVehicleIssueReport,
   resolveVehicleIssueReport,
@@ -656,7 +664,7 @@ export default function VehicleDetailScreen() {
             />
           ) : (
             <View style={styles.imagePlaceholder}>
-              <VehicleIllustration size={180} primaryColor={colors.primary} />
+              <VehicleTypeIllustration vehicle={vehicle} size={180} primaryColor={colors.primary} />
             </View>
           )}
         </View>
@@ -813,6 +821,8 @@ function BlockedDatesSection({ vehicleId }: { vehicleId: string }) {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   const [showBlockForm, setShowBlockForm] = useState(false);
   const [blockStartDate, setBlockStartDate] = useState(new Date());
@@ -839,11 +849,36 @@ function BlockedDatesSection({ vehicleId }: { vehicleId: string }) {
       setBlockEndDate(addDays(new Date(), 1));
     },
     onError: (error: Error & { response?: { data?: { message?: string } } }) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const message = error?.response?.data?.message || error?.message || t("common.error");
-      Alert.alert(t("common.error"), message);
+      showError({ title: t("common.error"), message });
     },
   });
+
+  const unblockMutation = useMutation({
+    mutationFn: (exceptionId: string) => deleteVehicleAvailabilityException(vehicleId, exceptionId),
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      queryClient.invalidateQueries({ queryKey: ["vehicle-availability-exceptions", vehicleId] });
+    },
+    onError: (error: Error & { response?: { data?: { message?: string } } }) => {
+      const message = error?.response?.data?.message || error?.message || t("common.error");
+      showError({ title: t("common.error"), message });
+    },
+  });
+
+  const handleUnblock = async (exceptionId: string) => {
+    const confirmed = await confirm({
+      type: "danger",
+      title: t("instructor.vehicles.unblockConfirmTitle"),
+      message: t("instructor.vehicles.unblockConfirmMessage"),
+      confirmText: t("instructor.vehicles.unblockVehicle"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      unblockMutation.mutate(exceptionId);
+    }
+  };
 
   const handleBlockSubmit = () => {
     if (!blockReason.trim() || blockEndDate <= blockStartDate) return;
@@ -959,19 +994,35 @@ function BlockedDatesSection({ vehicleId }: { vehicleId: string }) {
         exceptions.map((exc: VehicleAvailabilityException) => {
           const startDate = format(parseISO(exc.start), "dd.MM.yyyy HH:mm", { locale: de });
           const endDate = format(parseISO(exc.end), "dd.MM.yyyy HH:mm", { locale: de });
+          const isDeleting = unblockMutation.isPending && unblockMutation.variables === exc.id;
           return (
-            <View key={exc.id} style={blockedStyles.card}>
-              <View style={blockedStyles.dateRow}>
-                <Calendar size={16} color={colors.error} strokeWidth={2} />
-                <Text style={blockedStyles.dateText}>
-                  {startDate} — {endDate}
-                </Text>
+            <View key={exc.id} style={[blockedStyles.card, isDeleting && { opacity: 0.5 }]}>
+              <View style={blockedStyles.cardHeader}>
+                <View style={{ flex: 1 }}>
+                  <View style={blockedStyles.dateRow}>
+                    <Calendar size={16} color={colors.error} strokeWidth={2} />
+                    <Text style={blockedStyles.dateText}>
+                      {startDate} — {endDate}
+                    </Text>
+                  </View>
+                  <Text style={blockedStyles.reasonText}>{exc.reason}</Text>
+                </View>
+                <TouchableOpacity
+                  style={blockedStyles.unblockButton}
+                  onPress={() => handleUnblock(exc.id)}
+                  disabled={isDeleting}
+                  activeOpacity={0.7}
+                >
+                  <Trash2 size={16} color={colors.error} strokeWidth={2} />
+                </TouchableOpacity>
               </View>
-              <Text style={blockedStyles.reasonText}>{exc.reason}</Text>
             </View>
           );
         })
       )}
+
+      <ConfirmationModalComponent />
+      <FeedbackModalComponent />
     </View>
   );
 }
@@ -1038,7 +1089,7 @@ function MaintenanceHistorySection({ vehicleId }: { vehicleId: string }) {
       type: maintType,
       description: maintDescription.trim(),
       date: maintDate.toISOString(),
-      ...(maintCost ? { cost: parseFloat(maintCost) } : {}),
+      ...(maintCost ? { cost: parseFloat(maintCost.replace(/\./g, "").replace(",", ".")) } : {}),
       ...(maintMileage ? { mileage_at_service: maintMileage } : {}),
       ...(maintPerformedBy ? { performed_by: maintPerformedBy } : {}),
     });
@@ -1125,7 +1176,26 @@ function MaintenanceHistorySection({ vehicleId }: { vehicleId: string }) {
             style={maintStyles.textInput}
             value={maintCost}
             onChangeText={setMaintCost}
-            placeholder="0.00"
+            onBlur={() => {
+              const raw = maintCost.replace(/\./g, "").replace(",", ".");
+              const num = parseFloat(raw);
+              if (!isNaN(num)) {
+                setMaintCost(
+                  num.toLocaleString("de-DE", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })
+                );
+              }
+            }}
+            onFocus={() => {
+              const raw = maintCost.replace(/\./g, "").replace(",", ".");
+              const num = parseFloat(raw);
+              if (!isNaN(num)) {
+                setMaintCost(num.toString());
+              }
+            }}
+            placeholder="0,00"
             placeholderTextColor={colors.textSecondary}
             keyboardType="decimal-pad"
           />
@@ -1932,6 +2002,11 @@ const useBlockedDatesStyles = createThemedStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.error + "30",
   },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing[2],
+  },
   dateRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1947,6 +2022,15 @@ const useBlockedDatesStyles = createThemedStyles((colors) => ({
     fontSize: 13,
     color: colors.textSecondary,
     marginLeft: spacing[2] + 16,
+  },
+  unblockButton: {
+    padding: spacing[2],
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.error + "15",
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 40,
+    minHeight: 40,
   },
 }));
 

@@ -594,7 +594,7 @@ export default function StudentMoreScreen() {
   const preferencesItems = [
     {
       icon: Bell,
-      label: t("student.profile.notificationSettings"),
+      label: t("notifications.title"),
       subtitle: t("more.notifications.subtitle"),
       onPress: () => router.push("/(student)/profile/notifications"),
       iconColor: colors.error,

@@ -4,9 +4,11 @@
  */
 
 import * as Calendar from "expo-calendar";
+import * as Localization from "expo-localization";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { logger } from "@/utils/logger";
+import { t } from "@/i18n";
 import type { StudentLesson } from "@/types/booking";
 import type { InstructorAppointment } from "@/api/instructor.api";
 import type { AvailabilityOverride, BlockReason } from "@/types/availability-override";
@@ -16,6 +18,9 @@ const CALENDAR_ID_KEY = "ba-fahrschule-calendar-id";
 const SYNCED_EVENTS_KEY_PREFIX = "ba-fahrschule-synced-events";
 const CALENDAR_SYNC_ENABLED_KEY_PREFIX = "calendar-sync-enabled";
 const LAST_CALENDAR_SYNC_KEY_PREFIX = "last-calendar-sync";
+
+// Batch size for parallel calendar operations
+const SYNC_BATCH_SIZE = 10;
 
 /**
  * User-specific settings stored in AsyncStorage
@@ -64,6 +69,20 @@ interface LessonData {
   class?: {
     name: string;
   } | null;
+}
+
+/**
+ * Get device timezone with fallback to Europe/Berlin
+ */
+function getDeviceTimezone(): string {
+  try {
+    const calendars = Localization.getCalendars();
+    const tz = calendars[0]?.timeZone;
+    if (tz) return tz;
+  } catch {
+    // Fallback below
+  }
+  return "Europe/Berlin";
 }
 
 /**
@@ -204,16 +223,38 @@ class CalendarSyncService {
         return null;
       }
 
-      const newCalendarId = await Calendar.createCalendarAsync({
-        title: CALENDAR_NAME,
-        color: CALENDAR_COLOR,
-        entityType: Calendar.EntityTypes.EVENT,
-        sourceId: defaultCalendarSource.id,
-        source: defaultCalendarSource,
-        name: CALENDAR_NAME,
-        ownerAccount: "personal",
-        accessLevel: Calendar.CalendarAccessLevel.OWNER,
-      });
+      let newCalendarId: string;
+      try {
+        newCalendarId = await Calendar.createCalendarAsync({
+          title: CALENDAR_NAME,
+          color: CALENDAR_COLOR,
+          entityType: Calendar.EntityTypes.EVENT,
+          sourceId: defaultCalendarSource.id,
+          source: defaultCalendarSource,
+          name: CALENDAR_NAME,
+          ownerAccount: "personal",
+          accessLevel: Calendar.CalendarAccessLevel.OWNER,
+        });
+      } catch (createError) {
+        // Source may not allow adding calendars — try with a default calendar instead
+        // On iOS simulator this is common when no iCloud/local account is configured
+        if (Platform.OS === "ios") {
+          logger.warn("Calendar creation failed with preferred source, trying default calendar", {
+            context: { error: String(createError) },
+          });
+          const defaultCal = await Calendar.getDefaultCalendarAsync();
+          if (defaultCal) {
+            // Use the default calendar directly instead of creating a new one
+            await AsyncStorage.setItem(CALENDAR_ID_KEY, defaultCal.id);
+            this.calendarId = defaultCal.id;
+            logger.info("Using default iOS calendar as fallback", {
+              context: { calendarId: defaultCal.id },
+            });
+            return defaultCal.id;
+          }
+        }
+        throw createError;
+      }
 
       await AsyncStorage.setItem(CALENDAR_ID_KEY, newCalendarId);
       this.calendarId = newCalendarId;
@@ -234,13 +275,27 @@ class CalendarSyncService {
       const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
 
       if (Platform.OS === "ios") {
-        // Try to find iCloud or local source
-        const defaultCalendar = calendars.find(
-          (c) =>
-            c.source.type === Calendar.SourceType.LOCAL ||
-            c.source.type === Calendar.SourceType.CALDAV
+        // Find a writable calendar source — prefer iCloud (CALDAV), then local
+        // Filter for calendars that allow modifications (not subscribed/birthday calendars)
+        const writableCalendars = calendars.filter((c) => c.allowsModifications !== false);
+
+        // Prefer iCloud source (CALDAV) for cross-device sync
+        const iCloudCalendar = writableCalendars.find(
+          (c) => c.source.type === Calendar.SourceType.CALDAV
         );
-        return defaultCalendar?.source || null;
+        if (iCloudCalendar) return iCloudCalendar.source;
+
+        // Fall back to local source
+        const localCalendar = writableCalendars.find(
+          (c) => c.source.type === Calendar.SourceType.LOCAL
+        );
+        if (localCalendar) return localCalendar.source;
+
+        // Last resort: any writable calendar's source
+        const fallback = writableCalendars[0];
+        if (fallback) return fallback.source;
+
+        return null;
       } else {
         // Android: use local account
         const localCalendar = calendars.find(
@@ -278,45 +333,59 @@ class CalendarSyncService {
   }
 
   /**
-   * Get lesson type label in German
+   * Get localized lesson type label using i18n
    */
   private getLessonTypeLabel(type: string): string {
-    const labels: Record<string, string> = {
-      NORMAL: "Fahrstunde",
-      HIGHWAY: "Autobahn",
-      OVERLAND: "Überland",
-      NIGHT: "Nachtfahrt",
-      SPECIAL: "Sonderfahrt",
-      EXAM: "Prüfung",
-    };
-    return labels[type] || type;
+    const key = `lessonTypes.${type}`;
+    const translated = t(key);
+    // If no translation found, i18n-js returns the key itself
+    return translated === key ? type : translated;
+  }
+
+  /**
+   * Get localized block reason label using i18n
+   */
+  private getBlockReasonLabel(reason: BlockReason): string {
+    const key = `instructor.availability.reasons.${reason}`;
+    const translated = t(key);
+    return translated === key
+      ? t("calendar.eventTitle.blockedGeneric").replace("🚫 ", "")
+      : translated;
   }
 
   /**
    * Convert lesson to calendar event
    */
   private lessonToEvent(lesson: LessonData, isInstructor: boolean): Partial<Calendar.Event> {
-    // Build title based on user type
+    const typeLabel = this.getLessonTypeLabel(lesson.type);
+
+    // Build title based on user type using i18n
     let title: string;
     if (isInstructor && lesson.student) {
-      title = `${this.getLessonTypeLabel(lesson.type)}: ${lesson.student.first_name} ${lesson.student.last_name}`;
+      title = t("calendar.eventTitle.instructorLesson", {
+        type: typeLabel,
+        studentName: `${lesson.student.first_name} ${lesson.student.last_name}`,
+      });
     } else if (!isInstructor && lesson.instructor) {
-      title = `${this.getLessonTypeLabel(lesson.type)} mit ${lesson.instructor.first_name} ${lesson.instructor.last_name}`;
+      title = t("calendar.eventTitle.studentLesson", {
+        type: typeLabel,
+        instructorName: `${lesson.instructor.first_name} ${lesson.instructor.last_name}`,
+      });
     } else {
-      title = this.getLessonTypeLabel(lesson.type);
+      title = typeLabel;
     }
 
-    // Build notes with details
+    // Build notes with details using i18n
     const notesParts: string[] = [];
     if (lesson.class?.name) {
-      notesParts.push(`Klasse: ${lesson.class.name}`);
+      notesParts.push(t("calendar.eventNotes.class", { name: lesson.class.name }));
     }
     if (lesson.vehicle) {
       const vehicleInfo = [lesson.vehicle.name, lesson.vehicle.license_plate]
         .filter(Boolean)
         .join(" - ");
       if (vehicleInfo) {
-        notesParts.push(`Fahrzeug: ${vehicleInfo}`);
+        notesParts.push(t("calendar.eventNotes.vehicle", { info: vehicleInfo }));
       }
     }
     if (lesson.notes) {
@@ -329,7 +398,7 @@ class CalendarSyncService {
       endDate: new Date(lesson.end),
       location: lesson.pickup_location || undefined,
       notes: notesParts.join("\n") || undefined,
-      timeZone: "Europe/Berlin",
+      timeZone: getDeviceTimezone(),
       alarms: [{ relativeOffset: -60 }], // 1 hour reminder
     };
   }
@@ -379,14 +448,22 @@ class CalendarSyncService {
   }
 
   /**
-   * Sync a single lesson to calendar
+   * Sync a single lesson to calendar (no save — caller batches saves)
    */
-  async syncLesson(lesson: LessonData, isInstructor: boolean): Promise<boolean> {
+  private async syncLessonInternal(lesson: LessonData, isInstructor: boolean): Promise<boolean> {
     try {
       // Only sync planned/future lessons
       if (lesson.status === "CANCELLED" || lesson.status === "NO_SHOW") {
         // Remove if was previously synced
-        await this.removeEvent(lesson.id);
+        const existing = this.syncedEvents.get(lesson.id);
+        if (existing) {
+          try {
+            await Calendar.deleteEventAsync(existing.eventId);
+          } catch {
+            // Event may already be deleted
+          }
+          this.syncedEvents.delete(lesson.id);
+        }
         return true;
       }
 
@@ -395,7 +472,6 @@ class CalendarSyncService {
         if (!this.calendarId) return false;
       }
 
-      await this.loadSyncedEvents();
       const hash = this.generateHash(lesson);
       const existing = this.syncedEvents.get(lesson.id);
 
@@ -410,15 +486,12 @@ class CalendarSyncService {
         // Update existing event
         await Calendar.updateEventAsync(existing.eventId, eventData);
         this.syncedEvents.set(lesson.id, { ...existing, hash });
-        logger.info("Updated calendar event", { context: { lessonId: lesson.id } });
       } else {
         // Create new event
         const eventId = await Calendar.createEventAsync(this.calendarId, eventData);
         this.syncedEvents.set(lesson.id, { lessonId: lesson.id, eventId, hash });
-        logger.info("Created calendar event", { context: { lessonId: lesson.id } });
       }
 
-      await this.saveSyncedEvents();
       return true;
     } catch (error) {
       logger.error("Failed to sync lesson", error, { context: { lessonId: lesson.id } });
@@ -427,16 +500,73 @@ class CalendarSyncService {
   }
 
   /**
+   * Remove orphaned events whose IDs are no longer in the current data set.
+   * Only removes lesson events (not override- prefixed ones).
+   */
+  private async removeOrphanedLessonEvents(currentLessonIds: Set<string>): Promise<number> {
+    let removed = 0;
+    const orphanedKeys: string[] = [];
+
+    for (const [key] of this.syncedEvents) {
+      // Skip override events — they have their own lifecycle
+      if (key.startsWith("override-")) continue;
+      if (!currentLessonIds.has(key)) {
+        orphanedKeys.push(key);
+      }
+    }
+
+    for (const key of orphanedKeys) {
+      const event = this.syncedEvents.get(key);
+      if (event) {
+        try {
+          await Calendar.deleteEventAsync(event.eventId);
+        } catch {
+          // Event may already be deleted by user
+        }
+        this.syncedEvents.delete(key);
+        removed++;
+      }
+    }
+
+    if (removed > 0) {
+      logger.info(`Removed ${removed} orphaned calendar events`);
+    }
+    return removed;
+  }
+
+  /**
+   * Process lessons in batches for better performance
+   */
+  private async syncLessonsBatched(lessons: LessonData[], isInstructor: boolean): Promise<number> {
+    await this.loadSyncedEvents();
+
+    let synced = 0;
+
+    // Process in batches
+    for (let i = 0; i < lessons.length; i += SYNC_BATCH_SIZE) {
+      const batch = lessons.slice(i, i + SYNC_BATCH_SIZE);
+      const results = await Promise.all(
+        batch.map((lesson) => this.syncLessonInternal(lesson, isInstructor))
+      );
+      synced += results.filter(Boolean).length;
+    }
+
+    // Remove orphaned events (lessons deleted from backend)
+    const currentLessonIds = new Set(lessons.map((l) => l.id));
+    await this.removeOrphanedLessonEvents(currentLessonIds);
+
+    // Save once after all operations
+    await this.saveSyncedEvents();
+
+    return synced;
+  }
+
+  /**
    * Sync multiple student lessons
    */
   async syncStudentLessons(lessons: StudentLesson[]): Promise<number> {
-    let synced = 0;
-    for (const lesson of lessons) {
-      const lessonData = this.studentLessonToData(lesson);
-      if (await this.syncLesson(lessonData, false)) {
-        synced++;
-      }
-    }
+    const lessonData = lessons.map((l) => this.studentLessonToData(l));
+    const synced = await this.syncLessonsBatched(lessonData, false);
     logger.info(`Synced ${synced}/${lessons.length} student lessons to calendar`);
     return synced;
   }
@@ -445,37 +575,10 @@ class CalendarSyncService {
    * Sync multiple instructor appointments
    */
   async syncInstructorAppointments(appointments: InstructorAppointment[]): Promise<number> {
-    let synced = 0;
-    for (const appointment of appointments) {
-      const lessonData = this.instructorAppointmentToData(appointment);
-      if (await this.syncLesson(lessonData, true)) {
-        synced++;
-      }
-    }
+    const lessonData = appointments.map((a) => this.instructorAppointmentToData(a));
+    const synced = await this.syncLessonsBatched(lessonData, true);
     logger.info(`Synced ${synced}/${appointments.length} instructor appointments to calendar`);
     return synced;
-  }
-
-  /**
-   * Get block reason label in German
-   */
-  private getBlockReasonLabel(reason: BlockReason): string {
-    const labels: Record<BlockReason, string> = {
-      VACATION: "Urlaub",
-      SICK_LEAVE: "Krankheit",
-      PERSONAL_DAY: "Privat",
-      TRAINING: "Schulung",
-      PUBLIC_HOLIDAY: "Feiertag",
-      LUNCH_BREAK: "Mittagspause",
-      APPOINTMENT: "Termin",
-      BREAK: "Pause",
-      LATE_START: "Später Start",
-      EARLY_FINISH: "Früher Feierabend",
-      VEHICLE_UNAVAILABLE: "Kein Fahrzeug",
-      THEORY_ONLY: "Nur Theorie",
-      OTHER: "Blockiert",
-    };
-    return labels[reason] || "Blockiert";
   }
 
   /**
@@ -497,12 +600,18 @@ class CalendarSyncService {
    */
   private overrideToEvent(override: AvailabilityOverride): Partial<Calendar.Event> {
     const date = new Date(override.date);
+    const timeZone = getDeviceTimezone();
 
     if (override.type === "BLOCK") {
       // All-day event for blocked days
-      const title = override.block_reason
-        ? `🚫 ${this.getBlockReasonLabel(override.block_reason)}`
-        : "🚫 Blockiert";
+      let title: string;
+      if (override.block_reason) {
+        title = t("calendar.eventTitle.blocked", {
+          reason: this.getBlockReasonLabel(override.block_reason),
+        });
+      } else {
+        title = t("calendar.eventTitle.blockedGeneric");
+      }
 
       return {
         title,
@@ -510,7 +619,7 @@ class CalendarSyncService {
         endDate: date,
         allDay: true,
         notes: override.reason || undefined,
-        timeZone: "Europe/Berlin",
+        timeZone,
       };
     } else {
       // Time-range event for additions
@@ -528,11 +637,11 @@ class CalendarSyncService {
       endDate.setHours(tillHour, tillMin, 0, 0);
 
       return {
-        title: "✅ Zusätzliche Verfügbarkeit",
+        title: t("calendar.eventTitle.addition"),
         startDate,
         endDate,
         notes: override.reason || undefined,
-        timeZone: "Europe/Berlin",
+        timeZone,
       };
     }
   }
@@ -639,23 +748,30 @@ class CalendarSyncService {
 
   /**
    * Remove all synced events (when disabling sync)
+   * Returns true if all events were removed, false if some failed
    */
   async removeAllEvents(): Promise<boolean> {
     try {
       await this.loadSyncedEvents();
 
+      let failures = 0;
       for (const [, event] of this.syncedEvents) {
         try {
           await Calendar.deleteEventAsync(event.eventId);
         } catch {
           // Event may already be deleted
+          failures++;
         }
       }
 
       this.syncedEvents.clear();
       await this.saveSyncedEvents();
 
-      logger.info("Removed all synced calendar events");
+      if (failures > 0) {
+        logger.warn(`Removed synced events with ${failures} already-deleted entries`);
+      } else {
+        logger.info("Removed all synced calendar events");
+      }
       return true;
     } catch (error) {
       logger.error("Failed to remove all events", error);

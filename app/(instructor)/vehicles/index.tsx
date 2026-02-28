@@ -4,18 +4,7 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Image,
-  Animated,
-  TextInput,
-  Pressable,
-  LayoutAnimation,
-  Platform,
-  UIManager,
-} from "react-native";
+import { View, Text, TouchableOpacity, Image, Animated, TextInput, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import {
   Car,
@@ -31,15 +20,14 @@ import {
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
-// Enable LayoutAnimation on Android
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
 import { useQueries } from "@tanstack/react-query";
 import { useTranslation } from "@/i18n";
 import { EmptyState, BlurredHeaderScreen } from "@/components/ui";
-import { VehicleListSkeleton, VehicleIllustration } from "@/components/instructor";
+import {
+  VehicleListSkeleton,
+  VehicleIllustration,
+  VehicleTypeIllustration,
+} from "@/components/instructor";
 import { useInstructorVehicles } from "@/hooks/useInstructorVehicles";
 import { getVehicleIssueReports } from "@/api/vehicle.api";
 import { createThemedStyles, useStyles, spacing, borderRadius, common } from "@/styles";
@@ -147,7 +135,7 @@ function VehicleCard({
             />
           ) : (
             <View style={styles.imagePlaceholder}>
-              <VehicleIllustration size={140} primaryColor={colors.primary} />
+              <VehicleTypeIllustration vehicle={vehicle} size={140} primaryColor={colors.primary} />
             </View>
           )}
 
@@ -245,7 +233,7 @@ export default function InstructorVehiclesScreen() {
 
   // Animation values for search bar
   const searchBarOpacity = useRef(new Animated.Value(0)).current;
-  const searchBarTranslateY = useRef(new Animated.Value(-10)).current;
+  const searchBarHeight = useRef(new Animated.Value(0)).current;
 
   const { vehicles, isLoading, isRefetching, refetch } = useInstructorVehicles();
 
@@ -292,62 +280,44 @@ export default function InstructorVehiclesScreen() {
 
   const handleSearchOpen = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    LayoutAnimation.configureNext({
-      duration: 300,
-      create: {
-        type: LayoutAnimation.Types.spring,
-        springDamping: 0.82,
-        property: LayoutAnimation.Properties.opacity,
-      },
-      update: { type: LayoutAnimation.Types.spring, springDamping: 0.82 },
-    });
     setIsSearchActive(true);
     Animated.parallel([
+      Animated.spring(searchBarHeight, {
+        toValue: 44 + spacing[3],
+        useNativeDriver: false,
+        tension: 65,
+        friction: 11,
+      }),
       Animated.spring(searchBarOpacity, {
         toValue: 1,
         useNativeDriver: true,
         tension: 65,
-        friction: 10,
-      }),
-      Animated.spring(searchBarTranslateY, {
-        toValue: 0,
-        useNativeDriver: true,
-        tension: 65,
-        friction: 10,
+        friction: 11,
       }),
     ]).start(() => {
       searchInputRef.current?.focus();
     });
-  }, [searchBarOpacity, searchBarTranslateY]);
+  }, [searchBarHeight, searchBarOpacity]);
 
   const handleSearchClose = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     searchInputRef.current?.blur();
+    setSearchQuery("");
     Animated.parallel([
+      Animated.timing(searchBarHeight, {
+        toValue: 0,
+        duration: 250,
+        useNativeDriver: false,
+      }),
       Animated.timing(searchBarOpacity, {
         toValue: 0,
         duration: 200,
         useNativeDriver: true,
       }),
-      Animated.timing(searchBarTranslateY, {
-        toValue: -10,
-        duration: 200,
-        useNativeDriver: true,
-      }),
     ]).start(() => {
-      LayoutAnimation.configureNext({
-        duration: 250,
-        update: { type: LayoutAnimation.Types.spring, springDamping: 0.82 },
-        delete: {
-          type: LayoutAnimation.Types.spring,
-          springDamping: 0.82,
-          property: LayoutAnimation.Properties.opacity,
-        },
-      });
-      setSearchQuery("");
       setIsSearchActive(false);
     });
-  }, [searchBarOpacity, searchBarTranslateY]);
+  }, [searchBarHeight, searchBarOpacity]);
 
   const handleVehiclePress = useCallback(
     (vehicleId: string) => {
@@ -403,17 +373,16 @@ export default function InstructorVehiclesScreen() {
       onRefresh={handleRefresh}
       rightElement={hasVehicles ? searchButton : undefined}
     >
-      {/* Animated Search Bar */}
-      {isSearchActive && (
-        <Animated.View
-          style={[
-            searchStyles.searchBarContainer,
-            {
-              opacity: searchBarOpacity,
-              transform: [{ translateY: searchBarTranslateY }],
-            },
-          ]}
-        >
+      {/* Animated Search Bar — always rendered, height animates to push content */}
+      <Animated.View
+        style={[
+          {
+            height: searchBarHeight,
+            overflow: "hidden",
+          },
+        ]}
+      >
+        <Animated.View style={[searchStyles.searchBarContainer, { opacity: searchBarOpacity }]}>
           <View style={searchStyles.searchBar}>
             <Search size={18} color={colors.textSecondary} strokeWidth={2} />
             <TextInput
@@ -443,7 +412,7 @@ export default function InstructorVehiclesScreen() {
             )}
           </View>
         </Animated.View>
-      )}
+      </Animated.View>
 
       {!hasVehicles ? (
         <EmptyState
@@ -606,7 +575,7 @@ const useSearchStyles = createThemedStyles((colors) => ({
     borderRadius: borderRadius.full,
   },
   searchBarContainer: {
-    marginBottom: spacing[3],
+    overflow: "hidden",
   },
   searchBar: {
     flexDirection: "row",

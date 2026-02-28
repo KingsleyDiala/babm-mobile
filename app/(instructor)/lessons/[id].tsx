@@ -85,8 +85,8 @@ import {
   LESSON_TYPE_COLORS,
   getLessonTypeLabel,
   formatDuration,
-} from "./components";
-import type { SignatureCanvasRef } from "./components";
+} from "@/components/instructor/lessons";
+import type { SignatureCanvasRef } from "@/components/instructor/lessons";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 

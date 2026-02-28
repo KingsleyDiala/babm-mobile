@@ -5,9 +5,10 @@
  */
 
 import { useCallback, useEffect, useRef } from "react";
-import { Alert, Linking } from "react-native";
+import { Linking } from "react-native";
 import { useAtom, useSetAtom } from "jotai";
 import * as Haptics from "expo-haptics";
+import React from "react";
 
 import {
   calendarSyncEnabledAtom,
@@ -22,6 +23,8 @@ import { useStudentLessons } from "./useStudentLessons";
 import { useInstructorLessons } from "./useInstructorLessons";
 import { useTranslation } from "@/i18n";
 import { logger } from "@/utils/logger";
+import { useConfirmation } from "./useConfirmation";
+import { useFeedback } from "./useFeedback";
 
 export interface UseCalendarSyncReturn {
   /** Whether calendar sync is enabled */
@@ -40,6 +43,8 @@ export interface UseCalendarSyncReturn {
   syncNow: () => Promise<void>;
   /** Check if calendar permissions are granted */
   hasPermissions: () => Promise<boolean>;
+  /** Modal components — must be rendered in your screen's JSX */
+  CalendarSyncModals: React.FC;
 }
 
 /**
@@ -59,6 +64,10 @@ export function useCalendarSync(): UseCalendarSyncReturn {
   const { user } = useAuth();
   const isInstructor = user?.role === "INSTRUCTOR";
 
+  // Custom modal hooks (replace native Alert)
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+  const { showError, showWarning, FeedbackModalComponent } = useFeedback();
+
   // Atoms
   const [isEnabled, setIsEnabled] = useAtom(calendarSyncEnabledAtom);
   const setPermissionPrompted = useSetAtom(calendarPermissionPromptedAtom);
@@ -69,6 +78,10 @@ export function useCalendarSync(): UseCalendarSyncReturn {
   // Track if user settings have been loaded
   const settingsLoadedRef = useRef(false);
   const previousUserIdRef = useRef<string | null>(null);
+
+  // Ref to check isSyncing inside effects without adding it as a dependency
+  const isSyncingRef = useRef(isSyncing);
+  isSyncingRef.current = isSyncing;
 
   // Load user-specific settings when user changes
   useEffect(() => {
@@ -128,20 +141,23 @@ export function useCalendarSync(): UseCalendarSyncReturn {
       setPermissionPrompted(true);
 
       if (!granted) {
-        Alert.alert(t("calendar.permissionDenied"), t("calendar.permissionDeniedMessage"), [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("calendar.openSettings"),
-            onPress: () => Linking.openSettings(),
-          },
-        ]);
+        showWarning({
+          title: t("calendar.permissionDenied"),
+          message: t("calendar.permissionDeniedMessage"),
+          buttonText: t("common.cancel"),
+          secondaryButtonText: t("calendar.openSettings"),
+          onSecondaryPress: () => Linking.openSettings(),
+        });
         return false;
       }
 
       // Create calendar
       const calendarId = await calendarSyncService.getOrCreateCalendar();
       if (!calendarId) {
-        Alert.alert(t("calendar.error"), t("calendar.createCalendarError"));
+        showError({
+          title: t("calendar.error"),
+          message: t("calendar.createCalendarError"),
+        });
         return false;
       }
 
@@ -160,8 +176,10 @@ export function useCalendarSync(): UseCalendarSyncReturn {
           count = await calendarSyncService.syncStudentLessons(studentLessons || []);
         }
         setSyncedCount(count);
-        setLastSync(newLastSync);
       }
+
+      // Always update lastSync — even with no lessons, sync was enabled at this time
+      setLastSync(newLastSync);
 
       // Persist user settings
       if (user?.id) {
@@ -175,7 +193,10 @@ export function useCalendarSync(): UseCalendarSyncReturn {
       return true;
     } catch (error) {
       logger.error("Failed to enable calendar sync", error);
-      Alert.alert(t("calendar.error"), t("calendar.enableError"));
+      showError({
+        title: t("calendar.error"),
+        message: t("calendar.enableError"),
+      });
       return false;
     } finally {
       setIsSyncing(false);
@@ -191,48 +212,71 @@ export function useCalendarSync(): UseCalendarSyncReturn {
     setSyncedCount,
     setLastSync,
     user?.id,
+    showWarning,
+    showError,
     t,
   ]);
 
   /**
-   * Disable sync with user choice dialog
+   * Disable sync with two-step confirmation:
+   * 1. Confirm disabling sync
+   * 2. Ask whether to delete or keep calendar events
    */
   const disableSync = useCallback(async (): Promise<void> => {
     const userId = user?.id;
 
-    Alert.alert(t("calendar.disableSync"), t("calendar.disableSyncMessage"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("calendar.keepEvents"),
-        onPress: async () => {
-          setIsEnabled(false);
-          // Persist disabled state
-          if (userId) {
-            await calendarSyncService.saveUserSettings(userId, { enabled: false });
-          }
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          logger.info("Calendar sync disabled, events kept");
-        },
-      },
-      {
-        text: t("calendar.deleteEvents"),
-        style: "destructive",
-        onPress: async () => {
-          setIsSyncing(true);
-          await calendarSyncService.removeAllEvents();
-          setIsEnabled(false);
-          setSyncedCount(0);
-          // Persist disabled state
-          if (userId) {
-            await calendarSyncService.saveUserSettings(userId, { enabled: false });
-          }
-          setIsSyncing(false);
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          logger.info("Calendar sync disabled, events deleted");
-        },
-      },
-    ]);
-  }, [user?.id, setIsEnabled, setIsSyncing, setSyncedCount, t]);
+    // Step 1: Confirm disable
+    const shouldDisable = await confirm({
+      type: "warning",
+      title: t("calendar.disableSync"),
+      message: t("calendar.disableSyncMessage"),
+      confirmText: t("calendar.confirmDisable"),
+    });
+
+    if (!shouldDisable) return;
+
+    // Step 2: Ask about existing events
+    const shouldDeleteEvents = await confirm({
+      type: "danger",
+      title: t("calendar.deleteEventsTitle"),
+      message: t("calendar.deleteEventsMessage"),
+      confirmText: t("calendar.deleteEvents"),
+      cancelText: t("calendar.keepEvents"),
+    });
+
+    if (shouldDeleteEvents) {
+      // Delete events then disable
+      setIsSyncing(true);
+      try {
+        await calendarSyncService.removeAllEvents();
+        setSyncedCount(0);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        logger.info("Calendar sync disabled, events deleted");
+      } catch (error) {
+        logger.error("Failed to remove calendar events during disable", error);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("calendar.error"),
+          message: t("calendar.deleteError"),
+        });
+      } finally {
+        // Always disable sync even if deletion partially failed
+        setIsEnabled(false);
+        if (userId) {
+          await calendarSyncService.saveUserSettings(userId, { enabled: false });
+        }
+        setIsSyncing(false);
+      }
+    } else {
+      // Keep events, just disable sync
+      setIsEnabled(false);
+      if (userId) {
+        await calendarSyncService.saveUserSettings(userId, { enabled: false });
+      }
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      logger.info("Calendar sync disabled, events kept");
+    }
+  }, [user?.id, setIsEnabled, setIsSyncing, setSyncedCount, confirm, showError, t]);
 
   /**
    * Manual sync trigger
@@ -283,8 +327,10 @@ export function useCalendarSync(): UseCalendarSyncReturn {
   ]);
 
   // Auto-sync when lessons change and sync is enabled
+  // Note: isSyncing is checked via ref to avoid re-triggering this effect
+  // when a manual sync or enableSync completes (isSyncing: true → false)
   useEffect(() => {
-    if (!isEnabled || isSyncing) return;
+    if (!isEnabled) return;
 
     const lessons = isInstructor ? instructorLessons : studentLessons;
     if (!lessons?.length) return;
@@ -293,6 +339,9 @@ export function useCalendarSync(): UseCalendarSyncReturn {
 
     // Debounce auto-sync
     const timer = setTimeout(async () => {
+      // Check ref at execution time to avoid concurrent syncs
+      if (isSyncingRef.current) return;
+
       try {
         let count: number;
         if (isInstructor) {
@@ -320,11 +369,22 @@ export function useCalendarSync(): UseCalendarSyncReturn {
     isInstructor,
     studentLessons,
     instructorLessons,
-    isSyncing,
     user?.id,
     setSyncedCount,
     setLastSync,
   ]);
+
+  // Combined modal component for consumers to render
+  const CalendarSyncModals: React.FC = useCallback(
+    () =>
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(ConfirmationModalComponent, null),
+        React.createElement(FeedbackModalComponent, null)
+      ),
+    [ConfirmationModalComponent, FeedbackModalComponent]
+  );
 
   return {
     isEnabled,
@@ -335,6 +395,7 @@ export function useCalendarSync(): UseCalendarSyncReturn {
     disableSync,
     syncNow,
     hasPermissions,
+    CalendarSyncModals,
   };
 }
 

@@ -9,10 +9,7 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
   Shield,
-  Mail,
   Bell,
-  Users,
-  Calendar,
   Globe,
   Palette,
   ChevronRight,
@@ -51,6 +48,7 @@ export default function SettingsScreen() {
     enableSync,
     disableSync,
     syncNow,
+    CalendarSyncModals,
   } = useCalendarSync();
 
   // Format last sync time
@@ -62,11 +60,6 @@ export default function SettingsScreen() {
       return undefined;
     }
   };
-
-  // Notification toggles state
-  const [lessonReminders, setLessonReminders] = useState(true);
-  const [studentUpdates, setStudentUpdates] = useState(true);
-  const [scheduleChanges, setScheduleChanges] = useState(false);
 
   // Bottom sheet visibility
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
@@ -121,38 +114,10 @@ export default function SettingsScreen() {
       iconColor: colors.warning,
     },
     {
-      icon: Mail,
-      label: t("settings.emailSettings"),
-      subtitle: t("settings.emailSettingsDesc"),
-      onPress: () => {}, // TODO: Implement email settings
-      iconColor: colors.info,
-    },
-  ];
-
-  // Notification settings items
-  const notificationItems = [
-    {
       icon: Bell,
-      label: t("settings.lessonReminders"),
-      subtitle: t("settings.lessonRemindersDesc"),
-      value: lessonReminders,
-      onValueChange: setLessonReminders,
-      iconColor: colors.error,
-    },
-    {
-      icon: Users,
-      label: t("settings.studentUpdates"),
-      subtitle: t("settings.studentUpdatesDesc"),
-      value: studentUpdates,
-      onValueChange: setStudentUpdates,
-      iconColor: colors.primary,
-    },
-    {
-      icon: Calendar,
-      label: t("settings.scheduleChanges"),
-      subtitle: t("settings.scheduleChangesDesc"),
-      value: scheduleChanges,
-      onValueChange: setScheduleChanges,
+      label: t("settings.notificationSettings"),
+      subtitle: t("settings.notificationSettingsDesc"),
+      onPress: () => router.push("/(instructor)/settings/notifications"),
       iconColor: colors.info,
     },
   ];
@@ -206,40 +171,6 @@ export default function SettingsScreen() {
     </View>
   );
 
-  const renderToggleItem = (
-    item: {
-      icon: React.ElementType;
-      label: string;
-      subtitle?: string;
-      value: boolean;
-      onValueChange: (val: boolean) => void;
-      iconColor: string;
-    },
-    isLast: boolean
-  ) => {
-    const IconComponent = item.icon;
-    return (
-      <View key={item.label}>
-        <View style={styles.menuRow}>
-          <IconBackground size="medium" color={item.iconColor} opacity={15}>
-            <IconComponent size={20} color={item.iconColor} />
-          </IconBackground>
-          <View style={styles.menuContent}>
-            <Text style={styles.menuLabel}>{item.label}</Text>
-            {item.subtitle && <Text style={styles.menuSubtitle}>{item.subtitle}</Text>}
-          </View>
-          <Switch
-            value={item.value}
-            onValueChange={item.onValueChange}
-            trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor="#FFFFFF"
-          />
-        </View>
-        {!isLast && <View style={styles.divider} />}
-      </View>
-    );
-  };
-
   return (
     <BlurredHeaderScreen title={t("instructor.settings.title")} scrollable={true}>
       {/* Account Settings */}
@@ -248,16 +179,6 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           {accountItems.map((item, index) =>
             renderNavigationItem(item, index === accountItems.length - 1)
-          )}
-        </View>
-      </View>
-
-      {/* Notification Settings */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{t("settings.notificationSettings")}</Text>
-        <View style={styles.card}>
-          {notificationItems.map((item, index) =>
-            renderToggleItem(item, index === notificationItems.length - 1)
           )}
         </View>
       </View>
@@ -373,6 +294,9 @@ export default function SettingsScreen() {
           setOnboardingCompleted(true);
         }}
       />
+
+      {/* Calendar sync confirmation & feedback modals */}
+      <CalendarSyncModals />
     </BlurredHeaderScreen>
   );
 }

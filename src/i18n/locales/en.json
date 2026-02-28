@@ -2014,6 +2014,9 @@
       "blockReasonPlaceholder": "e.g. Workshop visit, inspection...",
       "blockSuccess": "Vehicle blocked successfully",
       "blockEndBeforeStart": "End date must be after start date",
+      "unblockVehicle": "Unblock",
+      "unblockConfirmTitle": "Remove Block",
+      "unblockConfirmMessage": "Are you sure you want to remove this blocked period?",
       "addMaintenance": "Log Maintenance",
       "maintenanceType": "Maintenance Type",
       "maintenanceDate": "Date",
@@ -2450,6 +2453,7 @@
     "emailSettings": "Email Settings",
     "emailSettingsDesc": "Manage email notifications",
     "notificationSettings": "Notification Settings",
+    "notificationSettingsDesc": "Manage push, email & SMS notifications",
     "lessonReminders": "Lesson Reminders",
     "lessonRemindersDesc": "Get notified about upcoming lessons",
     "studentUpdates": "Student Updates",
@@ -3270,6 +3274,30 @@
       "cancelError": "Could not cancel the request. Please try again later."
     }
   },
+  "notifications": {
+    "title": "Notification Settings",
+    "notificationChannels": "Notification Channels",
+    "pushNotifications": "Push Notifications",
+    "enablePushNotificationsDesc": "Receive notifications on your device",
+    "emailNotifications": "Email Notifications",
+    "enableEmailNotificationsDesc": "Receive notifications via email",
+    "smsNotifications": "SMS Notifications",
+    "enableSmsNotificationsDesc": "Receive notifications via SMS",
+    "smsComingSoon": "Coming soon",
+    "channelPush": "Push",
+    "channelEmail": "Email",
+    "channelSms": "SMS",
+    "lessonReminders": "Lesson Reminders",
+    "upcomingLessons": "Upcoming Lessons",
+    "upcomingLessonsDesc": "Get notified 24 hours before your scheduled lesson",
+    "lessonConfirmations": "Lesson Confirmations",
+    "lessonConfirmationsDesc": "Receive confirmation when lessons are booked",
+    "scheduleChanges": "Schedule Changes",
+    "scheduleChangesDesc": "Notifications when lessons are rescheduled or cancelled",
+    "platformSection": "Platform",
+    "platformUpdates": "Platform Updates",
+    "platformUpdatesDesc": "Important announcements and system updates"
+  },
   "calendar": {
     "syncTitle": "Calendar",
     "syncWithCalendar": "Sync with Calendar",
@@ -3281,12 +3309,27 @@
     "permissionDeniedMessage": "Please enable calendar access in settings to sync your lessons.",
     "openSettings": "Open Settings",
     "disableSync": "Disable Sync",
-    "disableSyncMessage": "Do you want to keep or delete the synced events?",
+    "disableSyncMessage": "Calendar events will no longer be updated automatically. Are you sure?",
+    "confirmDisable": "Disable",
+    "deleteEventsTitle": "Remove Calendar Events?",
+    "deleteEventsMessage": "Would you like to delete the synced events from your calendar or keep them?",
     "keepEvents": "Keep Events",
     "deleteEvents": "Delete Events",
     "error": "Error",
     "createCalendarError": "Could not create the calendar.",
-    "enableError": "Could not enable sync."
+    "enableError": "Could not enable sync.",
+    "deleteError": "Some events could not be removed from the calendar.",
+    "eventTitle": {
+      "instructorLesson": "{{type}}: {{studentName}}",
+      "studentLesson": "{{type}} with {{instructorName}}",
+      "blocked": "🚫 {{reason}}",
+      "blockedGeneric": "🚫 Blocked",
+      "addition": "✅ Additional Availability"
+    },
+    "eventNotes": {
+      "class": "Class: {{name}}",
+      "vehicle": "Vehicle: {{info}}"
+    }
   },
   "documents": {
     "title": "Documents",

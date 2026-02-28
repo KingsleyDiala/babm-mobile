@@ -304,6 +304,19 @@ export const createVehicleAvailabilityException = async (
 };
 
 /**
+ * Delete an availability exception (unblock a vehicle)
+ */
+export const deleteVehicleAvailabilityException = async (
+  vehicleId: string,
+  exceptionId: string
+): Promise<{ message: string }> => {
+  const response = await apiClient.delete<{ message: string }>(
+    `/fahrschule/vehicles/${vehicleId}/availability-exceptions/${exceptionId}`
+  );
+  return response.data;
+};
+
+/**
  * Resolve a vehicle issue report
  */
 export const resolveVehicleIssueReport = async (
