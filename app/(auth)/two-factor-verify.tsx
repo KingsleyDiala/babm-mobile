@@ -13,7 +13,6 @@ import {
   Pressable,
   TextInput,
   Animated,
-  Alert,
   Keyboard,
   TouchableWithoutFeedback,
   ActivityIndicator,
@@ -30,6 +29,7 @@ import { textStyles } from "@/theme";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
 import { tokenManager, getErrorMessage } from "@/api";
+import { useFeedback } from "@/hooks/useFeedback";
 import { setAuthUserAtom } from "@/store";
 import { useSetAtom } from "jotai";
 import {
@@ -48,6 +48,7 @@ export default function TwoFactorVerifyScreen() {
   const styles = useScreenStyles();
   const { t } = useTranslation();
   const setAuthUser = useSetAtom(setAuthUserAtom);
+  const { showError, FeedbackModalComponent } = useFeedback();
   const insets = useSafeAreaInsets();
 
   // Get params from login
@@ -201,11 +202,11 @@ export default function TwoFactorVerifyScreen() {
         return true;
       } catch (err) {
         logger.error("Failed to complete login after 2FA", { context: { error: err } });
-        Alert.alert(t("common.error"), t("auth.loginFailed"));
+        showError({ title: t("common.error"), message: t("auth.loginFailed") });
         return false;
       }
     },
-    [params, setAuthUser, t]
+    [params, setAuthUser, showError, t]
   );
 
   // Verify code
@@ -487,6 +488,7 @@ export default function TwoFactorVerifyScreen() {
           </KeyboardAvoidingView>
         </TouchableWithoutFeedback>
       </SafeAreaView>
+      <FeedbackModalComponent />
     </View>
   );
 }

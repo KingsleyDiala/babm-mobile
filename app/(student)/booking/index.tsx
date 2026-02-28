@@ -311,7 +311,11 @@ export default function BookingScreen() {
   });
 
   // Booking request mutation
-  const { submitBooking, isSubmitting } = useBookingRequest({
+  const {
+    submitBooking,
+    isSubmitting,
+    FeedbackModalComponent: BookingFeedbackModal,
+  } = useBookingRequest({
     studentId,
     classId,
   });
@@ -1212,8 +1216,9 @@ export default function BookingScreen() {
         </Animated.View>
       </KeyboardAvoidingView>
 
-      {/* Modal */}
+      {/* Modals */}
       <ConfirmationModalComponent />
+      <BookingFeedbackModal />
     </SafeAreaView>
   );
 }

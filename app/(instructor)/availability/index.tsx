@@ -14,7 +14,6 @@ import {
   Platform,
   UIManager,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -31,6 +30,7 @@ import {
 
 import { useTranslation } from "@/i18n";
 import { useAvailability, useMobileRestrictions, type AvailabilityByDay } from "@/hooks";
+import { useFeedback } from "@/hooks/useFeedback";
 import { BottomSheet, Button, BlurredHeaderScreen, ToggleSwitch } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import { Day } from "@/types/instructor";
@@ -639,6 +639,8 @@ export default function AvailabilityScreen() {
   const { t } = useTranslation();
   const router = useRouter();
 
+  const { showInfo, FeedbackModalComponent } = useFeedback();
+
   const {
     availabilityByDay,
     isLoading,
@@ -662,7 +664,10 @@ export default function AvailabilityScreen() {
     (dayData: AvailabilityByDay) => {
       if (!canEditAvailability) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        Alert.alert(t("restrictions.featureUnavailable"), t("restrictions.contactAdmin"));
+        showInfo({
+          title: t("restrictions.featureUnavailable"),
+          message: t("restrictions.contactAdmin"),
+        });
         return;
       }
       // Haptic feedback on press
@@ -670,7 +675,7 @@ export default function AvailabilityScreen() {
       setSelectedDay(dayData);
       setModalVisible(true);
     },
-    [canEditAvailability, t]
+    [canEditAvailability, showInfo, t]
   );
 
   const handleCloseModal = useCallback(() => {
@@ -808,6 +813,9 @@ export default function AvailabilityScreen() {
         onSave={handleSave}
         isSaving={isUpdating}
       />
+
+      {/* Feedback Modal */}
+      <FeedbackModalComponent />
     </BlurredHeaderScreen>
   );
 }

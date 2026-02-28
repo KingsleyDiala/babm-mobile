@@ -10,7 +10,6 @@ import {
   FlatList,
   Pressable,
   ActivityIndicator,
-  Alert,
   LayoutAnimation,
   UIManager,
   Platform,
@@ -37,6 +36,8 @@ import { createThemedStyles, useStyles } from "@/styles";
 import { useInstructorAttendance } from "@/hooks/useInstructorAttendance";
 import { useQrAttendanceToken } from "@/hooks/useQrAttendanceToken";
 import { getErrorMessage } from "@/api/client";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import type { AttendanceRecord, AttendanceStatus } from "@/api/attendance.api";
 
 // Enable LayoutAnimation on Android
@@ -60,6 +61,10 @@ export default function AttendanceScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const insets = useSafeAreaInsets();
+
+  // Feedback and confirmation hooks
+  const { showError, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // State
   const [selectedAttendance, setSelectedAttendance] = useState<AttendanceRecord | null>(null);
@@ -111,12 +116,12 @@ export default function AttendanceScreen() {
         setShowStatusSheet(false);
         setSelectedAttendance(null);
       } catch (error) {
-        Alert.alert(t("common.error"), getErrorMessage(error));
+        showError({ title: t("common.error"), message: getErrorMessage(error) });
       } finally {
         setUpdatingToStatus(null);
       }
     },
-    [selectedAttendance, updateStatus, t]
+    [selectedAttendance, updateStatus, t, showError]
   );
 
   const handleSignPress = useCallback((attendance: AttendanceRecord) => {
@@ -135,10 +140,10 @@ export default function AttendanceScreen() {
         setShowSignature(false);
         setSigningAttendanceId(null);
       } catch (error) {
-        Alert.alert(t("common.error"), getErrorMessage(error));
+        showError({ title: t("common.error"), message: getErrorMessage(error) });
       }
     },
-    [signingAttendanceId, sign, t]
+    [signingAttendanceId, sign, t, showError]
   );
 
   const handleBulkPresent = useCallback(async () => {
@@ -147,29 +152,27 @@ export default function AttendanceScreen() {
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    Alert.alert(
-      t("instructor.attendance.confirmBulkPresent"),
-      t("instructor.attendance.confirmBulkPresentMessage", {
+    const confirmed = await confirm({
+      type: "info",
+      title: t("instructor.attendance.confirmBulkPresent"),
+      message: t("instructor.attendance.confirmBulkPresentMessage", {
         count: pendingAttendances.length,
       }),
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("common.confirm"),
-          onPress: async () => {
-            try {
-              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-              await bulkUpdate(
-                pendingAttendances.map((a) => ({ attendanceId: a.id, status: "PRESENT" as const }))
-              );
-            } catch (error) {
-              Alert.alert(t("common.error"), getErrorMessage(error));
-            }
-          },
-        },
-      ]
-    );
-  }, [attendances, bulkUpdate, t]);
+      confirmText: t("common.confirm"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      try {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        await bulkUpdate(
+          pendingAttendances.map((a) => ({ attendanceId: a.id, status: "PRESENT" as const }))
+        );
+      } catch (error) {
+        showError({ title: t("common.error"), message: getErrorMessage(error) });
+      }
+    }
+  }, [attendances, bulkUpdate, t, confirm, showError]);
 
   const handleBulkSign = useCallback(() => {
     const unsignedPresent = attendances.filter((a) => a.status === "PRESENT" && !a.signature_id);
@@ -188,10 +191,10 @@ export default function AttendanceScreen() {
         await bulkSign(studentIds, signatureBase64);
         setShowBulkSignature(false);
       } catch (error) {
-        Alert.alert(t("common.error"), getErrorMessage(error));
+        showError({ title: t("common.error"), message: getErrorMessage(error) });
       }
     },
-    [attendances, bulkSign, t]
+    [attendances, bulkSign, t, showError]
   );
 
   const handleOpenQr = useCallback(() => {
@@ -503,6 +506,9 @@ export default function AttendanceScreen() {
         title={t("instructor.attendance.bulkSignTitle")}
         subtitle={t("instructor.attendance.bulkSignSubtitle", { count: unsignedPresentCount })}
       />
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
     </>
   );
 }

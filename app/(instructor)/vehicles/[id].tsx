@@ -14,7 +14,6 @@ import {
   Modal,
   Pressable,
   TextInput,
-  Alert,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -1036,6 +1035,7 @@ function MaintenanceHistorySection({ vehicleId }: { vehicleId: string }) {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { showError: showMaintError, FeedbackModalComponent: MaintFeedbackModal } = useFeedback();
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [maintType, setMaintType] = useState("");
@@ -1079,7 +1079,7 @@ function MaintenanceHistorySection({ vehicleId }: { vehicleId: string }) {
     onError: (error: Error & { response?: { data?: { message?: string } } }) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const message = error?.response?.data?.message || error?.message || t("common.error");
-      Alert.alert(t("common.error"), message);
+      showMaintError({ title: t("common.error"), message });
     },
   });
 
@@ -1284,6 +1284,8 @@ function MaintenanceHistorySection({ vehicleId }: { vehicleId: string }) {
           );
         })
       )}
+
+      <MaintFeedbackModal />
     </View>
   );
 }
@@ -1297,6 +1299,7 @@ function IssueReportsSection({ vehicleId }: { vehicleId: string }) {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { showError: showIssueError, FeedbackModalComponent: IssueFeedbackModal } = useFeedback();
   const [showReportForm, setShowReportForm] = useState(false);
   const [category, setCategory] = useState("");
   const [severity, setSeverity] = useState("medium");
@@ -1322,7 +1325,7 @@ function IssueReportsSection({ vehicleId }: { vehicleId: string }) {
     onError: (error: Error & { response?: { data?: { message?: string } } }) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const message = error?.response?.data?.message || error?.message || t("common.error");
-      Alert.alert(t("common.error"), message);
+      showIssueError({ title: t("common.error"), message });
     },
   });
 
@@ -1346,7 +1349,7 @@ function IssueReportsSection({ vehicleId }: { vehicleId: string }) {
     onError: (error: Error & { response?: { data?: { message?: string } } }) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const message = error?.response?.data?.message || error?.message || t("common.error");
-      Alert.alert(t("common.error"), message);
+      showIssueError({ title: t("common.error"), message });
     },
   });
 
@@ -1546,6 +1549,8 @@ function IssueReportsSection({ vehicleId }: { vehicleId: string }) {
           );
         })
       )}
+
+      <IssueFeedbackModal />
     </View>
   );
 }

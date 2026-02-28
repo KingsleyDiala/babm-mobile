@@ -4,7 +4,7 @@
  */
 
 import { useState, useCallback, useMemo } from "react";
-import { View, Text, Pressable, Image, ActivityIndicator, Alert } from "react-native";
+import { View, Text, Pressable, Image, ActivityIndicator } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { format } from "date-fns";
@@ -16,6 +16,7 @@ import * as Haptics from "expo-haptics";
 import { BottomSheet, Input } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useTranslation } from "@/i18n";
+import { useFeedback } from "@/hooks/useFeedback";
 import { getErrorMessage } from "@/api/client";
 import { type PickedFile } from "@/api/compliance-document.api";
 import {
@@ -54,6 +55,7 @@ export function ComplianceDocumentUploadSheet({
   const styles = useSheetStyles();
   const { colors } = useStyles();
   const { t, locale } = useTranslation();
+  const { showWarning, FeedbackModalComponent } = useFeedback();
 
   // Form state
   const [selectedFile, setSelectedFile] = useState<PickedFile | null>(null);
@@ -99,10 +101,10 @@ export function ComplianceDocumentUploadSheet({
 
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
-        t("compliance.upload.permissionRequired"),
-        t("compliance.upload.cameraPermissionMessage")
-      );
+      showWarning({
+        title: t("compliance.upload.permissionRequired"),
+        message: t("compliance.upload.cameraPermissionMessage"),
+      });
       return;
     }
 
@@ -121,7 +123,7 @@ export function ComplianceDocumentUploadSheet({
       });
       setFormError(null);
     }
-  }, [documentType, t]);
+  }, [documentType, t, showWarning]);
 
   // Pick image from gallery
   const handleGalleryPress = useCallback(async () => {
@@ -129,10 +131,10 @@ export function ComplianceDocumentUploadSheet({
 
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
-        t("compliance.upload.permissionRequired"),
-        t("compliance.upload.galleryPermissionMessage")
-      );
+      showWarning({
+        title: t("compliance.upload.permissionRequired"),
+        message: t("compliance.upload.galleryPermissionMessage"),
+      });
       return;
     }
 
@@ -152,7 +154,7 @@ export function ComplianceDocumentUploadSheet({
       });
       setFormError(null);
     }
-  }, [documentType, t]);
+  }, [documentType, t, showWarning]);
 
   // Pick document (PDF)
   const handleDocumentPress = useCallback(async () => {
@@ -246,191 +248,196 @@ export function ComplianceDocumentUploadSheet({
   ]);
 
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={handleClose}
-      title={isReupload ? t("compliance.upload.reuploadTitle") : t("compliance.upload.title")}
-    >
-      {/* Document Type Info */}
-      <View style={[styles.typeInfo, { backgroundColor: colors.background }]}>
-        <Text style={[styles.typeLabel, { color: colors.text }]}>{getTypeLabel(documentType)}</Text>
-        {typeInfo && (
-          <Text style={[styles.validityInfo, { color: colors.textSecondary }]}>
-            {typeInfo.validityYears === null
-              ? t("compliance.validityLifetime")
-              : t("compliance.validityYears", { years: typeInfo.validityYears })}
+    <>
+      <BottomSheet
+        visible={visible}
+        onClose={handleClose}
+        title={isReupload ? t("compliance.upload.reuploadTitle") : t("compliance.upload.title")}
+      >
+        {/* Document Type Info */}
+        <View style={[styles.typeInfo, { backgroundColor: colors.background }]}>
+          <Text style={[styles.typeLabel, { color: colors.text }]}>
+            {getTypeLabel(documentType)}
           </Text>
-        )}
-      </View>
-
-      {/* File Selection */}
-      <Text style={[styles.sectionLabel, { color: colors.text }]}>
-        {t("compliance.upload.selectFile")}
-      </Text>
-
-      {!selectedFile ? (
-        <View style={styles.filePickerRow}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.pickerButton,
-              { backgroundColor: colors.background, borderColor: colors.border },
-              pressed && styles.pickerButtonPressed,
-            ]}
-            onPress={handleCameraPress}
-          >
-            <Camera size={24} color={colors.primary} />
-            <Text style={[styles.pickerLabel, { color: colors.text }]}>
-              {t("compliance.upload.camera")}
+          {typeInfo && (
+            <Text style={[styles.validityInfo, { color: colors.textSecondary }]}>
+              {typeInfo.validityYears === null
+                ? t("compliance.validityLifetime")
+                : t("compliance.validityYears", { years: typeInfo.validityYears })}
             </Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.pickerButton,
-              { backgroundColor: colors.background, borderColor: colors.border },
-              pressed && styles.pickerButtonPressed,
-            ]}
-            onPress={handleGalleryPress}
-          >
-            <ImageIcon size={24} color={colors.primary} />
-            <Text style={[styles.pickerLabel, { color: colors.text }]}>
-              {t("compliance.upload.gallery")}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.pickerButton,
-              { backgroundColor: colors.background, borderColor: colors.border },
-              pressed && styles.pickerButtonPressed,
-            ]}
-            onPress={handleDocumentPress}
-          >
-            <FileText size={24} color={colors.primary} />
-            <Text style={[styles.pickerLabel, { color: colors.text }]}>
-              {t("compliance.upload.file")}
-            </Text>
-          </Pressable>
-        </View>
-      ) : (
-        <View style={[styles.filePreview, { backgroundColor: colors.background }]}>
-          {selectedFile.type.startsWith("image/") ? (
-            <Image source={{ uri: selectedFile.uri }} style={styles.previewImage} />
-          ) : (
-            <View style={[styles.pdfPreview, { backgroundColor: colors.primary + "20" }]}>
-              <FileText size={32} color={colors.primary} />
-            </View>
           )}
-          <View style={styles.fileInfo}>
-            <Text style={[styles.fileName, { color: colors.text }]} numberOfLines={1}>
-              {selectedFile.name}
+        </View>
+
+        {/* File Selection */}
+        <Text style={[styles.sectionLabel, { color: colors.text }]}>
+          {t("compliance.upload.selectFile")}
+        </Text>
+
+        {!selectedFile ? (
+          <View style={styles.filePickerRow}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.pickerButton,
+                { backgroundColor: colors.background, borderColor: colors.border },
+                pressed && styles.pickerButtonPressed,
+              ]}
+              onPress={handleCameraPress}
+            >
+              <Camera size={24} color={colors.primary} />
+              <Text style={[styles.pickerLabel, { color: colors.text }]}>
+                {t("compliance.upload.camera")}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.pickerButton,
+                { backgroundColor: colors.background, borderColor: colors.border },
+                pressed && styles.pickerButtonPressed,
+              ]}
+              onPress={handleGalleryPress}
+            >
+              <ImageIcon size={24} color={colors.primary} />
+              <Text style={[styles.pickerLabel, { color: colors.text }]}>
+                {t("compliance.upload.gallery")}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.pickerButton,
+                { backgroundColor: colors.background, borderColor: colors.border },
+                pressed && styles.pickerButtonPressed,
+              ]}
+              onPress={handleDocumentPress}
+            >
+              <FileText size={24} color={colors.primary} />
+              <Text style={[styles.pickerLabel, { color: colors.text }]}>
+                {t("compliance.upload.file")}
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={[styles.filePreview, { backgroundColor: colors.background }]}>
+            {selectedFile.type.startsWith("image/") ? (
+              <Image source={{ uri: selectedFile.uri }} style={styles.previewImage} />
+            ) : (
+              <View style={[styles.pdfPreview, { backgroundColor: colors.primary + "20" }]}>
+                <FileText size={32} color={colors.primary} />
+              </View>
+            )}
+            <View style={styles.fileInfo}>
+              <Text style={[styles.fileName, { color: colors.text }]} numberOfLines={1}>
+                {selectedFile.name}
+              </Text>
+              <Text style={[styles.fileType, { color: colors.textSecondary }]}>
+                {selectedFile.type}
+              </Text>
+            </View>
+            <Pressable
+              style={[styles.removeButton, { backgroundColor: colors.error + "20" }]}
+              onPress={handleClearFile}
+            >
+              <X size={18} color={colors.error} />
+            </Pressable>
+          </View>
+        )}
+
+        {/* Issue Date */}
+        <Text style={[styles.sectionLabel, { color: colors.text, marginTop: spacing[4] }]}>
+          {t("compliance.upload.issueDate")}
+        </Text>
+        <Pressable
+          style={[styles.dateButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={() => setShowDatePicker(true)}
+        >
+          <Calendar size={20} color={colors.primary} />
+          <Text style={[styles.dateText, { color: colors.text }]}>
+            {formatDisplayDate(issueDate)}
+          </Text>
+        </Pressable>
+
+        {showDatePicker && (
+          <DateTimePicker
+            value={issueDate}
+            mode="date"
+            display="default"
+            onChange={handleDateChange}
+            maximumDate={new Date()}
+            locale={locale}
+          />
+        )}
+
+        {/* Expiry Date (calculated) */}
+        {expiryDate && (
+          <View style={styles.expiryInfo}>
+            <Text style={[styles.expiryLabel, { color: colors.textSecondary }]}>
+              {t("compliance.upload.expiryDate")}:
             </Text>
-            <Text style={[styles.fileType, { color: colors.textSecondary }]}>
-              {selectedFile.type}
+            <Text style={[styles.expiryDate, { color: colors.text }]}>
+              {formatDisplayDate(expiryDate)}
             </Text>
           </View>
-          <Pressable
-            style={[styles.removeButton, { backgroundColor: colors.error + "20" }]}
-            onPress={handleClearFile}
-          >
-            <X size={18} color={colors.error} />
-          </Pressable>
-        </View>
-      )}
-
-      {/* Issue Date */}
-      <Text style={[styles.sectionLabel, { color: colors.text, marginTop: spacing[4] }]}>
-        {t("compliance.upload.issueDate")}
-      </Text>
-      <Pressable
-        style={[styles.dateButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-        onPress={() => setShowDatePicker(true)}
-      >
-        <Calendar size={20} color={colors.primary} />
-        <Text style={[styles.dateText, { color: colors.text }]}>
-          {formatDisplayDate(issueDate)}
-        </Text>
-      </Pressable>
-
-      {showDatePicker && (
-        <DateTimePicker
-          value={issueDate}
-          mode="date"
-          display="default"
-          onChange={handleDateChange}
-          maximumDate={new Date()}
-          locale={locale}
-        />
-      )}
-
-      {/* Expiry Date (calculated) */}
-      {expiryDate && (
-        <View style={styles.expiryInfo}>
-          <Text style={[styles.expiryLabel, { color: colors.textSecondary }]}>
-            {t("compliance.upload.expiryDate")}:
-          </Text>
-          <Text style={[styles.expiryDate, { color: colors.text }]}>
-            {formatDisplayDate(expiryDate)}
-          </Text>
-        </View>
-      )}
-
-      {/* Optional Fields */}
-      <Text style={[styles.sectionLabel, { color: colors.text, marginTop: spacing[4] }]}>
-        {t("compliance.upload.optionalInfo")}
-      </Text>
-
-      <Input
-        label={locale === "de" ? "Aussteller" : "Issuer"}
-        placeholder={t("compliance.upload.issuerPlaceholder")}
-        value={issuerName}
-        onChangeText={setIssuerName}
-        containerStyle={styles.input}
-        inputStyle={{ borderWidth: 1, borderColor: colors.border }}
-      />
-
-      <Input
-        label={locale === "de" ? "Zertifikatsnummer" : "Certificate Number"}
-        placeholder={t("compliance.upload.certificatePlaceholder")}
-        value={certificateNumber}
-        onChangeText={setCertificateNumber}
-        containerStyle={styles.input}
-        inputStyle={{ borderWidth: 1, borderColor: colors.border }}
-      />
-
-      {/* Error Message */}
-      {formError && (
-        <View style={[styles.errorContainer, { backgroundColor: colors.error + "15" }]}>
-          <AlertCircle size={16} color={colors.error} />
-          <Text style={[styles.errorText, { color: colors.error }]}>{formError}</Text>
-        </View>
-      )}
-
-      {/* Submit Button */}
-      <Pressable
-        style={({ pressed }) => [
-          styles.submitButton,
-          { backgroundColor: colors.primary },
-          (!selectedFile || isSubmitting) && styles.submitButtonDisabled,
-          pressed && !isSubmitting && selectedFile && styles.submitButtonPressed,
-        ]}
-        onPress={handleSubmit}
-        disabled={!selectedFile || isSubmitting}
-      >
-        {isSubmitting ? (
-          <ActivityIndicator size="small" color="#FFFFFF" />
-        ) : (
-          <>
-            <Check size={20} color="#FFFFFF" />
-            <Text style={styles.submitButtonText}>
-              {isReupload
-                ? t("compliance.upload.reuploadButton")
-                : t("compliance.upload.submitButton")}
-            </Text>
-          </>
         )}
-      </Pressable>
-    </BottomSheet>
+
+        {/* Optional Fields */}
+        <Text style={[styles.sectionLabel, { color: colors.text, marginTop: spacing[4] }]}>
+          {t("compliance.upload.optionalInfo")}
+        </Text>
+
+        <Input
+          label={locale === "de" ? "Aussteller" : "Issuer"}
+          placeholder={t("compliance.upload.issuerPlaceholder")}
+          value={issuerName}
+          onChangeText={setIssuerName}
+          containerStyle={styles.input}
+          inputStyle={{ borderWidth: 1, borderColor: colors.border }}
+        />
+
+        <Input
+          label={locale === "de" ? "Zertifikatsnummer" : "Certificate Number"}
+          placeholder={t("compliance.upload.certificatePlaceholder")}
+          value={certificateNumber}
+          onChangeText={setCertificateNumber}
+          containerStyle={styles.input}
+          inputStyle={{ borderWidth: 1, borderColor: colors.border }}
+        />
+
+        {/* Error Message */}
+        {formError && (
+          <View style={[styles.errorContainer, { backgroundColor: colors.error + "15" }]}>
+            <AlertCircle size={16} color={colors.error} />
+            <Text style={[styles.errorText, { color: colors.error }]}>{formError}</Text>
+          </View>
+        )}
+
+        {/* Submit Button */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.submitButton,
+            { backgroundColor: colors.primary },
+            (!selectedFile || isSubmitting) && styles.submitButtonDisabled,
+            pressed && !isSubmitting && selectedFile && styles.submitButtonPressed,
+          ]}
+          onPress={handleSubmit}
+          disabled={!selectedFile || isSubmitting}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <>
+              <Check size={20} color="#FFFFFF" />
+              <Text style={styles.submitButtonText}>
+                {isReupload
+                  ? t("compliance.upload.reuploadButton")
+                  : t("compliance.upload.submitButton")}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      </BottomSheet>
+      <FeedbackModalComponent />
+    </>
   );
 }
 

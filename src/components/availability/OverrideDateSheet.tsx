@@ -10,7 +10,6 @@ import {
   Text,
   Pressable,
   TextInput,
-  Alert,
   ActivityIndicator,
   ScrollView,
   Animated,
@@ -49,6 +48,8 @@ import * as Haptics from "expo-haptics";
 import { BottomSheet } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { getCurrentLocale, useTranslation } from "@/i18n";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { checkConflicts, checkTimeSlotConflicts } from "@/api/availability-override.api";
 import type {
   AvailabilityOverride,
@@ -551,6 +552,8 @@ export function OverrideDateSheet({
   const { colors } = useStyles();
   const { t } = useTranslation();
   const locale = getCurrentLocale() as "de" | "en";
+  const { showError, showWarning, showSuccess, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
   const dateLocale = locale === "de" ? de : enUS;
 
   // Determine if in multi-date mode
@@ -729,14 +732,15 @@ export function OverrideDateSheet({
 
         // Show detailed result message
         if (result.failed_count > 0 || result.rejected_requests_count > 0) {
-          Alert.alert(
-            result.failed_count === 0 ? t("common.success") : t("common.warning"),
-            t("instructor.availability.overrides.bulkResultDetail", {
+          const feedbackFn = result.failed_count === 0 ? showSuccess : showWarning;
+          feedbackFn({
+            title: result.failed_count === 0 ? t("common.success") : t("common.warning"),
+            message: t("instructor.availability.overrides.bulkResultDetail", {
               created: result.created_count,
               failed: result.failed_count,
               rejectedRequests: result.rejected_requests_count || 0,
-            })
-          );
+            }),
+          });
         }
       } else if (date) {
         // Single create - selectedReason guaranteed when isBlockFormValid is true
@@ -751,7 +755,7 @@ export function OverrideDateSheet({
       onClose();
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), getErrorMessage(error));
+      showError({ title: t("common.error"), message: getErrorMessage(error) });
     }
   };
 
@@ -781,21 +785,20 @@ export function OverrideDateSheet({
         const totalAppointments = conflictResult.data.totalAppointments;
         const totalRequests = conflictResult.data.totalPendingRequests;
 
-        Alert.alert(
-          t("instructor.availability.overrides.conflictTitle"),
-          t("instructor.availability.overrides.conflictMessage", {
+        const confirmed = await confirm({
+          type: "danger",
+          title: t("instructor.availability.overrides.conflictTitle"),
+          message: t("instructor.availability.overrides.conflictMessage", {
             appointmentCount: totalAppointments,
             requestCount: totalRequests,
           }),
-          [
-            { text: t("common.cancel"), style: "cancel" },
-            {
-              text: t("instructor.availability.overrides.blockAnyway"),
-              style: "destructive",
-              onPress: () => executeBlock(),
-            },
-          ]
-        );
+          confirmText: t("instructor.availability.overrides.blockAnyway"),
+          cancelText: t("common.cancel"),
+        });
+
+        if (confirmed) {
+          executeBlock();
+        }
         return;
       }
 
@@ -831,13 +834,13 @@ export function OverrideDateSheet({
 
         // Show detailed result message if there were failures
         if (result.failed_count > 0) {
-          Alert.alert(
-            t("common.warning"),
-            t("instructor.availability.overrides.bulkAdditionResult", {
+          showWarning({
+            title: t("common.warning"),
+            message: t("instructor.availability.overrides.bulkAdditionResult", {
               created: result.created_count,
               failed: result.failed_count,
-            })
-          );
+            }),
+          });
         }
       } else if (date) {
         // Single date create
@@ -856,7 +859,7 @@ export function OverrideDateSheet({
       onClose();
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), getErrorMessage(error));
+      showError({ title: t("common.error"), message: getErrorMessage(error) });
     }
   };
 
@@ -893,14 +896,15 @@ export function OverrideDateSheet({
 
         // Show detailed result message if there were failures
         if (result.failed_count > 0 || result.rejected_requests_count > 0) {
-          Alert.alert(
-            result.failed_count === 0 ? t("common.success") : t("common.warning"),
-            t("instructor.availability.overrides.bulkResultDetail", {
+          const feedbackFn = result.failed_count === 0 ? showSuccess : showWarning;
+          feedbackFn({
+            title: result.failed_count === 0 ? t("common.success") : t("common.warning"),
+            message: t("instructor.availability.overrides.bulkResultDetail", {
               created: result.created_count,
               failed: result.failed_count,
               rejectedRequests: result.rejected_requests_count || 0,
-            })
-          );
+            }),
+          });
         }
       } else if (date) {
         // Single create
@@ -920,7 +924,7 @@ export function OverrideDateSheet({
       onClose();
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), getErrorMessage(error));
+      showError({ title: t("common.error"), message: getErrorMessage(error) });
     }
   };
 
@@ -957,23 +961,22 @@ export function OverrideDateSheet({
         const totalAppointments = conflictResult.data.totalAppointments;
         const totalRequests = conflictResult.data.totalPendingRequests;
 
-        Alert.alert(
-          t("instructor.availability.overrides.timeSlotConflictTitle"),
-          t("instructor.availability.overrides.timeSlotConflictMessage", {
+        const confirmed = await confirm({
+          type: "danger",
+          title: t("instructor.availability.overrides.timeSlotConflictTitle"),
+          message: t("instructor.availability.overrides.timeSlotConflictMessage", {
             appointmentCount: totalAppointments,
             requestCount: totalRequests,
             fromTime,
             tillTime,
           }),
-          [
-            { text: t("common.cancel"), style: "cancel" },
-            {
-              text: t("instructor.availability.overrides.blockAnyway"),
-              style: "destructive",
-              onPress: () => executeTimeSlotBlock(),
-            },
-          ]
-        );
+          confirmText: t("instructor.availability.overrides.blockAnyway"),
+          cancelText: t("common.cancel"),
+        });
+
+        if (confirmed) {
+          executeTimeSlotBlock();
+        }
         return;
       }
 
@@ -1046,14 +1049,15 @@ export function OverrideDateSheet({
 
         // Show detailed result message if there were failures
         if (result.failed_count > 0 || result.rejected_requests_count > 0) {
-          Alert.alert(
-            result.failed_count === 0 ? t("common.success") : t("common.warning"),
-            t("instructor.availability.overrides.bulkResultDetail", {
+          const feedbackFn = result.failed_count === 0 ? showSuccess : showWarning;
+          feedbackFn({
+            title: result.failed_count === 0 ? t("common.success") : t("common.warning"),
+            message: t("instructor.availability.overrides.bulkResultDetail", {
               created: result.created_count,
               failed: result.failed_count,
               rejectedRequests: result.rejected_requests_count || 0,
-            })
-          );
+            }),
+          });
         }
       } else if (date) {
         // Single create
@@ -1069,7 +1073,7 @@ export function OverrideDateSheet({
       onClose();
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), getErrorMessage(error));
+      showError({ title: t("common.error"), message: getErrorMessage(error) });
     }
   };
 
@@ -1107,23 +1111,22 @@ export function OverrideDateSheet({
         const totalAppointments = conflictResult.data.totalAppointments;
         const totalRequests = conflictResult.data.totalPendingRequests;
 
-        Alert.alert(
-          t("instructor.availability.overrides.timeSlotConflictTitle"),
-          t("instructor.availability.overrides.timeSlotConflictMessage", {
+        const confirmed = await confirm({
+          type: "danger",
+          title: t("instructor.availability.overrides.timeSlotConflictTitle"),
+          message: t("instructor.availability.overrides.timeSlotConflictMessage", {
             appointmentCount: totalAppointments,
             requestCount: totalRequests,
             fromTime: blockedRange.from_time,
             tillTime: blockedRange.till_time,
           }),
-          [
-            { text: t("common.cancel"), style: "cancel" },
-            {
-              text: t("instructor.availability.overrides.blockAnyway"),
-              style: "destructive",
-              onPress: () => executeScheduleAdjustment(),
-            },
-          ]
-        );
+          confirmText: t("instructor.availability.overrides.blockAnyway"),
+          cancelText: t("common.cancel"),
+        });
+
+        if (confirmed) {
+          executeScheduleAdjustment();
+        }
         return;
       }
 
@@ -1157,14 +1160,15 @@ export function OverrideDateSheet({
 
         // Show detailed result message if there were failures
         if (result.failed_count > 0 || result.rejected_requests_count > 0) {
-          Alert.alert(
-            result.failed_count === 0 ? t("common.success") : t("common.warning"),
-            t("instructor.availability.overrides.bulkResultDetail", {
+          const feedbackFn = result.failed_count === 0 ? showSuccess : showWarning;
+          feedbackFn({
+            title: result.failed_count === 0 ? t("common.success") : t("common.warning"),
+            message: t("instructor.availability.overrides.bulkResultDetail", {
               created: result.created_count,
               failed: result.failed_count,
               rejectedRequests: result.rejected_requests_count || 0,
-            })
-          );
+            }),
+          });
         }
       } else if (date) {
         // Single create
@@ -1178,35 +1182,32 @@ export function OverrideDateSheet({
       onClose();
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), getErrorMessage(error));
+      showError({ title: t("common.error"), message: getErrorMessage(error) });
     }
   };
 
   // Delete override
-  const handleDelete = (override: AvailabilityOverride) => {
-    Alert.alert(
-      t("instructor.availability.overrides.deleteConfirmTitle"),
-      t("instructor.availability.overrides.deleteConfirmMessage"),
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("common.delete"),
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await onDelete(override.id);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              if (existingOverrides.length <= 1) {
-                handleModeChange("select");
-              }
-            } catch (error) {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert(t("common.error"), getErrorMessage(error));
-            }
-          },
-        },
-      ]
-    );
+  const handleDelete = async (override: AvailabilityOverride) => {
+    const confirmed = await confirm({
+      type: "danger",
+      title: t("instructor.availability.overrides.deleteConfirmTitle"),
+      message: t("instructor.availability.overrides.deleteConfirmMessage"),
+      confirmText: t("common.delete"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      try {
+        await onDelete(override.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        if (existingOverrides.length <= 1) {
+          handleModeChange("select");
+        }
+      } catch (error) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({ title: t("common.error"), message: getErrorMessage(error) });
+      }
+    }
   };
 
   // Get reason label
@@ -2471,9 +2472,13 @@ export function OverrideDateSheet({
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={formattedHeader} showHandle>
-      {renderContent()}
-    </BottomSheet>
+    <>
+      <BottomSheet visible={visible} onClose={onClose} title={formattedHeader} showHandle>
+        {renderContent()}
+      </BottomSheet>
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
+    </>
   );
 }
 

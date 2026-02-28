@@ -7,7 +7,7 @@
  */
 
 import { useState, useRef, useCallback } from "react";
-import { View, Text, StyleSheet, Alert, Linking, Pressable, Animated } from "react-native";
+import { View, Text, StyleSheet, Linking, Pressable, Animated } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,6 +20,7 @@ import { createThemedStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
 import { BlurredHeaderScreen, SignatureCapture, Button } from "@/components/ui";
 import { useStudentSelfSign } from "@/hooks/useStudentSelfSign";
+import { useFeedback } from "@/hooks/useFeedback";
 import { getErrorMessage, isApiError } from "@/api/client";
 import { logger } from "@/utils/logger";
 import type { StudentTheoryLesson } from "@/types/booking";
@@ -51,6 +52,7 @@ export default function ScanAttendanceScreen() {
 
   const queryClient = useQueryClient();
   const { selfSign, isPending, reset } = useStudentSelfSign();
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   // Check query cache to see if a lesson is already signed
   const isLessonAlreadySigned = useCallback(
@@ -152,18 +154,17 @@ export default function ScanAttendanceScreen() {
       if (isAlertShowingRef.current) return;
       isAlertShowingRef.current = true;
 
-      Alert.alert(title, message, [
-        {
-          text: t("common.ok"),
-          onPress: () => {
-            isAlertShowingRef.current = false;
-            isProcessingRef.current = false;
-            setScanned(false);
-          },
+      showError({
+        title,
+        message,
+        onDismiss: () => {
+          isAlertShowingRef.current = false;
+          isProcessingRef.current = false;
+          setScanned(false);
         },
-      ]);
+      });
     },
-    [t]
+    [showError]
   );
 
   const handleBarCodeScanned = useCallback(
@@ -252,21 +253,20 @@ export default function ScanAttendanceScreen() {
         }
 
         setShowSignature(false);
-        Alert.alert(t("common.error"), getErrorMessage(error), [
-          {
-            text: t("common.ok"),
-            onPress: () => {
-              // Reset for re-scan
-              setScanned(false);
-              setScannedData(null);
-              isProcessingRef.current = false;
-              hasNavigatedRef.current = false;
-            },
+        showError({
+          title: t("common.error"),
+          message: getErrorMessage(error),
+          onDismiss: () => {
+            // Reset for re-scan
+            setScanned(false);
+            setScannedData(null);
+            isProcessingRef.current = false;
+            hasNavigatedRef.current = false;
           },
-        ]);
+        });
       }
     },
-    [scannedData, selfSign, showSuccessAndDismiss, queryClient, isLessonAlreadySigned, t]
+    [scannedData, selfSign, showSuccessAndDismiss, queryClient, isLessonAlreadySigned, t, showError]
   );
 
   const handleClose = () => {
@@ -397,6 +397,8 @@ export default function ScanAttendanceScreen() {
         title={t("student.attendance.signToConfirm")}
         subtitle={t("student.attendance.signatureInfo")}
       />
+
+      <FeedbackModalComponent />
     </View>
   );
 }

@@ -5,7 +5,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { View, Text, StyleSheet, Alert, Linking, Pressable } from "react-native";
+import { View, Text, StyleSheet, Linking, Pressable } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,6 +15,7 @@ import { X } from "lucide-react-native";
 import { createThemedStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
 import { Button, BlurredHeaderScreen } from "@/components/ui";
+import { useFeedback } from "@/hooks/useFeedback";
 import { logger } from "@/utils/logger";
 import { useDeviceType } from "@/utils/responsive";
 
@@ -22,6 +23,8 @@ export default function QRScannerScreen() {
   const { t } = useTranslation();
   const { isTablet } = useDeviceType();
   const styles = useScannerStyles(isTablet);
+
+  const { showInfo, FeedbackModalComponent } = useFeedback();
 
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
@@ -63,19 +66,18 @@ export default function QRScannerScreen() {
       if (isAlertShowingRef.current) return;
       isAlertShowingRef.current = true;
 
-      Alert.alert(title, message, [
-        {
-          text: t("common.ok"),
-          onPress: () => {
-            isAlertShowingRef.current = false;
-            isProcessingRef.current = false;
-            setScanned(false);
-            onDismiss?.();
-          },
+      showInfo({
+        title,
+        message,
+        onDismiss: () => {
+          isAlertShowingRef.current = false;
+          isProcessingRef.current = false;
+          setScanned(false);
+          onDismiss?.();
         },
-      ]);
+      });
     },
-    [t]
+    [showInfo]
   );
 
   const handleBarCodeScanned = useCallback(
@@ -225,6 +227,7 @@ export default function QRScannerScreen() {
           <Text style={styles.instructionsText}>{t("admin.scanner.instructions")}</Text>
         </View>
       </SafeAreaView>
+      <FeedbackModalComponent />
     </View>
   );
 }
