@@ -3,7 +3,7 @@
  * Manages booking request creation and listing
  */
 
-import { Alert } from "react-native";
+import React from "react";
 import { useMutation, useQuery, useQueryClient, UseMutationResult } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 
@@ -15,6 +15,7 @@ import {
 } from "@/types/booking";
 import { bookingStateAtom } from "@/store/booking.atom";
 import { useTranslation } from "@/i18n";
+import { useFeedback } from "./useFeedback";
 
 /** Default slot duration in minutes */
 const DEFAULT_SLOT_DURATION_MINS = 45;
@@ -65,6 +66,8 @@ interface UseBookingRequestResult {
   submitBooking: () => Promise<BookingRequest | null>;
   /** Whether submission is in progress */
   isSubmitting: boolean;
+  /** Feedback modal component - render this in your component's JSX */
+  FeedbackModalComponent: React.FC;
 }
 
 /**
@@ -81,6 +84,7 @@ export function useBookingRequest({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [bookingState] = useAtom(bookingStateAtom);
+  const { showError, showSuccess, FeedbackModalComponent } = useFeedback();
 
   // List booking requests
   const listQuery = useQuery({
@@ -99,10 +103,10 @@ export function useBookingRequest({
       queryClient.invalidateQueries({ queryKey: bookingQueryKeys.studentLessons(studentId) });
     },
     onError: (error: ApiError) => {
-      Alert.alert(
-        t("common.error"),
-        error.response?.data?.message || error.message || t("booking.requestFailed")
-      );
+      showError({
+        title: t("common.error"),
+        message: error.response?.data?.message || error.message || t("booking.requestFailed"),
+      });
     },
   });
 
@@ -111,10 +115,13 @@ export function useBookingRequest({
     mutationFn: (requestId: string) => bookingApi.cancelBookingRequest(requestId),
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: bookingQueryKeys.bookingRequests(studentId) });
-      Alert.alert(t("booking.cancelled"), response.message);
+      showSuccess({ title: t("booking.cancelled"), message: response.message });
     },
     onError: (error: ApiError) => {
-      Alert.alert(t("common.error"), error.response?.data?.message || error.message);
+      showError({
+        title: t("common.error"),
+        message: error.response?.data?.message || error.message,
+      });
     },
   });
 
@@ -125,12 +132,12 @@ export function useBookingRequest({
 
     // Validate required fields - prefer product but allow lessonType fallback
     if ((!product && !lessonType) || !instructor || !slot) {
-      Alert.alert(t("common.error"), t("booking.incompleteData"));
+      showError({ title: t("common.error"), message: t("booking.incompleteData") });
       return null;
     }
 
     if (!classId) {
-      Alert.alert(t("common.error"), t("booking.noClassAssigned"));
+      showError({ title: t("common.error"), message: t("booking.noClassAssigned") });
       return null;
     }
 
@@ -174,5 +181,6 @@ export function useBookingRequest({
     cancelBooking: cancelMutation,
     submitBooking,
     isSubmitting: createMutation.isPending,
+    FeedbackModalComponent,
   };
 }

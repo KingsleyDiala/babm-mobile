@@ -236,7 +236,11 @@ export default function LessonDetailScreen() {
   const { lesson, isLoading, error, refetch } = useStudentLessonDetail(id);
 
   // For cancellation
-  const { requestCancellation, isCancelling } = useStudentLessons({
+  const {
+    requestCancellation,
+    isCancelling,
+    FeedbackModalComponent: LessonsFeedbackModal,
+  } = useStudentLessons({
     enabled: false,
   });
 
@@ -1240,6 +1244,7 @@ export default function LessonDetailScreen() {
 
       {/* Feedback and Confirmation Modals */}
       <FeedbackModalComponent />
+      <LessonsFeedbackModal />
       <ConfirmationModalComponent />
     </View>
   );

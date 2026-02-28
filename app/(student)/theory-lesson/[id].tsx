@@ -5,7 +5,7 @@
  */
 
 import { useState, useCallback } from "react";
-import { View, Text, ScrollView, Pressable, Linking, Alert, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Pressable, Linking, RefreshControl } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
@@ -30,6 +30,8 @@ import { de, enUS } from "date-fns/locale";
 
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTranslation, getCurrentLocale } from "@/i18n";
+import { useConfirmation } from "@/hooks/useConfirmation";
+import { useFeedback } from "@/hooks/useFeedback";
 import {
   EmptyState,
   Badge,
@@ -143,6 +145,9 @@ export default function TheoryLessonDetailScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
 
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+  const { showError, FeedbackModalComponent } = useFeedback();
+
   const studentId = user?.entityId || "";
 
   // Fetch theory lesson detail
@@ -173,47 +178,47 @@ export default function TheoryLessonDetailScreen() {
     router.back();
   };
 
-  const handleCall = () => {
+  const handleCall = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const instructor = lesson?.instructor;
     const phone = instructor?.telephone;
     if (instructor && phone) {
       const instructorName = `${instructor.first_name} ${instructor.last_name}`;
-      Alert.alert(
-        t("student.dashboard.callConfirmTitle"),
-        t("student.dashboard.callConfirmMessage", { name: instructorName }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.call"),
-            onPress: () => Linking.openURL(`tel:${phone}`),
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.dashboard.callConfirmTitle"),
+        message: t("student.dashboard.callConfirmMessage", { name: instructorName }),
+        confirmText: t("common.call"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        Linking.openURL(`tel:${phone}`);
+      }
     } else {
-      Alert.alert(t("common.error"), t("student.instructorDetail.callError"));
+      showError({ title: t("common.error"), message: t("student.instructorDetail.callError") });
     }
   };
 
-  const handleEmail = () => {
+  const handleEmail = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const instructor = lesson?.instructor;
     const email = instructor?.email;
     if (instructor && email) {
       const instructorName = `${instructor.first_name} ${instructor.last_name}`;
-      Alert.alert(
-        t("student.dashboard.messageConfirmTitle"),
-        t("student.dashboard.messageConfirmMessage", { name: instructorName }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.email"),
-            onPress: () => Linking.openURL(`mailto:${email}`),
-          },
-        ]
-      );
+      const confirmed = await confirm({
+        type: "info",
+        title: t("student.dashboard.messageConfirmTitle"),
+        message: t("student.dashboard.messageConfirmMessage", { name: instructorName }),
+        confirmText: t("common.email"),
+        cancelText: t("common.cancel"),
+      });
+
+      if (confirmed) {
+        Linking.openURL(`mailto:${email}`);
+      }
     } else {
-      Alert.alert(t("common.error"), t("student.instructorDetail.messageError"));
+      showError({ title: t("common.error"), message: t("student.instructorDetail.messageError") });
     }
   };
 
@@ -559,6 +564,9 @@ export default function TheoryLessonDetailScreen() {
         {/* Bottom Spacing */}
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      <ConfirmationModalComponent />
+      <FeedbackModalComponent />
     </View>
   );
 }

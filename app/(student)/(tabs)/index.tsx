@@ -5,16 +5,7 @@
  */
 
 import { useState, useCallback, useMemo } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  RefreshControl,
-  Animated,
-  Pressable,
-  Alert,
-  Linking,
-} from "react-native";
+import { View, Text, ScrollView, RefreshControl, Animated, Pressable, Linking } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 // SafeAreaView replaced by BlurredHeaderScreen
@@ -39,6 +30,7 @@ import { useStudentRequests } from "@/hooks/useStudentRequests";
 import { useStudentInstructors } from "@/hooks/useStudentInstructors";
 import { useScreenEntryAnimation } from "@/hooks/useScreenEntryAnimation";
 import { useConfirmation } from "@/hooks/useConfirmation";
+import { useFeedback } from "@/hooks/useFeedback";
 import { createThemedStyles, useStyles } from "@/styles";
 import {
   Avatar,
@@ -135,6 +127,7 @@ export default function StudentDashboard() {
 
   // Confirmation modal hook
   const { confirm, ConfirmationModalComponent } = useConfirmation();
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   // Data hooks
   const {
@@ -255,11 +248,11 @@ export default function StudentDashboard() {
       if (confirmed) {
         const phoneNumber = phone.replace(/\s/g, "");
         Linking.openURL(`tel:${phoneNumber}`).catch(() => {
-          Alert.alert(t("common.error"), t("student.instructorDetail.callError"));
+          showError({ title: t("common.error"), message: t("student.instructorDetail.callError") });
         });
       }
     },
-    [confirm, t]
+    [confirm, t, showError]
   );
 
   const handleMessageInstructor = useCallback(
@@ -273,11 +266,14 @@ export default function StudentDashboard() {
 
       if (confirmed) {
         Linking.openURL(`mailto:${email}`).catch(() => {
-          Alert.alert(t("common.error"), t("student.instructorDetail.messageError"));
+          showError({
+            title: t("common.error"),
+            message: t("student.instructorDetail.messageError"),
+          });
         });
       }
     },
-    [confirm, t]
+    [confirm, t, showError]
   );
 
   const handleViewAllLessons = useCallback(() => {
@@ -479,6 +475,7 @@ export default function StudentDashboard() {
 
       {/* Confirmation Modal */}
       <ConfirmationModalComponent />
+      <FeedbackModalComponent />
     </BlurredHeaderScreen>
   );
 }

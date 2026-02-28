@@ -14,7 +14,6 @@ import {
   Keyboard,
   TouchableWithoutFeedback,
   Animated,
-  Alert,
 } from "react-native";
 import { router } from "expo-router";
 import { useSetAtom, useAtom } from "jotai";
@@ -32,6 +31,7 @@ import { textStyles } from "@/theme";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
 import { apiClient, getErrorMessage, isApiError, tokenManager } from "@/api";
+import { useFeedback } from "@/hooks/useFeedback";
 import { logger } from "@/utils/logger";
 
 // Validation schema type
@@ -48,6 +48,8 @@ export default function LoginScreen() {
 
   const [userType, setUserTypePreference] = useAtom(userTypePreferenceAtom);
   const setAuthUser = useSetAtom(setAuthUserAtom);
+
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   const [isLoading, setIsLoading] = useState(false);
 
@@ -193,10 +195,10 @@ export default function LoginScreen() {
           hasTokensField: !!responseData.tokens,
           responseKeys: Object.keys(responseData),
         });
-        Alert.alert(
-          t("common.error"),
-          "Login failed: No authentication tokens received. Please try again."
-        );
+        showError({
+          title: t("common.error"),
+          message: "Login failed: No authentication tokens received. Please try again.",
+        });
         return;
       }
 
@@ -296,7 +298,7 @@ export default function LoginScreen() {
         }
       }
 
-      Alert.alert(alertTitle, errorMessage);
+      showError({ title: alertTitle, message: errorMessage });
       logger.security("Login failed", {
         email: data.email,
         userType,
@@ -515,6 +517,7 @@ export default function LoginScreen() {
           </KeyboardAvoidingView>
         </TouchableWithoutFeedback>
       </SafeAreaView>
+      <FeedbackModalComponent />
     </View>
   );
 }

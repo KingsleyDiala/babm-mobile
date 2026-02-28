@@ -15,7 +15,6 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -35,6 +34,7 @@ import { de } from "date-fns/locale";
 import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { createThemedStyles, useStyles } from "@/styles";
 import { EmptyState, Skeleton, SkeletonText, SkeletonBox } from "@/components/ui";
 import { StudentRequestCard } from "@/components/student";
@@ -146,6 +146,8 @@ export default function StudentRequestsScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
 
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -228,25 +230,22 @@ export default function StudentRequestsScreen() {
   };
 
   const handleCancelRequest = async (request: BookingRequest) => {
-    Alert.alert(
-      t("student.requests.cancelConfirmTitle"),
-      t("student.requests.cancelConfirmMessage"),
-      [
-        { text: t("common.no"), style: "cancel" },
-        {
-          text: t("common.yes"),
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await cancel(request.id);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            } catch {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            }
-          },
-        },
-      ]
-    );
+    const confirmed = await confirm({
+      type: "danger",
+      title: t("student.requests.cancelConfirmTitle"),
+      message: t("student.requests.cancelConfirmMessage"),
+      confirmText: t("common.yes"),
+      cancelText: t("common.no"),
+    });
+
+    if (confirmed) {
+      try {
+        await cancel(request.id);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      }
+    }
   };
 
   // Generate date range (next 14 days)
@@ -647,6 +646,8 @@ export default function StudentRequestsScreen() {
           )}
         </ScrollView>
       </Animated.View>
+
+      <ConfirmationModalComponent />
     </SafeAreaView>
   );
 }

@@ -4,7 +4,7 @@
  */
 
 import { useRef, useEffect, useMemo, useCallback } from "react";
-import { View, Text, ScrollView, Pressable, Animated, Linking, Alert, Image } from "react-native";
+import { View, Text, ScrollView, Pressable, Animated, Linking, Image } from "react-native";
 import { useLocalSearchParams, router, Stack } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -24,6 +24,8 @@ import { useTranslation } from "@/i18n";
 import { useStudentInstructors } from "@/hooks/useStudentInstructors";
 import { useStudentLessons } from "@/hooks/useStudentLessons";
 import { useCopyToClipboard } from "@/hooks";
+import { useConfirmation } from "@/hooks/useConfirmation";
+import { useFeedback } from "@/hooks/useFeedback";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import {
   Badge,
@@ -86,6 +88,9 @@ export default function InstructorDetailScreen() {
     scaleAnim: copyEmailAnim,
     copyToClipboard: copyEmail,
   } = useCopyToClipboard();
+
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   // Fetch instructors and find the one with matching ID
   const { instructors, isLoading } = useStudentInstructors();
@@ -196,48 +201,47 @@ export default function InstructorDetailScreen() {
     router.back();
   }, []);
 
-  const handleCall = useCallback(() => {
+  const handleCall = useCallback(async () => {
     if (!instructor?.telephone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    Alert.alert(
-      t("student.dashboard.callConfirmTitle"),
-      t("student.dashboard.callConfirmMessage", { name: fullName }),
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("student.dashboard.call"),
-          onPress: () => {
-            const phoneNumber = instructor.telephone.replace(/\s/g, "");
-            Linking.openURL(`tel:${phoneNumber}`).catch(() => {
-              Alert.alert(t("common.error"), t("student.instructorDetail.callError"));
-            });
-          },
-        },
-      ]
-    );
-  }, [instructor?.telephone, fullName, t]);
+    const confirmed = await confirm({
+      type: "info",
+      title: t("student.dashboard.callConfirmTitle"),
+      message: t("student.dashboard.callConfirmMessage", { name: fullName }),
+      confirmText: t("student.dashboard.call"),
+      cancelText: t("common.cancel"),
+    });
 
-  const handleMessage = useCallback(() => {
+    if (confirmed) {
+      const phoneNumber = instructor.telephone.replace(/\s/g, "");
+      Linking.openURL(`tel:${phoneNumber}`).catch(() => {
+        showError({ title: t("common.error"), message: t("student.instructorDetail.callError") });
+      });
+    }
+  }, [instructor?.telephone, fullName, t, confirm, showError]);
+
+  const handleMessage = useCallback(async () => {
     if (!instructor?.email) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    Alert.alert(
-      t("student.dashboard.messageConfirmTitle"),
-      t("student.dashboard.messageConfirmMessage", { name: fullName }),
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("student.dashboard.message"),
-          onPress: () => {
-            Linking.openURL(`mailto:${instructor.email}`).catch(() => {
-              Alert.alert(t("common.error"), t("student.instructorDetail.messageError"));
-            });
-          },
-        },
-      ]
-    );
-  }, [instructor?.email, fullName, t]);
+    const confirmed = await confirm({
+      type: "info",
+      title: t("student.dashboard.messageConfirmTitle"),
+      message: t("student.dashboard.messageConfirmMessage", { name: fullName }),
+      confirmText: t("student.dashboard.message"),
+      cancelText: t("common.cancel"),
+    });
+
+    if (confirmed) {
+      Linking.openURL(`mailto:${instructor.email}`).catch(() => {
+        showError({
+          title: t("common.error"),
+          message: t("student.instructorDetail.messageError"),
+        });
+      });
+    }
+  }, [instructor?.email, fullName, t, confirm, showError]);
 
   // Use the reusable hook for clipboard - simpler than manual implementation
   const handleCopyPhone = useCallback(() => {
@@ -579,6 +583,9 @@ export default function InstructorDetailScreen() {
           <Text style={styles.fabText}>{t("student.instructorDetail.bookLesson")}</Text>
         </Pressable>
       </View>
+
+      <ConfirmationModalComponent />
+      <FeedbackModalComponent />
     </SafeAreaView>
   );
 }

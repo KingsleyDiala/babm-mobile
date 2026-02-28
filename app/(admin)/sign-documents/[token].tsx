@@ -9,7 +9,7 @@
  */
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { View, Text, ScrollView, ActivityIndicator, Alert } from "react-native";
+import { View, Text, ScrollView, ActivityIndicator } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
@@ -67,7 +67,7 @@ export default function DocumentSigningScreen() {
   const { session, isLoading, isFetching, isError, error, refetch } = useDocumentSignSession(
     token || ""
   );
-  const { showError, FeedbackModalComponent } = useFeedback();
+  const { showError, showInfo, FeedbackModalComponent } = useFeedback();
 
   // Store pending success/error state for handling after modal closes
   const pendingSuccessRef = useRef<boolean>(false);
@@ -118,18 +118,17 @@ export default function DocumentSigningScreen() {
       hasShownLoginAlertRef.current = true;
       // Store token and redirect to login
       setPendingToken(token);
-      Alert.alert(t("admin.signing.loginRequired"), t("admin.signing.loginRequiredMessage"), [
-        {
-          text: t("common.ok"),
-          onPress: () => router.replace("/"),
-        },
-      ]);
+      showInfo({
+        title: t("admin.signing.loginRequired"),
+        message: t("admin.signing.loginRequiredMessage"),
+        onDismiss: () => router.replace("/"),
+      });
     }
     // Reset when authenticated
     if (isAuthenticated) {
       hasShownLoginAlertRef.current = false;
     }
-  }, [isAuthenticated, token, setPendingToken, t]);
+  }, [isAuthenticated, token, setPendingToken, showInfo, t]);
 
   // Resume flow after login
   useEffect(() => {

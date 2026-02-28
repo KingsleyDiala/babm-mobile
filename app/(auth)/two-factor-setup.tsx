@@ -18,7 +18,6 @@ import {
   ScrollView,
   Keyboard,
   TouchableWithoutFeedback,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -42,6 +41,7 @@ import { Button, GradientBackground, OtpInput } from "@/components/ui";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
 import { tokenManager, getErrorMessage, apiClient } from "@/api";
+import { useFeedback } from "@/hooks/useFeedback";
 import { setAuthUserAtom } from "@/store";
 import { useSetAtom } from "jotai";
 import {
@@ -71,6 +71,7 @@ export default function TwoFactorEnforcementSetupScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const setAuthUser = useSetAtom(setAuthUserAtom);
+  const { showError, FeedbackModalComponent } = useFeedback();
 
   const params = useLocalSearchParams<{
     partialToken: string;
@@ -322,11 +323,11 @@ export default function TwoFactorEnforcementSetupScreen() {
     } catch (err) {
       logger.error("Failed to complete login after 2FA setup", { context: { error: err } });
       const message = getErrorMessage(err);
-      Alert.alert(t("common.error"), message);
+      showError({ title: t("common.error"), message });
     } finally {
       setIsCompletingLogin(false);
     }
-  }, [params, confirmCode, setAuthUser, t]);
+  }, [params, confirmCode, setAuthUser, showError, t]);
 
   // Handle back navigation
   const handleBack = useCallback(() => {
@@ -654,6 +655,7 @@ export default function TwoFactorEnforcementSetupScreen() {
           </KeyboardAvoidingView>
         </TouchableWithoutFeedback>
       </SafeAreaView>
+      <FeedbackModalComponent />
     </View>
   );
 }

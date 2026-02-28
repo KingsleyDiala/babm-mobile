@@ -3,8 +3,8 @@
  * Fetches and manages student lessons (training appointments)
  */
 
+import React from "react";
 import { useCallback, useMemo } from "react";
-import { Alert } from "react-native";
 import {
   useMutation,
   useQuery,
@@ -23,6 +23,7 @@ import {
   type CancellationRequestResult,
 } from "@/types/booking";
 import { useTranslation, getCurrentLocale } from "@/i18n";
+import { useFeedback } from "./useFeedback";
 
 // ============================================================
 // Types
@@ -107,6 +108,8 @@ export interface UseStudentLessonsReturn {
   getLessonTypeLabel: (type: string) => string;
   /** Get lesson status color */
   getLessonStatusColor: (status: string) => string;
+  /** Feedback modal component - render this in your component's JSX */
+  FeedbackModalComponent: React.FC;
 }
 
 // ============================================================
@@ -160,6 +163,7 @@ export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseSt
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const locale = getCurrentLocale();
+  const { showError, showSuccess, FeedbackModalComponent } = useFeedback();
   const dateLocale = useMemo(() => (locale === "de" ? de : enUS), [locale]);
 
   const studentId = user?.entityId ?? "";
@@ -190,13 +194,16 @@ export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseSt
 
       // Show appropriate message based on result
       if (response.auto_cancelled) {
-        Alert.alert(t("booking.lessonCancelled"), response.message);
+        showSuccess({ title: t("booking.lessonCancelled"), message: response.message });
       } else {
-        Alert.alert(t("booking.cancellationRequested"), response.message);
+        showSuccess({ title: t("booking.cancellationRequested"), message: response.message });
       }
     },
     onError: (error: Error & { response?: { data?: { message?: string } } }) => {
-      Alert.alert(t("common.error"), error.response?.data?.message ?? error.message);
+      showError({
+        title: t("common.error"),
+        message: error.response?.data?.message ?? error.message,
+      });
     },
   });
 
@@ -306,6 +313,7 @@ export function useStudentLessons(options: UseStudentLessonsOptions = {}): UseSt
     formatLessonTime,
     getLessonTypeLabel,
     getLessonStatusColor,
+    FeedbackModalComponent,
   };
 }
 

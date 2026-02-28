@@ -10,9 +10,10 @@
  */
 
 import { useEffect, useRef, useState, useCallback, type ReactNode } from "react";
-import { AppState, Alert, type AppStateStatus } from "react-native";
+import { AppState, type AppStateStatus } from "react-native";
 
 import { useAuth, useLessonRating } from "@/hooks";
+import { useFeedback } from "@/hooks/useFeedback";
 import { useTranslation } from "@/i18n";
 import { LessonRatingSheet } from "./LessonRatingSheet";
 
@@ -52,6 +53,7 @@ const MIN_PROMPT_INTERVAL = 5000;
 export function LessonRatingGate({ children }: LessonRatingGateProps) {
   const { user, isAuthenticated } = useAuth();
   const { t } = useTranslation();
+  const { showSuccess, showError, FeedbackModalComponent } = useFeedback();
   const {
     unratedLesson,
     hasUnratedLesson,
@@ -157,14 +159,14 @@ export function LessonRatingGate({ children }: LessonRatingGateProps) {
       try {
         await submitRating({ rating, feedback });
         setIsSheetVisible(false);
-        Alert.alert(t("common.success"), t("rating.success"));
+        showSuccess({ title: t("common.success"), message: t("rating.success") });
       } catch {
-        Alert.alert(t("common.error"), t("rating.error.submissionFailed"));
+        showError({ title: t("common.error"), message: t("rating.error.submissionFailed") });
       } finally {
         isProcessingRef.current = false;
       }
     },
-    [submitRating, t]
+    [submitRating, t, showSuccess, showError]
   );
 
   // Handle skip rating
@@ -193,6 +195,7 @@ export function LessonRatingGate({ children }: LessonRatingGateProps) {
         isSubmitting={isSubmitting}
         isSkipping={isSkipping}
       />
+      <FeedbackModalComponent />
     </>
   );
 }

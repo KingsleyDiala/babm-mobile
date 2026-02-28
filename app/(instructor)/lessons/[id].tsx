@@ -20,7 +20,6 @@ import {
   Platform,
   InputAccessoryView,
   Linking,
-  Alert,
   Share,
 } from "react-native";
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
@@ -138,6 +137,10 @@ function LessonCompletionSheet({
   const [isCompletingLesson, setIsCompletingLesson] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingCompleted, setOnboardingCompleted] = useAtom(tapToPayOnboardingCompletedAtom);
+
+  // Feedback hook for error alerts within the completion sheet
+  const { showError: showCompletionError, FeedbackModalComponent: CompletionFeedbackModal } =
+    useFeedback();
 
   // Mileage validation: prevent entering a value lower than the vehicle's current mileage
   const isMileageTooLow =
@@ -337,9 +340,10 @@ function LessonCompletionSheet({
     if (!signaturePng) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       // Show error to user instead of silently failing
-      Alert.alert(t("common.error"), t("lessonDetail.completion.signatureRequired"), [
-        { text: t("common.ok") },
-      ]);
+      showCompletionError({
+        title: t("common.error"),
+        message: t("lessonDetail.completion.signatureRequired"),
+      });
       return;
     }
 
@@ -359,7 +363,7 @@ function LessonCompletionSheet({
       // Just reset loading state - don't re-throw to avoid unhandled rejections
       setIsLoading(false);
     }
-  }, [mileage, remarks, signaturePng, paymentIntentId, onComplete, t]);
+  }, [mileage, remarks, signaturePng, paymentIntentId, onComplete, t, showCompletionError]);
 
   // Handle skip payment - complete without payment
   const handleSkipPayment = useCallback(async () => {
@@ -432,9 +436,10 @@ function LessonCompletionSheet({
     // Validate signature is captured before starting payment
     if (!signaturePng) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t("common.error"), t("lessonDetail.completion.signatureRequired"), [
-        { text: t("common.ok") },
-      ]);
+      showCompletionError({
+        title: t("common.error"),
+        message: t("lessonDetail.completion.signatureRequired"),
+      });
       return;
     }
 
@@ -504,6 +509,7 @@ function LessonCompletionSheet({
     handlePaymentSuccess,
     onboardingCompleted,
     t,
+    showCompletionError,
   ]);
 
   // Handle signing start/end to control scroll
@@ -845,6 +851,8 @@ function LessonCompletionSheet({
         onClose={() => setShowOnboarding(false)}
         onComplete={handleOnboardingComplete}
       />
+
+      <CompletionFeedbackModal />
     </Modal>
   );
 }
