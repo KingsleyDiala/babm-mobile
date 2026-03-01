@@ -23,6 +23,23 @@ export const languagePreferenceAtom = atomWithStorage<Locale | "system">(
   localeStorage
 );
 
+// --- Tab Bar Style ---
+
+export type TabBarStyle = "classic" | "floating";
+
+const tabBarStyleStorage = createJSONStorage<TabBarStyle>(() => AsyncStorage);
+
+/**
+ * Tab bar style preference atom (persisted)
+ * - "classic" = full-width blur tab bar (default)
+ * - "floating" = floating pill-shaped tab bar
+ */
+export const tabBarStyleAtom = atomWithStorage<TabBarStyle>(
+  "tab-bar-style",
+  "classic",
+  tabBarStyleStorage
+);
+
 /**
  * Action atom to change language
  * Updates both the persisted preference and the i18n locale

@@ -48,6 +48,8 @@ export { ScreenHeader } from "./ScreenHeader";
 export { BackButton } from "./BackButton";
 export { TabBar, type TabConfig } from "./TabBar";
 export { BlurTabBar } from "./BlurTabBar";
+export { FloatingTabBar } from "./FloatingTabBar";
+export { TabIcon } from "./TabIcon";
 export { BlurHeader } from "./BlurHeader";
 export { BlurredHeaderScreen } from "./BlurredHeaderScreen";
 export { DashboardScreenHeader } from "./DashboardScreenHeader";

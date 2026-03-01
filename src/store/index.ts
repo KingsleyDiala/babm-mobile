@@ -42,7 +42,12 @@ export {
 } from "./booking.atom";
 
 // Settings atoms
-export { languagePreferenceAtom, setLanguageAtom } from "./settings.atom";
+export {
+  languagePreferenceAtom,
+  setLanguageAtom,
+  tabBarStyleAtom,
+  type TabBarStyle,
+} from "./settings.atom";
 
 // Calendar sync atoms
 export {

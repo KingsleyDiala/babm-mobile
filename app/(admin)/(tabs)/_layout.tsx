@@ -8,28 +8,27 @@ import { View, StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { QrCode, User } from "lucide-react-native";
 
+import { useAtomValue } from "jotai";
+
 import { useTheme } from "@/hooks/useTheme";
 import { useTranslation } from "@/i18n";
-import { BlurTabBar } from "@/components/ui";
+import { BlurTabBar, FloatingTabBar, TabIcon } from "@/components/ui";
+import { tabBarStyleAtom } from "@/store";
 
 export default function AdminTabsLayout() {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const tabBarStyle = useAtomValue(tabBarStyleAtom);
+  const isFloating = tabBarStyle === "floating";
 
   return (
     <View style={styles.container}>
       <Tabs
-        tabBar={(props) => <BlurTabBar {...props} />}
+        tabBar={(props) => (isFloating ? <FloatingTabBar {...props} /> : <BlurTabBar {...props} />)}
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textSecondary,
-          tabBarStyle: {
-            position: "absolute",
-            backgroundColor: "transparent",
-            borderTopWidth: 0,
-            elevation: 0,
-          },
           tabBarHideOnKeyboard: true,
         }}
       >
@@ -37,8 +36,15 @@ export default function AdminTabsLayout() {
           name="index"
           options={{
             title: t("admin.navigation.scanner"),
-            tabBarIcon: ({ color, focused }) => (
-              <QrCode size={22} color={color} strokeWidth={focused ? 2.5 : 2} />
+            tabBarIcon: ({ color, focused, size }) => (
+              <TabIcon
+                lucideIcon={QrCode}
+                ioniconsName="qr-code"
+                isFloating={isFloating}
+                color={color}
+                focused={focused}
+                size={size}
+              />
             ),
           }}
         />
@@ -46,8 +52,15 @@ export default function AdminTabsLayout() {
           name="profile"
           options={{
             title: t("admin.navigation.profile"),
-            tabBarIcon: ({ color, focused }) => (
-              <User size={22} color={color} strokeWidth={focused ? 2.5 : 2} />
+            tabBarIcon: ({ color, focused, size }) => (
+              <TabIcon
+                lucideIcon={User}
+                ioniconsName="person"
+                isFloating={isFloating}
+                color={color}
+                focused={focused}
+                size={size}
+              />
             ),
           }}
         />

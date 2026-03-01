@@ -2443,6 +2443,9 @@
     },
     "theme": {
       "subtitle": "{{theme}}"
+    },
+    "navStyle": {
+      "subtitle": "{{style}}"
     }
   },
   "settings": {
@@ -2474,6 +2477,12 @@
     "systemModeDesc": "Systemeinstellung verwenden",
     "selectLanguage": "Sprache auswählen",
     "selectTheme": "Design auswählen",
+    "navigationStyle": "Navigationsstil",
+    "selectNavStyle": "Navigationsstil auswählen",
+    "navClassic": "Klassisch",
+    "navClassicDesc": "Volle Navigationsleiste am unteren Rand",
+    "navFloating": "Schwebend",
+    "navFloatingDesc": "Schwebende Kapsel-Navigation",
     "privacy": "Datenschutz",
     "dataSharing": "Datenweitergabe",
     "dataSharingDesc": "Steuern Sie Ihre Datenpräferenzen",

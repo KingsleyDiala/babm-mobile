@@ -2428,6 +2428,9 @@
     },
     "theme": {
       "subtitle": "{{theme}}"
+    },
+    "navStyle": {
+      "subtitle": "{{style}}"
     }
   },
   "settings": {
@@ -2459,6 +2462,12 @@
     "systemModeDesc": "Follow system setting",
     "selectLanguage": "Select Language",
     "selectTheme": "Select Theme",
+    "navigationStyle": "Navigation Style",
+    "selectNavStyle": "Select Navigation Style",
+    "navClassic": "Classic",
+    "navClassicDesc": "Full-width tab bar at the bottom",
+    "navFloating": "Floating",
+    "navFloatingDesc": "Floating pill navigation",
     "privacy": "Privacy",
     "dataSharing": "Data Sharing",
     "dataSharingDesc": "Control your data preferences",

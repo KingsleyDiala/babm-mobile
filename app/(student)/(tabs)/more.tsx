@@ -34,19 +34,21 @@ import {
   Info,
   Shield,
   Receipt,
+  Navigation2,
 } from "lucide-react-native";
 import * as StoreReview from "expo-store-review";
 import Constants from "expo-constants";
 
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 
 import { useTranslation, type Locale } from "@/i18n";
-import { setLanguageAtom } from "@/store";
+import { setLanguageAtom, tabBarStyleAtom, type TabBarStyle } from "@/store";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
 import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
 import { useStripeEnabled } from "@/hooks/useStripeConfig";
 import { Avatar, BottomSheet, Button, IconBackground, BlurredHeaderScreen } from "@/components/ui";
+import { NavStyleBottomSheet } from "@/components/settings/NavStyleBottomSheet";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
 
 /**
@@ -361,6 +363,8 @@ export default function StudentMoreScreen() {
   const insets = useSafeAreaInsets();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
   const setLanguage = useSetAtom(setLanguageAtom);
+  const tabBarStyle = useAtomValue(tabBarStyleAtom);
+  const setTabBarStyle = useSetAtom(tabBarStyleAtom);
   // Only show badge for offers (requires student action), not requests (waiting on instructor)
   const { count: offersCount } = useStudentLessonOffersCount();
   // Check if Stripe payments are enabled
@@ -370,6 +374,7 @@ export default function StudentMoreScreen() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
+  const [showNavStyleSheet, setShowNavStyleSheet] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   // Animation values for entry animation
@@ -476,6 +481,15 @@ export default function StudentMoreScreen() {
     [setThemeModeContext]
   );
 
+  // Handle navigation style selection
+  const handleNavStyleSelect = useCallback(
+    (style: TabBarStyle) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setTabBarStyle(style);
+    },
+    [setTabBarStyle]
+  );
+
   // Handle rate app - uses native in-app review when available, falls back to store
   const handleRateApp = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -528,6 +542,11 @@ export default function StudentMoreScreen() {
   // Get locale display text
   const getLocaleDisplayText = () => {
     return locale === "de" ? "Deutsch" : "English";
+  };
+
+  // Get navigation style display text
+  const getNavStyleDisplayText = () => {
+    return tabBarStyle === "floating" ? t("settings.navFloating") : t("settings.navClassic");
   };
 
   // Get app version
@@ -612,6 +631,13 @@ export default function StudentMoreScreen() {
       subtitle: getThemeDisplayText(),
       onPress: () => setShowThemeSheet(true),
       iconColor: colors.info,
+    },
+    {
+      icon: Navigation2,
+      label: t("settings.navigationStyle"),
+      subtitle: getNavStyleDisplayText(),
+      onPress: () => setShowNavStyleSheet(true),
+      iconColor: colors.success,
     },
   ];
 
@@ -835,6 +861,14 @@ export default function StudentMoreScreen() {
         onClose={() => setShowThemeSheet(false)}
         currentTheme={themeMode}
         onSelect={handleThemeSelect}
+      />
+
+      {/* Navigation Style Selection Bottom Sheet */}
+      <NavStyleBottomSheet
+        visible={showNavStyleSheet}
+        onClose={() => setShowNavStyleSheet(false)}
+        currentStyle={tabBarStyle}
+        onSelect={handleNavStyleSelect}
       />
     </BlurredHeaderScreen>
   );
@@ -1125,6 +1159,28 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   themeIconHalf: {
     flex: 1,
+  },
+  // Navigation Style Icons
+  navStyleClassicIcon: {
+    width: 28,
+    height: 20,
+    justifyContent: "flex-end",
+  },
+  navStyleBar: {
+    height: 4,
+    borderRadius: 2,
+    width: "100%",
+  },
+  navStyleFloatingIcon: {
+    width: 28,
+    height: 20,
+    justifyContent: "flex-end",
+    alignItems: "center",
+  },
+  navStylePill: {
+    height: 6,
+    width: 20,
+    borderRadius: 3,
   },
   // Skeletons
   skeletonAvatar: {
