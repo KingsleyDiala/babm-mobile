@@ -11,12 +11,11 @@ import {
   XCircle,
   MessageCircle,
   AlertTriangle,
-  ChevronRight,
   Calendar,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
-import { BottomSheet, SwipeToAction } from "@/components/ui";
+import { BottomSheet, SwipeToAction, OptionsSheet, type OptionsSheetOption } from "@/components/ui";
 import { useStyles } from "@/styles";
 import { useScreenStyles } from "./styles";
 import { TIME_SLOTS } from "./constants";
@@ -44,20 +43,12 @@ export function MoreOptionsSheet({
   lessonStatus,
   isFuture,
 }: MoreOptionsSheetProps) {
-  const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
 
   // Build options based on lesson status
-  const options = useMemo(() => {
-    const result: Array<{
-      icon: typeof CalendarClock;
-      label: string;
-      description: string;
-      onPress: () => void;
-      color: string;
-      danger?: boolean;
-    }> = [];
+  const options = useMemo<OptionsSheetOption[]>(() => {
+    const result: OptionsSheetOption[] = [];
 
     // PLANNED status - future lessons can be rescheduled or cancelled
     if (lessonStatus === "PLANNED") {
@@ -143,37 +134,12 @@ export function MoreOptionsSheet({
   }, [lessonStatus, isFuture, colors, t, onClose, onReschedule, onCancel, onContact, onNoShow]);
 
   return (
-    <BottomSheet
+    <OptionsSheet
       visible={visible}
       onClose={onClose}
       title={t("lessonDetail.options")}
-      showCloseButton={false}
-      showHandle={true}
-    >
-      <View style={styles.optionsContainer}>
-        {options.map((option, index) => (
-          <Pressable
-            key={index}
-            style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              option.onPress();
-            }}
-          >
-            <View style={[styles.optionIconContainer, { backgroundColor: option.color + "15" }]}>
-              <option.icon size={22} color={option.color} />
-            </View>
-            <View style={styles.optionContent}>
-              <Text style={[styles.optionLabel, option.danger && { color: colors.error }]}>
-                {option.label}
-              </Text>
-              <Text style={styles.optionDescription}>{option.description}</Text>
-            </View>
-            <ChevronRight size={20} color={colors.textSecondary} />
-          </Pressable>
-        ))}
-      </View>
-    </BottomSheet>
+      options={options}
+    />
   );
 }
 

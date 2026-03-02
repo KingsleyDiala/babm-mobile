@@ -15,13 +15,10 @@
       }
     },
     "preview": {
-      "distribution": "internal",
+      "distribution": "store",
       "autoIncrement": true,
-      "ios": {
-        "simulator": false
-      },
       "android": {
-        "buildType": "apk"
+        "buildType": "app-bundle"
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://ba-server-staging.up.railway.app/api/v1"
@@ -42,6 +39,16 @@
     }
   },
   "submit": {
+    "preview": {
+      "ios": {
+        "appleId": "donbuski2@gmail.com",
+        "ascAppId": "6759093387"
+      },
+      "android": {
+        "serviceAccountKeyPath": "./google-service-account.json",
+        "track": "internal"
+      }
+    },
     "production": {
       "ios": {
         "appleId": "donbuski2@gmail.com",

@@ -128,7 +128,7 @@ export function RescheduleCardSkeleton() {
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.studentInfo}>
-          <SkeletonBox width={40} height={40} borderRadius={20} />
+          <SkeletonBox width={48} height={48} borderRadius={24} />
           <View style={styles.studentDetails}>
             <SkeletonText width={120} height={16} />
             <SkeletonText width={80} height={12} style={{ marginTop: 4 }} />
@@ -136,7 +136,20 @@ export function RescheduleCardSkeleton() {
         </View>
         <SkeletonBox width={70} height={24} borderRadius={12} />
       </View>
-      <SkeletonBox width="100%" height={80} borderRadius={12} />
+      {/* Time change comparison */}
+      <View style={styles.timeChangeContainer}>
+        <View style={styles.timeBlock}>
+          <SkeletonText width={60} height={11} style={{ marginBottom: 4 }} />
+          <SkeletonText width={80} height={13} style={{ marginBottom: 2 }} />
+          <SkeletonText width={70} height={12} />
+        </View>
+        <SkeletonBox width={32} height={32} borderRadius={16} />
+        <View style={styles.timeBlock}>
+          <SkeletonText width={60} height={11} style={{ marginBottom: 4 }} />
+          <SkeletonText width={80} height={13} style={{ marginBottom: 2 }} />
+          <SkeletonText width={70} height={12} />
+        </View>
+      </View>
     </View>
   );
 }

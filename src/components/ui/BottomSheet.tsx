@@ -345,7 +345,7 @@ export function BottomSheet({
 }
 
 // Styles using theme-aware createThemedStyles
-const useSheetStyles = createThemedStyles((colors) => ({
+const useSheetStyles = createThemedStyles((colors, isDark) => ({
   container: {
     flex: 1,
     justifyContent: "flex-end" as const,
@@ -386,7 +386,7 @@ const useSheetStyles = createThemedStyles((colors) => ({
     justifyContent: "space-between" as const,
     paddingHorizontal: spacing[5],
     paddingBottom: spacing[4],
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: isDark ? StyleSheet.hairlineWidth : 1,
     borderBottomColor: colors.border,
   },
   headerTextContainer: {

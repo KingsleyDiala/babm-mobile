@@ -71,6 +71,7 @@ secrets/
 *.secret
 credentials.json
 google-services.json
+google-service-account.json
 GoogleService-Info.plist
 
 # Package manager locks (keep pnpm-lock.yaml)

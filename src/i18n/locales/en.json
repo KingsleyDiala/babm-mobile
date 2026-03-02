@@ -1898,6 +1898,7 @@
     "vehicles": {
       "title": "Vehicles",
       "subtitle": "Manage assigned vehicles",
+      "actions": "Actions",
       "myVehicles": "My Vehicles",
       "noVehicles": "No Vehicles",
       "noVehiclesDesc": "You currently have no vehicles assigned.",
@@ -1964,6 +1965,7 @@
       "blockedReason": "Reason",
       "issueReports": "Issue Reports",
       "reportIssue": "Report Issue",
+      "reportIssueDesc": "Report an issue with this vehicle",
       "noIssues": "No open issues",
       "issueReported": "Issue reported",
       "issueCategory": "Category",
@@ -2018,6 +2020,7 @@
       "unblockConfirmTitle": "Remove Block",
       "unblockConfirmMessage": "Are you sure you want to remove this blocked period?",
       "addMaintenance": "Log Maintenance",
+      "addMaintenanceDesc": "Log a maintenance record",
       "maintenanceType": "Maintenance Type",
       "maintenanceDate": "Date",
       "maintenanceDescription": "Description",
@@ -2428,6 +2431,9 @@
     },
     "theme": {
       "subtitle": "{{theme}}"
+    },
+    "navStyle": {
+      "subtitle": "{{style}}"
     }
   },
   "settings": {
@@ -2459,6 +2465,12 @@
     "systemModeDesc": "Follow system setting",
     "selectLanguage": "Select Language",
     "selectTheme": "Select Theme",
+    "navigationStyle": "Navigation Style",
+    "selectNavStyle": "Select Navigation Style",
+    "navClassic": "Classic",
+    "navClassicDesc": "Full-width tab bar at the bottom",
+    "navFloating": "Floating",
+    "navFloatingDesc": "Floating pill navigation",
     "privacy": "Privacy",
     "dataSharing": "Data Sharing",
     "dataSharingDesc": "Control your data preferences",
@@ -2646,7 +2658,7 @@
   },
   "aboutUs": {
     "title": "About Us",
-    "tagline": "Your trusted driving school since 1995",
+    "tagline": "The app for your driving education",
     "version": "Version",
     "build": "Build",
     "platform": "Platform",

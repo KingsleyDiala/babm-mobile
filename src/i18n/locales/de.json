@@ -1902,6 +1902,7 @@
     "vehicles": {
       "title": "Fahrzeuge",
       "subtitle": "Zugewiesene Fahrzeuge verwalten",
+      "actions": "Aktionen",
       "myVehicles": "Meine Fahrzeuge",
       "noVehicles": "Keine Fahrzeuge",
       "noVehiclesDesc": "Sie haben derzeit keine Fahrzeuge zugewiesen.",
@@ -1968,6 +1969,7 @@
       "blockedReason": "Grund",
       "issueReports": "Problemmeldungen",
       "reportIssue": "Problem melden",
+      "reportIssueDesc": "Ein Problem am Fahrzeug melden",
       "noIssues": "Keine offenen Probleme",
       "issueReported": "Problemmeldung erstellt",
       "issueCategory": "Kategorie",
@@ -2022,6 +2024,7 @@
       "unblockConfirmTitle": "Sperrung aufheben",
       "unblockConfirmMessage": "Möchten Sie diese Sperrung wirklich aufheben?",
       "addMaintenance": "Wartung erfassen",
+      "addMaintenanceDesc": "Wartungseintrag erfassen",
       "maintenanceType": "Wartungstyp",
       "maintenanceDate": "Datum",
       "maintenanceDescription": "Beschreibung",
@@ -2443,6 +2446,9 @@
     },
     "theme": {
       "subtitle": "{{theme}}"
+    },
+    "navStyle": {
+      "subtitle": "{{style}}"
     }
   },
   "settings": {
@@ -2474,6 +2480,12 @@
     "systemModeDesc": "Systemeinstellung verwenden",
     "selectLanguage": "Sprache auswählen",
     "selectTheme": "Design auswählen",
+    "navigationStyle": "Navigationsstil",
+    "selectNavStyle": "Navigationsstil auswählen",
+    "navClassic": "Klassisch",
+    "navClassicDesc": "Volle Navigationsleiste am unteren Rand",
+    "navFloating": "Schwebend",
+    "navFloatingDesc": "Schwebende Kapsel-Navigation",
     "privacy": "Datenschutz",
     "dataSharing": "Datenweitergabe",
     "dataSharingDesc": "Steuern Sie Ihre Datenpräferenzen",
@@ -2661,7 +2673,7 @@
   },
   "aboutUs": {
     "title": "Über uns",
-    "tagline": "Deine vertrauenswürdige Fahrschule seit 1995",
+    "tagline": "Die App für deine Fahrausbildung",
     "version": "Version",
     "build": "Build",
     "platform": "Plattform",

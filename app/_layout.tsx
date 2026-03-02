@@ -324,9 +324,36 @@ function AuthInitializer({ children }: ChildrenProps): JSX.Element | null {
   }, [isCacheHydrated]);
 
   const initializeAuth = useCallback(async () => {
-    // Skip if already initialized (prevents re-initialization on StrictMode remount)
+    // On hot reload, Jotai atoms reset to initial state (isLoading: true) but
+    // module-level _authInitialized persists. Re-run init to restore user data
+    // into the fresh atom, but skip if this is just a StrictMode remount where
+    // atoms are still intact.
     if (_authInitialized) {
       setIsAuthInitialized(true);
+      // Restore user from secure store since atoms have reset
+      try {
+        const userData = await tokenManager.getUserData();
+        if (userData) {
+          setUser({
+            id: userData.id,
+            entityId: userData.entityId,
+            email: userData.email,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            role: userData.role as AccountRole,
+            userType: userData.userType,
+            profileImage: userData.profileImage,
+            onboardingCompletedAt: userData.onboardingCompletedAt || null,
+          });
+        } else {
+          setLoading(false);
+        }
+      } catch (error) {
+        logger.warn("Failed to restore user data on hot reload", {
+          context: { error: error instanceof Error ? error.message : String(error) },
+        });
+        setLoading(false);
+      }
       return;
     }
 

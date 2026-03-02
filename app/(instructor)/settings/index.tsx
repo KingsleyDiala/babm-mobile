@@ -17,16 +17,18 @@ import {
   CalendarSync,
   RefreshCw,
   BookOpen,
+  Navigation2,
 } from "lucide-react-native";
 import { formatDistanceToNow } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 
-import { useSetAtom, useAtom } from "jotai";
+import { useSetAtom, useAtom, useAtomValue } from "jotai";
 
 import { useTranslation, getCurrentLocale, type Locale } from "@/i18n";
-import { setLanguageAtom } from "@/store";
+import { setLanguageAtom, tabBarStyleAtom, type TabBarStyle } from "@/store";
 import { tapToPayOnboardingCompletedAtom } from "@/store/tap-to-pay.atom";
 import { BlurredHeaderScreen, IconBackground, BottomSheet } from "@/components/ui";
+import { NavStyleBottomSheet } from "@/components/settings/NavStyleBottomSheet";
 import { TapToPayOnboarding } from "@/components/payment";
 import { createThemedStyles, useStyles, useThemeMode, type ThemeMode } from "@/styles";
 import { useCalendarSync } from "@/hooks";
@@ -37,6 +39,8 @@ export default function SettingsScreen() {
   const { t, locale } = useTranslation();
   const { mode: themeMode, setMode: setThemeModeContext } = useThemeMode();
   const setLanguage = useSetAtom(setLanguageAtom);
+  const tabBarStyle = useAtomValue(tabBarStyleAtom);
+  const setTabBarStyle = useSetAtom(tabBarStyleAtom);
   const currentLocale = getCurrentLocale();
   const dateLocale = currentLocale === "de" ? de : enUS;
 
@@ -64,6 +68,7 @@ export default function SettingsScreen() {
   // Bottom sheet visibility
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
+  const [showNavStyleSheet, setShowNavStyleSheet] = useState(false);
   const [showTapToPayEducation, setShowTapToPayEducation] = useState(false);
   const [, setOnboardingCompleted] = useAtom(tapToPayOnboardingCompletedAtom);
 
@@ -85,6 +90,15 @@ export default function SettingsScreen() {
     [setThemeModeContext]
   );
 
+  // Handle navigation style selection
+  const handleNavStyleSelect = useCallback(
+    (style: TabBarStyle) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setTabBarStyle(style);
+    },
+    [setTabBarStyle]
+  );
+
   // Get theme display text
   const getThemeDisplayText = () => {
     switch (themeMode) {
@@ -102,6 +116,11 @@ export default function SettingsScreen() {
   // Get locale display text with code
   const getLocaleDisplayText = () => {
     return locale === "de" ? "Deutsch (DE)" : "English (EN)";
+  };
+
+  // Get navigation style display text
+  const getNavStyleDisplayText = () => {
+    return tabBarStyle === "floating" ? t("settings.navFloating") : t("settings.navClassic");
   };
 
   // Account settings items
@@ -137,6 +156,13 @@ export default function SettingsScreen() {
       subtitle: getThemeDisplayText(),
       onPress: () => setShowThemeSheet(true),
       iconColor: colors.error,
+    },
+    {
+      icon: Navigation2,
+      label: t("settings.navigationStyle"),
+      subtitle: getNavStyleDisplayText(),
+      onPress: () => setShowNavStyleSheet(true),
+      iconColor: colors.success,
     },
   ];
 
@@ -283,6 +309,14 @@ export default function SettingsScreen() {
         onClose={() => setShowThemeSheet(false)}
         currentTheme={themeMode}
         onSelect={handleThemeSelect}
+      />
+
+      {/* Navigation Style Selection Bottom Sheet */}
+      <NavStyleBottomSheet
+        visible={showNavStyleSheet}
+        onClose={() => setShowNavStyleSheet(false)}
+        currentStyle={tabBarStyle}
+        onSelect={handleNavStyleSelect}
       />
 
       {/* Tap to Pay Education (re-access from settings) */}
@@ -681,5 +715,27 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   themeIconHalf: {
     flex: 1,
+  },
+  // Navigation Style Icons
+  navStyleClassicIcon: {
+    width: 28,
+    height: 20,
+    justifyContent: "flex-end",
+  },
+  navStyleBar: {
+    height: 4,
+    borderRadius: 2,
+    width: "100%",
+  },
+  navStyleFloatingIcon: {
+    width: 28,
+    height: 20,
+    justifyContent: "flex-end",
+    alignItems: "center",
+  },
+  navStylePill: {
+    height: 6,
+    width: 20,
+    borderRadius: 3,
   },
 }));

@@ -46,8 +46,11 @@ export { LoadingScreen } from "./LoadingScreen";
 // Navigation components
 export { ScreenHeader } from "./ScreenHeader";
 export { BackButton } from "./BackButton";
+export { HeaderActionButton } from "./HeaderActionButton";
 export { TabBar, type TabConfig } from "./TabBar";
 export { BlurTabBar } from "./BlurTabBar";
+export { FloatingTabBar } from "./FloatingTabBar";
+export { TabIcon } from "./TabIcon";
 export { BlurHeader } from "./BlurHeader";
 export { BlurredHeaderScreen } from "./BlurredHeaderScreen";
 export { DashboardScreenHeader } from "./DashboardScreenHeader";
@@ -61,6 +64,7 @@ export { VehicleCarousel } from "./VehicleCarousel";
 
 // Sheet components
 export { BottomSheet } from "./BottomSheet";
+export { OptionsSheet, type OptionsSheetOption, type OptionsSheetProps } from "./OptionsSheet";
 export { default as PDFViewer } from "./PDFViewer";
 export { InvoicePDFViewer } from "./InvoicePDFViewer";
 export { SignatureCapture } from "./SignatureCapture";
