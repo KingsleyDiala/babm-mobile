@@ -36,8 +36,8 @@ import * as Haptics from "expo-haptics";
 import { useTranslation } from "@/i18n";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { createThemedStyles, useStyles } from "@/styles";
-import { EmptyState, Skeleton, SkeletonText, SkeletonBox } from "@/components/ui";
-import { StudentRequestCard } from "@/components/student";
+import { EmptyState, SkeletonBox } from "@/components/ui";
+import { StudentRequestCard, RequestCardSkeleton } from "@/components/student";
 import { useStudentRequests } from "@/hooks/useStudentRequests";
 import type { BookingRequest } from "@/types/booking";
 
@@ -47,41 +47,6 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 type TabType = "all" | "pending" | "approved" | "rejected" | "expired";
-
-// Skeleton card component
-function RequestCardSkeleton() {
-  const styles = useScreenStyles();
-
-  return (
-    <View style={styles.skeletonCard}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 12 }}>
-        <SkeletonBox width={80} height={20} borderRadius={10} />
-        <SkeletonBox width={50} height={20} borderRadius={10} />
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <SkeletonBox width={80} height={24} borderRadius={12} />
-        <SkeletonText width={50} height={14} />
-      </View>
-      <SkeletonText width="80%" height={14} style={{ marginBottom: 8 }} />
-      <SkeletonText width="60%" height={14} style={{ marginBottom: 12 }} />
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          paddingTop: 12,
-          borderTopWidth: 1,
-          borderTopColor: "#eee",
-        }}
-      >
-        <Skeleton circle height={32} />
-        <View style={{ marginLeft: 12 }}>
-          <SkeletonText width={60} height={10} style={{ marginBottom: 4 }} />
-          <SkeletonText width={100} height={14} />
-        </View>
-      </View>
-    </View>
-  );
-}
 
 // Stats pill component
 function StatsPill({
@@ -860,13 +825,5 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
-  },
-  skeletonCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    marginBottom: 12,
   },
 }));

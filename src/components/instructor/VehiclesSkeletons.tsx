@@ -304,7 +304,7 @@ export function AppointmentCardSkeleton() {
  * Full vehicle list loading skeleton
  * Renders cards directly (no ScrollView — parent BlurredHeaderScreen provides scrolling)
  */
-export function VehicleListSkeleton({ count = 2 }: { count?: number }) {
+export function VehicleListSkeleton({ count = 4 }: { count?: number }) {
   return (
     <View>
       {Array.from({ length: count }).map((_, index) => (
@@ -358,7 +358,7 @@ export function VehicleDetailSkeleton() {
   );
 }
 
-const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
+const useVehicleSkeletonStyles = createThemedStyles((colors, isDark) => ({
   // ============================================================
   // Card styles (matches VehicleCard in vehicles/index.tsx)
   // ============================================================
@@ -377,7 +377,7 @@ const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
   },
   imageContainer: {
     height: 160,
-    backgroundColor: colors.surface,
+    backgroundColor: isDark ? colors.surface : colors.sheet,
     position: "relative",
   },
   statusBadge: {
@@ -437,11 +437,17 @@ const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
   // ============================================================
   detailHeaderSection: {
     backgroundColor: colors.card,
+    marginHorizontal: spacing[4],
+    marginTop: spacing[4],
     marginBottom: spacing[4],
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
   },
   detailImageContainer: {
     height: 200,
-    backgroundColor: colors.surface,
+    backgroundColor: isDark ? colors.surface : colors.sheet,
   },
   detailHeaderInfo: {
     padding: spacing[4],
@@ -460,7 +466,7 @@ const useVehicleSkeletonStyles = createThemedStyles((colors) => ({
     flexDirection: "row",
   },
   detailLicensePlate: {
-    backgroundColor: colors.surface,
+    backgroundColor: isDark ? colors.surface : colors.sheet,
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[2],

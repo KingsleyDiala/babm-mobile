@@ -186,23 +186,35 @@ function RequestCardSkeleton() {
   const styles = useScreenStyles();
 
   return (
-    <View style={styles.skeletonCard}>
-      <View style={styles.skeletonRow}>
-        <SkeletonBox width={60} height={24} borderRadius={12} />
+    <View style={[styles.skeletonCard, styles.skeletonCardShadow]}>
+      {/* Header: Expiry badge + Status badge */}
+      <View style={[styles.skeletonRow, { marginBottom: 12 }]}>
+        <SkeletonBox width={60} height={24} borderRadius={8} />
         <SkeletonBox width={80} height={24} borderRadius={12} />
       </View>
-      <View style={styles.skeletonRowWithAvatar}>
+      {/* Student section */}
+      <View style={[styles.skeletonRowWithAvatar, { marginBottom: 12 }]}>
         <Skeleton circle height={48} />
         <View style={styles.skeletonTextContainer}>
           <SkeletonText width={120} height={16} style={{ marginBottom: 4 }} />
-          <SkeletonText width={80} height={14} />
+          <SkeletonText width={80} height={13} />
         </View>
       </View>
-      <SkeletonText width="70%" height={14} style={{ marginBottom: 8 }} />
-      <SkeletonText width="50%" height={14} style={{ marginBottom: 16 }} />
-      <View style={styles.skeletonButtonRow}>
-        <SkeletonBox width="48%" height={44} borderRadius={12} />
-        <SkeletonBox width="48%" height={44} borderRadius={12} />
+      {/* Lesson type badge + duration */}
+      <View style={styles.skeletonLessonTypeRow}>
+        <SkeletonBox width={90} height={24} borderRadius={12} />
+        <SkeletonText width={45} height={13} />
+      </View>
+      {/* Detail rows: Calendar + Clock */}
+      <View style={styles.skeletonDetailsSection}>
+        <View style={styles.skeletonDetailRow}>
+          <Skeleton width={16} height={16} borderRadius={4} />
+          <SkeletonText width="70%" height={14} />
+        </View>
+        <View style={styles.skeletonDetailRow}>
+          <Skeleton width={16} height={16} borderRadius={4} />
+          <SkeletonText width="55%" height={14} />
+        </View>
       </View>
     </View>
   );
@@ -213,19 +225,28 @@ function OfferCardSkeleton() {
 
   return (
     <View style={styles.skeletonCard}>
+      {/* Header: Status badge + Price */}
       <View style={styles.skeletonRow}>
         <SkeletonBox width={80} height={24} borderRadius={12} />
-        <SkeletonBox width={60} height={24} borderRadius={12} />
+        <SkeletonText width={60} height={16} />
       </View>
+      {/* Student row */}
       <View style={styles.skeletonRowWithAvatar}>
-        <Skeleton circle height={44} />
+        <Skeleton circle height={48} />
         <View style={styles.skeletonTextContainer}>
           <SkeletonText width={120} height={16} style={{ marginBottom: 4 }} />
-          <SkeletonText width={80} height={14} />
+          <SkeletonText width={80} height={13} />
         </View>
       </View>
-      <SkeletonText width="70%" height={14} style={{ marginBottom: 8 }} />
-      <SkeletonText width="50%" height={14} />
+      {/* Detail rows with icons */}
+      <View style={styles.skeletonOfferDetailRow}>
+        <Skeleton width={16} height={16} borderRadius={4} />
+        <SkeletonText width="70%" height={14} />
+      </View>
+      <View style={styles.skeletonOfferDetailRow}>
+        <Skeleton width={16} height={16} borderRadius={4} />
+        <SkeletonText width="50%" height={14} />
+      </View>
     </View>
   );
 }
@@ -783,14 +804,20 @@ function AdminCardSkeleton() {
         <SkeletonBox width={70} height={24} borderRadius={12} />
       </View>
       <View style={styles.studentInfo}>
-        <SkeletonBox width={40} height={40} borderRadius={20} />
+        <Skeleton circle height={48} />
         <View style={styles.studentDetails}>
           <SkeletonText width={120} height={16} />
           <SkeletonText width={80} height={12} style={{ marginTop: 4 }} />
         </View>
       </View>
-      <SkeletonText width="70%" height={14} />
-      <SkeletonText width="50%" height={14} style={{ marginTop: 8 }} />
+      <View style={styles.detailRow}>
+        <Skeleton width={16} height={16} borderRadius={4} />
+        <SkeletonText width="70%" height={14} />
+      </View>
+      <View style={styles.detailRow}>
+        <Skeleton width={16} height={16} borderRadius={4} />
+        <SkeletonText width="50%" height={14} />
+      </View>
     </View>
   );
 }
@@ -1226,14 +1253,16 @@ function StudentRequestCardSkeleton() {
         <SkeletonBox width={70} height={24} borderRadius={12} />
       </View>
       <View style={styles.studentInfo}>
-        <SkeletonBox width={40} height={40} borderRadius={20} />
+        <Skeleton circle height={48} />
         <View style={styles.studentDetails}>
           <SkeletonText width={120} height={16} />
           <SkeletonText width={80} height={12} style={{ marginTop: 4 }} />
         </View>
       </View>
-      <SkeletonText width="70%" height={13} />
-      <SkeletonText width="50%" height={12} style={{ marginTop: 4 }} />
+      <View style={styles.detailsContainer}>
+        <SkeletonText width="70%" height={13} />
+        <SkeletonText width="50%" height={12} style={{ marginTop: 4 }} />
+      </View>
     </View>
   );
 }
@@ -2311,12 +2340,22 @@ export default function RequestsOffersScreen() {
           <Text style={styles.headerTitle}>{t("instructor.requestsOffers.title")}</Text>
           <View style={styles.headerRight} />
         </View>
-        <View style={styles.topTabsContainerSkeleton}>
-          <SkeletonBox width={TOP_TAB_WIDTH} height={44} borderRadius={12} />
-          <SkeletonBox width={TOP_TAB_WIDTH} height={44} borderRadius={12} />
+        <View style={styles.topTabsContainer}>
+          <View style={styles.topTabsRow}>
+            <View style={styles.topTabsBackground}>
+              <SkeletonBox width={TOP_TAB_WIDTH} height={44} borderRadius={12} />
+              <SkeletonBox width={TOP_TAB_WIDTH} height={44} borderRadius={12} />
+            </View>
+          </View>
         </View>
         <View style={styles.statusTabsContainer}>
-          <SkeletonBox width="100%" height={44} borderRadius={12} />
+          <View style={styles.statusTabsWrapper}>
+            {Array.from({ length: STATUS_TAB_COUNT }).map((_, i) => (
+              <View key={i} style={styles.statusTabSkeleton}>
+                <Skeleton width={20} height={20} borderRadius={4} />
+              </View>
+            ))}
+          </View>
         </View>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -2716,12 +2755,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
   topTabsScrollContent: {
     paddingHorizontal: 16,
   },
-  topTabsContainerSkeleton: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    marginBottom: 12,
-    gap: 8,
-  },
   topTabsBackground: {
     flexDirection: "row",
     backgroundColor: colors.surface,
@@ -3022,9 +3055,38 @@ const useScreenStyles = createThemedStyles((colors) => ({
   skeletonTextContainer: {
     marginLeft: 12,
   },
-  skeletonButtonRow: {
+  skeletonCardShadow: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  skeletonLessonTypeRow: {
     flexDirection: "row",
-    gap: 12,
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+  skeletonDetailsSection: {
+    gap: 8,
+  },
+  skeletonDetailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  skeletonOfferDetailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+  },
+  statusTabSkeleton: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
   },
 
   // Offer Card Styles

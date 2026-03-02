@@ -356,7 +356,7 @@ export default function InstructorVehiclesScreen() {
         onBack={() => router.back()}
         scrollable={true}
       >
-        <VehicleListSkeleton count={2} />
+        <VehicleListSkeleton />
       </BlurredHeaderScreen>
     );
   }
@@ -441,7 +441,7 @@ export default function InstructorVehiclesScreen() {
   );
 }
 
-const useVehicleCardStyles = createThemedStyles((colors) => ({
+const useVehicleCardStyles = createThemedStyles((colors, isDark) => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: borderRadius.lg,
@@ -457,7 +457,7 @@ const useVehicleCardStyles = createThemedStyles((colors) => ({
   },
   imageContainer: {
     height: 160,
-    backgroundColor: colors.surface,
+    backgroundColor: isDark ? colors.surface : colors.sheet,
     position: "relative",
   },
   image: {

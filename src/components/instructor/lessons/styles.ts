@@ -393,42 +393,6 @@ export const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.textSecondary,
   },
 
-  // More Options Sheet
-  optionsContainer: {
-    gap: 8,
-  },
-  optionItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    backgroundColor: colors.background,
-    borderRadius: 12,
-  },
-  optionItemPressed: {
-    opacity: 0.7,
-  },
-  optionIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  optionContent: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  optionLabel: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  optionDescription: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-
   // Action Sheet Content - Taller versions
   actionSheetContentTall: {
     alignItems: "center",
