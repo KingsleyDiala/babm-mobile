@@ -4,24 +4,14 @@
  * Features: Profile header with badges, stats, personal info, vehicle, work plan, settings
  */
 
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  Animated,
-  RefreshControl,
-  ActivityIndicator,
-} from "react-native";
+import { View, Text, ScrollView, Pressable, Animated, ActivityIndicator } from "react-native";
 import { useState, useRef, useEffect, useCallback } from "react";
 import * as Application from "expo-application";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
-  ArrowLeft,
   ChevronRight,
   Mail,
   Phone,
@@ -45,10 +35,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { useInstructorProfile } from "@/hooks/useInstructorProfile";
+import { useLeaveBalance } from "@/hooks/useLeaveRequests";
 import { formatAddress } from "@/utils/string";
 import { updateInstructorProfileImage, getInstructorSuccessRate } from "@/api";
 import {
   Avatar,
+  BlurredHeaderScreen,
   BottomSheet,
   Button,
   Skeleton,
@@ -68,6 +60,9 @@ export default function InstructorProfileScreen() {
   const { logout } = useAuth();
   const { profile, isLoading, isRefetching, refetch, fullName, studentCount } =
     useInstructorProfile();
+
+  // Leave balance for vacation button subtitle
+  const { balance: leaveBalance } = useLeaveBalance();
 
   // Feedback hook
   const { showError, showWarning, FeedbackModalComponent } = useFeedback();
@@ -244,7 +239,7 @@ export default function InstructorProfileScreen() {
       ? format(parseISO(profile.birthday), "dd. MMMM yyyy", { locale: de })
       : "-",
     gender: profile?.gender || "-",
-    branch: profile?.branch?.name || "-",
+    branches: profile?.branches?.map((b) => b.name).join(", ") || "-",
     activeSince: profile?.active_since
       ? format(parseISO(profile.active_since), "MMMM yyyy", { locale: de })
       : "-",
@@ -267,493 +262,486 @@ export default function InstructorProfileScreen() {
   const isInitialLoading = isLoading && !profile;
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <View style={styles.topHeader}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t("instructor.profile.myProfile")}</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing || isRefetching}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
+    <BlurredHeaderScreen
+      title={t("instructor.profile.myProfile")}
+      onBack={() => router.back()}
+      contentPadding={0}
+      refreshing={refreshing || isRefetching}
+      onRefresh={onRefresh}
+    >
+      {/* Profile Header */}
+      <Animated.View
+        style={[
+          styles.profileHeader,
+          !isInitialLoading && {
+            opacity: headerFadeAnim,
+            transform: [{ translateY: headerSlideAnim }],
+          },
+        ]}
       >
-        {/* Profile Header */}
-        <Animated.View
-          style={[
-            styles.profileHeader,
-            !isInitialLoading && {
-              opacity: headerFadeAnim,
-              transform: [{ translateY: headerSlideAnim }],
-            },
-          ]}
-        >
+        {isInitialLoading ? (
+          <>
+            {/* Skeleton Avatar */}
+            <View style={styles.avatarContainer}>
+              <SkeletonAvatar size={96} />
+            </View>
+
+            {/* Skeleton Name */}
+            <SkeletonText width={160} height={24} style={{ marginBottom: 8 }} />
+
+            {/* Skeleton ID */}
+            <SkeletonText width={100} height={14} style={{ marginBottom: 16 }} />
+
+            {/* Skeleton Skill Tags */}
+            <View style={[styles.skillTags, { marginBottom: 24 }]}>
+              <Skeleton width={100} height={28} borderRadius={14} />
+              <Skeleton width={120} height={28} borderRadius={14} />
+              <Skeleton width={80} height={28} borderRadius={14} />
+            </View>
+
+            {/* Skeleton Stats Row */}
+            <View style={styles.statsRow}>
+              <SkeletonBox height={80} borderRadius={12} style={{ flex: 1 }} />
+              <SkeletonBox height={80} borderRadius={12} style={{ flex: 1 }} />
+              <SkeletonBox height={80} borderRadius={12} style={{ flex: 1 }} />
+            </View>
+          </>
+        ) : (
+          <>
+            {/* Avatar with Camera Button */}
+            <View style={styles.avatarContainer}>
+              <Avatar source={profile?.image?.url} name={fullName} size="3xl" />
+              <Pressable
+                style={[styles.cameraButton, isUploadingImage && styles.cameraButtonDisabled]}
+                onPress={handlePickImage}
+                disabled={isUploadingImage}
+              >
+                {isUploadingImage ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Camera size={14} color="#FFFFFF" />
+                )}
+              </Pressable>
+            </View>
+
+            {/* Name */}
+            <Text style={styles.profileName}>{fullName || "—"}</Text>
+
+            {/* Instructor ID */}
+            <Text style={styles.instructorId}>ID: {instructorId}</Text>
+
+            {/* Skill Tags */}
+            <View style={styles.skillTags}>
+              {skills.map((skill, index) => (
+                <View key={index} style={styles.skillTag}>
+                  <Text style={styles.skillTagText}>{skill}</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Stats Row */}
+            <View style={styles.statsRow}>
+              <View style={styles.statBox}>
+                <Text style={styles.statValue}>{totalLessons.toLocaleString()}</Text>
+                <Text style={styles.statLabel}>{t("instructor.profile.totalLessons")}</Text>
+              </View>
+              <View style={styles.statBox}>
+                <Text style={styles.statValue}>{totalStudents}</Text>
+                <Text style={styles.statLabel}>{t("instructor.profile.totalStudents")}</Text>
+              </View>
+              <View style={styles.statBox}>
+                <Text style={styles.statValue}>
+                  {successRate !== null && successRate !== undefined ? `${successRate}%` : "-"}
+                </Text>
+                <Text style={styles.statLabel}>{t("instructor.profile.successRate")}</Text>
+              </View>
+            </View>
+          </>
+        )}
+      </Animated.View>
+
+      {/* Persönliche Informationen Section */}
+      <Animated.View
+        style={[
+          styles.section,
+          !isInitialLoading && {
+            opacity: personalInfoFadeAnim,
+            transform: [{ translateY: personalInfoSlideAnim }],
+          },
+        ]}
+      >
+        <Text style={styles.sectionTitleStandalone}>{t("instructor.profile.personalInfo")}</Text>
+
+        <View style={styles.card}>
           {isInitialLoading ? (
             <>
-              {/* Skeleton Avatar */}
-              <View style={styles.avatarContainer}>
-                <SkeletonAvatar size={96} />
+              {/* Skeleton Email */}
+              <SkeletonText width={100} height={12} style={{ marginBottom: 8, marginTop: 4 }} />
+              <View style={styles.fieldRow}>
+                <Skeleton width={18} height={18} borderRadius={4} />
+                <SkeletonText width="70%" height={15} />
               </View>
 
-              {/* Skeleton Name */}
-              <SkeletonText width={160} height={24} style={{ marginBottom: 8 }} />
-
-              {/* Skeleton ID */}
-              <SkeletonText width={100} height={14} style={{ marginBottom: 16 }} />
-
-              {/* Skeleton Skill Tags */}
-              <View style={[styles.skillTags, { marginBottom: 24 }]}>
-                <Skeleton width={100} height={28} borderRadius={14} />
-                <Skeleton width={120} height={28} borderRadius={14} />
-                <Skeleton width={80} height={28} borderRadius={14} />
+              {/* Skeleton Phone */}
+              <SkeletonText width={100} height={12} style={{ marginBottom: 8, marginTop: 4 }} />
+              <View style={styles.fieldRow}>
+                <Skeleton width={18} height={18} borderRadius={4} />
+                <SkeletonText width="50%" height={15} />
               </View>
 
-              {/* Skeleton Stats Row */}
-              <View style={styles.statsRow}>
-                <SkeletonBox height={80} borderRadius={12} style={{ flex: 1 }} />
-                <SkeletonBox height={80} borderRadius={12} style={{ flex: 1 }} />
-                <SkeletonBox height={80} borderRadius={12} style={{ flex: 1 }} />
+              {/* Skeleton Address */}
+              <SkeletonText width={100} height={12} style={{ marginBottom: 8, marginTop: 4 }} />
+              <View style={[styles.fieldRow, styles.fieldRowLast]}>
+                <Skeleton width={18} height={18} borderRadius={4} />
+                <SkeletonText width="80%" height={15} />
               </View>
             </>
           ) : (
             <>
-              {/* Avatar with Camera Button */}
-              <View style={styles.avatarContainer}>
-                <Avatar source={profile?.image?.url} name={fullName} size="3xl" />
-                <Pressable
-                  style={[styles.cameraButton, isUploadingImage && styles.cameraButtonDisabled]}
-                  onPress={handlePickImage}
-                  disabled={isUploadingImage}
+              {/* Email - Tap to copy */}
+              <Text style={styles.fieldLabel}>{t("instructor.profile.emailAddress")}</Text>
+              <Pressable
+                style={[
+                  styles.fieldRow,
+                  styles.fieldRowCopyable,
+                  copiedField === "email" && styles.fieldRowCopied,
+                ]}
+                onPress={() => handleCopyField(personalInfo.email, "email")}
+              >
+                <Mail
+                  size={18}
+                  color={copiedField === "email" ? colors.success : colors.textSecondary}
+                />
+                <Text
+                  style={[styles.fieldValue, copiedField === "email" && { color: colors.success }]}
                 >
-                  {isUploadingImage ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Camera size={14} color="#FFFFFF" />
-                  )}
-                </Pressable>
+                  {copiedField === "email" ? t("common.copied") : personalInfo.email}
+                </Text>
+                {copiedField === "email" ? (
+                  <Check size={16} color={colors.success} />
+                ) : (
+                  <Copy size={16} color={colors.textTertiary} />
+                )}
+              </Pressable>
+
+              {/* Phone - Tap to copy */}
+              <Text style={styles.fieldLabel}>{t("instructor.profile.phoneNumber")}</Text>
+              <Pressable
+                style={[
+                  styles.fieldRow,
+                  styles.fieldRowCopyable,
+                  copiedField === "phone" && styles.fieldRowCopied,
+                ]}
+                onPress={() => handleCopyField(personalInfo.phone, "phone")}
+              >
+                <Phone
+                  size={18}
+                  color={copiedField === "phone" ? colors.success : colors.textSecondary}
+                />
+                <Text
+                  style={[styles.fieldValue, copiedField === "phone" && { color: colors.success }]}
+                >
+                  {copiedField === "phone" ? t("common.copied") : personalInfo.phone}
+                </Text>
+                {copiedField === "phone" ? (
+                  <Check size={16} color={colors.success} />
+                ) : (
+                  <Copy size={16} color={colors.textTertiary} />
+                )}
+              </Pressable>
+
+              {/* Birthday */}
+              <Text style={styles.fieldLabel}>{t("instructor.profile.birthdate")}</Text>
+              <View style={styles.fieldRow}>
+                <Cake size={18} color={colors.textSecondary} />
+                <Text style={styles.fieldValue}>{personalInfo.birthday}</Text>
               </View>
 
-              {/* Name */}
-              <Text style={styles.profileName}>{fullName || "—"}</Text>
-
-              {/* Instructor ID */}
-              <Text style={styles.instructorId}>ID: {instructorId}</Text>
-
-              {/* Skill Tags */}
-              <View style={styles.skillTags}>
-                {skills.map((skill, index) => (
-                  <View key={index} style={styles.skillTag}>
-                    <Text style={styles.skillTagText}>{skill}</Text>
-                  </View>
-                ))}
+              {/* Gender */}
+              <Text style={styles.fieldLabel}>{t("instructor.profile.gender")}</Text>
+              <View style={styles.fieldRow}>
+                <User size={18} color={colors.textSecondary} />
+                <Text style={styles.fieldValue}>{personalInfo.gender}</Text>
               </View>
 
-              {/* Stats Row */}
-              <View style={styles.statsRow}>
-                <View style={styles.statBox}>
-                  <Text style={styles.statValue}>{totalLessons.toLocaleString()}</Text>
-                  <Text style={styles.statLabel}>{t("instructor.profile.totalLessons")}</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statValue}>{totalStudents}</Text>
-                  <Text style={styles.statLabel}>{t("instructor.profile.totalStudents")}</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statValue}>
-                    {successRate !== null && successRate !== undefined ? `${successRate}%` : "-"}
-                  </Text>
-                  <Text style={styles.statLabel}>{t("instructor.profile.successRate")}</Text>
-                </View>
+              {/* Address - Tap to copy */}
+              <Text style={styles.fieldLabel}>{t("instructor.profile.residentialAddress")}</Text>
+              <Pressable
+                style={[
+                  styles.fieldRow,
+                  styles.fieldRowCopyable,
+                  copiedField === "address" && styles.fieldRowCopied,
+                ]}
+                onPress={() => handleCopyField(personalInfo.address, "address")}
+              >
+                <MapPin
+                  size={18}
+                  color={copiedField === "address" ? colors.success : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.fieldValue,
+                    copiedField === "address" && { color: colors.success },
+                  ]}
+                >
+                  {copiedField === "address" ? t("common.copied") : personalInfo.address}
+                </Text>
+                {copiedField === "address" ? (
+                  <Check size={16} color={colors.success} />
+                ) : (
+                  <Copy size={16} color={colors.textTertiary} />
+                )}
+              </Pressable>
+
+              {/* Branches */}
+              <Text style={styles.fieldLabel}>{t("instructor.profile.branch")}</Text>
+              <View style={styles.fieldRow}>
+                <Building2 size={18} color={colors.textSecondary} />
+                <Text style={styles.fieldValue}>{personalInfo.branches}</Text>
+              </View>
+
+              {/* Active Since */}
+              <Text style={styles.fieldLabel}>{t("instructor.profile.activeSince")}</Text>
+              <View style={[styles.fieldRow, styles.fieldRowLast]}>
+                <Briefcase size={18} color={colors.textSecondary} />
+                <Text style={styles.fieldValue}>{personalInfo.activeSince}</Text>
               </View>
             </>
           )}
-        </Animated.View>
+        </View>
+      </Animated.View>
 
-        {/* Persönliche Informationen Section */}
-        <Animated.View
-          style={[
-            styles.section,
-            !isInitialLoading && {
-              opacity: personalInfoFadeAnim,
-              transform: [{ translateY: personalInfoSlideAnim }],
-            },
-          ]}
-        >
-          <Text style={styles.sectionTitleStandalone}>{t("instructor.profile.personalInfo")}</Text>
+      {/* Zugewiesenes Fahrzeug Section */}
+      <Animated.View
+        style={[
+          styles.section,
+          !isInitialLoading && {
+            opacity: vehicleFadeAnim,
+            transform: [{ translateY: vehicleSlideAnim }],
+          },
+        ]}
+      >
+        <Text style={styles.sectionTitleStandalone}>
+          {t("instructor.profile.assignedVehicle")}
+          {profile?.vehicles && profile.vehicles.length > 1 && ` (${profile.vehicles.length})`}
+        </Text>
 
-          <View style={styles.card}>
-            {isInitialLoading ? (
-              <>
-                {/* Skeleton Email */}
-                <SkeletonText width={100} height={12} style={{ marginBottom: 8, marginTop: 4 }} />
-                <View style={styles.fieldRow}>
-                  <Skeleton width={18} height={18} borderRadius={4} />
-                  <SkeletonText width="70%" height={15} />
+        <VehicleCarousel
+          vehicles={profile?.vehicles || []}
+          isLoading={isInitialLoading}
+          onVehiclePress={(vehicleId) => router.push(`/(instructor)/vehicles/${vehicleId}`)}
+        />
+      </Animated.View>
+
+      {/* Zugewiesene Klassen Section */}
+      <Animated.View
+        style={[
+          styles.section,
+          !isInitialLoading && {
+            opacity: classesFadeAnim,
+            transform: [{ translateY: classesSlideAnim }],
+          },
+        ]}
+      >
+        <Text style={styles.sectionTitleStandalone}>
+          {t("instructor.profile.assignedClasses")}
+          {profile?.classes && profile.classes.length > 0 && ` (${profile.classes.length})`}
+        </Text>
+
+        {isInitialLoading ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.classesScrollContent}
+          >
+            {[1, 2, 3].map((i) => (
+              <View key={i} style={styles.classCardSkeleton}>
+                <SkeletonBox width={40} height={40} borderRadius={10} />
+                <SkeletonText width={80} height={16} style={{ marginTop: 8 }} />
+                <SkeletonText width={60} height={12} style={{ marginTop: 4 }} />
+              </View>
+            ))}
+          </ScrollView>
+        ) : profile?.classes && profile.classes.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.classesScrollContent}
+          >
+            {profile.classes.map((classItem) => (
+              <View key={classItem.id} style={styles.classCard}>
+                <View style={[styles.classCardIcon, { backgroundColor: colors.primary + "15" }]}>
+                  <GraduationCap size={22} color={colors.primary} />
                 </View>
-
-                {/* Skeleton Phone */}
-                <SkeletonText width={100} height={12} style={{ marginBottom: 8, marginTop: 4 }} />
-                <View style={styles.fieldRow}>
-                  <Skeleton width={18} height={18} borderRadius={4} />
-                  <SkeletonText width="50%" height={15} />
-                </View>
-
-                {/* Skeleton Address */}
-                <SkeletonText width={100} height={12} style={{ marginBottom: 8, marginTop: 4 }} />
-                <View style={[styles.fieldRow, styles.fieldRowLast]}>
-                  <Skeleton width={18} height={18} borderRadius={4} />
-                  <SkeletonText width="80%" height={15} />
-                </View>
-              </>
-            ) : (
-              <>
-                {/* Email - Tap to copy */}
-                <Text style={styles.fieldLabel}>{t("instructor.profile.emailAddress")}</Text>
-                <Pressable
+                <Text style={styles.classCardName} numberOfLines={1}>
+                  {classItem.name}
+                </Text>
+                {classItem.category && (
+                  <Text style={styles.classCardCategory} numberOfLines={1}>
+                    {classItem.category}
+                  </Text>
+                )}
+                <View
                   style={[
-                    styles.fieldRow,
-                    styles.fieldRowCopyable,
-                    copiedField === "email" && styles.fieldRowCopied,
+                    styles.classStatusBadge,
+                    {
+                      backgroundColor: classItem.is_active
+                        ? colors.success + "15"
+                        : colors.textSecondary + "15",
+                    },
                   ]}
-                  onPress={() => handleCopyField(personalInfo.email, "email")}
                 >
-                  <Mail
-                    size={18}
-                    color={copiedField === "email" ? colors.success : colors.textSecondary}
-                  />
                   <Text
                     style={[
-                      styles.fieldValue,
-                      copiedField === "email" && { color: colors.success },
-                    ]}
-                  >
-                    {copiedField === "email" ? t("common.copied") : personalInfo.email}
-                  </Text>
-                  {copiedField === "email" ? (
-                    <Check size={16} color={colors.success} />
-                  ) : (
-                    <Copy size={16} color={colors.textTertiary} />
-                  )}
-                </Pressable>
-
-                {/* Phone - Tap to copy */}
-                <Text style={styles.fieldLabel}>{t("instructor.profile.phoneNumber")}</Text>
-                <Pressable
-                  style={[
-                    styles.fieldRow,
-                    styles.fieldRowCopyable,
-                    copiedField === "phone" && styles.fieldRowCopied,
-                  ]}
-                  onPress={() => handleCopyField(personalInfo.phone, "phone")}
-                >
-                  <Phone
-                    size={18}
-                    color={copiedField === "phone" ? colors.success : colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.fieldValue,
-                      copiedField === "phone" && { color: colors.success },
-                    ]}
-                  >
-                    {copiedField === "phone" ? t("common.copied") : personalInfo.phone}
-                  </Text>
-                  {copiedField === "phone" ? (
-                    <Check size={16} color={colors.success} />
-                  ) : (
-                    <Copy size={16} color={colors.textTertiary} />
-                  )}
-                </Pressable>
-
-                {/* Birthday */}
-                <Text style={styles.fieldLabel}>{t("instructor.profile.birthdate")}</Text>
-                <View style={styles.fieldRow}>
-                  <Cake size={18} color={colors.textSecondary} />
-                  <Text style={styles.fieldValue}>{personalInfo.birthday}</Text>
-                </View>
-
-                {/* Gender */}
-                <Text style={styles.fieldLabel}>{t("instructor.profile.gender")}</Text>
-                <View style={styles.fieldRow}>
-                  <User size={18} color={colors.textSecondary} />
-                  <Text style={styles.fieldValue}>{personalInfo.gender}</Text>
-                </View>
-
-                {/* Address - Tap to copy */}
-                <Text style={styles.fieldLabel}>{t("instructor.profile.residentialAddress")}</Text>
-                <Pressable
-                  style={[
-                    styles.fieldRow,
-                    styles.fieldRowCopyable,
-                    copiedField === "address" && styles.fieldRowCopied,
-                  ]}
-                  onPress={() => handleCopyField(personalInfo.address, "address")}
-                >
-                  <MapPin
-                    size={18}
-                    color={copiedField === "address" ? colors.success : colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.fieldValue,
-                      copiedField === "address" && { color: colors.success },
-                    ]}
-                  >
-                    {copiedField === "address" ? t("common.copied") : personalInfo.address}
-                  </Text>
-                  {copiedField === "address" ? (
-                    <Check size={16} color={colors.success} />
-                  ) : (
-                    <Copy size={16} color={colors.textTertiary} />
-                  )}
-                </Pressable>
-
-                {/* Branch */}
-                <Text style={styles.fieldLabel}>{t("instructor.profile.branch")}</Text>
-                <View style={styles.fieldRow}>
-                  <Building2 size={18} color={colors.textSecondary} />
-                  <Text style={styles.fieldValue}>{personalInfo.branch}</Text>
-                </View>
-
-                {/* Active Since */}
-                <Text style={styles.fieldLabel}>{t("instructor.profile.activeSince")}</Text>
-                <View style={[styles.fieldRow, styles.fieldRowLast]}>
-                  <Briefcase size={18} color={colors.textSecondary} />
-                  <Text style={styles.fieldValue}>{personalInfo.activeSince}</Text>
-                </View>
-              </>
-            )}
-          </View>
-        </Animated.View>
-
-        {/* Zugewiesenes Fahrzeug Section */}
-        <Animated.View
-          style={[
-            styles.section,
-            !isInitialLoading && {
-              opacity: vehicleFadeAnim,
-              transform: [{ translateY: vehicleSlideAnim }],
-            },
-          ]}
-        >
-          <Text style={styles.sectionTitleStandalone}>
-            {t("instructor.profile.assignedVehicle")}
-            {profile?.vehicles && profile.vehicles.length > 1 && ` (${profile.vehicles.length})`}
-          </Text>
-
-          <VehicleCarousel vehicles={profile?.vehicles || []} isLoading={isInitialLoading} />
-        </Animated.View>
-
-        {/* Zugewiesene Klassen Section */}
-        <Animated.View
-          style={[
-            styles.section,
-            !isInitialLoading && {
-              opacity: classesFadeAnim,
-              transform: [{ translateY: classesSlideAnim }],
-            },
-          ]}
-        >
-          <Text style={styles.sectionTitleStandalone}>
-            {t("instructor.profile.assignedClasses")}
-            {profile?.classes && profile.classes.length > 0 && ` (${profile.classes.length})`}
-          </Text>
-
-          {isInitialLoading ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.classesScrollContent}
-            >
-              {[1, 2, 3].map((i) => (
-                <View key={i} style={styles.classCardSkeleton}>
-                  <SkeletonBox width={40} height={40} borderRadius={10} />
-                  <SkeletonText width={80} height={16} style={{ marginTop: 8 }} />
-                  <SkeletonText width={60} height={12} style={{ marginTop: 4 }} />
-                </View>
-              ))}
-            </ScrollView>
-          ) : profile?.classes && profile.classes.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.classesScrollContent}
-            >
-              {profile.classes.map((classItem) => (
-                <View key={classItem.id} style={styles.classCard}>
-                  <View style={[styles.classCardIcon, { backgroundColor: colors.primary + "15" }]}>
-                    <GraduationCap size={22} color={colors.primary} />
-                  </View>
-                  <Text style={styles.classCardName} numberOfLines={1}>
-                    {classItem.name}
-                  </Text>
-                  {classItem.category && (
-                    <Text style={styles.classCardCategory} numberOfLines={1}>
-                      {classItem.category}
-                    </Text>
-                  )}
-                  <View
-                    style={[
-                      styles.classStatusBadge,
+                      styles.classStatusText,
                       {
-                        backgroundColor: classItem.is_active
-                          ? colors.success + "15"
-                          : colors.textSecondary + "15",
+                        color: classItem.is_active ? colors.success : colors.textSecondary,
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.classStatusText,
-                        {
-                          color: classItem.is_active ? colors.success : colors.textSecondary,
-                        },
-                      ]}
-                    >
-                      {classItem.is_active
-                        ? t("instructor.profile.classActive")
-                        : t("instructor.profile.classInactive")}
-                    </Text>
-                  </View>
+                    {classItem.is_active
+                      ? t("instructor.profile.classActive")
+                      : t("instructor.profile.classInactive")}
+                  </Text>
                 </View>
-              ))}
-            </ScrollView>
-          ) : (
-            <View style={styles.emptyClassesCard}>
-              <View style={[styles.emptyClassesIcon, { backgroundColor: colors.border }]}>
-                <GraduationCap size={32} color={colors.textSecondary} />
               </View>
-              <Text style={styles.emptyClassesTitle}>
-                {t("instructor.profile.noClassesAssigned")}
-              </Text>
-              <Text style={styles.emptyClassesDescription}>
-                {t("instructor.profile.noClassesDescription")}
-              </Text>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.emptyClassesCard}>
+            <View style={[styles.emptyClassesIcon, { backgroundColor: colors.border }]}>
+              <GraduationCap size={32} color={colors.textSecondary} />
             </View>
-          )}
-        </Animated.View>
-
-        {/* Arbeitsplan Section */}
-        <Animated.View
-          style={[
-            styles.section,
-            !isInitialLoading && {
-              opacity: workPlanFadeAnim,
-              transform: [{ translateY: workPlanSlideAnim }],
-            },
-          ]}
-        >
-          <Text style={styles.sectionTitleStandalone}>{t("instructor.profile.workSchedule")}</Text>
-
-          <View style={styles.card}>
-            {isInitialLoading ? (
-              <>
-                {/* Skeleton Work Plan Row 1 */}
-                <View style={styles.workPlanRow}>
-                  <SkeletonBox width={40} height={40} borderRadius={10} />
-                  <View style={[styles.workPlanInfo, { marginLeft: 12 }]}>
-                    <SkeletonText width={140} height={15} style={{ marginBottom: 4 }} />
-                    <SkeletonText width={120} height={13} />
-                  </View>
-                </View>
-
-                <View style={styles.divider} />
-
-                {/* Skeleton Work Plan Row 2 */}
-                <View style={[styles.workPlanRow, styles.workPlanRowLast]}>
-                  <SkeletonBox width={40} height={40} borderRadius={10} />
-                  <View style={[styles.workPlanInfo, { marginLeft: 12 }]}>
-                    <SkeletonText width={120} height={15} style={{ marginBottom: 4 }} />
-                    <SkeletonText width={150} height={13} />
-                  </View>
-                </View>
-              </>
-            ) : (
-              <>
-                {/* Standard Availability */}
-                <Pressable
-                  style={styles.workPlanRow}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push("/(instructor)/availability");
-                  }}
-                >
-                  <View style={[styles.workPlanIcon, { backgroundColor: colors.primary + "15" }]}>
-                    <Calendar size={20} color={colors.primary} />
-                  </View>
-                  <View style={styles.workPlanInfo}>
-                    <Text style={styles.workPlanTitle}>
-                      {t("instructor.profile.standardAvailability")}
-                    </Text>
-                    <Text style={styles.workPlanSubtitle}>{getAvailabilityDisplay()}</Text>
-                  </View>
-                  <ChevronRight size={20} color={colors.textSecondary} />
-                </Pressable>
-
-                <View style={styles.divider} />
-
-                {/* Vacation Requests */}
-                <Pressable style={[styles.workPlanRow, styles.workPlanRowLast]}>
-                  <View style={[styles.workPlanIcon, { backgroundColor: colors.error + "15" }]}>
-                    <View style={styles.vacationIndicator} />
-                  </View>
-                  <View style={styles.workPlanInfo}>
-                    <Text style={styles.workPlanTitle}>
-                      {t("instructor.profile.vacationRequests")}
-                    </Text>
-                    <Text style={styles.workPlanSubtitle}>
-                      {t("instructor.profile.noVacationRequests")}
-                    </Text>
-                  </View>
-                  <ChevronRight size={20} color={colors.textSecondary} />
-                </Pressable>
-              </>
-            )}
+            <Text style={styles.emptyClassesTitle}>
+              {t("instructor.profile.noClassesAssigned")}
+            </Text>
+            <Text style={styles.emptyClassesDescription}>
+              {t("instructor.profile.noClassesDescription")}
+            </Text>
           </View>
-        </Animated.View>
+        )}
+      </Animated.View>
 
-        {/* Action Buttons */}
-        <Animated.View
-          style={[
-            styles.actionButtons,
-            !isInitialLoading && {
-              opacity: buttonsFadeAnim,
-              transform: [{ translateY: buttonsSlideAnim }],
-            },
-          ]}
-        >
+      {/* Arbeitsplan Section */}
+      <Animated.View
+        style={[
+          styles.section,
+          !isInitialLoading && {
+            opacity: workPlanFadeAnim,
+            transform: [{ translateY: workPlanSlideAnim }],
+          },
+        ]}
+      >
+        <Text style={styles.sectionTitleStandalone}>{t("instructor.profile.workSchedule")}</Text>
+
+        <View style={styles.card}>
           {isInitialLoading ? (
-            <SkeletonBox height={52} borderRadius={24} />
+            <>
+              {/* Skeleton Work Plan Row 1 */}
+              <View style={styles.workPlanRow}>
+                <SkeletonBox width={40} height={40} borderRadius={10} />
+                <View style={[styles.workPlanInfo, { marginLeft: 12 }]}>
+                  <SkeletonText width={140} height={15} style={{ marginBottom: 4 }} />
+                  <SkeletonText width={120} height={13} />
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
+              {/* Skeleton Work Plan Row 2 */}
+              <View style={[styles.workPlanRow, styles.workPlanRowLast]}>
+                <SkeletonBox width={40} height={40} borderRadius={10} />
+                <View style={[styles.workPlanInfo, { marginLeft: 12 }]}>
+                  <SkeletonText width={120} height={15} style={{ marginBottom: 4 }} />
+                  <SkeletonText width={150} height={13} />
+                </View>
+              </View>
+            </>
           ) : (
-            <Button
-              title={t("auth.logout")}
-              variant="outline"
-              color="danger"
-              leftIcon={<LogOut size={18} color={colors.error} />}
-              onPress={() => setShowLogoutConfirm(true)}
-              fullWidth
-            />
+            <>
+              {/* Standard Availability */}
+              <Pressable
+                style={styles.workPlanRow}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push("/(instructor)/availability");
+                }}
+              >
+                <View style={[styles.workPlanIcon, { backgroundColor: colors.primary + "15" }]}>
+                  <Calendar size={20} color={colors.primary} />
+                </View>
+                <View style={styles.workPlanInfo}>
+                  <Text style={styles.workPlanTitle}>
+                    {t("instructor.profile.standardAvailability")}
+                  </Text>
+                  <Text style={styles.workPlanSubtitle}>{getAvailabilityDisplay()}</Text>
+                </View>
+                <ChevronRight size={20} color={colors.textSecondary} />
+              </Pressable>
+
+              <View style={styles.divider} />
+
+              {/* Vacation Requests */}
+              <Pressable
+                style={[styles.workPlanRow, styles.workPlanRowLast]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push("/(instructor)/vacation-requests");
+                }}
+              >
+                <View style={[styles.workPlanIcon, { backgroundColor: colors.error + "15" }]}>
+                  <View style={styles.vacationIndicator} />
+                </View>
+                <View style={styles.workPlanInfo}>
+                  <Text style={styles.workPlanTitle}>
+                    {t("instructor.vacation.profile.button")}
+                  </Text>
+                  <Text style={styles.workPlanSubtitle}>
+                    {leaveBalance && leaveBalance.pending_days > 0
+                      ? t("instructor.vacation.profile.pendingCount", {
+                          count: leaveBalance.pending_days,
+                        })
+                      : leaveBalance
+                        ? `${leaveBalance.remaining_days}/${leaveBalance.annual_vacation_days} ${t("instructor.vacation.balance.remaining").toLowerCase()}`
+                        : t("instructor.vacation.profile.noRequests")}
+                  </Text>
+                </View>
+                <ChevronRight size={20} color={colors.textSecondary} />
+              </Pressable>
+            </>
           )}
-        </Animated.View>
+        </View>
+      </Animated.View>
 
-        {/* Version Info */}
-        <Text style={styles.versionText}>
-          App-Version {Application.nativeApplicationVersion || Application.applicationId || "1.0.0"}{" "}
-          • Build {Application.nativeBuildVersion || "1"}
-        </Text>
-      </ScrollView>
+      {/* Action Buttons */}
+      <Animated.View
+        style={[
+          styles.actionButtons,
+          !isInitialLoading && {
+            opacity: buttonsFadeAnim,
+            transform: [{ translateY: buttonsSlideAnim }],
+          },
+        ]}
+      >
+        {isInitialLoading ? (
+          <SkeletonBox height={52} borderRadius={24} />
+        ) : (
+          <Button
+            title={t("auth.logout")}
+            variant="outline"
+            color="danger"
+            leftIcon={<LogOut size={18} color={colors.error} />}
+            onPress={() => setShowLogoutConfirm(true)}
+            fullWidth
+          />
+        )}
+      </Animated.View>
 
+      {/* Version Info */}
+      <Text style={styles.versionText}>
+        App-Version {Application.nativeApplicationVersion || Application.applicationId || "1.0.0"} •
+        Build {Application.nativeBuildVersion || "1"}
+      </Text>
       {/* Logout Confirmation Bottom Sheet */}
       <BottomSheet
         visible={showLogoutConfirm}
@@ -787,40 +775,11 @@ export default function InstructorProfileScreen() {
       </BottomSheet>
 
       <FeedbackModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  topHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 8,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: colors.text,
-    textAlign: "center",
-  },
-  headerSpacer: {
-    width: 44,
-  },
-  scrollContent: {
-    paddingBottom: 40,
-  },
   profileHeader: {
     alignItems: "center",
     paddingVertical: 24,

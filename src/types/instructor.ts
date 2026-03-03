@@ -383,7 +383,7 @@ export interface DrivingInstructor {
   availability?: Availability[];
   students?: Student[];
   training_appointments?: TrainingAppointment[];
-  branch?: Branch;
+  branches?: Branch[];
   user?: User;
 }
 
@@ -406,10 +406,10 @@ export interface InstructorSummary {
   status: InstructorStatus;
   image?: File;
   classes?: ClassSummary[];
-  branch?: {
+  branches?: {
     id: string;
     name: string;
-  };
+  }[];
 }
 
 /**

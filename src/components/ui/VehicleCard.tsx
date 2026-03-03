@@ -3,7 +3,8 @@
  * Displays a single vehicle with image, details, and stats
  */
 
-import { View, Text, Image, StyleSheet, ViewStyle } from "react-native";
+import { useRef } from "react";
+import { View, Text, Image, StyleSheet, ViewStyle, Pressable, Animated } from "react-native";
 import { Fuel, Gauge, CheckCircle, Wrench } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
@@ -17,14 +18,17 @@ interface VehicleCardProps {
   width?: number;
   /** Custom container style */
   style?: ViewStyle;
+  /** Press handler — when provided, the card becomes tappable */
+  onPress?: () => void;
 }
 
 /**
  * Vehicle card showing image, name, details, and stats
  */
-export function VehicleCard({ vehicle, width, style }: VehicleCardProps) {
+export function VehicleCard({ vehicle, width, style, onPress }: VehicleCardProps) {
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
 
   // Determine status badge
   const isActive = vehicle.status === "ACTIVE";
@@ -39,93 +43,114 @@ export function VehicleCard({ vehicle, width, style }: VehicleCardProps) {
   // Default vehicle image placeholder
   const vehicleImageUri = "https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=400";
 
-  return (
-    <View style={[styles.container, { backgroundColor: colors.surface, width: width }, style]}>
-      {/* Vehicle Image */}
-      <View style={styles.imageContainer}>
-        <Image source={{ uri: vehicleImageUri }} style={styles.image} resizeMode="cover" />
-        {/* Status Badge */}
-        <View
-          style={[
-            styles.statusBadge,
-            {
-              backgroundColor: isActive
-                ? colors.success
-                : isMaintenance
-                  ? colors.warning
-                  : colors.textSecondary,
-            },
-          ]}
-        >
-          <Text style={styles.statusBadgeText}>
-            {isActive
-              ? t("instructor.profile.active")
-              : isMaintenance
-                ? t("instructor.profile.maintenance")
-                : t("instructor.profile.archived")}
-          </Text>
-        </View>
-      </View>
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, { toValue: 0.97, useNativeDriver: true, friction: 8 }).start();
+  };
 
-      {/* Vehicle Info */}
-      <View style={styles.info}>
-        <View style={styles.header}>
-          <View style={styles.nameContainer}>
-            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-              {vehicleName}
-            </Text>
-            <Text style={[styles.details, { color: colors.textSecondary }]} numberOfLines={1}>
-              {vehicleDetails}
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, friction: 8 }).start();
+  };
+
+  const Wrapper = onPress ? Pressable : View;
+  const wrapperProps = onPress
+    ? { onPress, onPressIn: handlePressIn, onPressOut: handlePressOut }
+    : {};
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <Wrapper
+        {...wrapperProps}
+        style={[styles.container, { backgroundColor: colors.surface, width: width }, style]}
+      >
+        {/* Vehicle Image */}
+        <View style={styles.imageContainer}>
+          <Image source={{ uri: vehicleImageUri }} style={styles.image} resizeMode="cover" />
+          {/* Status Badge */}
+          <View
+            style={[
+              styles.statusBadge,
+              {
+                backgroundColor: isActive
+                  ? colors.success
+                  : isMaintenance
+                    ? colors.warning
+                    : colors.textSecondary,
+              },
+            ]}
+          >
+            <Text style={styles.statusBadgeText}>
+              {isActive
+                ? t("instructor.profile.active")
+                : isMaintenance
+                  ? t("instructor.profile.maintenance")
+                  : t("instructor.profile.archived")}
             </Text>
           </View>
-          <View style={styles.licensePlateContainer}>
-            <Text style={[styles.licensePlateLabel, { color: colors.textSecondary }]}>
-              {t("instructor.profile.licensePlate")}
-            </Text>
-            <View
-              style={[
-                styles.licensePlate,
-                { backgroundColor: colors.background, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.licensePlateText, { color: colors.text }]}>
-                {vehicle.license_plate || "—"}
+        </View>
+
+        {/* Vehicle Info */}
+        <View style={styles.info}>
+          <View style={styles.header}>
+            <View style={styles.nameContainer}>
+              <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+                {vehicleName}
+              </Text>
+              <Text style={[styles.details, { color: colors.textSecondary }]} numberOfLines={1}>
+                {vehicleDetails}
+              </Text>
+            </View>
+            <View style={styles.licensePlateContainer}>
+              <Text style={[styles.licensePlateLabel, { color: colors.textSecondary }]}>
+                {t("instructor.profile.licensePlate")}
+              </Text>
+              <View
+                style={[
+                  styles.licensePlate,
+                  { backgroundColor: colors.background, borderColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.licensePlateText, { color: colors.text }]}>
+                  {vehicle.license_plate || "—"}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Vehicle Stats */}
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              <Fuel size={16} color={colors.textSecondary} />
+              <Text style={[styles.statText, { color: colors.text }]}>
+                {vehicle.fuel_type || t("instructor.profile.fuel")}
+              </Text>
+            </View>
+            <View style={styles.stat}>
+              <Gauge size={16} color={colors.textSecondary} />
+              <Text style={[styles.statText, { color: colors.text }]}>
+                {vehicle.current_millage || "— km"}
+              </Text>
+            </View>
+            <View style={styles.stat}>
+              {isMaintenance ? (
+                <Wrench size={16} color={colors.warning} />
+              ) : (
+                <CheckCircle size={16} color={colors.success} />
+              )}
+              <Text
+                style={[
+                  styles.statText,
+                  { color: isMaintenance ? colors.warning : colors.success },
+                ]}
+              >
+                {isMaintenance
+                  ? t("instructor.profile.maintenance")
+                  : t("instructor.profile.serviceOk")}
               </Text>
             </View>
           </View>
         </View>
-
-        {/* Vehicle Stats */}
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Fuel size={16} color={colors.textSecondary} />
-            <Text style={[styles.statText, { color: colors.text }]}>
-              {vehicle.fuel_type || t("instructor.profile.fuel")}
-            </Text>
-          </View>
-          <View style={styles.stat}>
-            <Gauge size={16} color={colors.textSecondary} />
-            <Text style={[styles.statText, { color: colors.text }]}>
-              {vehicle.current_millage || "— km"}
-            </Text>
-          </View>
-          <View style={styles.stat}>
-            {isMaintenance ? (
-              <Wrench size={16} color={colors.warning} />
-            ) : (
-              <CheckCircle size={16} color={colors.success} />
-            )}
-            <Text
-              style={[styles.statText, { color: isMaintenance ? colors.warning : colors.success }]}
-            >
-              {isMaintenance
-                ? t("instructor.profile.maintenance")
-                : t("instructor.profile.serviceOk")}
-            </Text>
-          </View>
-        </View>
-      </View>
-    </View>
+      </Wrapper>
+    </Animated.View>
   );
 }
 

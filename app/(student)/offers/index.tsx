@@ -14,25 +14,22 @@ import {
   Platform,
   UIManager,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
-import {
-  ArrowLeft,
-  Clock,
-  CheckCircle,
-  XCircle,
-  Calendar,
-  Car,
-  MapPin,
-  Gift,
-} from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { Clock, CheckCircle, XCircle, Calendar, Car, MapPin, Gift } from "lucide-react-native";
 import { format, parseISO, differenceInHours, differenceInMinutes } from "date-fns";
 import { de } from "date-fns/locale";
 import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
-import { EmptyState, Skeleton, SkeletonText, SkeletonBox, Avatar } from "@/components/ui";
+import {
+  EmptyState,
+  Skeleton,
+  SkeletonText,
+  SkeletonBox,
+  Avatar,
+  BlurredHeaderScreen,
+} from "@/components/ui";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { useStudentLessonOffers } from "@/hooks/useStudentLessonOffers";
@@ -261,13 +258,13 @@ export default function StudentOffersScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const router = useRouter();
 
   const [refreshing, setRefreshing] = useState(false);
   const [processingOfferId, setProcessingOfferId] = useState<string | null>(null);
   const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
 
-  // Animation values
-  const headerAnim = useRef(new Animated.Value(0)).current;
+  // Animation value for content entrance
   const contentAnim = useRef(new Animated.Value(0)).current;
 
   // Feedback and confirmation hooks
@@ -283,19 +280,15 @@ export default function StudentOffersScreen() {
     decline: declineOffer,
   } = useStudentLessonOffers();
 
-  // Run entrance animations
+  // Run entrance animation for content
   useEffect(() => {
-    const animations = [headerAnim, contentAnim];
-    const createFadeIn = (anim: Animated.Value, delay: number) =>
-      Animated.timing(anim, {
-        toValue: 1,
-        duration: 400,
-        delay,
-        useNativeDriver: true,
-      });
-
-    Animated.parallel(animations.map((anim, index) => createFadeIn(anim, index * 100))).start();
-  }, [headerAnim, contentAnim]);
+    Animated.timing(contentAnim, {
+      toValue: 1,
+      duration: 400,
+      delay: 100,
+      useNativeDriver: true,
+    }).start();
+  }, [contentAnim]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -306,11 +299,6 @@ export default function StudentOffersScreen() {
       setRefreshing(false);
     }
   }, [refetch]);
-
-  const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
-  };
 
   const handleAcceptOffer = useCallback(
     async (offer: LessonOffer) => {
@@ -389,19 +377,23 @@ export default function StudentOffersScreen() {
     [offers]
   );
 
+  // Right element: pending count badge
+  const rightElement =
+    pendingOffers.length > 0 ? (
+      <View style={styles.totalBadge}>
+        <Text style={styles.totalBadgeText}>{pendingOffers.length}</Text>
+      </View>
+    ) : undefined;
+
   // Loading skeleton
   if (isLoading && !refreshing) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleBack}>
-            <ArrowLeft size={24} color={colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{t("student.offers.title")}</Text>
-          <View style={{ width: 40 }} />
-        </View>
-
+      <BlurredHeaderScreen
+        title={t("student.offers.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+        contentPadding={0}
+      >
         {/* Content Skeleton */}
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -410,33 +402,21 @@ export default function StudentOffersScreen() {
           <OfferCardSkeleton />
           <OfferCardSkeleton />
         </ScrollView>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <Animated.View style={[styles.header, { opacity: headerAnim }]}>
-        <Pressable
-          style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.7 }]}
-          onPress={handleBack}
-        >
-          <ArrowLeft size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t("student.offers.title")}</Text>
-        <View style={styles.headerRight}>
-          {pendingOffers.length > 0 && (
-            <View style={styles.totalBadge}>
-              <Text style={styles.totalBadgeText}>{pendingOffers.length}</Text>
-            </View>
-          )}
-        </View>
-      </Animated.View>
-
+    <BlurredHeaderScreen
+      title={t("student.offers.title")}
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+      rightElement={rightElement}
+    >
       {/* Info Banner */}
       {pendingOffers.length > 0 && (
-        <Animated.View style={[styles.infoBanner, { opacity: headerAnim }]}>
+        <Animated.View style={[styles.infoBanner, { opacity: contentAnim }]}>
           <Gift size={18} color={colors.primary} />
           <Text style={styles.infoBannerText}>{t("student.offers.infoBanner")}</Text>
         </Animated.View>
@@ -497,39 +477,11 @@ export default function StudentOffersScreen() {
       {/* Modals */}
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  headerRight: {
-    width: 40,
-    alignItems: "flex-end",
-  },
   totalBadge: {
     backgroundColor: colors.primary,
     borderRadius: 12,

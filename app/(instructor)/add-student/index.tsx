@@ -24,26 +24,22 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
-import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import {
-  Search,
-  ChevronLeft,
-  User,
-  Clock,
-  CheckCircle,
-  AlertCircle,
-  UserPlus,
-  X,
-} from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { Search, User, Clock, CheckCircle, AlertCircle, UserPlus, X } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
 import {
   useAvailableStudents,
   useStudentRequestMutations,
 } from "@/hooks/useInstructorStudentRequests";
-import { Avatar, Skeleton, SkeletonAvatar, SkeletonText } from "@/components/ui";
+import {
+  Avatar,
+  BlurredHeaderScreen,
+  Skeleton,
+  SkeletonAvatar,
+  SkeletonText,
+} from "@/components/ui";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { createThemedStyles, useStyles } from "@/styles";
 import {
@@ -437,6 +433,7 @@ export default function AddStudentScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const router = useRouter();
 
   // Mobile restrictions
   const { lessonManagementMode } = useMobileRestrictions();
@@ -480,7 +477,7 @@ export default function AddStudentScreen() {
 
   // Animation values
   const searchShadowAnim = useRef(new Animated.Value(0)).current;
-  const headerFadeAnim = useRef(new Animated.Value(0)).current;
+  const contentFadeAnim = useRef(new Animated.Value(0)).current;
 
   // Debounce search input
   useEffect(() => {
@@ -490,15 +487,15 @@ export default function AddStudentScreen() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Entry animation for header
+  // Entry animation for content
   useEffect(() => {
-    Animated.timing(headerFadeAnim, {
+    Animated.timing(contentFadeAnim, {
       toValue: 1,
       duration: ANIMATION_DURATION.entrance,
       easing: ANIMATION_EASING.decelerate,
       useNativeDriver: true,
     }).start();
-  }, [headerFadeAnim]);
+  }, [contentFadeAnim]);
 
   // Memoized interpolations for search bar animations
   const searchAnimatedStyles = useMemo(() => {
@@ -546,11 +543,6 @@ export default function AddStudentScreen() {
       useNativeDriver: false,
     }).start();
   }, [searchShadowAnim]);
-
-  const handleBack = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
-  }, []);
 
   const handleClearSearch = useCallback(() => {
     setSearchQuery("");
@@ -631,7 +623,7 @@ export default function AddStudentScreen() {
 
     if (filteredStudents.length === 0) {
       return (
-        <Animated.View style={[styles.emptyState, { opacity: headerFadeAnim }]}>
+        <Animated.View style={[styles.emptyState, { opacity: contentFadeAnim }]}>
           <User size={48} color={colors.textSecondary} />
           <Text style={styles.emptyStateTitle}>
             {t("instructor.studentRequests.noStudentsFound")}
@@ -654,18 +646,12 @@ export default function AddStudentScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <Animated.View style={[styles.header, { opacity: headerFadeAnim }]}>
-        <Pressable style={styles.backButton} onPress={handleBack}>
-          <ChevronLeft size={24} color={colors.text} />
-        </Pressable>
-        <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>{t("instructor.studentRequests.title")}</Text>
-          <Text style={styles.headerSubtitle}>{t("instructor.studentRequests.subtitle")}</Text>
-        </View>
-      </Animated.View>
-
+    <BlurredHeaderScreen
+      title={t("instructor.studentRequests.title")}
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+    >
       {/* Search Bar */}
       <Animated.View
         style={[
@@ -755,7 +741,7 @@ export default function AddStudentScreen() {
       />
 
       <FeedbackModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
@@ -764,41 +750,6 @@ export default function AddStudentScreen() {
 // ============================================================================
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    gap: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitleContainer: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-
   // Search
   searchContainer: {
     flexDirection: "row",

@@ -9,11 +9,10 @@ import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { format } from "date-fns";
 import { de, enUS } from "date-fns/locale";
-import DateTimePicker from "@react-native-community/datetimepicker";
-import { Camera, ImageIcon, FileText, Calendar, X, Check, AlertCircle } from "lucide-react-native";
+import { Camera, ImageIcon, FileText, X, Check, AlertCircle } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
-import { BottomSheet, Input } from "@/components/ui";
+import { BottomSheet, Input, DateTimePickerField } from "@/components/ui";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useTranslation } from "@/i18n";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -62,7 +61,6 @@ export function ComplianceDocumentUploadSheet({
   const [issueDate, setIssueDate] = useState<Date>(new Date());
   const [issuerName, setIssuerName] = useState("");
   const [certificateNumber, setCertificateNumber] = useState("");
-  const [showDatePicker, setShowDatePicker] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Get document type info
@@ -180,14 +178,6 @@ export function ComplianceDocumentUploadSheet({
   const handleClearFile = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedFile(null);
-  }, []);
-
-  // Handle date change
-  const handleDateChange = useCallback((_event: unknown, selectedDate?: Date) => {
-    setShowDatePicker(false);
-    if (selectedDate) {
-      setIssueDate(selectedDate);
-    }
   }, []);
 
   // Format date for display
@@ -344,29 +334,15 @@ export function ComplianceDocumentUploadSheet({
         )}
 
         {/* Issue Date */}
-        <Text style={[styles.sectionLabel, { color: colors.text, marginTop: spacing[4] }]}>
-          {t("compliance.upload.issueDate")}
-        </Text>
-        <Pressable
-          style={[styles.dateButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => setShowDatePicker(true)}
-        >
-          <Calendar size={20} color={colors.primary} />
-          <Text style={[styles.dateText, { color: colors.text }]}>
-            {formatDisplayDate(issueDate)}
-          </Text>
-        </Pressable>
-
-        {showDatePicker && (
-          <DateTimePicker
-            value={issueDate}
-            mode="date"
-            display="default"
-            onChange={handleDateChange}
-            maximumDate={new Date()}
-            locale={locale}
-          />
-        )}
+        <DateTimePickerField
+          value={issueDate}
+          onChange={setIssueDate}
+          mode="date"
+          label={t("compliance.upload.issueDate")}
+          maximumDate={new Date()}
+          style={{ marginTop: spacing[4] }}
+          buttonStyle={styles.dateButton}
+        />
 
         {/* Expiry Date (calculated) */}
         {expiryDate && (
@@ -524,10 +500,6 @@ const useSheetStyles = createThemedStyles((_colors) => ({
     borderRadius: borderRadius.md,
     borderWidth: 1,
     gap: spacing[2],
-  },
-  dateText: {
-    fontSize: 15,
-    fontWeight: "500" as const,
   },
   expiryInfo: {
     flexDirection: "row" as const,

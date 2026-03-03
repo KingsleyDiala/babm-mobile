@@ -6,9 +6,7 @@
 import { useRef, useEffect, useMemo, useCallback } from "react";
 import { View, Text, ScrollView, Pressable, Animated, Linking, Image } from "react-native";
 import { useLocalSearchParams, router, Stack } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  ArrowLeft,
   Phone,
   Mail,
   Calendar,
@@ -28,6 +26,7 @@ import { useConfirmation } from "@/hooks/useConfirmation";
 import { useFeedback } from "@/hooks/useFeedback";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import {
+  BlurredHeaderScreen,
   Badge,
   Skeleton,
   SkeletonBox,
@@ -196,11 +195,6 @@ export default function InstructorDetailScreen() {
   }, [availability, dayNames]);
 
   // Handlers - wrapped in useCallback for stable references
-  const handleBack = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
-  }, []);
-
   const handleCall = useCallback(async () => {
     if (!instructor?.telephone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -274,16 +268,12 @@ export default function InstructorDetailScreen() {
   // Loading state
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
+      <>
         <Stack.Screen options={{ headerShown: false }} />
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleBack}>
-            <ArrowLeft size={24} color={colors.text} />
-          </Pressable>
-          <SkeletonText width={150} height={20} />
-          <View style={{ width: 40 }} />
-        </View>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <BlurredHeaderScreen
+          title={t("student.instructorDetail.title")}
+          onBack={() => router.back()}
+        >
           <View style={styles.profileSection}>
             <Skeleton circle height={100} />
             <SkeletonText width={180} height={24} style={{ marginTop: 16 }} />
@@ -292,334 +282,309 @@ export default function InstructorDetailScreen() {
           <SkeletonBox height={60} borderRadius={12} style={{ marginBottom: 24 }} />
           <SkeletonBox height={100} borderRadius={12} style={{ marginBottom: 24 }} />
           <SkeletonBox height={150} borderRadius={12} />
-        </ScrollView>
-      </SafeAreaView>
+        </BlurredHeaderScreen>
+      </>
     );
   }
 
   // Not found state
   if (!instructor) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
+      <>
         <Stack.Screen options={{ headerShown: false }} />
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleBack}>
-            <ArrowLeft size={24} color={colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{t("student.instructorDetail.title")}</Text>
-          <View style={{ width: 40 }} />
-        </View>
-        <View style={styles.emptyContainer}>
-          <EmptyState
-            icon={<BookOpen size={48} color={colors.textSecondary} />}
-            title={t("student.instructorDetail.notFound")}
-            description={t("student.instructorDetail.notFoundDesc")}
-          />
-        </View>
-      </SafeAreaView>
+        <BlurredHeaderScreen
+          title={t("student.instructorDetail.title")}
+          onBack={() => router.back()}
+        >
+          <View style={styles.emptyContainer}>
+            <EmptyState
+              icon={<BookOpen size={48} color={colors.textSecondary} />}
+              title={t("student.instructorDetail.notFound")}
+              description={t("student.instructorDetail.notFoundDesc")}
+            />
+          </View>
+        </BlurredHeaderScreen>
+      </>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <>
       <Stack.Screen options={{ headerShown: false }} />
-
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={handleBack}>
-          <ArrowLeft size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {fullName}
-        </Text>
-        <View style={{ width: 40 }} />
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Animated.View
-          style={{
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }],
-          }}
+      <BlurredHeaderScreen
+        title={fullName}
+        onBack={() => router.back()}
+        scrollable={false}
+        contentPadding={0}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
         >
-          {/* Profile Section */}
-          <View style={styles.profileSection}>
-            <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-              {imageUrl ? (
-                <Image source={{ uri: imageUrl }} style={styles.avatarImage} />
-              ) : (
-                <Text style={[styles.initialsText, { color: palette.common.white }]}>
-                  {initials}
-                </Text>
+          <Animated.View
+            style={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+          >
+            {/* Profile Section */}
+            <View style={styles.profileSection}>
+              <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+                {imageUrl ? (
+                  <Image source={{ uri: imageUrl }} style={styles.avatarImage} />
+                ) : (
+                  <Text style={[styles.initialsText, { color: palette.common.white }]}>
+                    {initials}
+                  </Text>
+                )}
+              </View>
+              <Text style={styles.fullName}>{fullName}</Text>
+              <Text style={styles.roleLabel}>{t("student.instructorDetail.instructor")}</Text>
+
+              {/* Training classes badges */}
+              {trainingClasses.length > 0 && (
+                <View style={styles.classesBadges}>
+                  {trainingClasses.map((cls) => (
+                    <Badge key={cls} label={cls} variant="primary" size="sm" />
+                  ))}
+                </View>
               )}
             </View>
-            <Text style={styles.fullName}>{fullName}</Text>
-            <Text style={styles.roleLabel}>{t("student.instructorDetail.instructor")}</Text>
 
-            {/* Training classes badges */}
-            {trainingClasses.length > 0 && (
-              <View style={styles.classesBadges}>
-                {trainingClasses.map((cls) => (
-                  <Badge key={cls} label={cls} variant="primary" size="sm" />
-                ))}
-              </View>
-            )}
-          </View>
-
-          {/* Contact Buttons */}
-          <View style={styles.contactButtons}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.contactButton,
-                styles.callButton,
-                pressed && { opacity: 0.8 },
-              ]}
-              onPress={handleCall}
-              disabled={!instructor.telephone}
-            >
-              <Phone size={20} color={palette.common.white} />
-              <Text style={styles.callButtonText}>{t("student.dashboard.call")}</Text>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.contactButton,
-                styles.messageButton,
-                { borderColor: colors.border },
-                pressed && { opacity: 0.8 },
-              ]}
-              onPress={handleMessage}
-              disabled={!instructor.email}
-            >
-              <Mail size={20} color={colors.text} />
-              <Text style={[styles.messageButtonText, { color: colors.text }]}>
-                {t("student.dashboard.message")}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* About Section */}
-          {instructor.additional_info && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{t("student.instructorDetail.about")}</Text>
-              <View
-                style={[
-                  styles.card,
-                  styles.aboutCard,
-                  { backgroundColor: colors.card, borderColor: colors.border },
+            {/* Contact Buttons */}
+            <View style={styles.contactButtons}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.contactButton,
+                  styles.callButton,
+                  pressed && { opacity: 0.8 },
                 ]}
+                onPress={handleCall}
+                disabled={!instructor.telephone}
               >
-                <HtmlContent content={instructor.additional_info} />
-              </View>
-            </View>
-          )}
+                <Phone size={20} color={palette.common.white} />
+                <Text style={styles.callButtonText}>{t("student.dashboard.call")}</Text>
+              </Pressable>
 
-          {/* Contact Info Section - Improved with dividers and copy */}
-          {(instructor.telephone || instructor.email) && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{t("student.instructorDetail.contact")}</Text>
-              <View
-                style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.contactButton,
+                  styles.messageButton,
+                  { borderColor: colors.border },
+                  pressed && { opacity: 0.8 },
+                ]}
+                onPress={handleMessage}
+                disabled={!instructor.email}
               >
-                {instructor.telephone && (
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.contactInfoRow,
-                      pressed && { backgroundColor: `${colors.primary}10` },
-                    ]}
-                    onPress={handleCopyPhone}
-                  >
-                    <View
-                      style={[styles.contactIconBg, { backgroundColor: `${colors.primary}15` }]}
-                    >
-                      <Phone size={18} color={colors.primary} />
-                    </View>
-                    <View style={styles.contactInfoContent}>
-                      <Text style={[styles.contactInfoLabel, { color: colors.textSecondary }]}>
-                        {t("student.instructorDetail.phone")}
-                      </Text>
-                      <Text style={[styles.contactInfoValue, { color: colors.text }]}>
-                        {instructor.telephone}
-                      </Text>
-                    </View>
-                    <Animated.View style={{ transform: [{ scale: copyPhoneAnim }] }}>
-                      {copiedPhone ? (
-                        <Check size={20} color={colors.success} />
-                      ) : (
-                        <Copy size={20} color={colors.textSecondary} />
-                      )}
-                    </Animated.View>
-                  </Pressable>
-                )}
-
-                {instructor.telephone && instructor.email && (
-                  <View style={[styles.divider, { backgroundColor: colors.border }]} />
-                )}
-
-                {instructor.email && (
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.contactInfoRow,
-                      pressed && { backgroundColor: `${colors.primary}10` },
-                    ]}
-                    onPress={handleCopyEmail}
-                  >
-                    <View
-                      style={[styles.contactIconBg, { backgroundColor: `${colors.primary}15` }]}
-                    >
-                      <Mail size={18} color={colors.primary} />
-                    </View>
-                    <View style={styles.contactInfoContent}>
-                      <Text style={[styles.contactInfoLabel, { color: colors.textSecondary }]}>
-                        {t("student.instructorDetail.email")}
-                      </Text>
-                      <Text
-                        style={[styles.contactInfoValue, { color: colors.text }]}
-                        numberOfLines={1}
-                      >
-                        {instructor.email}
-                      </Text>
-                    </View>
-                    <Animated.View style={{ transform: [{ scale: copyEmailAnim }] }}>
-                      {copiedEmail ? (
-                        <Check size={20} color={colors.success} />
-                      ) : (
-                        <Copy size={20} color={colors.textSecondary} />
-                      )}
-                    </Animated.View>
-                  </Pressable>
-                )}
-              </View>
+                <Mail size={20} color={colors.text} />
+                <Text style={[styles.messageButtonText, { color: colors.text }]}>
+                  {t("student.dashboard.message")}
+                </Text>
+              </Pressable>
             </View>
-          )}
 
-          {/* Availability Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("student.instructorDetail.availability")}</Text>
-            <View
-              style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-            >
-              {availabilityByDay.length > 0 ? (
-                availabilityByDay.map((day, index) => (
-                  <View
-                    key={`day-${day.dayName}-${index}`}
-                    style={[
-                      styles.availabilityRow,
-                      index < availabilityByDay.length - 1 && {
-                        borderBottomWidth: 1,
-                        borderBottomColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.dayName, { color: colors.text }]}>{day.dayName}</Text>
-                    <View style={styles.slotsContainer}>
-                      {day.slots.map((slot, slotIndex) => (
-                        <View key={slot.id || slotIndex} style={styles.slotRow}>
-                          <Clock size={14} color={colors.textSecondary} />
-                          <Text style={[styles.slotTime, { color: colors.textSecondary }]}>
-                            {formatTimeSlot(slot.from_time)} - {formatTimeSlot(slot.till_time)}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-                ))
-              ) : (
-                <View style={styles.noAvailability}>
-                  <Clock size={24} color={colors.textTertiary} />
-                  <Text style={[styles.noAvailabilityText, { color: colors.textSecondary }]}>
-                    {t("student.instructorDetail.noAvailability")}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
-
-          {/* Appointments Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("student.instructorDetail.appointments")}</Text>
-            {lessonsLoading ? (
-              <View style={styles.lessonsContainer}>
-                <SkeletonBox height={80} borderRadius={12} />
-                <SkeletonBox height={80} borderRadius={12} />
-              </View>
-            ) : instructorLessons.length > 0 ? (
-              <View style={styles.lessonsContainer}>
-                {instructorLessons.map((lesson) => (
-                  <LessonListItem
-                    key={lesson.id}
-                    lesson={lesson}
-                    onPress={() => handleLessonPress(lesson.id)}
-                  />
-                ))}
-              </View>
-            ) : (
-              <View
-                style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <View style={styles.noAvailability}>
-                  <Calendar size={24} color={colors.textTertiary} />
-                  <Text style={[styles.noAvailabilityText, { color: colors.textSecondary }]}>
-                    {t("student.instructorDetail.noAppointments")}
-                  </Text>
+            {/* About Section */}
+            {instructor.additional_info && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>{t("student.instructorDetail.about")}</Text>
+                <View
+                  style={[
+                    styles.card,
+                    styles.aboutCard,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <HtmlContent content={instructor.additional_info} />
                 </View>
               </View>
             )}
-          </View>
-        </Animated.View>
-      </ScrollView>
 
-      {/* Book Lesson FAB */}
-      <View style={styles.fabContainer}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.fab,
-            { backgroundColor: colors.primary },
-            pressed && { opacity: 0.9 },
-          ]}
-          onPress={handleBookLesson}
-        >
-          <CalendarPlus size={22} color={palette.common.white} />
-          <Text style={styles.fabText}>{t("student.instructorDetail.bookLesson")}</Text>
-        </Pressable>
-      </View>
+            {/* Contact Info Section - Improved with dividers and copy */}
+            {(instructor.telephone || instructor.email) && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>{t("student.instructorDetail.contact")}</Text>
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  {instructor.telephone && (
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.contactInfoRow,
+                        pressed && { backgroundColor: `${colors.primary}10` },
+                      ]}
+                      onPress={handleCopyPhone}
+                    >
+                      <View
+                        style={[styles.contactIconBg, { backgroundColor: `${colors.primary}15` }]}
+                      >
+                        <Phone size={18} color={colors.primary} />
+                      </View>
+                      <View style={styles.contactInfoContent}>
+                        <Text style={[styles.contactInfoLabel, { color: colors.textSecondary }]}>
+                          {t("student.instructorDetail.phone")}
+                        </Text>
+                        <Text style={[styles.contactInfoValue, { color: colors.text }]}>
+                          {instructor.telephone}
+                        </Text>
+                      </View>
+                      <Animated.View style={{ transform: [{ scale: copyPhoneAnim }] }}>
+                        {copiedPhone ? (
+                          <Check size={20} color={colors.success} />
+                        ) : (
+                          <Copy size={20} color={colors.textSecondary} />
+                        )}
+                      </Animated.View>
+                    </Pressable>
+                  )}
 
-      <ConfirmationModalComponent />
-      <FeedbackModalComponent />
-    </SafeAreaView>
+                  {instructor.telephone && instructor.email && (
+                    <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                  )}
+
+                  {instructor.email && (
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.contactInfoRow,
+                        pressed && { backgroundColor: `${colors.primary}10` },
+                      ]}
+                      onPress={handleCopyEmail}
+                    >
+                      <View
+                        style={[styles.contactIconBg, { backgroundColor: `${colors.primary}15` }]}
+                      >
+                        <Mail size={18} color={colors.primary} />
+                      </View>
+                      <View style={styles.contactInfoContent}>
+                        <Text style={[styles.contactInfoLabel, { color: colors.textSecondary }]}>
+                          {t("student.instructorDetail.email")}
+                        </Text>
+                        <Text
+                          style={[styles.contactInfoValue, { color: colors.text }]}
+                          numberOfLines={1}
+                        >
+                          {instructor.email}
+                        </Text>
+                      </View>
+                      <Animated.View style={{ transform: [{ scale: copyEmailAnim }] }}>
+                        {copiedEmail ? (
+                          <Check size={20} color={colors.success} />
+                        ) : (
+                          <Copy size={20} color={colors.textSecondary} />
+                        )}
+                      </Animated.View>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+            )}
+
+            {/* Availability Section */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{t("student.instructorDetail.availability")}</Text>
+              <View
+                style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                {availabilityByDay.length > 0 ? (
+                  availabilityByDay.map((day, index) => (
+                    <View
+                      key={`day-${day.dayName}-${index}`}
+                      style={[
+                        styles.availabilityRow,
+                        index < availabilityByDay.length - 1 && {
+                          borderBottomWidth: 1,
+                          borderBottomColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.dayName, { color: colors.text }]}>{day.dayName}</Text>
+                      <View style={styles.slotsContainer}>
+                        {day.slots.map((slot, slotIndex) => (
+                          <View key={slot.id || slotIndex} style={styles.slotRow}>
+                            <Clock size={14} color={colors.textSecondary} />
+                            <Text style={[styles.slotTime, { color: colors.textSecondary }]}>
+                              {formatTimeSlot(slot.from_time)} - {formatTimeSlot(slot.till_time)}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ))
+                ) : (
+                  <View style={styles.noAvailability}>
+                    <Clock size={24} color={colors.textTertiary} />
+                    <Text style={[styles.noAvailabilityText, { color: colors.textSecondary }]}>
+                      {t("student.instructorDetail.noAvailability")}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+
+            {/* Appointments Section */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{t("student.instructorDetail.appointments")}</Text>
+              {lessonsLoading ? (
+                <View style={styles.lessonsContainer}>
+                  <SkeletonBox height={80} borderRadius={12} />
+                  <SkeletonBox height={80} borderRadius={12} />
+                </View>
+              ) : instructorLessons.length > 0 ? (
+                <View style={styles.lessonsContainer}>
+                  {instructorLessons.map((lesson) => (
+                    <LessonListItem
+                      key={lesson.id}
+                      lesson={lesson}
+                      onPress={() => handleLessonPress(lesson.id)}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <View style={styles.noAvailability}>
+                    <Calendar size={24} color={colors.textTertiary} />
+                    <Text style={[styles.noAvailabilityText, { color: colors.textSecondary }]}>
+                      {t("student.instructorDetail.noAppointments")}
+                    </Text>
+                  </View>
+                </View>
+              )}
+            </View>
+          </Animated.View>
+        </ScrollView>
+
+        {/* Book Lesson FAB */}
+        <View style={styles.fabContainer}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.fab,
+              { backgroundColor: colors.primary },
+              pressed && { opacity: 0.9 },
+            ]}
+            onPress={handleBookLesson}
+          >
+            <CalendarPlus size={22} color={palette.common.white} />
+            <Text style={styles.fabText}>{t("student.instructorDetail.bookLesson")}</Text>
+          </Pressable>
+        </View>
+
+        <ConfirmationModalComponent />
+        <FeedbackModalComponent />
+      </BlurredHeaderScreen>
+    </>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -spacing[2],
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: colors.text,
-    flex: 1,
-    textAlign: "center",
-  },
   scrollContent: {
-    padding: spacing[4],
+    paddingHorizontal: spacing[4],
     paddingBottom: 120,
   },
   emptyContainer: {

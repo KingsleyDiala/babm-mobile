@@ -69,13 +69,15 @@ export function FloatingTabBar({ state, descriptors, navigation, intensity }: Fl
   const indicatorHPad = -1;
   const indicatorWidth = tabWidth - indicatorHPad * 2;
 
+  const fallbackAnim = useRef(new Animated.Value(indicatorHPad)).current;
+
   const indicatorTranslateX =
     tabCount > 1
       ? indicatorAnim.interpolate({
           inputRange: state.routes.map((_, i) => i),
           outputRange: state.routes.map((_, i) => indicatorHPad + i * tabWidth),
         })
-      : new Animated.Value(indicatorHPad);
+      : fallbackAnim;
 
   const handleLayout = (e: LayoutChangeEvent) => {
     setContainerWidth(e.nativeEvent.layout.width);
@@ -279,7 +281,7 @@ function TabItem({
             styles.label,
             {
               color,
-              fontWeight: 600,
+              fontWeight: "600",
             },
           ]}
           numberOfLines={1}

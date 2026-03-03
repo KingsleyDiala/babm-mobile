@@ -20,11 +20,11 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import { Shield, Mail, Key, ArrowLeft } from "lucide-react-native";
+import { Shield, Mail, Key } from "lucide-react-native";
 
 import { useStyles, createThemedStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { Button, GradientBackground, OtpInput } from "@/components/ui";
+import { BackButton, Button, GradientBackground, OtpInput } from "@/components/ui";
 import { textStyles } from "@/theme";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
@@ -277,11 +277,6 @@ export default function TwoFactorVerifyScreen() {
     [emailSent, handleSendEmailOtp]
   );
 
-  // Go back
-  const handleBack = useCallback(() => {
-    router.back();
-  }, []);
-
   const dismissKeyboard = () => {
     Keyboard.dismiss();
   };
@@ -314,9 +309,7 @@ export default function TwoFactorVerifyScreen() {
               showsVerticalScrollIndicator={false}
             >
               {/* Back Button */}
-              <Pressable style={styles.backButton} onPress={handleBack}>
-                <ArrowLeft size={24} color={colors.text} />
-              </Pressable>
+              <BackButton />
 
               <Animated.View
                 style={{
@@ -507,16 +500,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flexGrow: 1,
     paddingHorizontal: 20,
     paddingBottom: 32,
-  },
-  backButton: {
-    marginTop: 8,
-    marginBottom: 12,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.card,
-    alignItems: "center",
-    justifyContent: "center",
   },
   iconContainer: {
     alignItems: "center",

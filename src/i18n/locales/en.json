@@ -2115,6 +2115,57 @@
       "filterAssigned": "Assigned",
       "filterUnassigned": "Unassigned"
     },
+    "vacation": {
+      "title": "Leave Requests",
+      "noRequests": "No leave requests",
+      "noRequestsDesc": "You haven't submitted any leave requests yet. Tap the button below to create a new request.",
+      "newRequest": "New Request",
+      "filterAll": "All",
+      "types": {
+        "vacation": "Vacation",
+        "sick_leave": "Sick Leave",
+        "personal_day": "Personal Day",
+        "training": "Training",
+        "other": "Other"
+      },
+      "balance": {
+        "title": "Leave Balance",
+        "annual": "Annual",
+        "used": "Used",
+        "pending": "Pending",
+        "remaining": "Remaining"
+      },
+      "card": {
+        "days": "{{count}} business days",
+        "cancel": "Withdraw",
+        "rejectionReason": "Rejection reason"
+      },
+      "create": {
+        "title": "New Leave Request",
+        "subtitle": "Select type, date range, and optional notes",
+        "leaveType": "Leave Type",
+        "dateRange": "Date Range",
+        "startDate": "From",
+        "endDate": "To",
+        "businessDays": "{{count}} business days",
+        "notes": "Notes",
+        "notesPlaceholder": "Optional notes for your request...",
+        "notesPlaceholderRequired": "Please provide a reason for your request...",
+        "required": "Required",
+        "submit": "Submit Request",
+        "quotaWarning": "Warning: You are exceeding your remaining quota of {{remaining}} days."
+      },
+      "toast": {
+        "created": "Leave request submitted successfully",
+        "cancelled": "Leave request withdrawn",
+        "error": "Failed to process request"
+      },
+      "profile": {
+        "button": "Leave Requests",
+        "noRequests": "No leave requests",
+        "pendingCount": "{{count}} pending"
+      }
+    },
     "availability": {
       "title": "Availability",
       "weeklyPattern": "Weekly Pattern",

@@ -2119,6 +2119,57 @@
       "filterAssigned": "Zugewiesen",
       "filterUnassigned": "Nicht zugewiesen"
     },
+    "vacation": {
+      "title": "Urlaubsanträge",
+      "noRequests": "Keine Urlaubsanträge",
+      "noRequestsDesc": "Sie haben noch keine Urlaubsanträge gestellt. Tippen Sie auf die Schaltfläche unten, um einen neuen Antrag zu erstellen.",
+      "newRequest": "Neuer Antrag",
+      "filterAll": "Alle",
+      "types": {
+        "vacation": "Urlaub",
+        "sick_leave": "Krankheit",
+        "personal_day": "Persönlicher Tag",
+        "training": "Fortbildung",
+        "other": "Sonstiges"
+      },
+      "balance": {
+        "title": "Urlaubskonto",
+        "annual": "Gesamt",
+        "used": "Genutzt",
+        "pending": "Beantragt",
+        "remaining": "Übrig"
+      },
+      "card": {
+        "days": "{{count}} Arbeitstage",
+        "cancel": "Zurückziehen",
+        "rejectionReason": "Ablehnungsgrund"
+      },
+      "create": {
+        "title": "Neuer Urlaubsantrag",
+        "subtitle": "Wählen Sie Art, Zeitraum und ggf. Anmerkungen",
+        "leaveType": "Art des Urlaubs",
+        "dateRange": "Zeitraum",
+        "startDate": "Von",
+        "endDate": "Bis",
+        "businessDays": "{{count}} Arbeitstage",
+        "notes": "Anmerkungen",
+        "notesPlaceholder": "Optionale Anmerkungen zum Antrag...",
+        "notesPlaceholderRequired": "Bitte geben Sie einen Grund für den Antrag an...",
+        "required": "Pflichtfeld",
+        "submit": "Antrag einreichen",
+        "quotaWarning": "Achtung: Sie überschreiten Ihr verbleibendes Kontingent von {{remaining}} Tagen."
+      },
+      "toast": {
+        "created": "Urlaubsantrag erfolgreich eingereicht",
+        "cancelled": "Urlaubsantrag zurückgezogen",
+        "error": "Fehler beim Verarbeiten des Antrags"
+      },
+      "profile": {
+        "button": "Urlaubsanträge",
+        "noRequests": "Keine Urlaubsanträge",
+        "pendingCount": "{{count}} ausstehend"
+      }
+    },
     "availability": {
       "title": "Verfügbarkeit",
       "weeklyPattern": "Wöchentliches Muster",

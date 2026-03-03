@@ -21,10 +21,8 @@ import {
   Platform,
   UIManager,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
 import {
-  ArrowLeft,
   Bell,
   Send,
   Clock,
@@ -43,7 +41,14 @@ import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
 import { createThemedStyles, useStyles } from "@/styles";
-import { EmptyState, Skeleton, SkeletonText, SkeletonBox, Avatar } from "@/components/ui";
+import {
+  EmptyState,
+  Skeleton,
+  SkeletonText,
+  SkeletonBox,
+  Avatar,
+  BlurredHeaderScreen,
+} from "@/components/ui";
 import {
   RequestCard,
   ApprovalModal,
@@ -2121,11 +2126,6 @@ export default function RequestsOffersScreen() {
     refetchOutgoingStudentRequests,
   ]);
 
-  const handleBack = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
-  }, []);
-
   const handleTopTabPress = useCallback(
     (tab: TopTabType) => {
       if (tab !== activeTopTab) {
@@ -2332,14 +2332,12 @@ export default function RequestsOffersScreen() {
   // Loading skeleton
   if (isLoading && !refreshing) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleBack}>
-            <ArrowLeft size={24} color={colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{t("instructor.requestsOffers.title")}</Text>
-          <View style={styles.headerRight} />
-        </View>
+      <BlurredHeaderScreen
+        title={t("instructor.requestsOffers.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+        contentPadding={0}
+      >
         <View style={styles.topTabsContainer}>
           <View style={styles.topTabsRow}>
             <View style={styles.topTabsBackground}>
@@ -2365,32 +2363,28 @@ export default function RequestsOffersScreen() {
           <RequestCardSkeleton />
           <RequestCardSkeleton />
         </ScrollView>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
-  return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <Animated.View style={[styles.header, { opacity: headerAnim }]}>
-        <Pressable
-          style={({ pressed }) => [styles.backButton, pressed && styles.buttonPressed]}
-          onPress={handleBack}
-        >
-          <ArrowLeft size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t("instructor.requestsOffers.title")}</Text>
-        <View style={styles.headerRight}>
-          {totalPendingCount > 0 && (
-            <View style={styles.totalBadge}>
-              <Text style={styles.totalBadgeText}>
-                {totalPendingCount > 99 ? "99+" : totalPendingCount}
-              </Text>
-            </View>
-          )}
-        </View>
-      </Animated.View>
+  // Right element: pending count badge
+  const rightBadge =
+    totalPendingCount > 0 ? (
+      <View style={styles.totalBadge}>
+        <Text style={styles.totalBadgeText}>
+          {totalPendingCount > 99 ? "99+" : totalPendingCount}
+        </Text>
+      </View>
+    ) : undefined;
 
+  return (
+    <BlurredHeaderScreen
+      title={t("instructor.requestsOffers.title")}
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+      rightElement={rightBadge}
+    >
       {/* Top Tabs (Incoming | Outgoing) */}
       <Animated.View style={[styles.topTabsContainer, { opacity: topTabsAnim }]}>
         <View style={styles.topTabsRow}>
@@ -2689,7 +2683,7 @@ export default function RequestsOffersScreen() {
 
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
@@ -2698,36 +2692,8 @@ export default function RequestsOffersScreen() {
 // ============================================================================
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-  },
   buttonPressed: {
     opacity: 0.7,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  headerRight: {
-    width: 40,
-    alignItems: "flex-end",
   },
   totalBadge: {
     backgroundColor: colors.primary,

@@ -30,6 +30,8 @@ interface VehicleCarouselProps {
   vehicles: Vehicle[];
   /** Show skeleton loading state */
   isLoading?: boolean;
+  /** Called when a vehicle card is pressed */
+  onVehiclePress?: (vehicleId: string) => void;
 }
 
 /**
@@ -182,7 +184,11 @@ function VehicleCardSkeleton() {
 /**
  * Horizontal carousel for vehicles with pagination dots
  */
-export function VehicleCarousel({ vehicles, isLoading = false }: VehicleCarouselProps) {
+export function VehicleCarousel({
+  vehicles,
+  isLoading = false,
+  onVehiclePress,
+}: VehicleCarouselProps) {
   const { colors } = useStyles();
   const { width: screenWidth } = useWindowDimensions();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -211,8 +217,14 @@ export function VehicleCarousel({ vehicles, isLoading = false }: VehicleCarousel
   }
 
   // Single vehicle - no carousel needed
-  if (vehicles.length === 1 && vehicles[0]) {
-    return <VehicleCard vehicle={vehicles[0]} />;
+  const firstVehicle = vehicles[0];
+  if (vehicles.length === 1 && firstVehicle) {
+    return (
+      <VehicleCard
+        vehicle={firstVehicle}
+        onPress={onVehiclePress ? () => onVehiclePress(firstVehicle.id) : undefined}
+      />
+    );
   }
 
   // Multiple vehicles - show carousel
@@ -235,7 +247,11 @@ export function VehicleCarousel({ vehicles, isLoading = false }: VehicleCarousel
             key={vehicle.id}
             style={[styles.cardWrapper, index === vehicles.length - 1 && styles.lastCardWrapper]}
           >
-            <VehicleCard vehicle={vehicle} width={cardWidth} />
+            <VehicleCard
+              vehicle={vehicle}
+              width={cardWidth}
+              onPress={onVehiclePress ? () => onVehiclePress(vehicle.id) : undefined}
+            />
           </View>
         ))}
       </ScrollView>

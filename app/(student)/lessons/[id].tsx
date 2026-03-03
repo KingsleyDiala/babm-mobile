@@ -4,9 +4,8 @@
  */
 
 import { useState, useCallback, useMemo } from "react";
-import { View, Text, ScrollView, Pressable, Linking, RefreshControl } from "react-native";
-import { useLocalSearchParams, router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View, Text, Pressable, Linking } from "react-native";
+import { useLocalSearchParams, router, Stack } from "expo-router";
 import { useSetAtom } from "jotai";
 import {
   Calendar,
@@ -22,7 +21,6 @@ import {
   Moon,
   Sparkles,
   ClipboardCheck,
-  ChevronLeft,
   ChevronRight,
   FileText,
   CheckCircle,
@@ -46,6 +44,7 @@ import { format, parseISO } from "date-fns";
 import { createThemedStyles, useStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
 import {
+  BlurredHeaderScreen,
   EmptyState,
   Badge,
   Button,
@@ -214,7 +213,6 @@ export default function LessonDetailScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const styles = useDetailStyles();
-  const insets = useSafeAreaInsets();
 
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
@@ -253,11 +251,6 @@ export default function LessonDetailScreen() {
       setRefreshing(false);
     }
   }, [refetch]);
-
-  const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
-  };
 
   const handleCall = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -647,20 +640,11 @@ export default function LessonDetailScreen() {
   // Loading skeleton
   if (isLoading) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        {/* Header Skeleton */}
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleBack}>
-            <ChevronLeft size={24} color={colors.text} />
-          </Pressable>
-          <SkeletonText width={150} height={20} />
-          <View style={{ width: 40 }} />
-        </View>
-
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <BlurredHeaderScreen
+          title={t("student.lessons.lessonDetails")}
+          onBack={() => router.back()}
         >
           {/* Hero Card Skeleton */}
           <View style={styles.heroCard}>
@@ -692,72 +676,53 @@ export default function LessonDetailScreen() {
           <SkeletonBox width="100%" height={100} borderRadius={16} style={{ marginBottom: 12 }} />
           <SkeletonBox width="100%" height={140} borderRadius={16} style={{ marginBottom: 12 }} />
           <SkeletonBox width="100%" height={80} borderRadius={16} />
-        </ScrollView>
-      </View>
+        </BlurredHeaderScreen>
+      </>
     );
   }
 
   // Error state
   if (error || !lesson) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleBack}>
-            <ChevronLeft size={24} color={colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{t("student.lessons.details")}</Text>
-          <View style={{ width: 40 }} />
-        </View>
-        <View style={styles.errorContainer}>
-          <EmptyState
-            icon={<AlertCircle size={56} color={colors.textSecondary} />}
-            title={t("common.error")}
-            description={error?.message || t("student.lessons.detail.errors.notFound")}
-            action={
-              <Button title={t("common.retry")} onPress={() => refetch()} variant="outline" />
-            }
-            asCard={false}
-          />
-        </View>
-      </View>
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <BlurredHeaderScreen title={t("student.lessons.details")} onBack={() => router.back()}>
+          <View style={styles.errorContainer}>
+            <EmptyState
+              icon={<AlertCircle size={56} color={colors.textSecondary} />}
+              title={t("common.error")}
+              description={error?.message || t("student.lessons.detail.errors.notFound")}
+              action={
+                <Button title={t("common.retry")} onPress={() => refetch()} variant="outline" />
+              }
+              asCard={false}
+            />
+          </View>
+        </BlurredHeaderScreen>
+      </>
     );
   }
 
-  return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Compact Header */}
-      <View style={styles.header}>
-        <Pressable
-          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-          onPress={handleBack}
-        >
-          <ChevronLeft size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{getLocalizedLessonTypeLabel(lesson.type, t)}</Text>
-        {moreOptions.length > 0 ? (
-          <Pressable
-            style={({ pressed }) => [styles.moreButton, pressed && styles.moreButtonPressed]}
-            onPress={handleMorePress}
-          >
-            <MoreHorizontal size={20} color={colors.text} />
-          </Pressable>
-        ) : (
-          <View style={{ width: 40 }} />
-        )}
-      </View>
+  // Right element for the header - more options button
+  const headerRightElement =
+    moreOptions.length > 0 ? (
+      <Pressable
+        style={({ pressed }) => [styles.moreButton, pressed && styles.moreButtonPressed]}
+        onPress={handleMorePress}
+      >
+        <MoreHorizontal size={20} color={colors.text} />
+      </Pressable>
+    ) : undefined;
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <BlurredHeaderScreen
+        title={getLocalizedLessonTypeLabel(lesson.type, t)}
+        onBack={() => router.back()}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        rightElement={headerRightElement}
       >
         {/* Pending Cancellation Warning */}
         {hasPendingCancellation && (
@@ -1177,119 +1142,77 @@ export default function LessonDetailScreen() {
           </Pressable>
         )}
 
-        {/* Bottom Spacing */}
-        <View style={{ height: 40 }} />
-      </ScrollView>
-
-      {/* More Options Bottom Sheet */}
-      <MoreOptionsSheet
-        visible={showMoreOptions}
-        onClose={() => setShowMoreOptions(false)}
-        options={moreOptions}
-      />
-
-      {/* Cancellation Modal */}
-      <CancellationModal
-        visible={showCancelModal}
-        onClose={() => setShowCancelModal(false)}
-        lesson={lesson}
-        onConfirm={handleCancelConfirm}
-        isLoading={isCancelling}
-      />
-
-      {/* Rating Sheet */}
-      {lesson && lesson.instructor && (
-        <LessonRatingSheet
-          visible={showRatingSheet}
-          lesson={{
-            id: lesson.id,
-            type: lesson.type,
-            start: lesson.start,
-            end: lesson.end,
-            completed_at: lesson.end,
-            instructor: {
-              id: lesson.instructor.id,
-              first_name: lesson.instructor.first_name,
-              last_name: lesson.instructor.last_name,
-              email: lesson.instructor.email || "",
-              telephone: lesson.instructor.telephone || null,
-              image: lesson.instructor.image,
-            },
-            class: lesson.class,
-            skipped_count: 0,
-          }}
-          onSubmit={handleSubmitRating}
-          onSkip={handleSkipRating}
-          onClose={() => setShowRatingSheet(false)}
-          isSubmitting={isSubmittingRating}
-          isSkipping={isSkippingRating}
+        {/* More Options Bottom Sheet */}
+        <MoreOptionsSheet
+          visible={showMoreOptions}
+          onClose={() => setShowMoreOptions(false)}
+          options={moreOptions}
         />
-      )}
 
-      {/* View Rating Sheet */}
-      <ViewRatingSheet
-        visible={showViewRatingSheet}
-        lesson={lesson}
-        onClose={() => setShowViewRatingSheet(false)}
-      />
-
-      {/* Invoice PDF Viewer */}
-      {lesson?.invoice && (
-        <InvoicePDFViewer
-          visible={showInvoiceViewer}
-          invoice={lesson.invoice}
-          onClose={() => setShowInvoiceViewer(false)}
+        {/* Cancellation Modal */}
+        <CancellationModal
+          visible={showCancelModal}
+          onClose={() => setShowCancelModal(false)}
+          lesson={lesson}
+          onConfirm={handleCancelConfirm}
+          isLoading={isCancelling}
         />
-      )}
 
-      {/* Feedback and Confirmation Modals */}
-      <FeedbackModalComponent />
-      <LessonsFeedbackModal />
-      <ConfirmationModalComponent />
-    </View>
+        {/* Rating Sheet */}
+        {lesson && lesson.instructor && (
+          <LessonRatingSheet
+            visible={showRatingSheet}
+            lesson={{
+              id: lesson.id,
+              type: lesson.type,
+              start: lesson.start,
+              end: lesson.end,
+              completed_at: lesson.end,
+              instructor: {
+                id: lesson.instructor.id,
+                first_name: lesson.instructor.first_name,
+                last_name: lesson.instructor.last_name,
+                email: lesson.instructor.email || "",
+                telephone: lesson.instructor.telephone || null,
+                image: lesson.instructor.image,
+              },
+              class: lesson.class,
+              skipped_count: 0,
+            }}
+            onSubmit={handleSubmitRating}
+            onSkip={handleSkipRating}
+            onClose={() => setShowRatingSheet(false)}
+            isSubmitting={isSubmittingRating}
+            isSkipping={isSkippingRating}
+          />
+        )}
+
+        {/* View Rating Sheet */}
+        <ViewRatingSheet
+          visible={showViewRatingSheet}
+          lesson={lesson}
+          onClose={() => setShowViewRatingSheet(false)}
+        />
+
+        {/* Invoice PDF Viewer */}
+        {lesson?.invoice && (
+          <InvoicePDFViewer
+            visible={showInvoiceViewer}
+            invoice={lesson.invoice}
+            onClose={() => setShowInvoiceViewer(false)}
+          />
+        )}
+
+        {/* Feedback and Confirmation Modals */}
+        <FeedbackModalComponent />
+        <LessonsFeedbackModal />
+        <ConfirmationModalComponent />
+      </BlurredHeaderScreen>
+    </>
   );
 }
 
 const useDetailStyles = createThemedStyles((colors) => ({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  backButtonPressed: {
-    opacity: 0.7,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
   errorContainer: {
     flex: 1,
     justifyContent: "center",

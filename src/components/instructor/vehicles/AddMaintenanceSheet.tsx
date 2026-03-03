@@ -4,17 +4,13 @@
  */
 
 import { useState, useCallback } from "react";
-import { Text, TouchableOpacity, TextInput, ScrollView, Platform } from "react-native";
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { Calendar } from "lucide-react-native";
+import { Text, TouchableOpacity, TextInput, ScrollView } from "react-native";
 import * as Haptics from "expo-haptics";
-import { format } from "date-fns";
-import { de } from "date-fns/locale";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useTranslation } from "@/i18n";
 import { sanitizeTextInput } from "@/utils/validation";
-import { BottomSheet, Button } from "@/components/ui";
+import { BottomSheet, Button, DateTimePickerField } from "@/components/ui";
 import { createVehicleMaintenanceLog } from "@/api/vehicle.api";
 import { useStyles } from "@/styles";
 import { useSharedSheetStyles } from "./shared-sheet-styles";
@@ -58,7 +54,6 @@ export function AddMaintenanceSheet({
   const [maintCost, setMaintCost] = useState("");
   const [maintMileage, setMaintMileage] = useState("");
   const [maintPerformedBy, setMaintPerformedBy] = useState("");
-  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const resetForm = useCallback(() => {
     setMaintType("");
@@ -67,7 +62,6 @@ export function AddMaintenanceSheet({
     setMaintCost("");
     setMaintMileage("");
     setMaintPerformedBy("");
-    setShowDatePicker(false);
   }, []);
 
   const addMutation = useMutation({
@@ -151,31 +145,14 @@ export function AddMaintenanceSheet({
       </ScrollView>
 
       {/* Date */}
-      <Text style={styles.fieldLabel}>{t("instructor.vehicles.maintenanceDate")}</Text>
-      <TouchableOpacity style={styles.datePickerButton} onPress={() => setShowDatePicker(true)}>
-        <Calendar size={18} color={colors.primary} strokeWidth={2} />
-        <Text style={styles.datePickerText}>{format(maintDate, "dd.MM.yyyy", { locale: de })}</Text>
-      </TouchableOpacity>
-      {showDatePicker && (
-        <DateTimePicker
-          value={maintDate}
-          mode="date"
-          display={Platform.OS === "ios" ? "inline" : "default"}
-          maximumDate={new Date()}
-          locale="de"
-          onChange={(_e: DateTimePickerEvent, date?: Date) => {
-            if (Platform.OS === "android") {
-              setShowDatePicker(false);
-            }
-            if (date) setMaintDate(date);
-          }}
-        />
-      )}
-      {showDatePicker && Platform.OS === "ios" && (
-        <TouchableOpacity style={styles.pickerDoneButton} onPress={() => setShowDatePicker(false)}>
-          <Text style={styles.pickerDoneText}>{t("common.done")}</Text>
-        </TouchableOpacity>
-      )}
+      <DateTimePickerField
+        value={maintDate}
+        onChange={setMaintDate}
+        mode="date"
+        label={t("instructor.vehicles.maintenanceDate")}
+        maximumDate={new Date()}
+        buttonStyle={styles.datePickerButton}
+      />
 
       {/* Description */}
       <Text style={styles.fieldLabel}>{t("instructor.vehicles.maintenanceDescription")}</Text>
