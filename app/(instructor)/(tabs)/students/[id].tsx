@@ -22,7 +22,6 @@ import { Swipeable } from "react-native-gesture-handler";
 import * as ExpoClipboard from "expo-clipboard";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
   Phone,
@@ -69,7 +68,7 @@ import { de, enUS } from "date-fns/locale";
 
 import { useTranslation, getCurrentLocale } from "@/i18n";
 import {
-  ScreenHeader,
+  BlurredHeaderScreen,
   Button,
   Avatar,
   Skeleton,
@@ -1406,22 +1405,23 @@ export default function StudentProfileScreen() {
   // Show skeleton while loading
   if (isStudentsLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <ScreenHeader title="" includeSafeArea={false} />
+      <BlurredHeaderScreen title="" onBack={() => router.back()}>
         <StudentProfileSkeleton />
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   // Show not found if student doesn't exist after loading
   if (!student && !isStudentsLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ScreenHeader title={t("instructor.students.studentProfile")} />
+      <BlurredHeaderScreen
+        title={t("instructor.students.studentProfile")}
+        onBack={() => router.back()}
+      >
         <View style={styles.notFoundContainer}>
           <Text style={styles.notFoundText}>{t("instructor.students.studentNotFound")}</Text>
         </View>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
@@ -1439,9 +1439,12 @@ export default function StudentProfileScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenHeader title="" includeSafeArea={false} />
-
+    <BlurredHeaderScreen
+      title=""
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+    >
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Profile Header */}
         <Animated.View
@@ -2543,15 +2546,11 @@ export default function StudentProfileScreen() {
 
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   scrollContent: {
     paddingBottom: 92,
   },

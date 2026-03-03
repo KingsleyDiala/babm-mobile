@@ -16,10 +16,8 @@ import {
   Platform,
   UIManager,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
-  ArrowLeft,
   Clock,
   CheckCircle,
   XCircle,
@@ -36,7 +34,7 @@ import * as Haptics from "expo-haptics";
 import { useTranslation } from "@/i18n";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { createThemedStyles, useStyles } from "@/styles";
-import { EmptyState, SkeletonBox } from "@/components/ui";
+import { EmptyState, SkeletonBox, BlurredHeaderScreen } from "@/components/ui";
 import { StudentRequestCard, RequestCardSkeleton } from "@/components/student";
 import { useStudentRequests } from "@/hooks/useStudentRequests";
 import type { BookingRequest } from "@/types/booking";
@@ -119,7 +117,6 @@ export default function StudentRequestsScreen() {
   const dateScrollRef = useRef<ScrollView>(null);
 
   // Animation values
-  const headerAnim = useRef(new Animated.Value(0)).current;
   const statsAnim = useRef(new Animated.Value(0)).current;
   const filtersAnim = useRef(new Animated.Value(0)).current;
   const contentAnim = useRef(new Animated.Value(0)).current;
@@ -150,7 +147,7 @@ export default function StudentRequestsScreen() {
 
   // Run entrance animations
   useEffect(() => {
-    const animations = [headerAnim, statsAnim, filtersAnim, contentAnim];
+    const animations = [statsAnim, filtersAnim, contentAnim];
     const createFadeIn = (anim: Animated.Value, delay: number) =>
       Animated.timing(anim, {
         toValue: 1,
@@ -160,7 +157,7 @@ export default function StudentRequestsScreen() {
       });
 
     Animated.parallel(animations.map((anim, index) => createFadeIn(anim, index * 80))).start();
-  }, [headerAnim, statsAnim, filtersAnim, contentAnim]);
+  }, [statsAnim, filtersAnim, contentAnim]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -171,11 +168,6 @@ export default function StudentRequestsScreen() {
       setRefreshing(false);
     }
   }, [refetch]);
-
-  const handleBack = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.back();
-  };
 
   const handleTabPress = (tab: TabType) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -353,16 +345,12 @@ export default function StudentRequestsScreen() {
   // Loading skeleton
   if (isLoading && !refreshing) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleBack}>
-            <ArrowLeft size={24} color={colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{t("student.requests.title")}</Text>
-          <View style={{ width: 40 }} />
-        </View>
-
+      <BlurredHeaderScreen
+        title={t("student.requests.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+        contentPadding={0}
+      >
         {/* Stats Skeleton */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.statsContainer}>
           <View style={styles.statsContent}>
@@ -381,30 +369,26 @@ export default function StudentRequestsScreen() {
           <RequestCardSkeleton />
           <RequestCardSkeleton />
         </ScrollView>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
-  return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <Animated.View style={[styles.header, { opacity: headerAnim }]}>
-        <Pressable
-          style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.7 }]}
-          onPress={handleBack}
-        >
-          <ArrowLeft size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t("student.requests.title")}</Text>
-        <View style={styles.headerRight}>
-          {requests.length > 0 && (
-            <View style={styles.totalBadge}>
-              <Text style={styles.totalBadgeText}>{requests.length}</Text>
-            </View>
-          )}
-        </View>
-      </Animated.View>
+  // Badge for header right element
+  const headerBadge =
+    requests.length > 0 ? (
+      <View style={styles.totalBadge}>
+        <Text style={styles.totalBadgeText}>{requests.length}</Text>
+      </View>
+    ) : undefined;
 
+  return (
+    <BlurredHeaderScreen
+      title={t("student.requests.title")}
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+      rightElement={headerBadge}
+    >
       {/* Stats Pills */}
       <Animated.View style={{ opacity: statsAnim }}>
         <ScrollView
@@ -613,39 +597,11 @@ export default function StudentRequestsScreen() {
       </Animated.View>
 
       <ConfirmationModalComponent />
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  headerRight: {
-    width: 40,
-    alignItems: "flex-end",
-  },
   totalBadge: {
     backgroundColor: colors.primary,
     borderRadius: 12,

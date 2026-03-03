@@ -4,18 +4,8 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-  Platform,
-  Modal,
-  Pressable,
-} from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Image, Modal, Pressable } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   Car,
   Fuel,
@@ -34,6 +24,7 @@ import {
   BookOpen,
   MoreHorizontal,
 } from "lucide-react-native";
+import { DateTimePickerField } from "@/components/ui";
 import * as Haptics from "expo-haptics";
 import { format, parseISO, addHours, setHours, setMinutes } from "date-fns";
 import { de } from "date-fns/locale";
@@ -174,50 +165,6 @@ function AppointmentCard({ appointment }: { appointment: VehicleAppointment }) {
 }
 
 /**
- * iOS Picker Modal Component
- * Wraps DateTimePicker in a modal with Done button for iOS
- */
-function IOSPickerModal({
-  visible,
-  onClose,
-  title,
-  children,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-}) {
-  const styles = usePickerModalStyles();
-  const { colors } = useStyles();
-  const { t } = useTranslation();
-
-  return (
-    <Modal visible={visible} transparent animationType="slide">
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{title}</Text>
-            <TouchableOpacity
-              style={styles.doneButton}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                onClose();
-              }}
-            >
-              <Text style={[styles.doneButtonText, { color: colors.primary }]}>
-                {t("common.done")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.pickerContainer}>{children}</View>
-        </Pressable>
-      </Pressable>
-    </Modal>
-  );
-}
-
-/**
  * Availability Checker Component
  */
 function AvailabilityChecker({ vehicleId }: { vehicleId: string }) {
@@ -233,15 +180,7 @@ function AvailabilityChecker({ vehicleId }: { vehicleId: string }) {
   const [selectedDate, setSelectedDate] = useState<Date>(now);
   const [startTime, setStartTime] = useState<Date>(defaultStart);
   const [endTime, setEndTime] = useState<Date>(defaultEnd);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [showStartTimePicker, setShowStartTimePicker] = useState(false);
-  const [showEndTimePicker, setShowEndTimePicker] = useState(false);
   const [hasChecked, setHasChecked] = useState(false);
-
-  // Temporary values for iOS picker (only applied on Done)
-  const [tempDate, setTempDate] = useState<Date>(now);
-  const [tempStartTime, setTempStartTime] = useState<Date>(defaultStart);
-  const [tempEndTime, setTempEndTime] = useState<Date>(defaultEnd);
 
   const { checkAvailability, isChecking, result, error, reset } = useVehicleAvailability({
     vehicleId,
@@ -266,7 +205,6 @@ function AvailabilityChecker({ vehicleId }: { vehicleId: string }) {
   useEffect(() => {
     if (error && hasChecked) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      // Extract error message from API response
       const apiError = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
         apiError.response?.data?.message || apiError.message || t("common.errorOccurred");
@@ -278,7 +216,6 @@ function AvailabilityChecker({ vehicleId }: { vehicleId: string }) {
   const handleCheckAvailability = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    // Combine date with times
     const startDateTime = new Date(selectedDate);
     startDateTime.setHours(startTime.getHours(), startTime.getMinutes(), 0, 0);
 
@@ -292,221 +229,69 @@ function AvailabilityChecker({ vehicleId }: { vehicleId: string }) {
     setHasChecked(true);
   }, [selectedDate, startTime, endTime, checkAvailability]);
 
-  // Date picker handlers
-  const openDatePicker = useCallback(() => {
-    setTempDate(selectedDate);
-    setShowDatePicker(true);
-  }, [selectedDate]);
-
   const handleDateChange = useCallback(
-    (_event: unknown, date?: Date) => {
-      if (Platform.OS === "android") {
-        setShowDatePicker(false);
-        if (date) {
-          setSelectedDate(date);
-          reset();
-          setHasChecked(false);
-        }
-      } else if (date) {
-        setTempDate(date);
-      }
+    (date: Date) => {
+      setSelectedDate(date);
+      reset();
+      setHasChecked(false);
     },
     [reset]
   );
-
-  const confirmDateSelection = useCallback(() => {
-    setSelectedDate(tempDate);
-    reset();
-    setHasChecked(false);
-    setShowDatePicker(false);
-  }, [tempDate, reset]);
-
-  // Start time picker handlers
-  const openStartTimePicker = useCallback(() => {
-    setTempStartTime(startTime);
-    setShowStartTimePicker(true);
-  }, [startTime]);
 
   const handleStartTimeChange = useCallback(
-    (_event: unknown, time?: Date) => {
-      if (Platform.OS === "android") {
-        setShowStartTimePicker(false);
-        if (time) {
-          setStartTime(time);
-          setEndTime(addHours(time, 1));
-          reset();
-          setHasChecked(false);
-        }
-      } else if (time) {
-        setTempStartTime(time);
-      }
+    (time: Date) => {
+      setStartTime(time);
+      setEndTime(addHours(time, 1));
+      reset();
+      setHasChecked(false);
     },
     [reset]
   );
-
-  const confirmStartTimeSelection = useCallback(() => {
-    setStartTime(tempStartTime);
-    setEndTime(addHours(tempStartTime, 1));
-    reset();
-    setHasChecked(false);
-    setShowStartTimePicker(false);
-  }, [tempStartTime, reset]);
-
-  // End time picker handlers
-  const openEndTimePicker = useCallback(() => {
-    setTempEndTime(endTime);
-    setShowEndTimePicker(true);
-  }, [endTime]);
 
   const handleEndTimeChange = useCallback(
-    (_event: unknown, time?: Date) => {
-      if (Platform.OS === "android") {
-        setShowEndTimePicker(false);
-        if (time) {
-          setEndTime(time);
-          reset();
-          setHasChecked(false);
-        }
-      } else if (time) {
-        setTempEndTime(time);
-      }
+    (time: Date) => {
+      setEndTime(time);
+      reset();
+      setHasChecked(false);
     },
     [reset]
   );
-
-  const confirmEndTimeSelection = useCallback(() => {
-    setEndTime(tempEndTime);
-    reset();
-    setHasChecked(false);
-    setShowEndTimePicker(false);
-  }, [tempEndTime, reset]);
-
-  // Render picker based on platform
-  const renderDatePicker = () => {
-    if (!showDatePicker) return null;
-
-    const picker = (
-      <DateTimePicker
-        value={Platform.OS === "ios" ? tempDate : selectedDate}
-        mode="date"
-        display={Platform.OS === "ios" ? "spinner" : "default"}
-        onChange={handleDateChange}
-        minimumDate={new Date()}
-        locale="de"
-      />
-    );
-
-    if (Platform.OS === "ios") {
-      return (
-        <IOSPickerModal
-          visible={showDatePicker}
-          onClose={confirmDateSelection}
-          title={t("instructor.vehicles.selectDate")}
-        >
-          {picker}
-        </IOSPickerModal>
-      );
-    }
-
-    return picker;
-  };
-
-  const renderStartTimePicker = () => {
-    if (!showStartTimePicker) return null;
-
-    const picker = (
-      <DateTimePicker
-        value={Platform.OS === "ios" ? tempStartTime : startTime}
-        mode="time"
-        display={Platform.OS === "ios" ? "spinner" : "default"}
-        onChange={handleStartTimeChange}
-        is24Hour
-        locale="de"
-      />
-    );
-
-    if (Platform.OS === "ios") {
-      return (
-        <IOSPickerModal
-          visible={showStartTimePicker}
-          onClose={confirmStartTimeSelection}
-          title={t("instructor.vehicles.startTime")}
-        >
-          {picker}
-        </IOSPickerModal>
-      );
-    }
-
-    return picker;
-  };
-
-  const renderEndTimePicker = () => {
-    if (!showEndTimePicker) return null;
-
-    const picker = (
-      <DateTimePicker
-        value={Platform.OS === "ios" ? tempEndTime : endTime}
-        mode="time"
-        display={Platform.OS === "ios" ? "spinner" : "default"}
-        onChange={handleEndTimeChange}
-        is24Hour
-        locale="de"
-      />
-    );
-
-    if (Platform.OS === "ios") {
-      return (
-        <IOSPickerModal
-          visible={showEndTimePicker}
-          onClose={confirmEndTimeSelection}
-          title={t("instructor.vehicles.endTime")}
-        >
-          {picker}
-        </IOSPickerModal>
-      );
-    }
-
-    return picker;
-  };
 
   return (
     <View style={styles.container}>
       <Text style={styles.sectionTitle}>{t("instructor.vehicles.checkAvailability")}</Text>
 
       {/* Date Picker */}
-      <View style={styles.fieldContainer}>
-        <Text style={styles.fieldLabel}>{t("instructor.vehicles.selectDate")}</Text>
-        <TouchableOpacity style={styles.pickerButton} onPress={openDatePicker}>
-          <Calendar size={20} color={colors.primary} strokeWidth={2} />
-          <Text style={styles.pickerText}>
-            {format(selectedDate, "EEE, d. MMM yyyy", { locale: de })}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {renderDatePicker()}
+      <DateTimePickerField
+        value={selectedDate}
+        onChange={handleDateChange}
+        mode="date"
+        label={t("instructor.vehicles.selectDate")}
+        minimumDate={new Date()}
+        style={styles.fieldContainer}
+        buttonStyle={styles.pickerButton}
+      />
 
       {/* Time Pickers */}
       <View style={styles.timeRow}>
-        <View style={styles.timeField}>
-          <Text style={styles.fieldLabel}>{t("instructor.vehicles.startTime")}</Text>
-          <TouchableOpacity style={styles.pickerButton} onPress={openStartTimePicker}>
-            <Clock size={20} color={colors.primary} strokeWidth={2} />
-            <Text style={styles.pickerText}>{format(startTime, "HH:mm")}</Text>
-          </TouchableOpacity>
-        </View>
+        <DateTimePickerField
+          value={startTime}
+          onChange={handleStartTimeChange}
+          mode="time"
+          label={t("instructor.vehicles.startTime")}
+          style={styles.timeField}
+          buttonStyle={styles.pickerButton}
+        />
 
-        <View style={styles.timeField}>
-          <Text style={styles.fieldLabel}>{t("instructor.vehicles.endTime")}</Text>
-          <TouchableOpacity style={styles.pickerButton} onPress={openEndTimePicker}>
-            <Clock size={20} color={colors.primary} strokeWidth={2} />
-            <Text style={styles.pickerText}>{format(endTime, "HH:mm")}</Text>
-          </TouchableOpacity>
-        </View>
+        <DateTimePickerField
+          value={endTime}
+          onChange={handleEndTimeChange}
+          mode="time"
+          label={t("instructor.vehicles.endTime")}
+          style={styles.timeField}
+          buttonStyle={styles.pickerButton}
+        />
       </View>
-
-      {renderStartTimePicker()}
-      {renderEndTimePicker()}
 
       {/* Check Button */}
       <Button
@@ -1259,45 +1044,5 @@ const useAvailabilityStyles = createThemedStyles((colors) => ({
     fontSize: 16,
     fontWeight: "600",
     color: common.white,
-  },
-}));
-
-const usePickerModalStyles = createThemedStyles((colors) => ({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "flex-end",
-  },
-  modalContent: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: borderRadius.xl,
-    borderTopRightRadius: borderRadius.xl,
-    paddingBottom: spacing[8],
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[4],
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  doneButton: {
-    paddingHorizontal: spacing[2],
-    paddingVertical: spacing[1],
-  },
-  doneButtonText: {
-    fontSize: 17,
-    fontWeight: "600",
-  },
-  pickerContainer: {
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[2],
   },
 }));

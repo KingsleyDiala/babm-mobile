@@ -1,37 +1,51 @@
 /**
  * BackButton Component
- * Circular back button matching the login screen style
- * Use this for standalone back buttons (not in a header)
+ * Reusable back button matching the BlurredHeaderScreen header style.
+ * 44x44 circular button with ChevronLeft, spring scale animation, and haptic feedback.
+ *
+ * Use this for screens that don't use BlurredHeaderScreen but need the same back button.
  */
 
-import { Pressable, View } from "react-native";
+import { useRef } from "react";
+import { Pressable, Animated, useColorScheme } from "react-native";
 import { router } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
 
-import { createThemedStyles, useStyles, iconSizes } from "@/styles";
-import { useTranslation } from "@/i18n";
+import { useStyles } from "@/styles";
 
 interface BackButtonProps {
   /** Custom back action (default: router.back()) */
   onPress?: () => void;
-  /** Size variant (default: 'md') */
-  size?: "sm" | "md" | "lg";
-  /** Accessibility label for screen readers. Defaults to "Go back" */
+  /** Accessibility label for screen readers */
   accessibilityLabel?: string;
 }
 
-const SIZES = {
-  sm: { button: 32, icon: iconSizes.sm },
-  md: { button: 40, icon: iconSizes.md },
-  lg: { button: 48, icon: iconSizes.lg },
-} as const;
-
-export function BackButton({ onPress, size = "md", accessibilityLabel }: BackButtonProps) {
-  const { t } = useTranslation();
-  const styles = useButtonStyles();
+export function BackButton({ onPress, accessibilityLabel }: BackButtonProps) {
   const { colors } = useStyles();
+  const colorScheme = useColorScheme();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.9,
+      friction: 8,
+      tension: 200,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 150,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const handlePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (onPress) {
       onPress();
     } else {
@@ -39,50 +53,28 @@ export function BackButton({ onPress, size = "md", accessibilityLabel }: BackBut
     }
   };
 
-  const sizeConfig = SIZES[size];
-
   return (
-    <Pressable
-      style={({ pressed }) => [styles.container, pressed && styles.pressed]}
-      onPress={handlePress}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || t("common.accessibility.goBack")}
-    >
-      <View
-        style={[
-          styles.circle,
-          {
-            width: sizeConfig.button,
-            height: sizeConfig.button,
-          },
-        ]}
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <Pressable
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colorScheme === "dark" ? "rgba(255,255,255,0.18)" : "#FFFFFF",
+        }}
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
       >
-        <ChevronLeft size={sizeConfig.icon} color={colors.text} />
-      </View>
-    </Pressable>
+        <ChevronLeft size={26} color={colors.text} strokeWidth={2.5} />
+      </Pressable>
+    </Animated.View>
   );
 }
-
-const useButtonStyles = createThemedStyles((colors) => ({
-  container: {
-    alignSelf: "flex-start",
-  },
-  circle: {
-    borderRadius: 9999,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    // Subtle shadow for depth
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-}));
 
 export default BackButton;

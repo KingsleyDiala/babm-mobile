@@ -62,6 +62,9 @@ export { AuthGuard } from "./AuthGuard";
 export { VehicleCard } from "./VehicleCard";
 export { VehicleCarousel } from "./VehicleCarousel";
 
+// Form components
+export { DateTimePickerField } from "./DateTimePickerField";
+
 // Sheet components
 export { BottomSheet } from "./BottomSheet";
 export { OptionsSheet, type OptionsSheetOption, type OptionsSheetProps } from "./OptionsSheet";

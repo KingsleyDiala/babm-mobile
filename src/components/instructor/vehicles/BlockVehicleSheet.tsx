@@ -4,18 +4,14 @@
  */
 
 import { useState, useCallback } from "react";
-import { Text, TouchableOpacity, TextInput, Platform } from "react-native";
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { Calendar } from "lucide-react-native";
+import { Text, TextInput } from "react-native";
 import * as Haptics from "expo-haptics";
-import { format } from "date-fns";
-import { de } from "date-fns/locale";
 import { addDays } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useTranslation } from "@/i18n";
 import { sanitizeTextInput } from "@/utils/validation";
-import { BottomSheet, Button } from "@/components/ui";
+import { BottomSheet, Button, DateTimePickerField } from "@/components/ui";
 import { createVehicleAvailabilityException } from "@/api/vehicle.api";
 import { useStyles } from "@/styles";
 import { useSharedSheetStyles } from "./shared-sheet-styles";
@@ -45,15 +41,11 @@ export function BlockVehicleSheet({
   const [blockStartDate, setBlockStartDate] = useState(new Date());
   const [blockEndDate, setBlockEndDate] = useState(addDays(new Date(), 1));
   const [blockReason, setBlockReason] = useState("");
-  const [showStartPicker, setShowStartPicker] = useState(false);
-  const [showEndPicker, setShowEndPicker] = useState(false);
 
   const resetForm = useCallback(() => {
     setBlockStartDate(new Date());
     setBlockEndDate(addDays(new Date(), 1));
     setBlockReason("");
-    setShowStartPicker(false);
-    setShowEndPicker(false);
   }, []);
 
   const blockMutation = useMutation({
@@ -86,6 +78,14 @@ export function BlockVehicleSheet({
     });
   }, [blockReason, blockEndDate, blockStartDate, blockMutation]);
 
+  const handleStartDateChange = useCallback(
+    (date: Date) => {
+      setBlockStartDate(date);
+      if (date >= blockEndDate) setBlockEndDate(addDays(date, 1));
+    },
+    [blockEndDate]
+  );
+
   const isValid = blockReason.trim().length > 0 && blockEndDate > blockStartDate;
 
   const footer = (
@@ -108,65 +108,25 @@ export function BlockVehicleSheet({
       footer={footer}
     >
       {/* Start Date */}
-      <Text style={styles.fieldLabel}>{t("instructor.vehicles.blockStartDate")}</Text>
-      <TouchableOpacity style={styles.datePickerButton} onPress={() => setShowStartPicker(true)}>
-        <Calendar size={18} color={colors.primary} strokeWidth={2} />
-        <Text style={styles.datePickerText}>
-          {format(blockStartDate, "dd.MM.yyyy HH:mm", { locale: de })}
-        </Text>
-      </TouchableOpacity>
-      {showStartPicker && (
-        <DateTimePicker
-          value={blockStartDate}
-          mode="datetime"
-          display={Platform.OS === "ios" ? "inline" : "default"}
-          minimumDate={new Date()}
-          locale="de"
-          onChange={(_e: DateTimePickerEvent, date?: Date) => {
-            if (Platform.OS === "android") {
-              setShowStartPicker(false);
-            }
-            if (date) {
-              setBlockStartDate(date);
-              if (date >= blockEndDate) setBlockEndDate(addDays(date, 1));
-            }
-          }}
-        />
-      )}
-      {showStartPicker && Platform.OS === "ios" && (
-        <TouchableOpacity style={styles.pickerDoneButton} onPress={() => setShowStartPicker(false)}>
-          <Text style={styles.pickerDoneText}>{t("common.done")}</Text>
-        </TouchableOpacity>
-      )}
+      <DateTimePickerField
+        value={blockStartDate}
+        onChange={handleStartDateChange}
+        mode="datetime"
+        label={t("instructor.vehicles.blockStartDate")}
+        minimumDate={new Date()}
+        buttonStyle={styles.datePickerButton}
+      />
 
       {/* End Date */}
-      <Text style={styles.fieldLabel}>{t("instructor.vehicles.blockEndDate")}</Text>
-      <TouchableOpacity style={styles.datePickerButton} onPress={() => setShowEndPicker(true)}>
-        <Calendar size={18} color={colors.primary} strokeWidth={2} />
-        <Text style={styles.datePickerText}>
-          {format(blockEndDate, "dd.MM.yyyy HH:mm", { locale: de })}
-        </Text>
-      </TouchableOpacity>
-      {showEndPicker && (
-        <DateTimePicker
-          value={blockEndDate}
-          mode="datetime"
-          display={Platform.OS === "ios" ? "inline" : "default"}
-          minimumDate={blockStartDate}
-          locale="de"
-          onChange={(_e: DateTimePickerEvent, date?: Date) => {
-            if (Platform.OS === "android") {
-              setShowEndPicker(false);
-            }
-            if (date) setBlockEndDate(date);
-          }}
-        />
-      )}
-      {showEndPicker && Platform.OS === "ios" && (
-        <TouchableOpacity style={styles.pickerDoneButton} onPress={() => setShowEndPicker(false)}>
-          <Text style={styles.pickerDoneText}>{t("common.done")}</Text>
-        </TouchableOpacity>
-      )}
+      <DateTimePickerField
+        value={blockEndDate}
+        onChange={setBlockEndDate}
+        mode="datetime"
+        label={t("instructor.vehicles.blockEndDate")}
+        minimumDate={blockStartDate}
+        buttonStyle={styles.datePickerButton}
+        style={{ marginTop: 12 }}
+      />
 
       {/* Reason */}
       <Text style={styles.fieldLabel}>{t("instructor.vehicles.blockReason")}</Text>

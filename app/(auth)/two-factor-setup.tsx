@@ -32,12 +32,11 @@ import {
   ChevronRight,
   Smartphone,
   AlertTriangle,
-  ArrowLeft,
 } from "lucide-react-native";
 
 import { useStyles, createThemedStyles } from "@/styles";
 import { useTranslation } from "@/i18n";
-import { Button, GradientBackground, OtpInput } from "@/components/ui";
+import { BackButton, Button, GradientBackground, OtpInput } from "@/components/ui";
 import { colors as brandColors } from "@/theme/colors";
 import { ANIMATION_DURATION, ANIMATION_EASING, STAGGER_DELAY } from "@/utils/animations";
 import { tokenManager, getErrorMessage, apiClient } from "@/api";
@@ -628,11 +627,7 @@ export default function TwoFactorEnforcementSetupScreen() {
               showsVerticalScrollIndicator={false}
             >
               {/* Back Button (not shown on backup codes step — confirm step has back) */}
-              {step !== "backup" && (
-                <Pressable style={styles.backButton} onPress={handleBack}>
-                  <ArrowLeft size={24} color={colors.text} />
-                </Pressable>
-              )}
+              {step !== "backup" && <BackButton onPress={handleBack} />}
 
               <Animated.View
                 style={{
@@ -674,15 +669,6 @@ const useScreenStyles = createThemedStyles((colors) => ({
     flexGrow: 1,
     paddingHorizontal: 24,
     paddingBottom: 40,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.card,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
   },
   stepIndicator: {
     flexDirection: "row",

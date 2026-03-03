@@ -118,6 +118,9 @@ export const instructorScreens: StackScreenConfig[] = [
   { name: "availability" },
   { name: "notifications" },
   { name: "vehicles" },
+  { name: "vacation-requests" },
+  { name: "about-us" },
+  { name: "help-support" },
 ];
 
 /**

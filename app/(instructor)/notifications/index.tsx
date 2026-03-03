@@ -15,17 +15,16 @@ import {
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { Bell, CheckCheck, ChevronLeft } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { Bell, CheckCheck } from "lucide-react-native";
 import { isToday, isYesterday, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
 
 import { useTranslation } from "@/i18n";
 import { useNotifications } from "@/hooks";
 import { NotificationCard } from "@/components/instructor/NotificationCard";
-import { SkeletonBox, SkeletonText } from "@/components/ui";
+import { BlurredHeaderScreen, SkeletonBox, SkeletonText } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
 import type { Notification } from "@/types/notification";
 
@@ -122,6 +121,7 @@ export default function NotificationsScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const router = useRouter();
 
   const [filterTab, setFilterTab] = useState<FilterTab>("all");
   const [refreshing, setRefreshing] = useState(false);
@@ -266,16 +266,12 @@ export default function NotificationsScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <ChevronLeft size={24} color={colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{t("instructor.notifications.title")}</Text>
-          <View style={styles.headerSpacer} />
-        </View>
-
+      <BlurredHeaderScreen
+        title={t("instructor.notifications.title")}
+        onBack={() => router.back()}
+        scrollable={false}
+        contentPadding={0}
+      >
         {/* Filter Tabs Skeleton */}
         <View style={styles.tabsContainer}>
           <SkeletonBox width={300} height={36} borderRadius={18} />
@@ -287,29 +283,23 @@ export default function NotificationsScreen() {
             <NotificationSkeleton key={i} />
           ))}
         </View>
-      </SafeAreaView>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-          style={styles.backButton}
-        >
-          <ChevronLeft size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t("instructor.notifications.title")}</Text>
-        {unreadCount > 0 ? (
+    <BlurredHeaderScreen
+      title={t("instructor.notifications.title")}
+      onBack={() => router.back()}
+      scrollable={false}
+      contentPadding={0}
+      rightElement={
+        unreadCount > 0 ? (
           <Pressable
             onPress={handleMarkAllAsRead}
             style={styles.markAllButton}
             disabled={isMarkingAllAsRead}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             {isMarkingAllAsRead ? (
               <ActivityIndicator size="small" color={colors.primary} />
@@ -317,11 +307,9 @@ export default function NotificationsScreen() {
               <CheckCheck size={20} color={colors.primary} />
             )}
           </Pressable>
-        ) : (
-          <View style={styles.headerSpacer} />
-        )}
-      </View>
-
+        ) : undefined
+      }
+    >
       {/* Filter Tabs */}
       <View style={styles.tabsContainer}>
         <View style={styles.tabs}>
@@ -387,39 +375,14 @@ export default function NotificationsScreen() {
           ListFooterComponent={renderFooter}
         />
       )}
-    </SafeAreaView>
+    </BlurredHeaderScreen>
   );
 }
 
 const useScreenStyles = createThemedStyles((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backButton: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: colors.text,
-  },
+  // Mark All Read button (in header rightElement)
   markAllButton: {
     padding: 4,
-  },
-  headerSpacer: {
-    width: 28,
   },
 
   // Tabs
