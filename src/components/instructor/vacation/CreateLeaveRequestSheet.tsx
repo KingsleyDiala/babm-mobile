@@ -14,7 +14,12 @@ import { BottomSheet, DateTimePickerField } from "@/components/ui";
 import { Button } from "@/components/ui/Button";
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
 import { useTranslation } from "@/i18n";
-import type { BlockReason, CreateLeaveRequestInput, LeaveBalance } from "@/types/leave-request";
+import type {
+  BlockReason,
+  CreateLeaveRequestInput,
+  LeaveBalance,
+  LeaveRequest,
+} from "@/types/leave-request";
 
 // ============================================================================
 // Types
@@ -33,6 +38,8 @@ interface CreateLeaveRequestSheetProps {
   isSubmitting: boolean;
   /** Current leave balance (for quota warnings) */
   balance: LeaveBalance | null;
+  /** If provided, the sheet is in edit mode with pre-populated values */
+  editingRequest?: LeaveRequest | null;
 }
 
 interface LeaveTypeConfig {
@@ -100,10 +107,13 @@ export function CreateLeaveRequestSheet({
   onSubmit,
   isSubmitting,
   balance,
+  editingRequest,
 }: CreateLeaveRequestSheetProps) {
   const styles = useSheetStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+
+  const isEditMode = !!editingRequest;
 
   // Form state
   const [leaveType, setLeaveType] = useState<BlockReason>("VACATION");
@@ -143,15 +153,24 @@ export function CreateLeaveRequestSheet({
     setEndDate(date);
   }, []);
 
-  // Reset form when sheet opens
+  // Reset or pre-populate form when sheet opens
   useEffect(() => {
     if (visible) {
-      setLeaveType("VACATION");
-      setStartDate(addDays(new Date(), 1));
-      setEndDate(addDays(new Date(), 1));
-      setNotes("");
+      if (editingRequest) {
+        // Edit mode: pre-populate with existing values
+        setLeaveType(editingRequest.leave_type);
+        setStartDate(new Date(editingRequest.start_date));
+        setEndDate(new Date(editingRequest.end_date));
+        setNotes(editingRequest.notes || "");
+      } else {
+        // Create mode: reset to defaults
+        setLeaveType("VACATION");
+        setStartDate(addDays(new Date(), 1));
+        setEndDate(addDays(new Date(), 1));
+        setNotes("");
+      }
     }
-  }, [visible]);
+  }, [visible, editingRequest]);
 
   const handleSubmit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -172,13 +191,23 @@ export function CreateLeaveRequestSheet({
       visible={visible}
       onClose={handleClose}
       onDismissed={onDismissed}
-      title={t("instructor.vacation.create.title")}
-      subtitle={t("instructor.vacation.create.subtitle")}
+      title={
+        isEditMode ? t("instructor.vacation.edit.title") : t("instructor.vacation.create.title")
+      }
+      subtitle={
+        isEditMode
+          ? t("instructor.vacation.edit.subtitle")
+          : t("instructor.vacation.create.subtitle")
+      }
       height={680}
       footer={
         <View style={styles.footer}>
           <Button
-            title={t("instructor.vacation.create.submit")}
+            title={
+              isEditMode
+                ? t("instructor.vacation.edit.submit")
+                : t("instructor.vacation.create.submit")
+            }
             onPress={handleSubmit}
             loading={isSubmitting}
             disabled={!isValid}

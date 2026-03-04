@@ -29,6 +29,10 @@ export interface LeaveRequest {
   responded_at: string | null;
   created_at: string;
   updated_at: string;
+  reviewer?: {
+    id: string;
+    name: string;
+  } | null;
 }
 
 export interface LeaveBalance {
@@ -45,6 +49,26 @@ export interface CreateLeaveRequestInput {
   end_date: string;
   notes?: string;
 }
+
+export interface UpdateLeaveRequestInput {
+  leave_type?: BlockReason;
+  start_date?: string;
+  end_date?: string;
+  notes?: string | null;
+}
+
+// ============================================================
+// Status Badge Mapping
+// ============================================================
+
+export type BadgeStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export const LEAVE_STATUS_MAP: Record<string, BadgeStatus> = {
+  PENDING: "pending",
+  APPROVED: "approved",
+  REJECTED: "rejected",
+  CANCELLED: "cancelled",
+};
 
 // ============================================================
 // Leave Type Options

@@ -2137,8 +2137,18 @@
       },
       "card": {
         "days": "{{count}} business days",
+        "edit": "Edit",
         "cancel": "Withdraw",
-        "rejectionReason": "Rejection reason"
+        "cancelTitle": "Withdraw request?",
+        "cancelMessage": "Are you sure you want to withdraw this leave request? This action cannot be undone.",
+        "cancelConfirm": "Yes, withdraw",
+        "rejectionReason": "Rejection reason",
+        "reviewerNotes": "Reviewer notes",
+        "resolvedBy": "Resolved by {{name}}",
+        "delete": "Delete",
+        "deleteTitle": "Delete request?",
+        "deleteMessage": "Are you sure you want to permanently delete this cancelled leave request?",
+        "deleteConfirm": "Yes, delete"
       },
       "create": {
         "title": "New Leave Request",
@@ -2155,9 +2165,21 @@
         "submit": "Submit Request",
         "quotaWarning": "Warning: You are exceeding your remaining quota of {{remaining}} days."
       },
+      "edit": {
+        "title": "Edit Request",
+        "subtitle": "Change type, date range, or notes",
+        "submit": "Save Changes"
+      },
+      "detail": {
+        "title": "Request Details",
+        "notes": "Notes",
+        "createdAt": "Created on {{date}}"
+      },
       "toast": {
         "created": "Leave request submitted successfully",
+        "updated": "Leave request updated successfully",
         "cancelled": "Leave request withdrawn",
+        "deleted": "Leave request deleted",
         "error": "Failed to process request"
       },
       "profile": {

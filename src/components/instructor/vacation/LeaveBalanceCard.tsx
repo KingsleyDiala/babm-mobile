@@ -7,6 +7,7 @@ import { View, Text } from "react-native";
 import { Calendar, Clock, CheckCircle, Hourglass } from "lucide-react-native";
 
 import { createThemedStyles, useStyles, spacing, borderRadius } from "@/styles";
+import { SkeletonBox, SkeletonText } from "@/components/ui/Skeleton";
 import { useTranslation } from "@/i18n";
 import type { LeaveBalance } from "@/types/leave-request";
 
@@ -100,6 +101,44 @@ export function LeaveBalanceCard({ balance }: LeaveBalanceCardProps) {
             <Text style={styles.statLabel}>{t("instructor.vacation.balance.remaining")}</Text>
           </View>
         </View>
+      </View>
+    </View>
+  );
+}
+
+// ============================================================================
+// Skeleton
+// ============================================================================
+
+export function LeaveBalanceCardSkeleton() {
+  const styles = useBalanceStyles();
+  return (
+    <View style={styles.card}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <SkeletonBox width={18} height={18} borderRadius={4} />
+          <SkeletonText width={120} height={16} />
+        </View>
+        <SkeletonText width={40} height={14} />
+      </View>
+
+      {/* Progress bar */}
+      <View style={styles.progressContainer}>
+        <SkeletonBox width="100%" height={8} borderRadius={4} />
+      </View>
+
+      {/* Stats row */}
+      <View style={styles.statsRow}>
+        {[1, 2, 3, 4].map((i) => (
+          <View key={i} style={styles.statItem}>
+            <SkeletonBox width={28} height={28} borderRadius={14} />
+            <View>
+              <SkeletonText width={20} height={16} />
+              <SkeletonText width={40} height={11} style={{ marginTop: 2 }} />
+            </View>
+          </View>
+        ))}
       </View>
     </View>
   );

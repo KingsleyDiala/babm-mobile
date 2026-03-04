@@ -198,7 +198,11 @@ export default function SettingsScreen() {
   );
 
   return (
-    <BlurredHeaderScreen title={t("instructor.settings.title")} scrollable={true}>
+    <BlurredHeaderScreen
+      title={t("instructor.settings.title")}
+      onBack={() => router.back()}
+      scrollable={true}
+    >
       {/* Account Settings */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{t("settings.accountSettings")}</Text>

@@ -9,6 +9,7 @@ import type {
   LeaveBalance,
   LeaveRequestStatus,
   CreateLeaveRequestInput,
+  UpdateLeaveRequestInput,
 } from "@/types/leave-request";
 
 // ============================================================
@@ -43,6 +44,23 @@ export const createLeaveRequest = async (
 ): Promise<{ request: LeaveRequest; message: string }> => {
   const response = await apiClient.post<ApiResponse<LeaveRequest>>(
     "/fahrschule/leave-requests",
+    data
+  );
+  return { request: response.data.data, message: response.data.message || "" };
+};
+
+/**
+ * Update a pending leave request
+ * @param requestId - Leave request ID
+ * @param data - Updated leave request data
+ * @returns Updated leave request
+ */
+export const updateLeaveRequest = async (
+  requestId: string,
+  data: UpdateLeaveRequestInput
+): Promise<{ request: LeaveRequest; message: string }> => {
+  const response = await apiClient.patch<ApiResponse<LeaveRequest>>(
+    `/fahrschule/leave-requests/${requestId}/update`,
     data
   );
   return { request: response.data.data, message: response.data.message || "" };
@@ -92,13 +110,27 @@ export const cancelLeaveRequest = async (
   return { request: response.data.data, message: response.data.message || "" };
 };
 
+/**
+ * Delete a cancelled leave request (soft delete)
+ * @param requestId - Leave request ID
+ * @returns Success message
+ */
+export const deleteLeaveRequest = async (requestId: string): Promise<{ message: string }> => {
+  const response = await apiClient.delete<{ success: boolean; message?: string }>(
+    `/fahrschule/leave-requests/${requestId}`
+  );
+  return { message: response.data.message || "" };
+};
+
 // ============================================================
 // API Object
 // ============================================================
 
 export const leaveRequestApi = {
   createLeaveRequest,
+  updateLeaveRequest,
   getMyLeaveRequests,
   getMyLeaveBalance,
   cancelLeaveRequest,
+  deleteLeaveRequest,
 };
