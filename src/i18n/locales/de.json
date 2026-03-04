@@ -2141,8 +2141,18 @@
       },
       "card": {
         "days": "{{count}} Arbeitstage",
+        "edit": "Bearbeiten",
         "cancel": "Zurückziehen",
-        "rejectionReason": "Ablehnungsgrund"
+        "cancelTitle": "Antrag zurückziehen?",
+        "cancelMessage": "Möchten Sie diesen Urlaubsantrag wirklich zurückziehen? Diese Aktion kann nicht rückgängig gemacht werden.",
+        "cancelConfirm": "Ja, zurückziehen",
+        "rejectionReason": "Ablehnungsgrund",
+        "reviewerNotes": "Anmerkung des Prüfers",
+        "resolvedBy": "Bearbeitet von {{name}}",
+        "delete": "Löschen",
+        "deleteTitle": "Antrag löschen?",
+        "deleteMessage": "Möchten Sie diesen stornierten Urlaubsantrag endgültig löschen?",
+        "deleteConfirm": "Ja, löschen"
       },
       "create": {
         "title": "Neuer Urlaubsantrag",
@@ -2159,9 +2169,21 @@
         "submit": "Antrag einreichen",
         "quotaWarning": "Achtung: Sie überschreiten Ihr verbleibendes Kontingent von {{remaining}} Tagen."
       },
+      "edit": {
+        "title": "Antrag bearbeiten",
+        "subtitle": "Ändern Sie Art, Zeitraum oder Anmerkungen",
+        "submit": "Änderungen speichern"
+      },
+      "detail": {
+        "title": "Antrag Details",
+        "notes": "Anmerkungen",
+        "createdAt": "Erstellt am {{date}}"
+      },
       "toast": {
         "created": "Urlaubsantrag erfolgreich eingereicht",
+        "updated": "Urlaubsantrag erfolgreich aktualisiert",
         "cancelled": "Urlaubsantrag zurückgezogen",
+        "deleted": "Urlaubsantrag gelöscht",
         "error": "Fehler beim Verarbeiten des Antrags"
       },
       "profile": {

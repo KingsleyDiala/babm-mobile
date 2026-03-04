@@ -11,12 +11,25 @@
     "splash": {
       "image": "./assets/images/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
+      "backgroundColor": "#FFFFFF",
+      "dark": {
+        "image": "./assets/images/splash.png",
+        "backgroundColor": "#121212"
+      }
     },
     "ios": {
       "supportsTablet": true,
       "deploymentTarget": "16.0",
       "bundleIdentifier": "com.bafahrschule.mobile",
+      "splash": {
+        "image": "./assets/images/splash.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#FFFFFF",
+        "dark": {
+          "image": "./assets/images/splash.png",
+          "backgroundColor": "#121212"
+        }
+      },
       "infoPlist": {
         "NSFaceIDUsageDescription": "Zur schnellen Anmeldung mit Face ID",
         "NSCameraUsageDescription": "Zum Hochladen von Dokumentenfotos",
@@ -32,6 +45,15 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/app-icon.png",
         "backgroundColor": "#FFFFFF"
+      },
+      "splash": {
+        "image": "./assets/images/splash.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#FFFFFF",
+        "dark": {
+          "image": "./assets/images/splash.png",
+          "backgroundColor": "#121212"
+        }
       },
       "package": "com.bafahrschule.mobile",
       "edgeToEdgeEnabled": true,
@@ -129,7 +151,7 @@
       ]
     ],
     "extra": {
-      "apiUrl": "http://192.168.178.72:8000/api/v1",
+      "apiUrl": "http://localhost:8000/api/v1",
       "router": {
         "origin": false
       },

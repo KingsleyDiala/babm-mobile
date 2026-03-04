@@ -15,7 +15,9 @@ import {
   getMyLeaveRequests,
   getMyLeaveBalance,
   createLeaveRequest,
+  updateLeaveRequest,
   cancelLeaveRequest,
+  deleteLeaveRequest,
 } from "@/api/leave-request.api";
 import {
   leaveRequestQueryKeys,
@@ -23,6 +25,7 @@ import {
   type LeaveBalance,
   type LeaveRequestStatus,
   type CreateLeaveRequestInput,
+  type UpdateLeaveRequestInput,
 } from "@/types/leave-request";
 
 /** Configuration options for the hook */
@@ -47,18 +50,28 @@ interface UseLeaveRequestsResult {
   isLoadingBalance: boolean;
   /** Whether fetching data (includes background refetch) */
   isFetching: boolean;
+  /** Whether showing placeholder data from a previous query key (e.g. during filter switch) */
+  isPlaceholderData: boolean;
   /** Error if any */
   error: Error | null;
   /** Refetch all data */
   refetch: () => Promise<void>;
   /** Create a new leave request */
   create: (data: CreateLeaveRequestInput) => Promise<string>;
+  /** Update a pending leave request */
+  update: (requestId: string, data: UpdateLeaveRequestInput) => Promise<string>;
   /** Cancel a pending leave request by ID */
   cancel: (requestId: string) => Promise<string>;
+  /** Delete a cancelled leave request by ID */
+  deleteRequest: (requestId: string) => Promise<string>;
   /** Whether a create mutation is in progress */
   isCreating: boolean;
+  /** Whether an update mutation is in progress */
+  isUpdating: boolean;
   /** Whether a cancel mutation is in progress */
   isCancelling: boolean;
+  /** Whether a delete mutation is in progress */
+  isDeleting: boolean;
 }
 
 /** Stale time for queries (2 minutes) */
@@ -115,9 +128,22 @@ export function useLeaveRequests(options: UseLeaveRequestsOptions = {}): UseLeav
     onSuccess: invalidateQueries,
   });
 
+  // Update mutation
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateLeaveRequestInput }) =>
+      updateLeaveRequest(id, data),
+    onSuccess: invalidateQueries,
+  });
+
   // Cancel mutation
   const cancelMutation = useMutation({
     mutationFn: cancelLeaveRequest,
+    onSuccess: invalidateQueries,
+  });
+
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: deleteLeaveRequest,
     onSuccess: invalidateQueries,
   });
 
@@ -144,6 +170,15 @@ export function useLeaveRequests(options: UseLeaveRequestsOptions = {}): UseLeav
     [createMutation]
   );
 
+  // Stable update function — returns the API message
+  const update = useCallback(
+    async (requestId: string, data: UpdateLeaveRequestInput): Promise<string> => {
+      const result = await updateMutation.mutateAsync({ id: requestId, data });
+      return result.message;
+    },
+    [updateMutation]
+  );
+
   // Stable cancel function — returns the API message
   const cancel = useCallback(
     async (requestId: string): Promise<string> => {
@@ -153,6 +188,15 @@ export function useLeaveRequests(options: UseLeaveRequestsOptions = {}): UseLeav
     [cancelMutation]
   );
 
+  // Stable delete function — returns the API message
+  const deleteRequestFn = useCallback(
+    async (requestId: string): Promise<string> => {
+      const result = await deleteMutation.mutateAsync(requestId);
+      return result.message;
+    },
+    [deleteMutation]
+  );
+
   return {
     requests,
     total,
@@ -160,12 +204,17 @@ export function useLeaveRequests(options: UseLeaveRequestsOptions = {}): UseLeav
     isLoading: requestsQuery.isLoading,
     isLoadingBalance: balanceQuery.isLoading,
     isFetching: requestsQuery.isFetching,
+    isPlaceholderData: requestsQuery.isPlaceholderData,
     error: requestsQuery.error as Error | null,
     refetch,
     create,
+    update,
     cancel,
+    deleteRequest: deleteRequestFn,
     isCreating: createMutation.isPending,
+    isUpdating: updateMutation.isPending,
     isCancelling: cancelMutation.isPending,
+    isDeleting: deleteMutation.isPending,
   };
 }
 

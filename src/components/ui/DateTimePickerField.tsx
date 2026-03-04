@@ -6,7 +6,7 @@
  * - iOS inline mode: Renders picker inline with Done button (use inside BottomSheets to avoid modal stacking)
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import {
   Modal,
   Pressable,
   Platform,
+  Animated,
+  Dimensions,
   StyleProp,
   ViewStyle,
 } from "react-native";
@@ -142,6 +144,66 @@ export function DateTimePickerField({
   const useInline = inline && Platform.OS === "ios";
   const useModal = !inline && Platform.OS === "ios";
 
+  // Separate animations for overlay (fade) and content (slide) so overlay doesn't slide with content
+  const overlayOpacity = useRef(new Animated.Value(0)).current;
+  const contentTranslateY = useRef(new Animated.Value(Dimensions.get("window").height)).current;
+
+  useEffect(() => {
+    if (showPicker && useModal) {
+      Animated.parallel([
+        Animated.timing(overlayOpacity, {
+          toValue: 1,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.spring(contentTranslateY, {
+          toValue: 0,
+          friction: 9,
+          tension: 65,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else if (!showPicker && useModal) {
+      overlayOpacity.setValue(0);
+      contentTranslateY.setValue(Dimensions.get("window").height);
+    }
+  }, [showPicker, useModal, overlayOpacity, contentTranslateY]);
+
+  const handleModalDismiss = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentTranslateY, {
+        toValue: Dimensions.get("window").height,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      handleIOSDone();
+    });
+  }, [overlayOpacity, contentTranslateY, handleIOSDone]);
+
+  const handleModalDone = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentTranslateY, {
+        toValue: Dimensions.get("window").height,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      handleIOSDone();
+    });
+  }, [overlayOpacity, contentTranslateY, handleIOSDone]);
+
   return (
     <View style={style}>
       {label && <Text style={styles.label}>{label}</Text>}
@@ -200,40 +262,40 @@ export function DateTimePickerField({
         </View>
       )}
 
-      {/* iOS modal mode: modal with spinner + Done (use on standalone screens) */}
+      {/* iOS modal mode: overlay fades in, content slides up independently */}
       {useModal && (
-        <Modal visible={showPicker} transparent animationType="slide">
-          <Pressable style={styles.overlay} onPress={handleIOSDone}>
-            <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>{modalTitle || label || t("common.select")}</Text>
-                <TouchableOpacity
-                  style={styles.doneButton}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    handleIOSDone();
-                  }}
-                >
-                  <Text style={[styles.doneButtonText, { color: colors.primary }]}>
-                    {t("common.done")}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.pickerContainer}>
-                <DateTimePicker
-                  value={tempValue}
-                  mode={mode}
-                  display="spinner"
-                  onChange={handleChange}
-                  minimumDate={minimumDate}
-                  maximumDate={maximumDate}
-                  is24Hour
-                  locale="de"
-                  themeVariant={isDark ? "dark" : "light"}
-                />
-              </View>
-            </Pressable>
-          </Pressable>
+        <Modal visible={showPicker} transparent animationType="none">
+          <View style={styles.overlay}>
+            <Animated.View style={[styles.overlayBackground, { opacity: overlayOpacity }]} />
+            <Pressable style={styles.overlayTouchable} onPress={handleModalDismiss} />
+            <Animated.View
+              style={[styles.modalContent, { transform: [{ translateY: contentTranslateY }] }]}
+            >
+              <Pressable onPress={(e) => e.stopPropagation()}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>{modalTitle || label || t("common.select")}</Text>
+                  <TouchableOpacity style={styles.doneButton} onPress={handleModalDone}>
+                    <Text style={[styles.doneButtonText, { color: colors.primary }]}>
+                      {t("common.done")}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.pickerContainer}>
+                  <DateTimePicker
+                    value={tempValue}
+                    mode={mode}
+                    display="spinner"
+                    onChange={handleChange}
+                    minimumDate={minimumDate}
+                    maximumDate={maximumDate}
+                    is24Hour
+                    locale="de"
+                    themeVariant={isDark ? "dark" : "light"}
+                  />
+                </View>
+              </Pressable>
+            </Animated.View>
+          </View>
         </Modal>
       )}
     </View>
@@ -289,8 +351,14 @@ const useFieldStyles = createThemedStyles((colors) => ({
   // iOS Modal mode
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "flex-end",
+  },
+  overlayBackground: {
+    ...({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const),
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+  },
+  overlayTouchable: {
+    flex: 1,
   },
   modalContent: {
     backgroundColor: colors.card,

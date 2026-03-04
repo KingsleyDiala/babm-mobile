@@ -3,6 +3,7 @@
  * Components for the instructor vacation/leave request system
  */
 
-export { LeaveBalanceCard } from "./LeaveBalanceCard";
+export { LeaveBalanceCard, LeaveBalanceCardSkeleton } from "./LeaveBalanceCard";
 export { LeaveRequestCard, LeaveRequestCardSkeleton } from "./LeaveRequestCard";
 export { CreateLeaveRequestSheet } from "./CreateLeaveRequestSheet";
+export { LeaveRequestDetailSheet } from "./LeaveRequestDetailSheet";

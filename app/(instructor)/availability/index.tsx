@@ -473,6 +473,7 @@ function EditBottomSheet({
 
 /**
  * Loading Skeleton with shimmer
+ * Mirrors the exact layout of StatsHeader + DayCard list + OverridesLinkCard
  */
 function LoadingSkeleton() {
   const styles = useScreenStyles();
@@ -499,23 +500,60 @@ function LoadingSkeleton() {
   }, [shimmerAnim]);
 
   return (
-    <View style={styles.skeletonContainer}>
-      {[...Array(7)].map((_, i) => (
-        <Animated.View key={i} style={[styles.skeletonCard, { opacity: shimmerAnim }]}>
-          <View style={styles.skeletonLeft}>
-            <View style={[styles.skeletonIcon, { backgroundColor: colors.border }]} />
-            <View>
-              <View style={[styles.skeletonText, { width: 80, backgroundColor: colors.border }]} />
-              <View
-                style={[
-                  styles.skeletonText,
-                  { width: 100, marginTop: 8, backgroundColor: colors.border },
-                ]}
-              />
+    <View>
+      {/* Stats Header skeleton */}
+      <Animated.View style={[styles.statsHeader, { opacity: shimmerAnim }]}>
+        <View style={[styles.statsIconContainer, { backgroundColor: colors.border }]} />
+        <View style={styles.statsInfo}>
+          <View style={[styles.skeletonText, { width: 130, backgroundColor: colors.border }]} />
+          <View
+            style={[
+              styles.skeletonText,
+              { width: 100, marginTop: 8, backgroundColor: colors.border },
+            ]}
+          />
+        </View>
+      </Animated.View>
+
+      {/* Day cards skeleton */}
+      <View style={styles.daysContainer}>
+        {[...Array(7)].map((_, i) => (
+          <Animated.View key={i} style={[styles.skeletonCard, { opacity: shimmerAnim }]}>
+            <View style={styles.skeletonLeft}>
+              <View style={[styles.skeletonIcon, { backgroundColor: colors.border }]} />
+              <View>
+                <View
+                  style={[styles.skeletonText, { width: 80, backgroundColor: colors.border }]}
+                />
+                <View style={styles.skeletonTimeRow}>
+                  <View style={[styles.skeletonDot, { backgroundColor: colors.border }]} />
+                  <View
+                    style={[styles.skeletonText, { width: 100, backgroundColor: colors.border }]}
+                  />
+                </View>
+              </View>
             </View>
+            <View style={[styles.skeletonChevron, { backgroundColor: colors.border }]} />
+          </Animated.View>
+        ))}
+      </View>
+
+      {/* Overrides link card skeleton */}
+      <Animated.View style={[styles.skeletonOverridesCard, { opacity: shimmerAnim }]}>
+        <View style={styles.skeletonLeft}>
+          <View style={[styles.skeletonOverridesIcon, { backgroundColor: colors.border }]} />
+          <View>
+            <View style={[styles.skeletonText, { width: 150, backgroundColor: colors.border }]} />
+            <View
+              style={[
+                styles.skeletonText,
+                { width: 180, marginTop: 8, backgroundColor: colors.border },
+              ]}
+            />
           </View>
-        </Animated.View>
-      ))}
+        </View>
+        <View style={[styles.skeletonChevron, { backgroundColor: colors.border }]} />
+      </Animated.View>
     </View>
   );
 }
@@ -1213,22 +1251,24 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
 
   // Skeleton
-  skeletonContainer: {
-    padding: 16,
-    gap: 10,
-  },
   skeletonCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
     backgroundColor: colors.card,
     borderRadius: 14,
     padding: 14,
-    paddingTop: 20,
-    paddingBottom: 20,
+    paddingTop: 18,
+    paddingBottom: 18,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
   },
   skeletonLeft: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
   },
   skeletonIcon: {
     width: 40,
@@ -1239,6 +1279,43 @@ const useScreenStyles = createThemedStyles((colors) => ({
   skeletonText: {
     height: 14,
     borderRadius: 7,
+  },
+  skeletonTimeRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    marginTop: 8,
+  },
+  skeletonDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 8,
+  },
+  skeletonChevron: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    marginLeft: 12,
+  },
+  skeletonOverridesCard: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    padding: 16,
+    marginTop: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  skeletonOverridesIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    marginRight: 14,
   },
 
   // Success Animation
