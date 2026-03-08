@@ -41,6 +41,7 @@ import {
 } from "@/components/ui";
 import { TheoryProgressCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
+import { useStudentProfile } from "@/hooks/useStudentProfile";
 import { useStudentTheoryLessons } from "@/hooks/useStudentTheoryLessons";
 import { useStudentClasses } from "@/hooks/useStudentClasses";
 import type { StudentTheoryLesson } from "@/types/booking";
@@ -67,6 +68,8 @@ export default function StudentTheoryScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
+  const { profile } = useStudentProfile();
+  const profileImageUrl = profile?.image?.url || user?.profileImage;
   const locale = getCurrentLocale();
   const insets = useSafeAreaInsets();
   const dateLocale = locale === "de" ? de : enUS;
@@ -413,7 +416,7 @@ export default function StudentTheoryScreen() {
             <ScanLine size={20} color={colors.primary} />
           </Pressable>
           <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
-            <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
+            <Avatar source={profileImageUrl} name={fullName} size="lg" isLoading={isLoading} />
           </Pressable>
         </View>
       </Animated.View>

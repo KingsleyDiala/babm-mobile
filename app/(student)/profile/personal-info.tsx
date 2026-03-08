@@ -34,7 +34,8 @@ import {
 
 import { useTranslation } from "@/i18n";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
-import { updateStudentProfileImage } from "@/api";
+import { useAuth } from "@/hooks/useAuth";
+import { updateStudentProfileImage, tokenManager } from "@/api";
 import { useFeedback } from "@/hooks/useFeedback";
 import { BlurredHeaderScreen, IconBackground, Button, Avatar } from "@/components/ui";
 import { createThemedStyles, useStyles } from "@/styles";
@@ -227,6 +228,7 @@ export default function PersonalInfoScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { profile, fullName, isLoading, refetch } = useStudentProfile();
+  const { user, setUser } = useAuth();
 
   // Feedback hook
   const { showError, showWarning, FeedbackModalComponent } = useFeedback();
@@ -280,11 +282,30 @@ export default function PersonalInfoScreen() {
       setIsUploadingImage(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-      await updateStudentProfileImage(profile.id, {
+      const updatedStudent = await updateStudentProfileImage(profile.id, {
         uri: asset.uri,
         name: fileName,
         type: fileType,
       });
+
+      // Update auth atom so all screens (home, lessons, theory, progress) show the new image immediately
+      const newImageUrl = updatedStudent?.image?.url;
+      if (user && newImageUrl) {
+        const updatedUser = { ...user, profileImage: newImageUrl };
+        setUser(updatedUser);
+        // Persist to secure storage so the image survives app restart
+        tokenManager.setUserData({
+          id: updatedUser.id,
+          entityId: updatedUser.entityId,
+          email: updatedUser.email,
+          firstName: updatedUser.firstName,
+          lastName: updatedUser.lastName,
+          role: updatedUser.role,
+          userType: updatedUser.userType,
+          profileImage: newImageUrl,
+          onboardingCompletedAt: updatedUser.onboardingCompletedAt,
+        });
+      }
 
       // Refresh profile data to show new image
       await refetch();
@@ -299,7 +320,7 @@ export default function PersonalInfoScreen() {
     } finally {
       setIsUploadingImage(false);
     }
-  }, [profile?.id, t, refetch, showWarning, showError]);
+  }, [profile?.id, t, refetch, showWarning, showError, user, setUser]);
 
   // Track which field was copied (reset after timeout)
   const [copiedField, setCopiedField] = useState<string | null>(null);

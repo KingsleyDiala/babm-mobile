@@ -357,6 +357,9 @@ export interface DrivingInstructor {
   postcode?: string;
   country?: string;
 
+  // Languages spoken
+  languages?: string[];
+
   // Professional information
   training_classes: string[]; // Array of class IDs
   status: InstructorStatus;
@@ -442,6 +445,7 @@ export interface CreateInstructorInput {
   city?: string;
   postcode?: string;
   country?: string;
+  languages?: string[];
   training_classes?: string[];
   status?: InstructorStatus;
   active_since?: string;
@@ -470,6 +474,7 @@ export interface UpdateInstructorInput {
   city?: string;
   postcode?: string;
   country?: string;
+  languages?: string[];
   training_classes?: string[];
   status?: InstructorStatus;
   active_since?: string;

@@ -52,6 +52,7 @@ import {
 } from "@/components/ui";
 import { SkillProgressCard, MilestoneCard, ImprovementCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
+import { useStudentProfile } from "@/hooks/useStudentProfile";
 import {
   useStudentProgress,
   getMilestoneIconColor,
@@ -192,6 +193,8 @@ export default function StudentProgressScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
+  const { profile } = useStudentProfile();
+  const profileImageUrl = profile?.image?.url || user?.profileImage;
   const insets = useSafeAreaInsets();
 
   // Fetch real progress data
@@ -508,7 +511,7 @@ export default function StudentProgressScreen() {
             <Text style={styles.subtitle}>{t("student.progress.subtitle")}</Text>
           </View>
           <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
-            <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={false} />
+            <Avatar source={profileImageUrl} name={fullName} size="lg" isLoading={false} />
           </Pressable>
         </Animated.View>
 

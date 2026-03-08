@@ -110,9 +110,11 @@ export default function DocumentsScreen() {
   // Feedback hook
   const { showError, showInfo, FeedbackModalComponent } = useFeedback();
 
-  // Ref for showError to use in callbacks without stale closure
+  // Refs for feedback functions to use in callbacks without stale closures
   const showErrorRef = useRef(showError);
   showErrorRef.current = showError;
+  const showInfoRef = useRef(showInfo);
+  showInfoRef.current = showInfo;
 
   const [showActionSheet, setShowActionSheet] = useState(false);
   const [selectedDocument, setSelectedDocument] = useState<StudentDocument | null>(null);
@@ -147,10 +149,17 @@ export default function DocumentsScreen() {
     isMinor,
   } = useSignDocument({
     onSuccess: () => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setShowSignatureModal(false);
-      setSelectedDocument(null);
-      // No alert needed - haptic feedback is sufficient
+      // Wait for SignatureCapture's Modal to fully dismiss before
+      // showing feedback or touching any other state
+      setTimeout(() => {
+        setSelectedDocument(null);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showInfoRef.current({
+          title: t("documents.signedSuccessTitle"),
+          message: t("documents.signedSuccessMessage"),
+        });
+      }, 500);
     },
     onError: (error) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -370,118 +379,112 @@ export default function DocumentsScreen() {
     setShowActionSheet(false);
   }, [selectedDocument, getDocumentUrl, t]);
 
+  // Helper: download file and open native share/save dialog, then re-open action sheet
+  const performFileShareFlow = useCallback(
+    async (
+      docId: string,
+      docName: string,
+      dialogTitle: string,
+      setLoading: (v: boolean) => void
+    ) => {
+      setLoading(true);
+      try {
+        const url = await getDocumentUrl(docId);
+
+        const sanitizedName = docName.replace(/[^a-zA-Z0-9äöüÄÖÜß\s-]/g, "").replace(/\s+/g, "_");
+        const filename = `${sanitizedName}.pdf`;
+        const fileUri = `${cacheDirectory}${filename}`;
+
+        const downloadResult = await downloadAsync(url, fileUri);
+
+        if (downloadResult.status !== 200) {
+          throw new Error(t("documents.downloadFailed"));
+        }
+
+        const isAvailable = await Sharing.isAvailableAsync();
+        if (isAvailable) {
+          await Sharing.shareAsync(fileUri, {
+            mimeType: "application/pdf",
+            dialogTitle,
+            UTI: "com.adobe.pdf",
+          });
+        } else {
+          showInfo({
+            title: t("documents.sharingNotAvailable"),
+            message: t("documents.sharingNotAvailableMessage"),
+          });
+        }
+      } catch (error) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        showError({
+          title: t("common.error"),
+          message: error instanceof Error ? error.message : t("documents.downloadFailed"),
+        });
+      } finally {
+        setLoading(false);
+        // Smooth re-open after native dialog dismisses
+        setTimeout(() => {
+          setShowActionSheet(true);
+        }, 350);
+      }
+    },
+    [getDocumentUrl, t, showInfo, showError]
+  );
+
   // Download document handler - downloads and opens share sheet to save
-  const handleDownloadDocument = useCallback(async () => {
+  const handleDownloadDocument = useCallback(() => {
     if (!selectedDocument) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setIsDownloading(true);
 
-    try {
-      // Get signed URL
-      const url = await getDocumentUrl(selectedDocument.id);
+    const docId = selectedDocument.id;
+    const docName = selectedDocument.document_type_translated || selectedDocument.document_name;
+    const dialogTitle = t("documents.saveDocument");
 
-      // Generate filename
-      const docName = selectedDocument.document_type_translated || selectedDocument.document_name;
-      const sanitizedName = docName.replace(/[^a-zA-Z0-9äöüÄÖÜß\s-]/g, "").replace(/\s+/g, "_");
-      const filename = `${sanitizedName}.pdf`;
-      const fileUri = `${cacheDirectory}${filename}`;
+    // Close sheet first, then start download after dismiss animation settles
+    pendingActionRef.current = () => {
+      setTimeout(() => {
+        performFileShareFlow(docId, docName, dialogTitle, setIsDownloading);
+      }, 300);
+    };
 
-      // Download file
-      const downloadResult = await downloadAsync(url, fileUri);
-
-      if (downloadResult.status !== 200) {
-        throw new Error(t("documents.downloadFailed"));
-      }
-
-      // Check if sharing is available
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        // Open share sheet so user can save to Files or share
-        await Sharing.shareAsync(fileUri, {
-          mimeType: "application/pdf",
-          dialogTitle: locale === "de" ? "Dokument speichern" : "Save Document",
-          UTI: "com.adobe.pdf",
-        });
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } else {
-        showInfo({
-          title: t("documents.sharingNotAvailable"),
-          message: t("documents.sharingNotAvailableMessage"),
-        });
-      }
-
-      setShowActionSheet(false);
-    } catch (error) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showError({
-        title: t("common.error"),
-        message: error instanceof Error ? error.message : t("documents.downloadFailed"),
-      });
-    } finally {
-      setIsDownloading(false);
-    }
-  }, [selectedDocument, getDocumentUrl, t, showInfo, showError, locale]);
+    setShowActionSheet(false);
+  }, [selectedDocument, t, performFileShareFlow]);
 
   // Share document handler
-  const handleShareDocument = useCallback(async () => {
+  const handleShareDocument = useCallback(() => {
     if (!selectedDocument) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setIsSharing(true);
 
-    try {
-      // Get signed URL
-      const url = await getDocumentUrl(selectedDocument.id);
+    const docId = selectedDocument.id;
+    const docName = selectedDocument.document_type_translated || selectedDocument.document_name;
+    const dialogTitle = t("documents.shareDocument");
 
-      // Generate filename
-      const docName = selectedDocument.document_type_translated || selectedDocument.document_name;
-      const sanitizedName = docName.replace(/[^a-zA-Z0-9äöüÄÖÜß\s-]/g, "").replace(/\s+/g, "_");
-      const filename = `${sanitizedName}.pdf`;
-      const fileUri = `${cacheDirectory}${filename}`;
+    // Close sheet first, then start share after dismiss animation settles
+    pendingActionRef.current = () => {
+      setTimeout(() => {
+        performFileShareFlow(docId, docName, dialogTitle, setIsSharing);
+      }, 300);
+    };
 
-      // Download file to temp
-      const downloadResult = await downloadAsync(url, fileUri);
+    setShowActionSheet(false);
+  }, [selectedDocument, t, performFileShareFlow]);
 
-      if (downloadResult.status !== 200) {
-        throw new Error(t("documents.downloadFailed"));
-      }
-
-      // Check if sharing is available
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType: "application/pdf",
-          dialogTitle: locale === "de" ? "Dokument teilen" : "Share Document",
-          UTI: "com.adobe.pdf",
-        });
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } else {
-        showInfo({
-          title: t("documents.sharingNotAvailable"),
-          message: t("documents.sharingNotAvailableMessage"),
-        });
-      }
-
-      setShowActionSheet(false);
-    } catch (error) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showError({
-        title: t("common.error"),
-        message: error instanceof Error ? error.message : t("documents.downloadFailed"),
-      });
-    } finally {
-      setIsSharing(false);
-    }
-  }, [selectedDocument, getDocumentUrl, t, showInfo, showError, locale]);
-
-  // Close PDF viewer
+  // Close PDF viewer and return to action sheet
   const handleClosePDFViewer = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowPDFViewer(false);
     setPdfUrl(null);
     setPdfError(null);
-  }, []);
+    // Wait for the fullscreen modal dismiss animation to finish,
+    // then smoothly re-open the action sheet
+    if (selectedDocument) {
+      setTimeout(() => {
+        setShowActionSheet(true);
+      }, 350);
+    }
+  }, [selectedDocument]);
 
   // Retry loading PDF
   const handleRetryPdf = useCallback(async () => {
@@ -511,11 +514,17 @@ export default function DocumentsScreen() {
     setShowActionSheet(false);
   }, []);
 
-  // Close signature modal
+  // Close signature modal and return to action sheet
   const handleCloseSignature = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowSignatureModal(false);
-  }, []);
+    // Re-open action sheet after signature modal dismisses
+    if (selectedDocument) {
+      setTimeout(() => {
+        setShowActionSheet(true);
+      }, 350);
+    }
+  }, [selectedDocument]);
 
   // Handle signature confirmed
   const handleSignatureConfirm = useCallback(
@@ -764,9 +773,7 @@ export default function DocumentsScreen() {
             </IconBackground>
             <View style={styles.sheetOptionContent}>
               <Text style={styles.sheetOptionTitle}>{t("documents.viewDocument")}</Text>
-              <Text style={styles.sheetOptionSubtitle}>
-                {locale === "de" ? "Dokument in der App öffnen" : "Open document in app"}
-              </Text>
+              <Text style={styles.sheetOptionSubtitle}>{t("documents.openInApp")}</Text>
             </View>
             <ChevronRight size={20} color={colors.textSecondary} />
           </Pressable>
@@ -785,15 +792,9 @@ export default function DocumentsScreen() {
             </IconBackground>
             <View style={styles.sheetOptionContent}>
               <Text style={styles.sheetOptionTitle}>
-                {isDownloading
-                  ? locale === "de"
-                    ? "Wird heruntergeladen..."
-                    : "Downloading..."
-                  : t("documents.downloadDocument")}
+                {isDownloading ? t("documents.downloading") : t("documents.downloadDocument")}
               </Text>
-              <Text style={styles.sheetOptionSubtitle}>
-                {locale === "de" ? "PDF in Dateien speichern" : "Save PDF to Files"}
-              </Text>
+              <Text style={styles.sheetOptionSubtitle}>{t("documents.savePdfToFiles")}</Text>
             </View>
             <ChevronRight size={20} color={colors.textSecondary} />
           </Pressable>
@@ -812,17 +813,9 @@ export default function DocumentsScreen() {
             </IconBackground>
             <View style={styles.sheetOptionContent}>
               <Text style={styles.sheetOptionTitle}>
-                {isSharing
-                  ? locale === "de"
-                    ? "Wird vorbereitet..."
-                    : "Preparing..."
-                  : locale === "de"
-                    ? "Teilen"
-                    : "Share"}
+                {isSharing ? t("documents.preparing") : t("documents.share")}
               </Text>
-              <Text style={styles.sheetOptionSubtitle}>
-                {locale === "de" ? "Dokument mit anderen teilen" : "Share document with others"}
-              </Text>
+              <Text style={styles.sheetOptionSubtitle}>{t("documents.shareWithOthers")}</Text>
             </View>
             <ChevronRight size={20} color={colors.textSecondary} />
           </Pressable>
@@ -841,11 +834,9 @@ export default function DocumentsScreen() {
                 <PenLine size={22} color={colors.warning} />
               </IconBackground>
               <View style={styles.sheetOptionContent}>
-                <Text style={styles.sheetOptionTitle}>
-                  {locale === "de" ? "Dokument unterschreiben" : "Sign Document"}
-                </Text>
+                <Text style={styles.sheetOptionTitle}>{t("documents.signing.signDocument")}</Text>
                 <Text style={styles.sheetOptionSubtitle}>
-                  {locale === "de" ? "Digital unterschreiben" : "Sign digitally"}
+                  {t("documents.signing.signDigitally")}
                 </Text>
               </View>
               <ChevronRight size={20} color={colors.textSecondary} />

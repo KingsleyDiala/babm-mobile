@@ -24,6 +24,7 @@ import * as Haptics from "expo-haptics";
 
 import { useTranslation } from "@/i18n";
 import { useAuth } from "@/hooks/useAuth";
+import { useStudentProfile } from "@/hooks/useStudentProfile";
 import { useStudentLessons } from "@/hooks/useStudentLessons";
 import { useStudentLessonOffersCount } from "@/hooks/useStudentLessonOffers";
 import { useStudentRequests } from "@/hooks/useStudentRequests";
@@ -121,6 +122,8 @@ export default function StudentDashboard() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
+  const { profile } = useStudentProfile();
+  const profileImageUrl = profile?.image?.url || user?.profileImage;
   const insets = useSafeAreaInsets();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -328,7 +331,7 @@ export default function StudentDashboard() {
             <Text style={styles.subtitle}>{getCurrentDate()}</Text>
           </View>
           <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
-            <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
+            <Avatar source={profileImageUrl} name={fullName} size="lg" isLoading={isLoading} />
             <View style={styles.onlineIndicator} />
           </Pressable>
         </Animated.View>

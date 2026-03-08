@@ -80,6 +80,7 @@ export const signDocument = async (
     {
       signature: signatureBase64,
       signatureType,
+      confirmedIdentity: true,
     }
   );
   return response.data.data;

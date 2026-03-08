@@ -34,6 +34,7 @@ import {
 } from "@/components/ui";
 import { StudentLessonCard } from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
+import { useStudentProfile } from "@/hooks/useStudentProfile";
 import { useStudentLessons } from "@/hooks/useStudentLessons";
 import { prefillBookingAtom } from "@/store";
 import type { StudentLesson, LessonType } from "@/types/booking";
@@ -67,6 +68,8 @@ export default function StudentLessonsScreen() {
   const { colors } = useStyles();
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
+  const { profile } = useStudentProfile();
+  const profileImageUrl = profile?.image?.url || user?.profileImage;
   const locale = getCurrentLocale();
   const dateLocale = locale === "de" ? de : enUS;
   const insets = useSafeAreaInsets();
@@ -384,7 +387,7 @@ export default function StudentLessonsScreen() {
           <Text style={styles.subtitle}>{t("student.lessons.subtitle")}</Text>
         </View>
         <Pressable style={styles.avatarContainer} onPress={handleAvatarPress}>
-          <Avatar source={user?.profileImage} name={fullName} size="lg" isLoading={isLoading} />
+          <Avatar source={profileImageUrl} name={fullName} size="lg" isLoading={isLoading} />
         </Pressable>
       </Animated.View>
 

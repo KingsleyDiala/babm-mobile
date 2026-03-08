@@ -191,6 +191,21 @@ export function SignatureCapture({
         clearTimeout(signatureTimeoutRef.current);
         signatureTimeoutRef.current = null;
       }
+
+      const cleanup = () => {
+        setIsVisible(false);
+        setIsEmpty(true);
+        setIsSigning(false);
+        setIsReadingSignature(false);
+        setRetryCount(0);
+        setWebViewReady(false);
+      };
+
+      // Safety fallback: if the animation callback doesn't fire
+      // (e.g., due to re-renders interrupting the animation),
+      // ensure the modal is dismissed after the animation duration
+      const safetyTimeout = setTimeout(cleanup, 350);
+
       Animated.parallel([
         Animated.timing(slideAnim, {
           toValue: SCREEN_HEIGHT,
@@ -203,12 +218,8 @@ export function SignatureCapture({
           useNativeDriver: true,
         }),
       ]).start(() => {
-        setIsVisible(false);
-        setIsEmpty(true);
-        setIsSigning(false);
-        setIsReadingSignature(false);
-        setRetryCount(0);
-        setWebViewReady(false);
+        clearTimeout(safetyTimeout);
+        cleanup();
       });
     }
   }, [visible, isVisible, slideAnim, backdropAnim, isTablet]);
@@ -285,19 +296,17 @@ export function SignatureCapture({
       if (signature) {
         setRetryCount(0);
         setIsReadingSignature(false);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
         // Call onConfirm and handle any errors
         // The callback may be async (returns Promise), so we handle it properly
         // Using Promise.resolve to handle both sync and async callbacks
+        // Haptic feedback is handled by the caller on success/error, not here
         Promise.resolve(onConfirm(signature))
           .then(() => {
             // Success - callback completed without error
           })
           .catch((error: Error) => {
             // Error occurred during confirmation (e.g., API error)
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-
             // Call the onError callback if provided
             if (onError) {
               onError(error);

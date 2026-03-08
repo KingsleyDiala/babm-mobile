@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { router } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import Constants from "expo-constants";
 import {
   Settings,
   HelpCircle,
@@ -141,6 +142,9 @@ export default function MoreScreen() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Get app version
+  const appVersion = Constants.expoConfig?.version || "1.0.0";
 
   // Animation values for entry animation
   const headerAnim = useRef(new Animated.Value(0)).current;
@@ -346,6 +350,9 @@ export default function MoreScreen() {
               <Text style={styles.menuSubtitle}>{t("more.logout.subtitle")}</Text>
             </View>
           </Pressable>
+
+          {/* App Version */}
+          <Text style={styles.versionText}>v{appVersion}</Text>
         </Animated.View>
       </ScrollView>
 
@@ -525,6 +532,12 @@ const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "600",
     color: colors.error,
     marginBottom: 2,
+  },
+  versionText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    textAlign: "center",
+    marginTop: 16,
   },
   // Logout Bottom Sheet
   logoutContent: {

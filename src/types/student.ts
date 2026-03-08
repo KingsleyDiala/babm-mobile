@@ -525,7 +525,7 @@ export interface Student {
   citizenship?: string;
   place_of_birth?: string;
   visual_aid?: boolean;
-  language?: string;
+  languages?: string[];
   extra_personal_info?: string;
   extra_training_info?: string;
 
@@ -652,7 +652,7 @@ export interface UpdateStudentInput {
   citizenship?: string;
   place_of_birth?: string;
   visual_aid?: boolean;
-  language?: string;
+  languages?: string[];
   extra_personal_info?: string;
   extra_training_info?: string;
 }
