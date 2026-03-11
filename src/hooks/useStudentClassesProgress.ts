@@ -80,23 +80,15 @@ export const studentClassesProgressQueryKeys = {
 
 const TRAINING_TYPE_LABELS: Record<string, { de: string; en: string }> = {
   THEORY: { de: "Theorie", en: "Theory" },
-  PRACTICAL: { de: "Praktische Übung", en: "Practical Training" },
+  PRACTICAL: { de: "Übungsfahrt", en: "Practical Driving" },
   SPECIAL_HIGHWAY: { de: "Autobahnfahrt", en: "Highway Drive" },
   SPECIAL_RURAL: { de: "Überlandfahrt", en: "Rural Drive" },
   SPECIAL_NIGHT: { de: "Nachtfahrt", en: "Night Drive" },
-  SIMULATOR: { de: "Simulator", en: "Simulator" },
+  SIMULATOR: { de: "Simulatorstunde", en: "Simulator" },
   BASIC_DRIVING_TASK: { de: "Grundfahraufgabe", en: "Basic Driving Task" },
-  PRACTICE_TYPE1: { de: "Übungsfahrt Typ 1", en: "Practice Type 1" },
-  PRACTICE_TYPE2: { de: "Übungsfahrt Typ 2", en: "Practice Type 2" },
-  MANUAL_TRANSMISSION: { de: "Schaltgetriebe", en: "Manual Transmission" },
+  MANUAL_TRANSMISSION: { de: "Schaltstunde", en: "Manual Transmission" },
   MANUAL_COMPETENCY: { de: "Schaltkompetenz", en: "Manual Competency" },
-  TEST_DRIVE: { de: "Prüfungsfahrt", en: "Test Drive" },
-  OBSERVATION: { de: "Beobachtung", en: "Observation" },
-  PRACTICAL_EXERCISE: { de: "Praktische Übung", en: "Practical Exercise" },
   EXAM_DRIVE: { de: "Prüfungsfahrt", en: "Exam Drive" },
-  NORMAL: { de: "Normalfahrt", en: "Normal Drive" },
-  OTHER: { de: "Sonstige", en: "Other" },
-  MISSED_LESSON: { de: "Verpasste Stunde", en: "Missed Lesson" },
 };
 
 // ============================================================

@@ -89,6 +89,8 @@ import {
   useStudentClassesProgress,
   useMobileRestrictions,
 } from "@/hooks";
+import { useRegulatoryStatus } from "@/hooks/useRegulatoryStatus";
+import { RegulatoryStatusCard, RegulatoryStatusCardSkeleton } from "@/components/student";
 import type { InstructorStudentNote } from "@/types";
 import type { ComplianceDocument } from "@/types/compliance-document";
 import {
@@ -696,6 +698,14 @@ export default function StudentProfileScreen() {
 
   // State for selected class in training progress
   const [selectedClassIndex, setSelectedClassIndex] = useState(0);
+
+  // Regulatory status for currently selected class
+  const selectedClassId = classBreakdowns[selectedClassIndex]?.classId || "";
+  const { status: regulatoryStatus, isLoading: isRegulatoryLoading } = useRegulatoryStatus({
+    studentId: id || "",
+    classId: selectedClassId,
+    enabled: !!id && !!selectedClassId,
+  });
 
   // Note editing state
   const [isAddingNote, setIsAddingNote] = useState(false);
@@ -1440,7 +1450,7 @@ export default function StudentProfileScreen() {
 
   return (
     <BlurredHeaderScreen
-      title=""
+      title={t("instructor.students.studentProfile")}
       onBack={() => router.back()}
       scrollable={false}
       contentPadding={0}
@@ -1930,6 +1940,20 @@ export default function StudentProfileScreen() {
             </View>
           </View>
         </Animated.View>
+
+        {/* Regulatory Status Card */}
+        {classBreakdowns.length > 0 &&
+          (regulatoryStatus ? (
+            <RegulatoryStatusCard
+              status={regulatoryStatus}
+              className={classBreakdowns[selectedClassIndex]?.className}
+              style={styles.regulatoryCard}
+            />
+          ) : isRegulatoryLoading ? (
+            <View style={styles.regulatoryCard}>
+              <RegulatoryStatusCardSkeleton />
+            </View>
+          ) : null)}
 
         {/* Training Progress Card */}
         <Animated.View
@@ -2852,6 +2876,20 @@ const useScreenStyles = createThemedStyles((colors) => ({
   nextLessonText: {
     fontSize: 12,
     color: colors.textSecondary,
+  },
+
+  // Regulatory Status Card
+  regulatoryCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
   },
 
   // Training Progress Card

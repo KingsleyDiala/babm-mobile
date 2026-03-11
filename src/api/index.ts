@@ -159,3 +159,21 @@ export {
 } from "./coupon.api";
 export { mobileRestrictionsApi } from "./instructor-mobile-restrictions.api";
 export { updateUserProfileImage } from "./user.api";
+export {
+  getGrundstoffStatus,
+  getTheoryEligibility,
+  getPracticalEligibility,
+  getRegulatoryStatus,
+  getClassInclusions,
+  getB197Status,
+  getDClassRequirements,
+  getTrainingCompletion,
+  type GrundstoffStatus,
+  type TheoryEligibility,
+  type PracticalEligibility,
+  type RegulatoryStatus,
+  type ClassInclusions,
+  type B197Status,
+  type DClassRequirements,
+  type TrainingCompletion,
+} from "./regulatory.api";

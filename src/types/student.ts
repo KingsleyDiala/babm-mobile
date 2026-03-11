@@ -74,7 +74,14 @@ export type DocumentStatus =
 /**
  * Training progress status
  */
-export type TrainingProgressStatus = "IN_PROGRESS" | "COMPLETED" | "PAUSED";
+export type TrainingProgressStatus =
+  | "PREREQUISITE_PENDING"
+  | "NOT_STARTED"
+  | "IN_PROGRESS"
+  | "READY_FOR_EXAM"
+  | "EXAM_SCHEDULED"
+  | "COMPLETED"
+  | "ARCHIVED";
 
 // ============================================
 // STUDENT PROGRESS (from /students/:id/progress endpoint)
@@ -91,16 +98,9 @@ export type TrainingHoursType =
   | "SPECIAL_NIGHT"
   | "SIMULATOR"
   | "BASIC_DRIVING_TASK"
-  | "PRACTICE_TYPE1"
-  | "PRACTICE_TYPE2"
   | "MANUAL_TRANSMISSION"
   | "MANUAL_COMPETENCY"
-  | "TEST_DRIVE"
-  | "OBSERVATION"
-  | "PRACTICAL_EXERCISE"
-  | "EXAM_DRIVE"
-  | "OTHER"
-  | "MISSED_LESSON";
+  | "EXAM_DRIVE";
 
 /**
  * Skill status for progress tracking

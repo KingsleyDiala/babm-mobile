@@ -50,7 +50,13 @@ import {
   Avatar,
   BlurredHeaderScreen,
 } from "@/components/ui";
-import { SkillProgressCard, MilestoneCard, ImprovementCard } from "@/components/student";
+import {
+  SkillProgressCard,
+  MilestoneCard,
+  ImprovementCard,
+  RegulatoryStatusCard,
+  RegulatoryStatusCardSkeleton,
+} from "@/components/student";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentProfile } from "@/hooks/useStudentProfile";
 import {
@@ -62,6 +68,7 @@ import {
 } from "@/hooks/useStudentProgress";
 import { useStudentClassesProgress } from "@/hooks/useStudentClassesProgress";
 import { useStudentLessons } from "@/hooks/useStudentLessons";
+import { useRegulatoryStatus } from "@/hooks/useRegulatoryStatus";
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -242,6 +249,18 @@ export default function StudentProgressScreen() {
   // Selected class index for training progress tabs
   const [selectedClassIndex, setSelectedClassIndex] = useState(0);
 
+  // Regulatory status for currently selected class
+  const selectedClassId = classBreakdowns[selectedClassIndex]?.classId || "";
+  const {
+    status: regulatoryStatus,
+    isLoading: isRegulatoryLoading,
+    refetch: refetchRegulatory,
+  } = useRegulatoryStatus({
+    studentId: user?.entityId || "",
+    classId: selectedClassId,
+    enabled: !!user?.entityId && !!selectedClassId,
+  });
+
   // Compute attendance statistics from lessons
   const attendanceStats = useMemo(() => {
     const completed = allLessons.filter((l) => l.status === "COMPLETED").length;
@@ -332,8 +351,8 @@ export default function StudentProgressScreen() {
 
   const onRefresh = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    await Promise.all([refetch(), refetchTraining(), refetchLessons()]);
-  }, [refetch, refetchTraining, refetchLessons]);
+    await Promise.all([refetch(), refetchTraining(), refetchLessons(), refetchRegulatory()]);
+  }, [refetch, refetchTraining, refetchLessons, refetchRegulatory]);
 
   const handlePracticePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -593,6 +612,20 @@ export default function StudentProgressScreen() {
             <Text style={styles.statLabel}>{t("student.progress.examReadiness")}</Text>
           </View>
         </Animated.View>
+
+        {/* Regulatory Status Card */}
+        {classBreakdowns.length > 0 &&
+          (regulatoryStatus ? (
+            <RegulatoryStatusCard
+              status={regulatoryStatus}
+              className={classBreakdowns[selectedClassIndex]?.className}
+              style={{ marginBottom: 24 }}
+            />
+          ) : isRegulatoryLoading ? (
+            <View style={{ marginBottom: 24 }}>
+              <RegulatoryStatusCardSkeleton />
+            </View>
+          ) : null)}
 
         {/* Training Progress per Class */}
         {classBreakdowns.length > 0 && (

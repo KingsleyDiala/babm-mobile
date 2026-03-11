@@ -759,16 +759,9 @@
         "theory": "Theorieunterricht",
         "simulator": "Simulatorfahrt",
         "basicDrivingTask": "Grundfahraufgabe",
-        "practiceType1": "Übungsfahrt Typ 1",
-        "practiceType2": "Übungsfahrt Typ 2",
-        "manualTransmission": "Schaltgetriebe",
+        "manualTransmission": "Schaltstunde",
         "manualCompetency": "Schaltkompetenz",
-        "testDrive": "Probefahrt",
-        "observation": "Beobachtungsfahrt",
-        "practicalExercise": "Praktische Übung",
-        "examDrive": "Prüfungsfahrt",
-        "other": "Sonstiges",
-        "missedLesson": "Versäumte Stunde"
+        "examDrive": "Prüfungsfahrt"
       },
       "milestones": {
         "firstLesson": "Erste Fahrstunde",
@@ -3573,6 +3566,31 @@
       "submissionFailed": "Bewertung konnte nicht gesendet werden",
       "feedbackRequired": "Bitte teile uns mit, was nicht gut gelaufen ist"
     }
+  },
+  "regulatory": {
+    "title": "Prüfungsbereitschaft",
+    "theoryReady": "Theorie-Prüfungsbereit",
+    "practicalReady": "Praxis-Prüfungsbereit",
+    "notReady": "Noch nicht bereit",
+    "ready": "Bereit",
+    "grundstoff": "Grundstoff",
+    "zusatzstoff": "Zusatzstoff",
+    "topicsCompleted": "{{completed}} von {{required}} Themen",
+    "hoursCompleted": "{{completed}} von {{required}} Stunden",
+    "missingTopics": "Fehlende Themen",
+    "specialDrives": "Sonderfahrten",
+    "theory": "Theorieunterricht",
+    "practical": "Übungsfahrten",
+    "specialRural": "Überlandfahrt",
+    "specialHighway": "Autobahnfahrt",
+    "specialNight": "Nachtfahrt",
+    "simulator": "Simulatorfahrt",
+    "basicDrivingTask": "Grundfahraufgaben",
+    "manualTransmission": "Schaltfahrstunden",
+    "manualCompetency": "Schaltkompetenzprüfung",
+    "examDrive": "Prüfungsfahrt",
+    "complete": "Abgeschlossen",
+    "incomplete": "Ausstehend"
   },
   "invoices": {
     "title": "Rechnungen",

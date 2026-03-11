@@ -32,3 +32,6 @@ export { ViewRatingSheet } from "./ViewRatingSheet";
 
 // Exam eligibility components
 export { ExamEligibilityBlockedCard } from "./ExamEligibilityBlockedCard";
+
+// Regulatory status components
+export { RegulatoryStatusCard, RegulatoryStatusCardSkeleton } from "./RegulatoryStatusCard";

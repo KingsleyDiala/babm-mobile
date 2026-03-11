@@ -657,16 +657,9 @@
         "theory": "Theory Lesson",
         "simulator": "Simulator Drive",
         "basicDrivingTask": "Basic Driving Task",
-        "practiceType1": "Practice Drive Type 1",
-        "practiceType2": "Practice Drive Type 2",
         "manualTransmission": "Manual Transmission",
         "manualCompetency": "Manual Competency",
-        "testDrive": "Test Drive",
-        "observation": "Observation Drive",
-        "practicalExercise": "Practical Exercise",
-        "examDrive": "Exam Drive",
-        "other": "Other",
-        "missedLesson": "Missed Lesson"
+        "examDrive": "Exam Drive"
       },
       "milestones": {
         "firstLesson": "First Lesson",
@@ -3568,6 +3561,31 @@
       "submissionFailed": "Failed to submit rating",
       "feedbackRequired": "Please tell us what went wrong"
     }
+  },
+  "regulatory": {
+    "title": "Exam Readiness",
+    "theoryReady": "Theory Exam Ready",
+    "practicalReady": "Practical Exam Ready",
+    "notReady": "Not Yet Ready",
+    "ready": "Ready",
+    "grundstoff": "Basic Theory",
+    "zusatzstoff": "Supplementary Theory",
+    "topicsCompleted": "{{completed}} of {{required}} topics",
+    "hoursCompleted": "{{completed}} of {{required}} hours",
+    "missingTopics": "Missing Topics",
+    "specialDrives": "Special Drives",
+    "theory": "Theory Lessons",
+    "practical": "Practical Driving",
+    "specialRural": "Rural Drive",
+    "specialHighway": "Highway Drive",
+    "specialNight": "Night Drive",
+    "simulator": "Simulator",
+    "basicDrivingTask": "Basic Driving Tasks",
+    "manualTransmission": "Manual Transmission",
+    "manualCompetency": "Manual Competency Test",
+    "examDrive": "Exam Drive",
+    "complete": "Complete",
+    "incomplete": "Pending"
   },
   "invoices": {
     "title": "Invoices",
