@@ -316,6 +316,7 @@
       "selectDateTimeDesc": "Select a date and time for your lesson.",
       "selectDateFirst": "Please select a date first",
       "chooseDifferentDate": "Please choose a different date",
+      "slotsLoadError": "Could not load time slots",
       "lessonTypeRestricted": "Lesson Type Restricted",
       "vehicleUnavailableWarning": "No vehicle available on this day. Only theory and simulator lessons are possible.",
       "theoryOnlyWarning": "Only theory lessons are available on this day.",
@@ -330,7 +331,7 @@
       "estimatedPrice": "Est. Price",
       "priceUnavailable": "Not available",
       "incompleteData": "Please fill in all required fields",
-      "noClassAssigned": "You have not been assigned a class yet. Please contact your driving school.",
+      "noClassAssigned": "No Class Assigned",
       "requestSuccess": "Booking Request Sent",
       "requestCreated": "Your request has been created and is waiting for confirmation",
       "requestFailed": "Booking request failed",
@@ -351,9 +352,29 @@
       "adminRestriction": "Booking Restricted",
       "adminRestrictionDescription": "Your booking ability has been temporarily restricted. Please contact the driving school for more information.",
       "contactSchool": "Contact School",
-      "noClassAssigned": "No Class Assigned",
       "noClassAssignedDescription": "You have not been assigned a license class yet. Please contact the driving school.",
       "checkingEligibility": "Checking eligibility...",
+      "progress": {
+        "lessonType": "Type",
+        "instructor": "Instructor",
+        "datetime": "Date",
+        "confirm": "Confirm"
+      },
+      "timeSlots": {
+        "noSlots": "No time slots available",
+        "allBooked": "All time slots booked",
+        "chooseDifferentDate": "Please choose a different date",
+        "availableTimes": "Available Times",
+        "selectConsecutive": "Select consecutive time slots"
+      },
+      "slotStatus": {
+        "pending": "Requested",
+        "booked": "Booked"
+      },
+      "calendar": {
+        "blocked": "Blocked",
+        "available": "Available"
+      },
       "examEligibility": {
         "title": "Exam Eligibility",
         "checking": "Checking exam eligibility...",
@@ -523,7 +544,8 @@
             "PARTIALLY_PAID": "Partially Paid",
             "OVERDUE": "Overdue",
             "VOID": "Void",
-            "CANCELLED": "Cancelled"
+            "CANCELLED": "Cancelled",
+            "UNPAID": "Unpaid"
           }
         }
       }
@@ -709,6 +731,11 @@
         "cancelled": "Cancelled",
         "noShows": "No-Shows",
         "total": "Total"
+      },
+      "adkCard": {
+        "title": "Training Diagram Card",
+        "subtitle": "Digital learning progress card per §5 FahrschAusbO",
+        "viewProgress": "View Progress"
       }
     },
     "offers": {
@@ -833,7 +860,6 @@
       "contactPhone": "Contact Phone",
       "relationship": "Relationship",
       "saveChanges": "Save Changes",
-
       "trainingStatus": "Training Status",
       "enrolledClasses": "Enrolled Classes",
       "assignedInstructors": "Assigned Instructors",
@@ -846,7 +872,6 @@
       "noClassesEnrolled": "No classes enrolled",
       "noInstructorsAssigned": "No instructors assigned",
       "noBranchAssigned": "No branch assigned",
-
       "accountBalance": "Account Balance",
       "currentBalance": "Current Balance",
       "totalAmount": "Total Amount",
@@ -854,13 +879,11 @@
       "bookingRestricted": "Booking Restricted",
       "bookingRestrictedReason": "Reason",
       "noRestriction": "No restrictions",
-
       "adminOnlyNotice": "To update your personal information, please contact your driving school.",
       "contactDrivingSchool": "Contact Driving School",
       "galleryPermissionMessage": "Please allow access to your photo gallery to select a profile picture.",
       "imageTooLarge": "The image is too large. Maximum size is 5MB.",
       "imageUploadFailed": "Failed to upload profile picture. Please try again.",
-
       "documents": "Documents",
       "learnerPermit": "Learner's Permit",
       "idPassport": "ID/Passport",
@@ -874,7 +897,6 @@
       "replace": "Replace",
       "upload": "Upload",
       "addNewDocument": "Add New Document",
-
       "notificationSettings": "Notification Settings",
       "pushNotifications": "Push Notifications",
       "enablePushNotifications": "Enable Push Notifications",
@@ -905,7 +927,6 @@
       "specialOffersDesc": "Discounts, promotions and exclusive offers",
       "newsletter": "Newsletter",
       "newsletterDesc": "Tips, guides and driving safety updates",
-
       "notificationChannels": "Notification Channels",
       "emailNotifications": "Email Notifications",
       "enableEmailNotifications": "Enable Email Notifications",
@@ -917,7 +938,6 @@
       "channelPush": "Push",
       "channelEmail": "Email",
       "channelSms": "SMS",
-
       "changePassword": "Change Password",
       "currentPassword": "Current Password",
       "currentPasswordPlaceholder": "Enter your current password",
@@ -933,7 +953,6 @@
       "updatePassword": "Update Password",
       "passwordMismatch": "Passwords do not match",
       "passwordUpdated": "Password updated successfully",
-
       "notifications": "Notifications",
       "help": "Help & Support",
       "language": "Language",
@@ -944,7 +963,6 @@
       "emailConfirmMessage": "Would you like to send an email to the driving school?",
       "callConfirmTitle": "Call Support",
       "callConfirmMessage": "Would you like to call the driving school now?",
-
       "paymentMethods": {
         "title": "Payment Methods",
         "sectionTitle": "Your Payment Methods",
@@ -4122,6 +4140,58 @@
           "security": "Manage security settings"
         }
       }
+    }
+  },
+  "adk": {
+    "title": "Training Diagram Card",
+    "shortTitle": "ADK",
+    "stages": {
+      "BASIC": "Basic Stage",
+      "INTERMEDIATE": "Intermediate Stage",
+      "ADVANCED": "Advanced Stage",
+      "SPECIAL_DRIVES": "Special Drives",
+      "EXAM_PREPARATION": "Exam Preparation",
+      "BASIC_DRIVING_TASKS": "Basic Driving Tasks"
+    },
+    "progress": {
+      "title": "ADK Progress",
+      "average": "Average",
+      "practiced": "Practiced",
+      "timesPracticed": "Practiced {{count}}x",
+      "topicsCompleted": "{{completed}}/{{total}} Topics",
+      "noRatingsYet": "No ratings yet",
+      "notEnabled": "The training diagram card is currently not available.",
+      "errorLoading": "Error loading ADK data",
+      "allStages": "All Stages"
+    },
+    "grundfahraufgaben": {
+      "title": "Basic Driving Tasks",
+      "allPassed": "All passed",
+      "notAllPassed": "Not all passed yet",
+      "passed": "Passed",
+      "notPassed": "Not passed yet"
+    },
+    "rating": {
+      "title": "ADK Rating",
+      "subtitle": "Rate the practiced topics",
+      "selectTopics": "Select Topics",
+      "rateTopics": "Rate Topics",
+      "note": "Note",
+      "notePlaceholder": "Optional note...",
+      "save": "Save Ratings",
+      "skip": "Skip",
+      "saved": "Ratings saved",
+      "noTopicsSelected": "Please select at least one topic",
+      "confirmSkip": "Do you really want to skip the ADK rating?",
+      "confirmSkipYes": "Skip",
+      "confirmSkipNo": "Go Back"
+    },
+    "stars": {
+      "1": "Poor",
+      "2": "Sufficient",
+      "3": "Satisfactory",
+      "4": "Good",
+      "5": "Very Good"
     }
   }
 }

@@ -12,6 +12,7 @@ import * as Haptics from "expo-haptics";
 import { useStyles, spacing } from "@/styles";
 import type { BookingStep } from "@/store/booking.atom";
 import { ANIMATION_DURATION, SCALE } from "@/utils/animations";
+import { useTranslation } from "@/i18n";
 
 interface BookingProgressProps {
   /** Current step */
@@ -26,25 +27,26 @@ interface BookingProgressProps {
 
 interface StepInfo {
   key: BookingStep;
-  label: string;
+  labelKey: string;
   number: number;
 }
 
 const STEPS: StepInfo[] = [
-  { key: "lesson-type", label: "Typ", number: 1 },
-  { key: "instructor", label: "Fahrlehrer", number: 2 },
-  { key: "datetime", label: "Termin", number: 3 },
-  { key: "confirm", label: "Bestaetigen", number: 4 },
+  { key: "lesson-type", labelKey: "student.booking.progress.lessonType", number: 1 },
+  { key: "instructor", labelKey: "student.booking.progress.instructor", number: 2 },
+  { key: "datetime", labelKey: "student.booking.progress.datetime", number: 3 },
+  { key: "confirm", labelKey: "student.booking.progress.confirm", number: 4 },
 ];
 
 interface StepDotProps {
   step: StepInfo;
+  label: string;
   status: "completed" | "current" | "upcoming";
   isLast: boolean;
   onPress?: () => void;
 }
 
-function StepDot({ step, status, isLast, onPress }: StepDotProps) {
+function StepDot({ step, label, status, isLast, onPress }: StepDotProps) {
   const { colors, palette } = useStyles();
   const scaleAnim = useRef(new Animated.Value(status === "upcoming" ? 0.9 : 1)).current;
   const pressScaleAnim = useRef(new Animated.Value(1)).current;
@@ -141,7 +143,7 @@ function StepDot({ step, status, isLast, onPress }: StepDotProps) {
         ]}
         numberOfLines={1}
       >
-        {step.label}
+        {label}
       </Text>
 
       {/* Connector line */}
@@ -162,6 +164,7 @@ function StepDot({ step, status, isLast, onPress }: StepDotProps) {
 
 export function BookingProgress({ currentStep, onStepPress, style, testID }: BookingProgressProps) {
   const { colors } = useStyles();
+  const { t } = useTranslation();
 
   // Get current step index
   const currentIndex = STEPS.findIndex((s) => s.key === currentStep);
@@ -186,6 +189,7 @@ export function BookingProgress({ currentStep, onStepPress, style, testID }: Boo
           <StepDot
             key={step.key}
             step={step}
+            label={t(step.labelKey)}
             status={getStepStatus(index)}
             isLast={index === STEPS.length - 1}
             onPress={onStepPress ? () => onStepPress(step.key) : undefined}

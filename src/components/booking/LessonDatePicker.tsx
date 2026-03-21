@@ -28,7 +28,7 @@ import {
 import * as Haptics from "expo-haptics";
 
 import { createThemedStyles, useStyles, spacing } from "@/styles";
-import { getCurrentLocale } from "@/i18n";
+import { getCurrentLocale, useTranslation } from "@/i18n";
 import type { BlockReason } from "@/types/booking";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -145,6 +145,7 @@ export function LessonDatePicker({
 }: LessonDatePickerProps) {
   const styles = useCalendarStyles();
   const { colors } = useStyles();
+  const { t } = useTranslation();
   const locale = getCurrentLocale() as "de" | "en";
 
   const DAY_NAMES = locale === "de" ? DAY_NAMES_DE : DAY_NAMES_EN;
@@ -512,13 +513,13 @@ export function LessonDatePicker({
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: colors.error }]} />
-          <Text style={styles.legendText}>{locale === "de" ? "Blockiert" : "Blocked"}</Text>
+          <Text style={styles.legendText}>{t("student.booking.calendar.blocked")}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDotWithNumber, { backgroundColor: colors.success }]}>
             <Text style={styles.legendDotNumber}>3</Text>
           </View>
-          <Text style={styles.legendText}>{locale === "de" ? "Verfügbar" : "Available"}</Text>
+          <Text style={styles.legendText}>{t("student.booking.calendar.available")}</Text>
         </View>
       </View>
     </View>

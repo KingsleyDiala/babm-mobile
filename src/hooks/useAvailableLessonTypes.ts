@@ -8,14 +8,14 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 
 import { bookingApi } from "@/api/booking.api";
 import { getErrorMessage } from "@/api";
 import type { AvailableLessonTypeFromApi, SelectedProduct } from "@/types/booking";
 
-/** Categories to exclude from student booking (managed by admin) */
-const EXCLUDED_CATEGORIES = ["THEORY"];
+// No frontend category filtering needed — backend returns only student-bookable types
+// (one per TrainingHoursType, excluding THEORY/BASIC_DRIVING_TASK/EXAM_DRIVE)
 
 // Query keys
 export const availableLessonTypesQueryKeys = {
@@ -99,11 +99,8 @@ export function useAvailableLessonTypes({
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
-  // Filter out excluded categories (THEORY is managed by admin via TrainingCourse)
-  const lessonTypes = useMemo(
-    () => allLessonTypes.filter((type) => !EXCLUDED_CATEGORIES.includes(type.category)),
-    [allLessonTypes]
-  );
+  // Backend already returns only student-bookable types (one per TrainingHoursType)
+  const lessonTypes = allLessonTypes;
 
   const refetch = useCallback(() => {
     refetchQuery();

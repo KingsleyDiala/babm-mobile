@@ -901,6 +901,8 @@ export interface AvailableLessonTypeFromApi {
   name_en?: string | null;
   /** Category: PRACTICE, SPECIAL_TRIP, THEORY, etc. */
   category: string;
+  /** TrainingHoursType this lesson maps to (e.g. PRACTICAL, SPECIAL_HIGHWAY) */
+  training_type?: string | null;
   /** Price per training unit */
   price_per_unit: number;
 }

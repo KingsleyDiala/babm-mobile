@@ -60,6 +60,7 @@ import { instructorApi, completeAppointment } from "@/api/instructor.api";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { instructorQueryKeys } from "@/hooks/useInstructorProfile";
+import { useAdkSettings } from "@/hooks/useAdkProgress";
 import { useMobileRestrictions } from "@/hooks/useMobileRestrictions";
 import { useAtom } from "jotai";
 import { useStripeTerminal } from "@/hooks/useStripeTerminal";
@@ -873,6 +874,9 @@ export default function LessonDetailScreen() {
   const { lessonManagementMode } = useMobileRestrictions();
   const isReadOnly = lessonManagementMode === "READ_ONLY";
 
+  // ADK settings for post-lesson rating prompt
+  const { settings: adkSettings } = useAdkSettings();
+
   const instructorId = user?.entityId || "";
 
   // Fetch lesson data
@@ -974,6 +978,7 @@ export default function LessonDetailScreen() {
       vehicleCurrentMileage: lesson.vehicle?.current_millage || null,
       hasVehicle: !!lesson.vehicle,
       className: lesson.class?.name || "-",
+      classId: lesson.class?.id || null,
       hasClass: !!lesson.class,
       notes: lesson.notes || "",
       instructorNotes: lesson.instructor_notes || "",
@@ -1160,6 +1165,26 @@ export default function LessonDetailScreen() {
             message: t("lessonDetail.completion.successMessage"),
           });
         }
+
+        // Navigate to ADK rating screen if enabled and lesson has a student + class
+        if (
+          adkSettings?.adk_enabled &&
+          adkSettings?.adk_prompt_after_completion &&
+          lessonDisplay?.studentId &&
+          lessonDisplay?.classId
+        ) {
+          // Small delay to let the success feedback render first
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          router.push({
+            pathname: "/(instructor)/adk/rating",
+            params: {
+              appointmentId: lessonDisplay.id,
+              studentId: lessonDisplay.studentId,
+              classId: lessonDisplay.classId,
+              studentName: lessonDisplay.studentName,
+            },
+          });
+        }
       } catch (error) {
         // When Tap to Pay is used, let handleCollectPayment handle the error
         // It will show the error in the payment section of the completion sheet
@@ -1183,7 +1208,20 @@ export default function LessonDetailScreen() {
         throw error; // Re-throw so the sheet can handle loading state
       }
     },
-    [lessonDisplay?.id, instructorId, queryClient, refetch, t, showSuccess, showError]
+    [
+      lessonDisplay?.id,
+      lessonDisplay?.studentId,
+      lessonDisplay?.classId,
+      lessonDisplay?.studentName,
+      instructorId,
+      queryClient,
+      refetch,
+      t,
+      showSuccess,
+      showError,
+      adkSettings?.adk_enabled,
+      adkSettings?.adk_prompt_after_completion,
+    ]
   );
 
   // Handle view map - opens native maps app with pickup location

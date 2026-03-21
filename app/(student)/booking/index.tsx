@@ -24,7 +24,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useAtom, useSetAtom } from "jotai";
 import { format } from "date-fns";
@@ -132,10 +132,12 @@ interface BookingHeaderProps {
 
 /**
  * Header component for the booking wizard
+ * Uses useSafeAreaInsets directly for reliable safe area handling in fullScreenModal context
  */
 function BookingHeader({ title, onClose, colors }: BookingHeaderProps) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { paddingTop: insets.top + spacing[3] }]}>
       <Text style={[styles.headerTitle, { color: colors.text }]}>{title}</Text>
       <Pressable onPress={onClose} hitSlop={8} style={styles.closeButton}>
         <X size={24} color={colors.text} strokeWidth={2} />
@@ -249,6 +251,8 @@ export default function BookingScreen() {
     days: availableDays,
     isLoading: slotsLoading,
     isFetching: slotsFetching,
+    error: slotsError,
+    refetch: refetchSlots,
     settings: slotSettings,
     getBlockReason: getBlockReasonForDateStr,
     getLessonTypeRestriction: getLessonTypeRestrictionForDateStr,
@@ -675,9 +679,8 @@ export default function BookingScreen() {
     };
 
     const handleContactSchool = () => {
-      // Navigate to contact/support screen or show contact info
       resetBooking();
-      router.replace("/(student)/(tabs)/more");
+      router.replace("/(student)/help");
     };
 
     // Get appropriate content based on blocking reason type
@@ -735,10 +738,7 @@ export default function BookingScreen() {
     const blockingContent = getBlockingContent();
 
     return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        edges={["top"]}
-      >
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         <BookingHeader title={t("student.booking.title")} onClose={handleClose} colors={colors} />
         <Animated.View
           style={[
@@ -776,34 +776,28 @@ export default function BookingScreen() {
             />
           )}
         </Animated.View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   // Show loading while checking eligibility
   if (eligibilityLoading) {
     return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        edges={["top"]}
-      >
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         <BookingHeader title={t("student.booking.title")} onClose={handleClose} colors={colors} />
         <View style={styles.emptyContainer}>
           <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
             {t("student.booking.checkingEligibility")}
           </Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   // Check if user has no instructors assigned
   if (step === "instructor" && !instructorsLoading && instructors.length === 0) {
     return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        edges={["top"]}
-      >
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         <BookingHeader title={t("student.booking.title")} onClose={handleClose} colors={colors} />
         <BookingProgress currentStep={step} onStepPress={handleStepPress} />
         <View style={styles.emptyContainer}>
@@ -814,15 +808,12 @@ export default function BookingScreen() {
             asCard={false}
           />
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      edges={["top"]}
-    >
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <BookingHeader title={t("student.booking.title")} onClose={handleClose} colors={colors} />
 
       <KeyboardAvoidingView
@@ -1056,6 +1047,36 @@ export default function BookingScreen() {
                 {t("student.booking.selectDateTimeDesc")}
               </Text>
 
+              {/* Slots loading error state */}
+              {slotsError && !slotsLoading && (
+                <View
+                  style={[
+                    styles.slotsErrorContainer,
+                    { backgroundColor: `${colors.error}10`, borderColor: `${colors.error}30` },
+                  ]}
+                >
+                  <AlertTriangle size={18} color={colors.error} strokeWidth={2} />
+                  <View style={styles.slotsErrorContent}>
+                    <Text style={[styles.slotsErrorText, { color: colors.error }]}>
+                      {t("student.booking.slotsLoadError")}
+                    </Text>
+                    {__DEV__ && (
+                      <Text style={[styles.slotsErrorText, { color: colors.error, fontSize: 11 }]}>
+                        {(slotsError as Error)?.message ?? String(slotsError)}
+                      </Text>
+                    )}
+                  </View>
+                  <Pressable
+                    onPress={() => refetchSlots()}
+                    style={[styles.retryButton, { borderColor: colors.error }]}
+                  >
+                    <Text style={[styles.retryButtonText, { color: colors.error }]}>
+                      {t("common.retry")}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
               {/* Calendar strip */}
               <CalendarStrip
                 selectedDate={selectedDate}
@@ -1219,7 +1240,7 @@ export default function BookingScreen() {
       {/* Modals */}
       <ConfirmationModalComponent />
       <BookingFeedbackModal />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -1232,7 +1253,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
+    paddingBottom: spacing[3],
   },
   headerTitle: {
     fontSize: 18,
@@ -1355,6 +1376,33 @@ const styles = StyleSheet.create({
   selectDateText: {
     fontSize: 16,
     textAlign: "center",
+  },
+  slotsErrorContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: spacing[3],
+    marginHorizontal: spacing[4],
+    marginBottom: spacing[3],
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: spacing[2],
+  },
+  slotsErrorContent: {
+    flex: 1,
+  },
+  slotsErrorText: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  retryButton: {
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[1],
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  retryButtonText: {
+    fontSize: 13,
+    fontWeight: "600",
   },
   restrictionWarning: {
     flexDirection: "row",

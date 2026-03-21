@@ -7,9 +7,10 @@
  * - Initializes Terminal SDK connection
  * - Only needed for instructor screens that use Tap to Pay
  * - Gracefully handles Expo Go (no native modules)
+ * - Skips SDK initialization when Stripe is not configured
  */
 
-import React, { useCallback, type ReactNode } from "react";
+import React, { useCallback, useEffect, useState, type ReactNode } from "react";
 import Constants from "expo-constants";
 
 import { stripeApi } from "@/api/stripe.api";
@@ -38,19 +39,13 @@ let SDKTerminalProvider: React.ComponentType<{
 // Only try to load Stripe Terminal SDK if not in Expo Go
 if (!isExpoGo) {
   try {
-    logger.info("[StripeTerminal] Attempting to load Stripe Terminal SDK...");
     const terminalModule = require("@stripe/stripe-terminal-react-native");
     SDKTerminalProvider = terminalModule.StripeTerminalProvider;
-    logger.info("[StripeTerminal] SDK loaded successfully", {
-      context: { hasProvider: !!SDKTerminalProvider },
-    });
   } catch (error) {
-    logger.error("[StripeTerminal] Failed to load native modules", {
+    logger.warn("[StripeTerminal] Native modules not available", {
       context: { error: error instanceof Error ? error.message : String(error) },
     });
   }
-} else {
-  logger.info("[StripeTerminal] Running in Expo Go - SDK not available");
 }
 
 /**
@@ -68,31 +63,49 @@ export function StripeTerminalProvider({
   children,
   locationId,
 }: StripeTerminalProviderProps): React.JSX.Element {
+  const [stripeEnabled, setStripeEnabled] = useState<boolean | null>(null);
+
+  // Check if Stripe is configured before mounting the SDK
+  useEffect(() => {
+    if (!SDKTerminalProvider) {
+      setStripeEnabled(false);
+      return;
+    }
+
+    stripeApi
+      .getStripeConfig()
+      .then((config) => {
+        setStripeEnabled(config.enabled && !!config.publishableKey);
+      })
+      .catch(() => {
+        // Stripe not configured or backend unreachable — disable Terminal silently
+        setStripeEnabled(false);
+      });
+  }, []);
+
   /**
    * Token provider function for Stripe Terminal SDK
    * Called by SDK when it needs a new connection token
    */
   const fetchConnectionToken = useCallback(async (): Promise<string> => {
-    logger.info("[StripeTerminal] Fetching connection token...", {
-      context: { locationId: locationId || "none" },
-    });
     try {
       const tokenResponse = await stripeApi.getTerminalConnectionToken(locationId);
-      logger.info("[StripeTerminal] Connection token fetched successfully");
       return tokenResponse.secret;
     } catch (error) {
-      logger.error("[StripeTerminal] Failed to fetch connection token", {
+      logger.warn("[StripeTerminal] Could not fetch connection token — Terminal unavailable", {
         context: { error: error instanceof Error ? error.message : String(error) },
       });
       throw error;
     }
   }, [locationId]);
 
-  // If running in Expo Go or native modules not available, just render children
-  if (!SDKTerminalProvider) {
-    if (isExpoGo) {
-      logger.info("Running in Expo Go - Stripe Terminal SDK not available");
-    }
+  // Not yet checked or Stripe is disabled / not configured
+  if (!SDKTerminalProvider || stripeEnabled === false) {
+    return <>{children}</>;
+  }
+
+  // Still checking config — render children without SDK to avoid blocking
+  if (stripeEnabled === null) {
     return <>{children}</>;
   }
 

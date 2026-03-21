@@ -323,6 +323,7 @@
       "selectDateTimeDesc": "Wählen Sie ein Datum und eine Uhrzeit für Ihre Fahrstunde.",
       "selectDateFirst": "Bitte wählen Sie zuerst ein Datum aus",
       "chooseDifferentDate": "Bitte wählen Sie ein anderes Datum",
+      "slotsLoadError": "Zeitfenster konnten nicht geladen werden",
       "lessonTypeRestricted": "Fahrstundenart eingeschränkt",
       "vehicleUnavailableWarning": "An diesem Tag ist kein Fahrzeug verfügbar. Nur Theorie- und Simulatorstunden sind möglich.",
       "theoryOnlyWarning": "An diesem Tag sind nur Theoriestunden möglich.",
@@ -356,6 +357,27 @@
       "noClassAssigned": "Keine Klasse zugewiesen",
       "noClassAssignedDescription": "Ihnen wurde noch keine Führerscheinklasse zugewiesen. Bitte kontaktieren Sie die Fahrschule.",
       "checkingEligibility": "Berechtigung wird geprüft...",
+      "progress": {
+        "lessonType": "Typ",
+        "instructor": "Fahrlehrer",
+        "datetime": "Termin",
+        "confirm": "Bestätigen"
+      },
+      "timeSlots": {
+        "noSlots": "Keine Zeitfenster verfügbar",
+        "allBooked": "Alle Zeitfenster belegt",
+        "chooseDifferentDate": "Bitte wählen Sie ein anderes Datum",
+        "availableTimes": "Verfügbare Zeiten",
+        "selectConsecutive": "Wählen Sie aufeinanderfolgende Zeitfenster"
+      },
+      "slotStatus": {
+        "pending": "Angefragt",
+        "booked": "Gebucht"
+      },
+      "calendar": {
+        "blocked": "Blockiert",
+        "available": "Verfügbar"
+      },
       "examEligibility": {
         "title": "Prüfungsberechtigung",
         "checking": "Prüfungsberechtigung wird geprüft...",
@@ -527,7 +549,8 @@
             "PARTIALLY_PAID": "Teilweise bezahlt",
             "OVERDUE": "Überfällig",
             "VOID": "Storniert",
-            "CANCELLED": "Abgebrochen"
+            "CANCELLED": "Abgebrochen",
+            "UNPAID": "Unbezahlt"
           }
         }
       }
@@ -811,6 +834,11 @@
         "cancelled": "Abgesagt",
         "noShows": "Nicht erschienen",
         "total": "Gesamt"
+      },
+      "adkCard": {
+        "title": "Ausbildungsdiagrammkarte",
+        "subtitle": "Digitale Lernfortschrittskarte nach §5 FahrschAusbO",
+        "viewProgress": "Fortschritt anzeigen"
       }
     },
     "documents": {
@@ -4127,6 +4155,58 @@
           "security": "Sicherheitseinstellungen verwalten"
         }
       }
+    }
+  },
+  "adk": {
+    "title": "Ausbildungsdiagrammkarte",
+    "shortTitle": "ADK",
+    "stages": {
+      "BASIC": "Grundstufe",
+      "INTERMEDIATE": "Aufbaustufe",
+      "ADVANCED": "Leistungsstufe",
+      "SPECIAL_DRIVES": "Sonderfahrten",
+      "EXAM_PREPARATION": "Reife-/Teststufe",
+      "BASIC_DRIVING_TASKS": "Grundfahraufgaben"
+    },
+    "progress": {
+      "title": "ADK-Fortschritt",
+      "average": "Durchschnitt",
+      "practiced": "Geübt",
+      "timesPracticed": "{{count}}x geübt",
+      "topicsCompleted": "{{completed}}/{{total}} Themen",
+      "noRatingsYet": "Noch keine Bewertungen vorhanden",
+      "notEnabled": "Die Ausbildungsdiagrammkarte ist derzeit nicht verfügbar.",
+      "errorLoading": "Fehler beim Laden der ADK-Daten",
+      "allStages": "Alle Stufen"
+    },
+    "grundfahraufgaben": {
+      "title": "Grundfahraufgaben",
+      "allPassed": "Alle bestanden",
+      "notAllPassed": "Noch nicht alle bestanden",
+      "passed": "Bestanden",
+      "notPassed": "Noch nicht bestanden"
+    },
+    "rating": {
+      "title": "ADK-Bewertung",
+      "subtitle": "Bewerten Sie die geübten Themen",
+      "selectTopics": "Themen auswählen",
+      "rateTopics": "Themen bewerten",
+      "note": "Anmerkung",
+      "notePlaceholder": "Optionale Anmerkung...",
+      "save": "Bewertungen speichern",
+      "skip": "Überspringen",
+      "saved": "Bewertungen gespeichert",
+      "noTopicsSelected": "Bitte wählen Sie mindestens ein Thema aus",
+      "confirmSkip": "Möchten Sie die ADK-Bewertung wirklich überspringen?",
+      "confirmSkipYes": "Überspringen",
+      "confirmSkipNo": "Zurück"
+    },
+    "stars": {
+      "1": "Mangelhaft",
+      "2": "Ausreichend",
+      "3": "Befriedigend",
+      "4": "Gut",
+      "5": "Sehr gut"
     }
   }
 }

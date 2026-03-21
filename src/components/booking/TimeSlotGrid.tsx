@@ -12,6 +12,7 @@ import { useStyles, spacing, borderRadius } from "@/styles";
 import { Skeleton } from "@/components/ui";
 import { ANIMATION_DURATION, SCALE, STAGGER_DELAY } from "@/utils/animations";
 import type { AvailableSlot } from "@/types/booking";
+import { useTranslation } from "@/i18n";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const GRID_PADDING = spacing[4] * 2; // Horizontal padding
@@ -107,6 +108,7 @@ function TimeSlotItem({
   slotDurationMins,
 }: TimeSlotItemProps) {
   const { colors, palette } = useStyles();
+  const { t } = useTranslation();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -207,12 +209,16 @@ function TimeSlotItem({
         {/* Status indicator */}
         {isPending && (
           <View style={[styles.statusBadge, { backgroundColor: `${colors.warning}30` }]}>
-            <Text style={[styles.statusText, { color: colors.text }]}>Angefragt</Text>
+            <Text style={[styles.statusText, { color: colors.text }]}>
+              {t("student.booking.slotStatus.pending")}
+            </Text>
           </View>
         )}
         {isBooked && (
           <View style={[styles.statusBadge, { backgroundColor: `${colors.error}30` }]}>
-            <Text style={[styles.statusText, { color: colors.text }]}>Gebucht</Text>
+            <Text style={[styles.statusText, { color: colors.text }]}>
+              {t("student.booking.slotStatus.booked")}
+            </Text>
           </View>
         )}
       </Animated.View>
@@ -230,6 +236,7 @@ export function TimeSlotGrid({
   testID,
 }: TimeSlotGridProps) {
   const { colors } = useStyles();
+  const { t } = useTranslation();
 
   // Determine which slots are selectable (adjacent to current selection)
   const selectableSlots = useMemo(() => {
@@ -276,10 +283,10 @@ export function TimeSlotGrid({
         <View style={styles.emptyContainer}>
           <Clock size={32} color={colors.textTertiary} />
           <Text style={[styles.emptyText, { color: colors.text }]}>
-            Keine Zeitfenster verfuegbar
+            {t("student.booking.timeSlots.noSlots")}
           </Text>
           <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>
-            Bitte waehlen Sie ein anderes Datum
+            {t("student.booking.timeSlots.chooseDifferentDate")}
           </Text>
         </View>
       </View>
@@ -291,9 +298,11 @@ export function TimeSlotGrid({
       <View style={[styles.container, style]} testID={testID}>
         <View style={styles.emptyContainer}>
           <Clock size={32} color={colors.textTertiary} />
-          <Text style={[styles.emptyText, { color: colors.text }]}>Alle Zeitfenster belegt</Text>
+          <Text style={[styles.emptyText, { color: colors.text }]}>
+            {t("student.booking.timeSlots.allBooked")}
+          </Text>
           <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>
-            Bitte waehlen Sie ein anderes Datum
+            {t("student.booking.timeSlots.chooseDifferentDate")}
           </Text>
         </View>
       </View>
@@ -302,9 +311,11 @@ export function TimeSlotGrid({
 
   return (
     <View style={[styles.container, style]} testID={testID}>
-      <Text style={[styles.header, { color: colors.text }]}>Verfuegbare Zeiten</Text>
+      <Text style={[styles.header, { color: colors.text }]}>
+        {t("student.booking.timeSlots.availableTimes")}
+      </Text>
       <Text style={[styles.subheader, { color: colors.textSecondary }]}>
-        Waehlen Sie aufeinanderfolgende Zeitfenster
+        {t("student.booking.timeSlots.selectConsecutive")}
       </Text>
       <View style={styles.grid}>
         {slots.map((slot, index) => (

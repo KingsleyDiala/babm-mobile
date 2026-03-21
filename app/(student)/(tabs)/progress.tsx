@@ -36,6 +36,8 @@ import {
   XCircle,
   UserX,
   Calendar,
+  ChevronRight,
+  ClipboardList,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
@@ -69,6 +71,7 @@ import {
 import { useStudentClassesProgress } from "@/hooks/useStudentClassesProgress";
 import { useStudentLessons } from "@/hooks/useStudentLessons";
 import { useRegulatoryStatus } from "@/hooks/useRegulatoryStatus";
+import { useAdkSettings } from "@/hooks/useAdkProgress";
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -201,6 +204,7 @@ export default function StudentProgressScreen() {
   const { t } = useTranslation();
   const { user, fullName } = useAuth();
   const { profile } = useStudentProfile();
+  const { settings: adkSettings } = useAdkSettings();
   const profileImageUrl = profile?.image?.url || user?.profileImage;
   const insets = useSafeAreaInsets();
 
@@ -627,6 +631,26 @@ export default function StudentProgressScreen() {
             </View>
           ) : null)}
 
+        {/* ADK Navigation Card */}
+        {adkSettings?.adk_enabled !== false && (
+          <Pressable
+            style={({ pressed }) => [styles.adkCard, pressed && { opacity: 0.85 }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push("/(student)/adk");
+            }}
+          >
+            <View style={styles.adkCardIcon}>
+              <ClipboardList size={22} color={colors.primary} />
+            </View>
+            <View style={styles.adkCardContent}>
+              <Text style={styles.adkCardTitle}>{t("student.progress.adkCard.title")}</Text>
+              <Text style={styles.adkCardSubtitle}>{t("student.progress.adkCard.subtitle")}</Text>
+            </View>
+            <ChevronRight size={20} color={colors.textSecondary} />
+          </Pressable>
+        )}
+
         {/* Training Progress per Class */}
         {classBreakdowns.length > 0 && (
           <Animated.View
@@ -1050,6 +1074,39 @@ const useScreenStyles = createThemedStyles((colors) => ({
   },
   section: {
     marginBottom: 24,
+  },
+  // ADK Navigation Card
+  adkCard: {
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  adkCardIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.primary + "15",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  adkCardContent: {
+    flex: 1,
+  },
+  adkCardTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+    marginBottom: 2,
+  },
+  adkCardSubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
   },
   skillCardSkeleton: {
     backgroundColor: colors.card,

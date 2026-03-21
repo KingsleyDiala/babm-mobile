@@ -32,6 +32,7 @@ import { useStyles, spacing, borderRadius } from "@/styles";
 import type { BlockReason, LessonTypeRestriction } from "@/types/booking";
 import { Skeleton } from "@/components/ui";
 import { ANIMATION_DURATION, SCALE, STAGGER_DELAY } from "@/utils/animations";
+import { useTranslation } from "@/i18n";
 
 // ============================================================================
 // Constants
@@ -93,6 +94,8 @@ interface DayItemProps {
   hasData: boolean;
   onPress: () => void;
   index: number;
+  todayLabel: string;
+  tomorrowLabel: string;
 }
 
 interface DayLabels {
@@ -135,18 +138,18 @@ function getBlockReasonIcon(
 }
 
 /**
- * Get day labels for a given date
+ * Get day labels for a given date (badge is resolved via translation keys by callers)
  */
-function getDayLabels(date: Date): DayLabels {
+function getDayLabels(date: Date, todayLabel: string, tomorrowLabel: string): DayLabels {
   const dayName = format(date, "EEE", { locale: de });
   const dayNumber = format(date, "d");
   const monthName = format(date, "MMM", { locale: de });
 
   let badge = "";
   if (isToday(date)) {
-    badge = "Heute";
+    badge = todayLabel;
   } else if (isTomorrow(date)) {
-    badge = "Morgen";
+    badge = tomorrowLabel;
   }
 
   return { dayName, dayNumber, monthName, badge };
@@ -257,6 +260,8 @@ const DayItem = memo(function DayItem({
   hasData,
   onPress,
   index,
+  todayLabel,
+  tomorrowLabel,
 }: DayItemProps) {
   const { colors, palette } = useStyles();
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -264,7 +269,10 @@ const DayItem = memo(function DayItem({
   const slideAnim = useRef(new Animated.Value(20)).current;
 
   // Memoized day labels
-  const { dayName, dayNumber, monthName, badge } = useMemo(() => getDayLabels(date), [date]);
+  const { dayName, dayNumber, monthName, badge } = useMemo(
+    () => getDayLabels(date, todayLabel, tomorrowLabel),
+    [date, todayLabel, tomorrowLabel]
+  );
 
   // Memoized state calculations
   const isUnavailable = useMemo(
@@ -463,7 +471,10 @@ export function CalendarStrip({
   testID,
 }: CalendarStripProps) {
   const { colors } = useStyles();
+  const { t } = useTranslation();
   const scrollViewRef = useRef<ScrollView>(null);
+  const todayLabel = t("common.today");
+  const tomorrowLabel = t("common.tomorrow");
 
   // Memoized days array
   const daysArray = useMemo(() => generateDaysArray(startDate, days), [days, startDate]);
@@ -528,6 +539,8 @@ export function CalendarStrip({
               hasData={hasDataForDate(date)}
               onPress={createDatePressHandler(date)}
               index={index}
+              todayLabel={todayLabel}
+              tomorrowLabel={tomorrowLabel}
             />
           );
         })}

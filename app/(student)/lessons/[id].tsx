@@ -63,7 +63,12 @@ import { useConfirmation } from "@/hooks/useConfirmation";
 import { useStripeEnabled } from "@/hooks/useStripeConfig";
 import { createRating, skipRating } from "@/api";
 import { getLocalizedLessonTypeLabel } from "@/types/booking";
-import { isInvoicePayable, getInvoiceStatusColor, type InvoiceStatus } from "@/types/invoice";
+import {
+  isInvoicePayable,
+  getInvoiceStatusColor,
+  getStudentPaymentStatus,
+  type InvoiceStatus,
+} from "@/types/invoice";
 import { prefillBookingAtom } from "@/store";
 import type { LessonType } from "@/types/common";
 import { getDateLocale } from "@/utils/date";
@@ -822,13 +827,15 @@ export default function LessonDetailScreen() {
                   style={[
                     styles.paymentIcon,
                     {
-                      backgroundColor: `${getInvoiceStatusColor(lesson.invoice.status as InvoiceStatus)}15`,
+                      backgroundColor: `${getInvoiceStatusColor(getStudentPaymentStatus(lesson.invoice.status as InvoiceStatus))}15`,
                     },
                   ]}
                 >
                   <Receipt
                     size={18}
-                    color={getInvoiceStatusColor(lesson.invoice.status as InvoiceStatus)}
+                    color={getInvoiceStatusColor(
+                      getStudentPaymentStatus(lesson.invoice.status as InvoiceStatus)
+                    )}
                   />
                 </View>
                 <Text style={styles.paymentCardTitle}>
@@ -839,17 +846,23 @@ export default function LessonDetailScreen() {
                 style={[
                   styles.paymentStatusBadge,
                   {
-                    backgroundColor: `${getInvoiceStatusColor(lesson.invoice.status as InvoiceStatus)}15`,
+                    backgroundColor: `${getInvoiceStatusColor(getStudentPaymentStatus(lesson.invoice.status as InvoiceStatus))}15`,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.paymentStatusText,
-                    { color: getInvoiceStatusColor(lesson.invoice.status as InvoiceStatus) },
+                    {
+                      color: getInvoiceStatusColor(
+                        getStudentPaymentStatus(lesson.invoice.status as InvoiceStatus)
+                      ),
+                    },
                   ]}
                 >
-                  {t(`student.lessons.detail.payment.status.${lesson.invoice.status}`)}
+                  {t(
+                    `student.lessons.detail.payment.status.${getStudentPaymentStatus(lesson.invoice.status as InvoiceStatus)}`
+                  )}
                 </Text>
               </View>
             </View>

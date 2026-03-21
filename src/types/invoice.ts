@@ -148,12 +148,42 @@ export const isInvoicePayable = (status: InvoiceStatus): boolean => {
 };
 
 /**
- * Get invoice status color
+ * Student-facing payment status
+ * Simplifies internal invoice workflow states into what students care about
  */
-export const getInvoiceStatusColor = (status: InvoiceStatus): string => {
-  const statusColors: Record<InvoiceStatus, string> = {
+export type StudentPaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE" | "CANCELLED";
+
+/**
+ * Map internal invoice status to student-facing payment status
+ * DRAFT/SENT → UNPAID (students don't need to know about internal workflow)
+ */
+export const getStudentPaymentStatus = (status: InvoiceStatus): StudentPaymentStatus => {
+  switch (status) {
+    case "DRAFT":
+    case "SENT":
+      return "UNPAID";
+    case "PARTIALLY_PAID":
+      return "PARTIALLY_PAID";
+    case "PAID":
+      return "PAID";
+    case "OVERDUE":
+      return "OVERDUE";
+    case "VOID":
+    case "CANCELLED":
+      return "CANCELLED";
+    default:
+      return "UNPAID";
+  }
+};
+
+/**
+ * Get payment status color (works for both internal and student-facing statuses)
+ */
+export const getInvoiceStatusColor = (status: InvoiceStatus | StudentPaymentStatus): string => {
+  const statusColors: Record<string, string> = {
     DRAFT: "#FF9500", // warning/orange
-    SENT: "#3498DB", // info/blue
+    SENT: "#FF9500", // warning/orange (same as unpaid)
+    UNPAID: "#FF9500", // warning/orange
     PAID: "#2ECC71", // success/green
     PARTIALLY_PAID: "#F39C12", // amber
     OVERDUE: "#E74C3C", // error/red

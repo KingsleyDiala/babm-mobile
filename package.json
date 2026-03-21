@@ -5,6 +5,7 @@
   "scripts": {
     "predev": "./scripts/update-ip.sh",
     "dev": "expo start --port 4000",
+    "dev:remote": "EXPO_PUBLIC_API_URL=https://creative-appreciation-development.up.railway.app/api/v1 expo start --port 4000 --clear",
     "dev:client": "expo start --dev-client --port 4000",
     "prebuild:ios": "expo prebuild --clean --platform ios",
     "prebuild:android": "expo prebuild --clean --platform android",
