@@ -12,6 +12,7 @@ import {
   MessageCircle,
   AlertTriangle,
   Calendar,
+  Star,
 } from "lucide-react-native";
 
 import { useTranslation } from "@/i18n";
@@ -29,6 +30,7 @@ interface MoreOptionsSheetProps {
   onCancel: () => void;
   onContact: () => void;
   onNoShow: () => void;
+  onAdkRating?: () => void;
   lessonStatus: string;
   isFuture: boolean;
 }
@@ -40,6 +42,7 @@ export function MoreOptionsSheet({
   onCancel,
   onContact,
   onNoShow,
+  onAdkRating,
   lessonStatus,
   isFuture,
 }: MoreOptionsSheetProps) {
@@ -116,8 +119,22 @@ export function MoreOptionsSheet({
         danger: true,
       });
     }
-    // COMPLETED, CANCELLED, NO_SHOW - only contact available
+    // COMPLETED, CANCELLED, NO_SHOW - contact and ADK rating
     else {
+      // ADK Rating - only for completed lessons
+      if (lessonStatus === "COMPLETED" && onAdkRating) {
+        result.push({
+          icon: Star,
+          label: t("lessonDetail.adkRating"),
+          description: t("lessonDetail.adkRatingDesc"),
+          onPress: () => {
+            onClose();
+            setTimeout(onAdkRating, 300);
+          },
+          color: colors.primary,
+        });
+      }
+
       result.push({
         icon: MessageCircle,
         label: t("lessonDetail.contact"),
@@ -131,7 +148,18 @@ export function MoreOptionsSheet({
     }
 
     return result;
-  }, [lessonStatus, isFuture, colors, t, onClose, onReschedule, onCancel, onContact, onNoShow]);
+  }, [
+    lessonStatus,
+    isFuture,
+    colors,
+    t,
+    onClose,
+    onReschedule,
+    onCancel,
+    onContact,
+    onNoShow,
+    onAdkRating,
+  ]);
 
   return (
     <OptionsSheet

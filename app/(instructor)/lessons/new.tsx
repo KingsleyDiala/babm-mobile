@@ -12,8 +12,6 @@ import {
   Pressable,
   TextInput,
   Animated,
-  Platform,
-  KeyboardAvoidingView,
   ActivityIndicator,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -27,9 +25,22 @@ import {
   User,
   AlertCircle,
   GraduationCap,
+  Building2,
+  BookOpen,
+  BarChart3,
+  History,
+  Search,
 } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
-import { format, startOfMonth, endOfMonth, addMonths } from "date-fns";
+import {
+  format,
+  startOfMonth,
+  endOfMonth,
+  addMonths,
+  parseISO,
+  formatDistanceToNow,
+} from "date-fns";
+import { de as deLocale } from "date-fns/locale";
 
 import { useTranslation } from "@/i18n";
 import {
@@ -46,11 +57,14 @@ import { ANIMATION_DURATION, ANIMATION_EASING } from "@/utils/animations";
 import {
   useInstructorStudents,
   useInstructorProfile,
+  useInstructorLessons,
   useCreateLessonOffer,
   useAvailableLessonTypesForStudent,
   useStudentEligibilityForInstructor,
+  useStudentClassesProgress,
   useMobileRestrictions,
 } from "@/hooks";
+import { useAdkProgress } from "@/hooks/useAdkProgress";
 import type {
   AvailableSlot,
   AvailableLessonTypeFromApi,
@@ -62,6 +76,7 @@ import { getErrorMessage } from "@/api/client";
 import { checkStudentEligibility, getPrimaryEligibilityReason } from "@/utils/student-eligibility";
 import { LessonDatePicker } from "@/components/booking/LessonDatePicker";
 import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 
 // Icons for lesson types
 import { Route, ClipboardCheck } from "lucide-react-native";
@@ -194,12 +209,24 @@ interface StudentOption {
   image?: { url: string } | null;
   class_id?: string;
   classes?: ClassOption[];
-  /** Branch address for default pickup location */
+  branch_id?: string;
+  /** Branch with ID and address for default pickup location */
   branch?: {
+    id?: string;
+    name?: string;
     address?: string;
     city?: string;
     postcode?: string;
   } | null;
+}
+
+/** Branch type from instructor profile */
+interface BranchOption {
+  id: string;
+  name: string;
+  address?: string;
+  city?: string;
+  postcode?: string;
 }
 
 /** Vehicle type from instructor profile */
@@ -216,19 +243,87 @@ interface VehicleOption {
 /** Slot unavailability reason for visual feedback */
 type SlotUnavailableReason =
   | "available"
+  | "outside_availability"
   | "past"
   | "booked"
   | "pending"
   | "blocked"
   | "day_blocked";
 
+// ============================================================================
+// Student Row Component (reusable across recent/all student sections)
+// ============================================================================
+
+interface StudentRowProps {
+  student: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email?: string;
+    image?: { url: string } | null;
+  };
+  onPress: () => void;
+  isSelected: boolean;
+  isChecking: boolean;
+  isDisabled: boolean;
+  colors: { primary: string };
+}
+
+function StudentRow({
+  student,
+  onPress,
+  isSelected,
+  isChecking,
+  isDisabled,
+  colors,
+}: StudentRowProps) {
+  const styles = useScreenStyles();
+  return (
+    <Pressable
+      key={student.id}
+      style={[
+        styles.sheetOption,
+        isSelected && styles.sheetOptionActive,
+        isChecking && styles.sheetOptionChecking,
+        isDisabled && styles.sheetOptionDisabled,
+      ]}
+      onPress={onPress}
+      disabled={isDisabled || isChecking}
+    >
+      <Avatar
+        source={student.image?.url || null}
+        name={`${student.first_name} ${student.last_name}`}
+        size="md"
+      />
+      <View style={styles.sheetOptionInfo}>
+        <Text style={[styles.sheetOptionTitle, isDisabled && styles.sheetOptionTitleDisabled]}>
+          {student.first_name} {student.last_name}
+        </Text>
+        <Text
+          style={[styles.sheetOptionSubtitle, isDisabled && styles.sheetOptionSubtitleDisabled]}
+        >
+          {student.email}
+        </Text>
+      </View>
+      {isChecking ? (
+        <ActivityIndicator size="small" color={colors.primary} />
+      ) : isSelected ? (
+        <View style={styles.checkmark}>
+          <Text style={styles.checkmarkText}>✓</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 export default function NewLessonScreen() {
   const styles = useScreenStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
 
-  // Feedback hook
+  // Feedback hooks
   const { showError, hide: hideFeedback, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
 
   // Mobile restrictions
   const { lessonManagementMode } = useMobileRestrictions();
@@ -246,6 +341,9 @@ export default function NewLessonScreen() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [successStudentName, setSuccessStudentName] = useState("");
 
+  // Student search state (declared early — used by useMemo below)
+  const [studentSearchQuery, setStudentSearchQuery] = useState("");
+
   // Form state - student selection first (needed for lesson types)
   const [selectedStudent, setSelectedStudent] = useState<StudentOption | null>(null);
   const [selectedClass, setSelectedClass] = useState<ClassOption | null>(null);
@@ -253,6 +351,86 @@ export default function NewLessonScreen() {
   // Check if student has multiple classes (requires class selection)
   const studentHasMultipleClasses = (selectedStudent?.classes?.length ?? 0) > 1;
   const effectiveClassId = selectedClass?.id || selectedStudent?.class_id;
+
+  // Training progress for selected student (shown in info card)
+  const { classBreakdowns: trainingBreakdowns, isLoading: trainingProgressLoading } =
+    useStudentClassesProgress({
+      studentId: selectedStudent?.id || "",
+      enabled: !!selectedStudent?.id,
+    });
+
+  // ADK progress for selected student + class
+  const { progress: adkProgress, isLoading: adkLoading } = useAdkProgress({
+    studentId: selectedStudent?.id || "",
+    classId: effectiveClassId || "",
+    enabled: !!selectedStudent?.id && !!effectiveClassId,
+  });
+
+  // All lessons (unfiltered) — used to derive recently booked students
+  const { pastLessons: allPastLessons, getLessonTypeLabel: getLessonLabel } = useInstructorLessons(
+    {}
+  );
+
+  // Recently booked student IDs (most recent first, deduplicated)
+  const recentStudentIds = useMemo(() => {
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const lesson of allPastLessons) {
+      if (!seen.has(lesson.student_id)) {
+        seen.add(lesson.student_id);
+        ids.push(lesson.student_id);
+      }
+      if (ids.length >= 5) break;
+    }
+    return ids;
+  }, [allPastLessons]);
+
+  // Filtered + sectioned student list for the selection sheet
+  const { recentStudents, otherStudents } = useMemo(() => {
+    const query = studentSearchQuery.toLowerCase().trim();
+    const filtered = query
+      ? students.filter(
+          (s) =>
+            s.first_name.toLowerCase().includes(query) ||
+            s.last_name.toLowerCase().includes(query) ||
+            (s.email && s.email.toLowerCase().includes(query))
+        )
+      : students;
+
+    const recentSet = new Set(recentStudentIds);
+    const recent: typeof students = [];
+    const other: typeof students = [];
+
+    for (const s of filtered) {
+      if (recentSet.has(s.id)) {
+        recent.push(s);
+      } else {
+        other.push(s);
+      }
+    }
+
+    // Sort recent by their order in recentStudentIds
+    recent.sort((a, b) => recentStudentIds.indexOf(a.id) - recentStudentIds.indexOf(b.id));
+
+    return { recentStudents: recent, otherStudents: other };
+  }, [students, studentSearchQuery, recentStudentIds]);
+
+  // Get training breakdown for the effective class
+  const activeTrainingBreakdown = useMemo(() => {
+    if (!effectiveClassId || trainingBreakdowns.length === 0) return null;
+    return (
+      trainingBreakdowns.find((b) => b.classId === effectiveClassId) ||
+      trainingBreakdowns[0] ||
+      null
+    );
+  }, [effectiveClassId, trainingBreakdowns]);
+
+  // Last lesson info for selected student
+  const lastLesson = useMemo(() => {
+    if (!allPastLessons.length || !selectedStudent?.id) return null;
+    const filtered = allPastLessons.filter((l) => l.student_id === selectedStudent.id);
+    return filtered[0] || null;
+  }, [allPastLessons, selectedStudent?.id]);
 
   // Check student booking eligibility (document signing status + admin restrictions)
   const {
@@ -313,6 +491,17 @@ export default function NewLessonScreen() {
     }));
   }, [instructorProfile?.vehicles]);
 
+  // Extract branches from instructor profile
+  const branches: BranchOption[] = useMemo(() => {
+    return (instructorProfile?.branches || []).map((b) => ({
+      id: b.id,
+      name: b.name,
+      address: b.address,
+      city: b.city,
+      postcode: b.postcode,
+    }));
+  }, [instructorProfile?.branches]);
+
   // Form state continued
   const [selectedProduct, setSelectedProduct] = useState<SelectedProduct | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -324,6 +513,7 @@ export default function NewLessonScreen() {
   const [startTime, setStartTime] = useState("10:00");
   const [selectedDuration, setSelectedDuration] = useState(90); // Default 90 minutes (2 units)
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleOption | null>(null);
+  const [selectedBranch, setSelectedBranch] = useState<BranchOption | null>(null);
   const [pickupLocation, setPickupLocation] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -468,13 +658,15 @@ export default function NewLessonScreen() {
 
       // Check slot-specific status from API
       const slot = availableSlotsMap[time];
-      if (!slot) return "available"; // No data yet, assume available
+      if (!slot) return "outside_availability"; // No slot data = outside configured schedule
 
       if (!slot.available) {
         if (slot.reason === "booked") return "booked";
         if (slot.reason === "pending_request") return "pending";
-        if (slot.reason === "blocked") return "blocked";
-        return "blocked";
+        // "blocked" from API means outside availability (lunch break, early finish, etc.)
+        // Instructor can override this — mark as outside_availability instead of hard block
+        if (slot.reason === "blocked") return "outside_availability";
+        return "outside_availability";
       }
 
       return "available";
@@ -482,36 +674,41 @@ export default function NewLessonScreen() {
     [availabilityData?.isBlocked, isSlotInPastOrTooSoon, availableSlotsMap]
   );
 
-  // Check if a time slot is available (considering duration and time constraints)
+  // Check if a time slot has a hard conflict (booked, pending, or past — NOT just outside availability)
+  const isTimeSlotHardBlocked = useCallback(
+    (time: string): boolean => {
+      if (availabilityData?.isBlocked) return true;
+      if (isSlotInPastOrTooSoon(time)) return true;
+      const slot = availableSlotsMap[time];
+      if (!slot) return false; // No slot = outside availability, not a hard block
+      if (!slot.available) {
+        // Only "booked" and "pending_request" are hard blocks
+        return slot.reason === "booked" || slot.reason === "pending_request";
+      }
+      return false;
+    },
+    [availabilityData?.isBlocked, availableSlotsMap, isSlotInPastOrTooSoon]
+  );
+
+  // Check if a time slot is selectable (blocks only hard conflicts — booked, pending, past)
+  // Outside-availability slots ARE selectable (instructor can override their own schedule)
   const isTimeSlotAvailable = useCallback(
     (time: string, durationMins: number): boolean => {
-      // If day is blocked, nothing is available
       if (availabilityData?.isBlocked) return false;
-
-      // Check if start time is in the past or too soon
       if (isSlotInPastOrTooSoon(time)) return false;
-
-      // Check if we have availability data loaded
-      if (Object.keys(availableSlotsMap).length === 0) return true; // Assume available if no data yet
 
       const slotDuration = availabilityData?.slotDurationMins || 45;
       const slotsNeeded = Math.ceil(durationMins / slotDuration);
 
-      // Parse the start time
       const [hours, minutes] = time.split(":").map(Number);
       let currentMinutes = (hours ?? 0) * 60 + (minutes ?? 0);
 
-      // Check each slot needed for the duration
       for (let i = 0; i < slotsNeeded; i++) {
         const slotTime = `${Math.floor(currentMinutes / 60)
           .toString()
           .padStart(2, "0")}:${(currentMinutes % 60).toString().padStart(2, "0")}`;
-        const slot = availableSlotsMap[slotTime];
 
-        // If slot doesn't exist in record or is not available, the time is unavailable
-        if (!slot || !slot.available) {
-          return false;
-        }
+        if (isTimeSlotHardBlocked(slotTime)) return false;
 
         currentMinutes += slotDuration;
       }
@@ -521,22 +718,53 @@ export default function NewLessonScreen() {
     [
       availabilityData?.isBlocked,
       availabilityData?.slotDurationMins,
-      availableSlotsMap,
       isSlotInPastOrTooSoon,
+      isTimeSlotHardBlocked,
     ]
   );
 
-  // Find first available time slot for current duration
+  // Check if the selected time is outside the instructor's configured availability
+  const isOutsideAvailability = useCallback(
+    (time: string, durationMins: number): boolean => {
+      if (Object.keys(availableSlotsMap).length === 0) return false;
+
+      const slotDuration = availabilityData?.slotDurationMins || 45;
+      const slotsNeeded = Math.ceil(durationMins / slotDuration);
+
+      const [hours, minutes] = time.split(":").map(Number);
+      let currentMinutes = (hours ?? 0) * 60 + (minutes ?? 0);
+
+      for (let i = 0; i < slotsNeeded; i++) {
+        const slotTime = `${Math.floor(currentMinutes / 60)
+          .toString()
+          .padStart(2, "0")}:${(currentMinutes % 60).toString().padStart(2, "0")}`;
+        const slot = availableSlotsMap[slotTime];
+
+        // No slot data or blocked = outside configured availability
+        if (!slot || (!slot.available && slot.reason === "blocked")) {
+          return true;
+        }
+
+        currentMinutes += slotDuration;
+      }
+
+      return false;
+    },
+    [availableSlotsMap, availabilityData?.slotDurationMins]
+  );
+
+  // Find first available time slot within configured availability (for auto-select default)
+  // Excludes outside-availability slots — those should only be selected intentionally
   const findFirstAvailableSlot = useCallback(
     (durationMins: number): string | null => {
       for (const time of TIME_SLOTS) {
-        if (isTimeSlotAvailable(time, durationMins)) {
+        if (isTimeSlotAvailable(time, durationMins) && !isOutsideAvailability(time, durationMins)) {
           return time;
         }
       }
       return null;
     },
-    [isTimeSlotAvailable]
+    [isTimeSlotAvailable, isOutsideAvailability]
   );
 
   // Auto-select first available time slot when availability data changes
@@ -576,16 +804,34 @@ export default function NewLessonScreen() {
     return { calculatedPrice: totalPrice, priceLoading: false };
   }, [selectedProduct, selectedDuration]);
 
-  // Build default pickup location from student's branch
-  const getDefaultPickupLocation = useCallback((student: StudentOption): string => {
-    if (student.branch) {
-      const parts = [student.branch.address, student.branch.postcode, student.branch.city].filter(
-        Boolean
-      );
+  // Build pickup location string from a branch
+  const buildBranchAddress = useCallback(
+    (branch: { address?: string; postcode?: string; city?: string } | null | undefined): string => {
+      if (!branch) return "";
+      // Trim trailing commas/spaces from each part (some DB entries have trailing commas)
+      const parts = [branch.address, branch.postcode, branch.city]
+        .map((p) => p?.replace(/[,\s]+$/, ""))
+        .filter(Boolean);
       return parts.join(", ");
-    }
-    return "";
-  }, []);
+    },
+    []
+  );
+
+  // Find the instructor branch matching the student's branch, or fall back to first branch
+  const getDefaultBranchForStudent = useCallback(
+    (student: StudentOption): BranchOption | null => {
+      if (branches.length === 0) return null;
+      // Match by student's branch_id or branch.id
+      const studentBranchId = student.branch_id || student.branch?.id;
+      if (studentBranchId) {
+        const matched = branches.find((b) => b.id === studentBranchId);
+        if (matched) return matched;
+      }
+      // Fall back to first branch
+      return branches[0] ?? null;
+    },
+    [branches]
+  );
 
   // Set student when data loads - prioritize preselected student from URL params
   useEffect(() => {
@@ -607,6 +853,7 @@ export default function NewLessonScreen() {
       image: studentToSelect.image,
       class_id: studentToSelect.class_id,
       classes: classes,
+      branch_id: studentToSelect.branch_id,
       branch: studentToSelect.branch,
     };
     setSelectedStudent(studentOption);
@@ -615,12 +862,30 @@ export default function NewLessonScreen() {
     if (classes.length === 1 && firstClass) {
       setSelectedClass(firstClass);
     }
-    // Set default pickup location from branch
-    const defaultLocation = getDefaultPickupLocation(studentOption);
-    if (defaultLocation && !pickupLocation) {
-      setPickupLocation(defaultLocation);
+    // Auto-select branch matching student's branch, then set pickup location
+    const defaultBranch = getDefaultBranchForStudent(studentOption);
+    if (defaultBranch) {
+      setSelectedBranch(defaultBranch);
+      const branchAddress = buildBranchAddress(defaultBranch);
+      if (branchAddress && !pickupLocation) {
+        setPickupLocation(branchAddress);
+      }
+    } else {
+      // No matching branch — fall back to student's branch address
+      const fallbackAddress = buildBranchAddress(studentOption.branch);
+      if (fallbackAddress && !pickupLocation) {
+        setPickupLocation(fallbackAddress);
+      }
     }
-  }, [students, selectedStudent, preselectedStudentId, getDefaultPickupLocation, pickupLocation]);
+  }, [
+    students,
+    selectedStudent,
+    preselectedStudentId,
+    getDefaultBranchForStudent,
+    buildBranchAddress,
+    pickupLocation,
+    branches,
+  ]);
 
   useEffect(() => {
     const firstVehicle = vehicles[0];
@@ -659,6 +924,7 @@ export default function NewLessonScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimeSheet, setShowTimeSheet] = useState(false);
   const [showVehicleSheet, setShowVehicleSheet] = useState(false);
+  const [showBranchSheet, setShowBranchSheet] = useState(false);
 
   // Refs
   const scrollViewRef = useRef<ScrollView>(null);
@@ -730,6 +996,7 @@ export default function NewLessonScreen() {
           image: student.image,
           class_id: student.class_id,
           classes: classes,
+          branch_id: student.branch_id,
           branch: student.branch,
         };
 
@@ -814,10 +1081,20 @@ export default function NewLessonScreen() {
         // Reset lesson type selection when student changes
         setSelectedProduct(null);
 
-        // Update pickup location with student's branch address
-        const defaultLocation = getDefaultPickupLocation(studentOption);
-        if (defaultLocation) {
-          setPickupLocation(defaultLocation);
+        // Auto-select branch matching student's branch, then set pickup location
+        const defaultBranch = getDefaultBranchForStudent(studentOption);
+        if (defaultBranch) {
+          setSelectedBranch(defaultBranch);
+          const branchAddress = buildBranchAddress(defaultBranch);
+          if (branchAddress) {
+            setPickupLocation(branchAddress);
+          }
+        } else {
+          setSelectedBranch(null);
+          const fallbackAddress = buildBranchAddress(studentOption.branch);
+          if (fallbackAddress) {
+            setPickupLocation(fallbackAddress);
+          }
         }
 
         // Close the sheet
@@ -844,7 +1121,7 @@ export default function NewLessonScreen() {
         setCheckingStudentId(null);
       }
     },
-    [t, getDefaultPickupLocation, showError, hideFeedback]
+    [t, getDefaultBranchForStudent, buildBranchAddress, showError, hideFeedback]
   );
 
   // Handle text input focus - scroll the input to the top of the visible area
@@ -934,6 +1211,18 @@ export default function NewLessonScreen() {
       return;
     }
 
+    // Check if selected time is outside configured availability
+    if (isOutsideAvailability(startTime, selectedDuration)) {
+      const confirmed = await confirm({
+        type: "warning",
+        title: t("instructor.lessons.newLesson.outsideAvailabilityTitle"),
+        message: t("instructor.lessons.newLesson.outsideAvailabilityMessage"),
+        confirmText: t("instructor.lessons.newLesson.outsideAvailabilityConfirm"),
+        cancelText: t("common.cancel"),
+      });
+      if (!confirmed) return;
+    }
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
@@ -974,6 +1263,9 @@ export default function NewLessonScreen() {
     calculatedPrice,
     createOffer,
     getDateTimeFromTimeString,
+    isOutsideAvailability,
+    selectedDuration,
+    confirm,
     t,
     showError,
   ]);
@@ -1042,6 +1334,7 @@ export default function NewLessonScreen() {
           setSelectedClass(null);
           setSelectedProduct(null);
           setSelectedVehicle(null);
+          setSelectedBranch(null);
           setPickupLocation("");
           setNotes("");
         }}
@@ -1051,432 +1344,597 @@ export default function NewLessonScreen() {
   }
 
   return (
-    <BlurredHeaderScreen
-      title={t("instructor.lessons.newLesson.title")}
-      onBack={handleCancel}
-      scrollable={false}
-      contentPadding={0}
-    >
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+    <>
+      <BlurredHeaderScreen
+        title={t("instructor.lessons.newLesson.title")}
+        onBack={handleCancel}
+        contentPadding={0}
+        extraBottomPadding={120}
       >
-        <ScrollView
-          ref={scrollViewRef}
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="none"
+        <Animated.View
+          style={[
+            styles.formContainer,
+            {
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            },
+          ]}
         >
-          <Animated.View
-            style={[
-              styles.formContainer,
-              {
-                opacity: fadeAnim,
-                transform: [{ translateY: slideAnim }],
-              },
-            ]}
-          >
-            {/* Student Selector */}
+          {/* Student Selector */}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.student")}</Text>
+            <Pressable
+              style={styles.selectorCard}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowStudentSheet(true);
+              }}
+              disabled={studentsLoading}
+            >
+              {studentsLoading ? (
+                <View style={styles.selectorContent}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={styles.selectorPlaceholder}>{t("common.loading")}</Text>
+                </View>
+              ) : selectedStudent ? (
+                <View style={styles.selectorContent}>
+                  <Avatar
+                    source={selectedStudent.image?.url || null}
+                    name={`${selectedStudent.first_name} ${selectedStudent.last_name}`}
+                    size="md"
+                  />
+                  <View style={styles.selectorInfo}>
+                    <Text style={styles.selectorTitle}>
+                      {selectedStudent.first_name} {selectedStudent.last_name}
+                    </Text>
+                    <Text style={styles.selectorSubtitle}>{selectedStudent.email}</Text>
+                  </View>
+                  <ChevronDown size={20} color={colors.textSecondary} />
+                </View>
+              ) : (
+                <View style={styles.selectorContent}>
+                  <View
+                    style={[styles.placeholderIcon, { backgroundColor: colors.primary + "15" }]}
+                  >
+                    <User size={20} color={colors.primary} />
+                  </View>
+                  <Text style={styles.selectorPlaceholder}>
+                    {students.length === 0
+                      ? t("instructor.lessons.newLesson.noStudents")
+                      : t("instructor.lessons.newLesson.selectStudent")}
+                  </Text>
+                  <ChevronDown size={20} color={colors.textSecondary} />
+                </View>
+              )}
+            </Pressable>
+
+            {/* Student eligibility warning */}
+            {showWarningBanner && (
+              <Animated.View
+                style={[
+                  styles.warningBanner,
+                  { backgroundColor: colors.error + "15", borderColor: colors.error + "30" },
+                  {
+                    opacity: warningBannerAnim,
+                    transform: [
+                      {
+                        translateY: warningBannerAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [-10, 0],
+                        }),
+                      },
+                      {
+                        scale: warningBannerAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0.95, 1],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <AlertCircle size={18} color={colors.error} />
+                <View style={styles.warningTextContainer}>
+                  <Text style={[styles.warningTitle, { color: colors.error }]}>
+                    {!studentDocumentsSigned
+                      ? t("instructor.lessons.newLesson.documentsRequired")
+                      : t("instructor.lessons.newLesson.studentRestricted")}
+                  </Text>
+                  <Text style={[styles.warningDescription, { color: colors.textSecondary }]}>
+                    {studentCannotBookReason || t("instructor.lessons.newLesson.cannotCreateOffer")}
+                  </Text>
+                </View>
+              </Animated.View>
+            )}
+          </View>
+
+          {/* Class Selector - Only show if student has multiple classes */}
+          {studentHasMultipleClasses && (
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.student")}</Text>
+              <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.class")}</Text>
               <Pressable
-                style={styles.selectorCard}
+                style={[styles.selectorCard, !selectedClass && styles.selectorCardWarning]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowStudentSheet(true);
+                  setShowClassSheet(true);
                 }}
-                disabled={studentsLoading}
               >
-                {studentsLoading ? (
-                  <View style={styles.selectorContent}>
-                    <ActivityIndicator size="small" color={colors.primary} />
-                    <Text style={styles.selectorPlaceholder}>{t("common.loading")}</Text>
-                  </View>
-                ) : selectedStudent ? (
-                  <View style={styles.selectorContent}>
-                    <Avatar
-                      source={selectedStudent.image?.url || null}
-                      name={`${selectedStudent.first_name} ${selectedStudent.last_name}`}
-                      size="md"
-                    />
-                    <View style={styles.selectorInfo}>
-                      <Text style={styles.selectorTitle}>
-                        {selectedStudent.first_name} {selectedStudent.last_name}
-                      </Text>
-                      <Text style={styles.selectorSubtitle}>{selectedStudent.email}</Text>
-                    </View>
-                    <ChevronDown size={20} color={colors.textSecondary} />
-                  </View>
-                ) : (
+                {selectedClass ? (
                   <View style={styles.selectorContent}>
                     <View
                       style={[styles.placeholderIcon, { backgroundColor: colors.primary + "15" }]}
                     >
-                      <User size={20} color={colors.primary} />
-                    </View>
-                    <Text style={styles.selectorPlaceholder}>
-                      {students.length === 0
-                        ? t("instructor.lessons.newLesson.noStudents")
-                        : t("instructor.lessons.newLesson.selectStudent")}
-                    </Text>
-                    <ChevronDown size={20} color={colors.textSecondary} />
-                  </View>
-                )}
-              </Pressable>
-
-              {/* Student eligibility warning */}
-              {showWarningBanner && (
-                <Animated.View
-                  style={[
-                    styles.warningBanner,
-                    { backgroundColor: colors.error + "15", borderColor: colors.error + "30" },
-                    {
-                      opacity: warningBannerAnim,
-                      transform: [
-                        {
-                          translateY: warningBannerAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [-10, 0],
-                          }),
-                        },
-                        {
-                          scale: warningBannerAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [0.95, 1],
-                          }),
-                        },
-                      ],
-                    },
-                  ]}
-                >
-                  <AlertCircle size={18} color={colors.error} />
-                  <View style={styles.warningTextContainer}>
-                    <Text style={[styles.warningTitle, { color: colors.error }]}>
-                      {!studentDocumentsSigned
-                        ? t("instructor.lessons.newLesson.documentsRequired")
-                        : t("instructor.lessons.newLesson.studentRestricted")}
-                    </Text>
-                    <Text style={[styles.warningDescription, { color: colors.textSecondary }]}>
-                      {studentCannotBookReason ||
-                        t("instructor.lessons.newLesson.cannotCreateOffer")}
-                    </Text>
-                  </View>
-                </Animated.View>
-              )}
-            </View>
-
-            {/* Class Selector - Only show if student has multiple classes */}
-            {studentHasMultipleClasses && (
-              <View style={styles.section}>
-                <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.class")}</Text>
-                <Pressable
-                  style={[styles.selectorCard, !selectedClass && styles.selectorCardWarning]}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setShowClassSheet(true);
-                  }}
-                >
-                  {selectedClass ? (
-                    <View style={styles.selectorContent}>
-                      <View
-                        style={[styles.placeholderIcon, { backgroundColor: colors.primary + "15" }]}
-                      >
-                        <GraduationCap size={20} color={colors.primary} />
-                      </View>
-                      <View style={styles.selectorInfo}>
-                        <Text style={styles.selectorTitle}>{selectedClass.name}</Text>
-                        {selectedClass.description && (
-                          <Text style={styles.selectorSubtitle}>{selectedClass.description}</Text>
-                        )}
-                      </View>
-                      <ChevronDown size={20} color={colors.textSecondary} />
-                    </View>
-                  ) : (
-                    <View style={styles.selectorContent}>
-                      <View
-                        style={[styles.placeholderIcon, { backgroundColor: colors.warning + "15" }]}
-                      >
-                        <AlertCircle size={20} color={colors.warning} />
-                      </View>
-                      <Text style={[styles.selectorPlaceholder, { color: colors.warning }]}>
-                        {t("instructor.lessons.newLesson.selectClass")}
-                      </Text>
-                      <ChevronDown size={20} color={colors.textSecondary} />
-                    </View>
-                  )}
-                </Pressable>
-                <Text style={styles.helperText}>
-                  {t("instructor.lessons.newLesson.multipleClassesHint")}
-                </Text>
-              </View>
-            )}
-
-            {/* Lesson Type Picker */}
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>
-                {t("instructor.lessons.newLesson.lessonType")}
-              </Text>
-              {lessonTypesLoading ? (
-                <View style={styles.selectorCard}>
-                  <View style={styles.selectorContent}>
-                    <ActivityIndicator size="small" color={colors.primary} />
-                    <Text style={styles.selectorPlaceholder}>{t("common.loading")}</Text>
-                  </View>
-                </View>
-              ) : practiceLessonTypes.length === 0 ? (
-                <View style={styles.selectorCard}>
-                  <View style={styles.selectorContent}>
-                    <AlertCircle size={20} color={colors.warning} />
-                    <Text style={styles.selectorPlaceholder}>
-                      {selectedStudent
-                        ? t("instructor.lessons.newLesson.noLessonTypes")
-                        : t("instructor.lessons.newLesson.selectStudentFirst")}
-                    </Text>
-                  </View>
-                </View>
-              ) : (
-                <Pressable
-                  style={styles.selectorCard}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setShowLessonTypeSheet(true);
-                  }}
-                >
-                  <View style={styles.selectorContent}>
-                    <View
-                      style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}
-                    >
-                      {getCategoryIcon(selectedProduct?.category || "PRACTICE", colors.primary)}
+                      <GraduationCap size={20} color={colors.primary} />
                     </View>
                     <View style={styles.selectorInfo}>
-                      <Text style={styles.selectorTitle}>
-                        {selectedProduct?.name ||
-                          t("instructor.lessons.newLesson.selectLessonType")}
-                      </Text>
-                      {selectedProduct && (
-                        <Text style={styles.selectorSubtitle}>
-                          {selectedProduct.pricePerUnit.toFixed(2)} € / Einheit
-                        </Text>
+                      <Text style={styles.selectorTitle}>{selectedClass.name}</Text>
+                      {selectedClass.description && (
+                        <Text style={styles.selectorSubtitle}>{selectedClass.description}</Text>
                       )}
                     </View>
                     <ChevronDown size={20} color={colors.textSecondary} />
                   </View>
-                </Pressable>
-              )}
-            </View>
-
-            {/* Date Selector */}
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.date")}</Text>
-              <Pressable
-                style={styles.selectorCard}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowDatePicker(true);
-                }}
-              >
-                <View style={styles.selectorContent}>
-                  <View style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}>
-                    <Calendar size={18} color={colors.primary} />
-                  </View>
-                  <Text style={styles.selectorValue}>{formatDate(selectedDate)}</Text>
-                  <ChevronDown size={20} color={colors.textSecondary} />
-                </View>
-              </Pressable>
-            </View>
-
-            {/* Time Selection */}
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>
-                {t("instructor.lessons.newLesson.startTime")} &{" "}
-                {t("instructor.lessons.newLesson.duration")}
-              </Text>
-              <Pressable
-                style={styles.selectorCard}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowTimeSheet(true);
-                }}
-              >
-                <View style={styles.selectorContent}>
-                  <View style={[styles.iconContainer, { backgroundColor: colors.info + "15" }]}>
-                    <Clock size={18} color={colors.info} />
-                  </View>
-                  <View style={styles.selectorInfo}>
-                    <Text style={styles.selectorTitle}>
-                      {startTime} - {endTime}
-                    </Text>
-                    <Text style={styles.selectorSubtitle}>
-                      {selectedDuration} {t("common.minutes")}
-                    </Text>
-                  </View>
-                  <ChevronDown size={20} color={colors.textSecondary} />
-                </View>
-              </Pressable>
-            </View>
-
-            {/* Duration and Price Summary */}
-            {selectedDuration > 0 && (
-              <View style={styles.summaryCard}>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>
-                    {t("instructor.lessons.newLesson.duration")}
-                  </Text>
-                  <Text style={styles.summaryValue}>
-                    {selectedDuration} {t("common.minutes")}
-                  </Text>
-                </View>
-                <View style={[styles.summaryRow, styles.summaryRowLast]}>
-                  <Text style={styles.summaryLabel}>
-                    {t("instructor.lessons.newLesson.estimatedPrice")}
-                  </Text>
-                  {priceLoading ? (
-                    <Skeleton width={70} height={18} borderRadius={4} />
-                  ) : (
-                    <Text style={[styles.summaryValue, styles.summaryPrice]}>
-                      {calculatedPrice.toFixed(2)} €
-                    </Text>
-                  )}
-                </View>
-              </View>
-            )}
-
-            {/* Vehicle Selector */}
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.vehicle")}</Text>
-              <Pressable
-                style={styles.selectorCard}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowVehicleSheet(true);
-                }}
-                disabled={profileLoading}
-              >
-                {profileLoading ? (
-                  <View style={styles.selectorContent}>
-                    <ActivityIndicator size="small" color={colors.success} />
-                    <Text style={styles.selectorPlaceholder}>{t("common.loading")}</Text>
-                  </View>
                 ) : (
                   <View style={styles.selectorContent}>
                     <View
-                      style={[styles.iconContainer, { backgroundColor: colors.success + "15" }]}
+                      style={[styles.placeholderIcon, { backgroundColor: colors.warning + "15" }]}
                     >
-                      <Car size={18} color={colors.success} />
+                      <AlertCircle size={20} color={colors.warning} />
                     </View>
-                    <Text style={styles.selectorValue}>
-                      {selectedVehicle
-                        ? `${selectedVehicle.brand || ""} ${selectedVehicle.model || selectedVehicle.name}`.trim() +
-                          (selectedVehicle.transmission ? ` (${selectedVehicle.transmission})` : "")
-                        : vehicles.length === 0
-                          ? t("instructor.lessons.newLesson.noVehicles")
-                          : t("instructor.lessons.newLesson.selectVehicle")}
+                    <Text style={[styles.selectorPlaceholder, { color: colors.warning }]}>
+                      {t("instructor.lessons.newLesson.selectClass")}
                     </Text>
                     <ChevronDown size={20} color={colors.textSecondary} />
                   </View>
                 )}
               </Pressable>
+              <Text style={styles.helperText}>
+                {t("instructor.lessons.newLesson.multipleClassesHint")}
+              </Text>
+            </View>
+          )}
 
-              {/* Vehicle Status Warning */}
-              {selectedVehicle && selectedVehicle.status && selectedVehicle.status !== "ACTIVE" && (
-                <View style={styles.vehicleWarningBanner}>
-                  <AlertCircle size={18} color={colors.warning} strokeWidth={2} />
-                  <Text style={styles.vehicleWarningText}>
-                    {selectedVehicle.status === "IN_MAINTENANCE"
-                      ? t("instructor.vehicles.vehicleInMaintenance")
-                      : selectedVehicle.status === "ARCHIVED"
-                        ? t("instructor.vehicles.vehicleArchived")
-                        : t("instructor.vehicles.vehicleNotAvailable")}
+          {/* Student Training Info Card */}
+          {selectedStudent && effectiveClassId && (
+            <View style={styles.section}>
+              <View style={styles.trainingInfoCard}>
+                {/* Class info row */}
+                <View style={styles.trainingInfoHeader}>
+                  <GraduationCap size={16} color={colors.primary} />
+                  <Text style={styles.trainingInfoHeaderText}>
+                    {selectedStudent.classes && selectedStudent.classes.length > 1
+                      ? `${selectedClass?.name || t("instructor.lessons.newLesson.selectClass")} (${selectedStudent.classes.length} ${t("instructor.lessons.newLesson.trainingInfo.classes")})`
+                      : selectedStudent.classes?.[0]?.name || effectiveClassId}
                   </Text>
+                </View>
+
+                {trainingProgressLoading || adkLoading ? (
+                  /* Loading skeleton */
+                  <>
+                    <View style={styles.trainingInfoRow}>
+                      <Skeleton width={14} height={14} borderRadius={4} />
+                      <Skeleton width={90} height={13} borderRadius={4} />
+                      <View style={{ flex: 1 }} />
+                      <Skeleton width={50} height={13} borderRadius={4} />
+                    </View>
+                    <View style={styles.trainingInfoRow}>
+                      <Skeleton width={14} height={14} borderRadius={4} />
+                      <Skeleton width={75} height={13} borderRadius={4} />
+                      <View style={{ flex: 1 }} />
+                      <Skeleton width={40} height={13} borderRadius={4} />
+                    </View>
+                    <View style={styles.trainingInfoRow}>
+                      <Skeleton width={14} height={14} borderRadius={4} />
+                      <Skeleton width={110} height={13} borderRadius={4} />
+                      <View style={{ flex: 1 }} />
+                      <Skeleton width={35} height={13} borderRadius={4} />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    {/* Training progress */}
+                    {activeTrainingBreakdown && (
+                      <View style={styles.trainingInfoRow}>
+                        <BarChart3 size={14} color={colors.textSecondary} />
+                        <Text style={styles.trainingInfoLabel}>
+                          {t("instructor.lessons.newLesson.trainingInfo.hours")}
+                        </Text>
+                        <Text style={styles.trainingInfoValue}>
+                          {activeTrainingBreakdown.totalCompleted}/
+                          {activeTrainingBreakdown.totalMandatory}h
+                        </Text>
+                        <View style={styles.trainingProgressBarContainer}>
+                          <View
+                            style={[
+                              styles.trainingProgressBar,
+                              {
+                                width: `${Math.min(activeTrainingBreakdown.overallProgress, 100)}%`,
+                                backgroundColor:
+                                  activeTrainingBreakdown.overallProgress >= 100
+                                    ? colors.success
+                                    : colors.primary,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <Text style={styles.trainingInfoPercent}>
+                          {activeTrainingBreakdown.overallProgress}%
+                        </Text>
+                      </View>
+                    )}
+
+                    {/* Special drives breakdown (if available) */}
+                    {activeTrainingBreakdown?.entries
+                      .filter(
+                        (e) =>
+                          (e.type === "HIGHWAY" || e.type === "RURAL" || e.type === "NIGHT") &&
+                          e.mandatoryHours > 0
+                      )
+                      .map((entry) => (
+                        <View key={entry.type} style={styles.trainingInfoRow}>
+                          <Car size={14} color={colors.textTertiary} />
+                          <Text style={styles.trainingInfoLabel}>{entry.typeName}</Text>
+                          <Text
+                            style={[
+                              styles.trainingInfoValue,
+                              entry.isComplete && { color: colors.success },
+                            ]}
+                          >
+                            {entry.completedHours}/{entry.mandatoryHours}h
+                          </Text>
+                        </View>
+                      ))}
+
+                    {/* ADK progress */}
+                    {adkProgress && (
+                      <View style={styles.trainingInfoRow}>
+                        <BookOpen size={14} color={colors.textSecondary} />
+                        <Text style={styles.trainingInfoLabel}>
+                          {t("instructor.lessons.newLesson.trainingInfo.adk")}
+                        </Text>
+                        <Text style={styles.trainingInfoValue}>
+                          {adkProgress.totalTopicsPracticed}/{adkProgress.totalTopics}
+                        </Text>
+                      </View>
+                    )}
+
+                    {/* Last lesson */}
+                    {lastLesson && (
+                      <View
+                        style={[
+                          styles.trainingInfoRow,
+                          {
+                            borderTopWidth: 1,
+                            borderTopColor: colors.border,
+                            paddingTop: 8,
+                            marginTop: 4,
+                          },
+                        ]}
+                      >
+                        <History size={14} color={colors.textSecondary} />
+                        <Text style={styles.trainingInfoLabel}>
+                          {t("instructor.lessons.newLesson.trainingInfo.lastLesson")}
+                        </Text>
+                        <Text style={styles.trainingInfoValue}>
+                          {getLessonLabel(lastLesson.type)} ·{" "}
+                          {formatDistanceToNow(parseISO(lastLesson.start), {
+                            addSuffix: true,
+                            locale: deLocale,
+                          })}
+                        </Text>
+                      </View>
+                    )}
+                  </>
+                )}
+              </View>
+            </View>
+          )}
+
+          {/* Lesson Type Picker */}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.lessonType")}</Text>
+            {lessonTypesLoading ? (
+              <View style={styles.selectorCard}>
+                <View style={styles.selectorContent}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={styles.selectorPlaceholder}>{t("common.loading")}</Text>
+                </View>
+              </View>
+            ) : practiceLessonTypes.length === 0 ? (
+              <View style={styles.selectorCard}>
+                <View style={styles.selectorContent}>
+                  <AlertCircle size={20} color={colors.warning} />
+                  <Text style={styles.selectorPlaceholder}>
+                    {selectedStudent
+                      ? t("instructor.lessons.newLesson.noLessonTypes")
+                      : t("instructor.lessons.newLesson.selectStudentFirst")}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                style={styles.selectorCard}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowLessonTypeSheet(true);
+                }}
+              >
+                <View style={styles.selectorContent}>
+                  <View style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}>
+                    {getCategoryIcon(selectedProduct?.category || "PRACTICE", colors.primary)}
+                  </View>
+                  <View style={styles.selectorInfo}>
+                    <Text style={styles.selectorTitle}>
+                      {selectedProduct?.name || t("instructor.lessons.newLesson.selectLessonType")}
+                    </Text>
+                    {selectedProduct && (
+                      <Text style={styles.selectorSubtitle}>
+                        {selectedProduct.pricePerUnit.toFixed(2)} € / Einheit
+                      </Text>
+                    )}
+                  </View>
+                  <ChevronDown size={20} color={colors.textSecondary} />
+                </View>
+              </Pressable>
+            )}
+          </View>
+
+          {/* Date Selector */}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.date")}</Text>
+            <Pressable
+              style={styles.selectorCard}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowDatePicker(true);
+              }}
+            >
+              <View style={styles.selectorContent}>
+                <View style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}>
+                  <Calendar size={18} color={colors.primary} />
+                </View>
+                <Text style={styles.selectorValue}>{formatDate(selectedDate)}</Text>
+                <ChevronDown size={20} color={colors.textSecondary} />
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Time Selection */}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>
+              {t("instructor.lessons.newLesson.startTime")} &{" "}
+              {t("instructor.lessons.newLesson.duration")}
+            </Text>
+            <Pressable
+              style={styles.selectorCard}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowTimeSheet(true);
+              }}
+            >
+              <View style={styles.selectorContent}>
+                <View style={[styles.iconContainer, { backgroundColor: colors.info + "15" }]}>
+                  <Clock size={18} color={colors.info} />
+                </View>
+                <View style={styles.selectorInfo}>
+                  <Text style={styles.selectorTitle}>
+                    {startTime} - {endTime}
+                  </Text>
+                  <Text style={styles.selectorSubtitle}>
+                    {selectedDuration} {t("common.minutes")}
+                  </Text>
+                </View>
+                <ChevronDown size={20} color={colors.textSecondary} />
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Duration and Price Summary */}
+          {selectedDuration > 0 && (
+            <View style={styles.summaryCard}>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>
+                  {t("instructor.lessons.newLesson.duration")}
+                </Text>
+                <Text style={styles.summaryValue}>
+                  {selectedDuration} {t("common.minutes")}
+                </Text>
+              </View>
+              <View style={[styles.summaryRow, styles.summaryRowLast]}>
+                <Text style={styles.summaryLabel}>
+                  {t("instructor.lessons.newLesson.estimatedPrice")}
+                </Text>
+                {priceLoading ? (
+                  <Skeleton width={70} height={18} borderRadius={4} />
+                ) : (
+                  <Text style={[styles.summaryValue, styles.summaryPrice]}>
+                    {calculatedPrice.toFixed(2)} €
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
+
+          {/* Vehicle Selector */}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.vehicle")}</Text>
+            <Pressable
+              style={styles.selectorCard}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowVehicleSheet(true);
+              }}
+              disabled={profileLoading}
+            >
+              {profileLoading ? (
+                <View style={styles.selectorContent}>
+                  <ActivityIndicator size="small" color={colors.success} />
+                  <Text style={styles.selectorPlaceholder}>{t("common.loading")}</Text>
+                </View>
+              ) : (
+                <View style={styles.selectorContent}>
+                  <View style={[styles.iconContainer, { backgroundColor: colors.success + "15" }]}>
+                    <Car size={18} color={colors.success} />
+                  </View>
+                  <Text style={styles.selectorValue}>
+                    {selectedVehicle
+                      ? `${selectedVehicle.brand || ""} ${selectedVehicle.model || selectedVehicle.name}`.trim() +
+                        (selectedVehicle.transmission ? ` (${selectedVehicle.transmission})` : "")
+                      : vehicles.length === 0
+                        ? t("instructor.lessons.newLesson.noVehicles")
+                        : t("instructor.lessons.newLesson.selectVehicle")}
+                  </Text>
+                  <ChevronDown size={20} color={colors.textSecondary} />
                 </View>
               )}
-            </View>
+            </Pressable>
 
-            {/* Pickup Location */}
-            <View style={styles.section} ref={pickupInputRef}>
-              <Text style={styles.sectionLabel}>
-                {t("instructor.lessons.newLesson.pickupLocation")}
-              </Text>
-              <View style={styles.locationCard}>
-                <View style={styles.locationContent}>
-                  <View style={[styles.iconContainer, { backgroundColor: colors.error + "15" }]}>
-                    <MapPin size={18} color={colors.error} />
+            {/* Vehicle Status Warning */}
+            {selectedVehicle && selectedVehicle.status && selectedVehicle.status !== "ACTIVE" && (
+              <View style={styles.vehicleWarningBanner}>
+                <AlertCircle size={18} color={colors.warning} strokeWidth={2} />
+                <Text style={styles.vehicleWarningText}>
+                  {selectedVehicle.status === "IN_MAINTENANCE"
+                    ? t("instructor.vehicles.vehicleInMaintenance")
+                    : selectedVehicle.status === "ARCHIVED"
+                      ? t("instructor.vehicles.vehicleArchived")
+                      : t("instructor.vehicles.vehicleNotAvailable")}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* Branch Selector - shown when instructor has multiple branches */}
+          {branches.length > 1 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>{t("instructor.lessons.newLesson.branch")}</Text>
+              <Pressable
+                style={styles.selectorCard}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowBranchSheet(true);
+                }}
+              >
+                <View style={styles.selectorContent}>
+                  <View style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}>
+                    <Building2 size={18} color={colors.primary} />
                   </View>
-                  <TextInput
-                    style={styles.locationInput}
-                    placeholder={t("instructor.lessons.newLesson.pickupLocationPlaceholder")}
-                    placeholderTextColor={colors.textSecondary}
-                    value={pickupLocation}
-                    onChangeText={setPickupLocation}
-                    onFocus={handlePickupFocus}
-                  />
-                </View>
-                <Pressable
-                  style={styles.mapButton}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    // TODO: Open map picker
-                  }}
-                >
-                  <Text style={styles.mapButtonText}>
-                    {t("instructor.lessons.newLesson.showMap")}
+                  <Text style={styles.selectorValue}>
+                    {selectedBranch
+                      ? selectedBranch.name
+                      : t("instructor.lessons.newLesson.selectBranch")}
                   </Text>
-                </Pressable>
-              </View>
+                  <ChevronDown size={20} color={colors.textSecondary} />
+                </View>
+              </Pressable>
             </View>
+          )}
 
-            {/* Instructor Notes */}
-            <View style={styles.section} ref={notesContainerRef}>
-              <View style={styles.notesHeader}>
-                <Text style={styles.sectionLabel}>
-                  {t("instructor.lessons.newLesson.instructorNotes")}
-                </Text>
-                <Text style={styles.optionalLabel}>
-                  ({t("instructor.lessons.newLesson.instructorNotesOptional")})
-                </Text>
-              </View>
-              <View style={styles.notesCard}>
+          {/* Pickup Location */}
+          <View style={styles.section} ref={pickupInputRef}>
+            <Text style={styles.sectionLabel}>
+              {t("instructor.lessons.newLesson.pickupLocation")}
+            </Text>
+            <View style={styles.locationCard}>
+              <View style={styles.locationContent}>
+                <View style={[styles.iconContainer, { backgroundColor: colors.error + "15" }]}>
+                  <MapPin size={18} color={colors.error} />
+                </View>
                 <TextInput
-                  ref={notesInputRef}
-                  style={styles.notesInput}
-                  placeholder={t("instructor.lessons.newLesson.notesPlaceholder")}
+                  style={styles.locationInput}
+                  placeholder={t("instructor.lessons.newLesson.pickupLocationPlaceholder")}
                   placeholderTextColor={colors.textSecondary}
-                  value={notes}
-                  onChangeText={setNotes}
-                  onFocus={handleNotesFocus}
-                  multiline
-                  numberOfLines={4}
-                  textAlignVertical="top"
-                  autoCorrect={true}
-                  autoCapitalize="sentences"
+                  value={pickupLocation}
+                  onChangeText={setPickupLocation}
+                  onFocus={handlePickupFocus}
                 />
               </View>
+              <Pressable
+                style={styles.mapButton}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  // TODO: Open map picker
+                }}
+              >
+                <Text style={styles.mapButtonText}>
+                  {t("instructor.lessons.newLesson.showMap")}
+                </Text>
+              </Pressable>
             </View>
-          </Animated.View>
-        </ScrollView>
+          </View>
 
-        {/* Submit Button */}
-        <View style={styles.footer}>
-          <Button
-            title={t("instructor.lessons.newLesson.submitButton")}
-            onPress={handleSubmit}
-            loading={isCreating}
-            disabled={!isFormValid || isCreating || isInitialLoading}
-            leftIcon={<Calendar size={20} color="#FFFFFF" />}
-          />
-        </View>
-      </KeyboardAvoidingView>
+          {/* Instructor Notes */}
+          <View style={styles.section} ref={notesContainerRef}>
+            <View style={styles.notesHeader}>
+              <Text style={styles.sectionLabel}>
+                {t("instructor.lessons.newLesson.instructorNotes")}
+              </Text>
+              <Text style={styles.optionalLabel}>
+                ({t("instructor.lessons.newLesson.instructorNotesOptional")})
+              </Text>
+            </View>
+            <View style={styles.notesCard}>
+              <TextInput
+                ref={notesInputRef}
+                style={styles.notesInput}
+                placeholder={t("instructor.lessons.newLesson.notesPlaceholder")}
+                placeholderTextColor={colors.textSecondary}
+                value={notes}
+                onChangeText={setNotes}
+                onFocus={handleNotesFocus}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                autoCorrect={true}
+                autoCapitalize="sentences"
+              />
+            </View>
+          </View>
+        </Animated.View>
+      </BlurredHeaderScreen>
+
+      {/* Submit Button */}
+      <View style={styles.footer}>
+        <Button
+          title={t("instructor.lessons.newLesson.submitButton")}
+          onPress={handleSubmit}
+          loading={isCreating}
+          disabled={!isFormValid || isCreating || isInitialLoading}
+          leftIcon={<Calendar size={20} color="#FFFFFF" />}
+        />
+      </View>
 
       {/* Student Selection Sheet */}
       <BottomSheet
         visible={showStudentSheet}
-        onClose={() => setShowStudentSheet(false)}
+        onClose={() => {
+          setShowStudentSheet(false);
+          setStudentSearchQuery("");
+        }}
         title={t("instructor.lessons.newLesson.selectStudent")}
+        scrollEnabled={false}
       >
-        <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
+        {/* Search Bar — fixed at top, same padding as sheet content */}
+        <View style={styles.studentSearchContainer}>
+          <Search size={20} color={colors.textSecondary} />
+          <TextInput
+            style={styles.studentSearchInput}
+            placeholder={t("instructor.lessons.newLesson.searchStudents")}
+            placeholderTextColor={colors.textTertiary}
+            value={studentSearchQuery}
+            onChangeText={setStudentSearchQuery}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+
+        {/* Scrollable student list */}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
+          nestedScrollEnabled
+        >
           <View style={styles.sheetContent}>
             {students.length === 0 ? (
               <View style={styles.emptyState}>
@@ -1484,56 +1942,59 @@ export default function NewLessonScreen() {
                   {t("instructor.lessons.newLesson.noStudentsAvailable")}
                 </Text>
               </View>
+            ) : recentStudents.length === 0 && otherStudents.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyStateText}>
+                  {t("instructor.lessons.newLesson.noSearchResults")}
+                </Text>
+              </View>
             ) : (
-              students.map((student) => {
-                const isChecking = checkingStudentId === student.id;
-                const isSelected = selectedStudent?.id === student.id;
-                const isDisabled = checkingStudentId !== null && !isChecking;
-                return (
-                  <Pressable
-                    key={student.id}
-                    style={[
-                      styles.sheetOption,
-                      isSelected && styles.sheetOptionActive,
-                      isChecking && styles.sheetOptionChecking,
-                      isDisabled && styles.sheetOptionDisabled,
-                    ]}
-                    onPress={() => handleStudentSelect(student)}
-                    disabled={checkingStudentId !== null}
-                  >
-                    <Avatar
-                      source={student.image?.url || null}
-                      name={`${student.first_name} ${student.last_name}`}
-                      size="md"
-                    />
-                    <View style={styles.sheetOptionInfo}>
-                      <Text
-                        style={[
-                          styles.sheetOptionTitle,
-                          isDisabled && styles.sheetOptionTitleDisabled,
-                        ]}
-                      >
-                        {student.first_name} {student.last_name}
+              <>
+                {/* Recently Booked Section */}
+                {recentStudents.length > 0 && !studentSearchQuery && (
+                  <>
+                    <Text style={styles.studentSectionHeader}>
+                      {t("instructor.lessons.newLesson.recentlyBooked")}
+                    </Text>
+                    {recentStudents.map((student) => (
+                      <StudentRow
+                        key={student.id}
+                        student={student}
+                        onPress={() => handleStudentSelect(student)}
+                        isSelected={selectedStudent?.id === student.id}
+                        isChecking={checkingStudentId === student.id}
+                        isDisabled={checkingStudentId !== null && checkingStudentId !== student.id}
+                        colors={colors}
+                      />
+                    ))}
+                  </>
+                )}
+
+                {/* All Students Section */}
+                {otherStudents.length > 0 && (
+                  <>
+                    {recentStudents.length > 0 && !studentSearchQuery && (
+                      <Text style={styles.studentSectionHeader}>
+                        {t("instructor.lessons.newLesson.allStudents")}
                       </Text>
-                      <Text
-                        style={[
-                          styles.sheetOptionSubtitle,
-                          isDisabled && styles.sheetOptionSubtitleDisabled,
-                        ]}
-                      >
-                        {student.email}
-                      </Text>
-                    </View>
-                    {isChecking ? (
-                      <ActivityIndicator size="small" color={colors.primary} />
-                    ) : isSelected ? (
-                      <View style={styles.checkmark}>
-                        <Text style={styles.checkmarkText}>✓</Text>
-                      </View>
-                    ) : null}
-                  </Pressable>
-                );
-              })
+                    )}
+                    {(studentSearchQuery
+                      ? [...recentStudents, ...otherStudents]
+                      : otherStudents
+                    ).map((student) => (
+                      <StudentRow
+                        key={student.id}
+                        student={student}
+                        onPress={() => handleStudentSelect(student)}
+                        isSelected={selectedStudent?.id === student.id}
+                        isChecking={checkingStudentId === student.id}
+                        isDisabled={checkingStudentId !== null && checkingStudentId !== student.id}
+                        colors={colors}
+                      />
+                    ))}
+                  </>
+                )}
+              </>
             )}
           </View>
         </ScrollView>
@@ -1712,6 +2173,52 @@ export default function NewLessonScreen() {
         </ScrollView>
       </BottomSheet>
 
+      {/* Branch Selection Sheet */}
+      <BottomSheet
+        visible={showBranchSheet}
+        onClose={() => setShowBranchSheet(false)}
+        title={t("instructor.lessons.newLesson.selectBranch")}
+      >
+        <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
+          <View style={styles.sheetContent}>
+            {branches.map((branch) => (
+              <Pressable
+                key={branch.id}
+                style={[
+                  styles.sheetOption,
+                  selectedBranch?.id === branch.id && styles.sheetOptionActive,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedBranch(branch);
+                  // Update pickup location with selected branch address
+                  const branchAddress = buildBranchAddress(branch);
+                  if (branchAddress) {
+                    setPickupLocation(branchAddress);
+                  }
+                  setShowBranchSheet(false);
+                }}
+              >
+                <View style={[styles.vehicleIcon, { backgroundColor: colors.primary + "15" }]}>
+                  <Building2 size={20} color={colors.primary} />
+                </View>
+                <View style={styles.sheetOptionInfo}>
+                  <Text style={styles.sheetOptionTitle}>{branch.name}</Text>
+                  <Text style={styles.sheetOptionSubtitle}>
+                    {[branch.address, branch.postcode, branch.city].filter(Boolean).join(", ")}
+                  </Text>
+                </View>
+                {selectedBranch?.id === branch.id && (
+                  <View style={styles.checkmark}>
+                    <Text style={styles.checkmarkText}>✓</Text>
+                  </View>
+                )}
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+      </BottomSheet>
+
       {/* Time Selection Sheet - Combined start time and duration */}
       <BottomSheet
         visible={showTimeSheet}
@@ -1801,6 +2308,7 @@ export default function NewLessonScreen() {
                   const isBooked = unavailableReason === "booked";
                   const isPending = unavailableReason === "pending";
                   const isPast = unavailableReason === "past";
+                  const isOutside = unavailableReason === "outside_availability";
                   return (
                     <Pressable
                       key={time}
@@ -1808,7 +2316,16 @@ export default function NewLessonScreen() {
                         styles.timeSlotCard,
                         isSelected && styles.timeSlotCardActive,
                         !isAvailable && styles.timeSlotCardUnavailable,
-                        {
+                        isOutside &&
+                          isAvailable &&
+                          !isSelected && {
+                            backgroundColor: "transparent",
+                            borderWidth: 1.5,
+                            borderStyle: "dashed" as const,
+                            borderColor: colors.textTertiary,
+                            opacity: 0.75,
+                          },
+                        !(isOutside && isAvailable && !isSelected) && {
                           backgroundColor: isSelected
                             ? colors.primary
                             : isBooked
@@ -1834,20 +2351,27 @@ export default function NewLessonScreen() {
                             styles.timeSlotTime,
                             isSelected && styles.timeSlotTextActive,
                             !isAvailable && styles.timeSlotTextUnavailable,
+                            isOutside &&
+                              !isSelected &&
+                              isAvailable && { color: colors.textSecondary },
                           ]}
                         >
                           {time}
                         </Text>
                         {isBooked && (
                           <View style={[styles.slotStatusBadge, { backgroundColor: colors.error }]}>
-                            <Text style={styles.slotStatusText}>Gebucht</Text>
+                            <Text style={styles.slotStatusText}>
+                              {t("instructor.lessons.newLesson.slotBooked")}
+                            </Text>
                           </View>
                         )}
                         {isPending && (
                           <View
                             style={[styles.slotStatusBadge, { backgroundColor: colors.warning }]}
                           >
-                            <Text style={styles.slotStatusText}>Angefragt</Text>
+                            <Text style={styles.slotStatusText}>
+                              {t("instructor.lessons.newLesson.slotPending")}
+                            </Text>
                           </View>
                         )}
                         {isPast && (
@@ -1857,7 +2381,21 @@ export default function NewLessonScreen() {
                               { backgroundColor: colors.textTertiary },
                             ]}
                           >
-                            <Text style={styles.slotStatusText}>Vergangen</Text>
+                            <Text style={styles.slotStatusText}>
+                              {t("instructor.lessons.newLesson.slotPast")}
+                            </Text>
+                          </View>
+                        )}
+                        {isOutside && isAvailable && !isSelected && (
+                          <View
+                            style={[
+                              styles.slotStatusBadge,
+                              { backgroundColor: colors.textTertiary + "40" },
+                            ]}
+                          >
+                            <Text style={[styles.slotStatusText, { color: colors.textSecondary }]}>
+                              {t("instructor.lessons.newLesson.slotOutside")}
+                            </Text>
                           </View>
                         )}
                       </View>
@@ -1866,6 +2404,7 @@ export default function NewLessonScreen() {
                           styles.timeSlotEnd,
                           isSelected && styles.timeSlotEndActive,
                           !isAvailable && styles.timeSlotTextUnavailable,
+                          isOutside && !isSelected && isAvailable && { color: colors.textTertiary },
                         ]}
                       >
                         - {calculatedEnd}
@@ -1908,7 +2447,8 @@ export default function NewLessonScreen() {
       </BottomSheet>
 
       <FeedbackModalComponent />
-    </BlurredHeaderScreen>
+      <ConfirmationModalComponent />
+    </>
   );
 }
 
@@ -1973,6 +2513,63 @@ const useScreenStyles = createThemedStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.warning,
   },
+  // Training info card
+  trainingInfoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 14,
+    gap: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  trainingInfoHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 2,
+  },
+  trainingInfoHeaderText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.primary,
+  },
+  trainingInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  trainingInfoLabel: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    flex: 1,
+  },
+  trainingInfoValue: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  trainingInfoPercent: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    width: 36,
+    textAlign: "right",
+  },
+  trainingProgressBarContainer: {
+    width: 60,
+    height: 6,
+    backgroundColor: colors.border,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  trainingProgressBar: {
+    height: "100%",
+    borderRadius: 3,
+  },
+
   warningBanner: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -2155,12 +2752,46 @@ const useScreenStyles = createThemedStyles((colors) => ({
 
   // Footer
   footer: {
+    position: "absolute" as const,
+    bottom: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    paddingBottom: 24,
+    paddingBottom: 34,
     backgroundColor: colors.background,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+
+  // Student Search
+  studentSearchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 8,
+    backgroundColor: colors.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  studentSearchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: colors.text,
+    padding: 0,
+  },
+  studentSectionHeader: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textTertiary,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    paddingHorizontal: 4,
+    marginTop: 8,
+    marginBottom: 4,
   },
 
   // Sheet Content

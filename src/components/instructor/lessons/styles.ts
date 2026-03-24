@@ -3,7 +3,7 @@
  * Shared styles for lesson detail screen and its sub-components
  */
 
-import { Dimensions } from "react-native";
+import { Dimensions, ViewStyle, TextStyle } from "react-native";
 import { createThemedStyles, common } from "@/styles";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -356,6 +356,52 @@ export const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "600",
     color: common.white,
   },
+
+  // ADK Rating Row (existing ratings in lesson detail)
+  adkRatingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 8,
+    borderBottomWidth: 0.5,
+    borderBottomColor: colors.border,
+  } as ViewStyle,
+
+  // ADK Rating Button
+  adkRatingButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 16,
+    marginTop: 16,
+    gap: 12,
+  } as ViewStyle,
+  adkRatingButtonPressed: {
+    opacity: 0.7,
+  } as ViewStyle,
+  adkRatingIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  } as ViewStyle,
+  adkRatingContent: {
+    flex: 1,
+  } as ViewStyle,
+  adkRatingTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
+  } as TextStyle,
+  adkRatingDesc: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  } as TextStyle,
 
   // Bottom Action
   bottomAction: {
@@ -870,4 +916,11 @@ export const useScreenStyles = createThemedStyles((colors) => ({
     fontWeight: "600",
     color: colors.textSecondary,
   },
+  retryCompletionButton: {
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    marginTop: 12,
+    alignItems: "center" as const,
+  } as ViewStyle,
 }));

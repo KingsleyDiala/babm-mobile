@@ -8,7 +8,7 @@
 
 import { View, Text, Pressable } from "react-native";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { AdkStarRating } from "./AdkStarRating";
 import { AdkTopicRow } from "./AdkTopicRow";
 import { createThemedStyles, useComponentPresets, useStyles } from "@/styles";
@@ -42,7 +42,8 @@ export function AdkStageCard({
   return (
     <Animated.View
       entering={FadeInDown.delay(index * 50).duration(250)}
-      style={[presets.card.base, styles.card]}
+      layout={LinearTransition.duration(250)}
+      style={[presets.card.base, styles.card, { overflow: "hidden" }]}
     >
       <Pressable onPress={onToggle} style={styles.header}>
         <View style={styles.headerContent}>
@@ -65,10 +66,13 @@ export function AdkStageCard({
         </View>
       </Pressable>
 
-      {expanded &&
-        stage.topics.map((topic) => (
-          <AdkTopicRow key={topic.id} topic={topic} showNote={showNotes} />
-        ))}
+      {expanded && (
+        <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)}>
+          {stage.topics.map((topic) => (
+            <AdkTopicRow key={topic.id} topic={topic} showNote={showNotes} />
+          ))}
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }

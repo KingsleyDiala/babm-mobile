@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$SCRIPT_DIR/.."
 ENV_FILE="$PROJECT_DIR/.env"
 APP_JSON="$PROJECT_DIR/app.json"
+API_CONFIG="$PROJECT_DIR/src/api/api-config.ts"
 
 # Get current local IP address
 get_local_ip() {
@@ -27,23 +28,34 @@ if [ -z "$CURRENT_IP" ]; then
   CURRENT_IP="localhost"
 fi
 
-# Update .env file
+LOCAL_URL="http://$CURRENT_IP:8000/api/v1"
+
+# Update the source file that client.ts imports (always picked up by Metro)
+cat > "$API_CONFIG" << 'TSEOF'
+/**
+ * API Configuration
+ *
+ * This file is modified by scripts to switch between local and remote APIs:
+ * - scripts/set-remote-api.sh → sets REMOTE Railway URL
+ * - scripts/update-ip.sh → sets LOCAL IP URL
+ *
+ * Using a source file instead of env vars avoids Metro/Babel caching issues
+ * where EXPO_PUBLIC_API_URL gets stale after switching environments.
+ */
+
+TSEOF
+echo "export const API_BASE_URL = \"$LOCAL_URL\";" >> "$API_CONFIG"
+
+# Also update .env and app.json for consistency
 cat > "$ENV_FILE" << EOF
 # Development Environment
 # Your local IP: $CURRENT_IP
-# If this IP changes, update it here and restart the app
 
-EXPO_PUBLIC_API_URL=http://$CURRENT_IP:8000/api/v1
+EXPO_PUBLIC_API_URL=$LOCAL_URL
 EOF
 
-# Update app.json (the apiUrl in extra section)
-# This is the primary source - it takes priority over .env
 if [ -f "$APP_JSON" ]; then
-  # Use sed to replace the apiUrl value in app.json
-  # Matches: "apiUrl": "http://anything:8000/api/v1"
-  sed -i '' "s|\"apiUrl\": \"http://[^\"]*:8000/api/v1\"|\"apiUrl\": \"http://$CURRENT_IP:8000/api/v1\"|g" "$APP_JSON"
-  echo "✅ Updated app.json and .env with IP: $CURRENT_IP"
-else
-  echo "✅ Updated .env with IP: $CURRENT_IP"
-  echo "⚠️  app.json not found - only .env was updated"
+  sed -i '' "s|\"apiUrl\": \"[^\"]*\"|\"apiUrl\": \"$LOCAL_URL\"|g" "$APP_JSON"
 fi
+
+echo "✅ Updated to LOCAL API: $LOCAL_URL"

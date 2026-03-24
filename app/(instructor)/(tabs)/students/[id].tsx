@@ -90,6 +90,8 @@ import {
   useMobileRestrictions,
 } from "@/hooks";
 import { useRegulatoryStatus } from "@/hooks/useRegulatoryStatus";
+import { useAdkProgress, useGrundfahraufgaben } from "@/hooks/useAdkProgress";
+import { AdkStarRating, AdkStageCard, AdkGfaChecklist } from "@/components/adk";
 import { RegulatoryStatusCard, RegulatoryStatusCardSkeleton } from "@/components/student";
 import type { InstructorStudentNote } from "@/types";
 import type { ComplianceDocument } from "@/types/compliance-document";
@@ -108,7 +110,7 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 // Tab types
-type ProfileTab = "lessons" | "documents" | "notes";
+type ProfileTab = "lessons" | "adk" | "documents" | "notes";
 
 // Lesson status types
 type LessonStatus = "completed" | "upcoming";
@@ -706,6 +708,27 @@ export default function StudentProfileScreen() {
     classId: selectedClassId,
     enabled: !!id && !!selectedClassId,
   });
+
+  // ADK progress for this student (used in ADK tab)
+  const { progress: adkProgress, isLoading: isAdkLoading } = useAdkProgress({
+    studentId: id || "",
+    classId: selectedClassId,
+    enabled: !!id && !!selectedClassId,
+  });
+
+  const { checklist: gfaChecklist, isLoading: gfaLoading } = useGrundfahraufgaben({
+    studentId: id || "",
+    classId: selectedClassId,
+    enabled: !!id && !!selectedClassId && activeTab === "adk",
+  });
+
+  const [adkShowGfa, setAdkShowGfa] = useState(false);
+  const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({});
+
+  const toggleAdkStage = useCallback((stage: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setExpandedStages((prev) => ({ ...prev, [stage]: !prev[stage] }));
+  }, []);
 
   // Note editing state
   const [isAddingNote, setIsAddingNote] = useState(false);
@@ -1442,6 +1465,7 @@ export default function StudentProfileScreen() {
 
   const tabs: { key: ProfileTab; labelKey: string }[] = [
     { key: "lessons", labelKey: "instructor.students.lessonHistory" },
+    { key: "adk", labelKey: "instructor.students.adkProgress" },
     ...(canAccessDocuments
       ? [{ key: "documents" as ProfileTab, labelKey: "instructor.students.documents" }]
       : []),
@@ -1449,13 +1473,12 @@ export default function StudentProfileScreen() {
   ];
 
   return (
-    <BlurredHeaderScreen
-      title={t("instructor.students.studentProfile")}
-      onBack={() => router.back()}
-      scrollable={false}
-      contentPadding={0}
-    >
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <>
+      <BlurredHeaderScreen
+        title={t("instructor.students.studentProfile")}
+        onBack={() => router.back()}
+        contentPadding={0}
+      >
         {/* Profile Header */}
         <Animated.View
           style={[
@@ -2271,7 +2294,14 @@ export default function StudentProfileScreen() {
                 </View>
               ) : (
                 studentLessons.map((lesson) => (
-                  <View key={lesson.id} style={styles.lessonItem}>
+                  <Pressable
+                    key={lesson.id}
+                    style={styles.lessonItem}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push(`/(instructor)/lessons/${lesson.id}`);
+                    }}
+                  >
                     {/* Timeline indicator */}
                     <View style={styles.timelineContainer}>
                       <View
@@ -2336,8 +2366,107 @@ export default function StudentProfileScreen() {
                         </View>
                       )}
                     </View>
-                  </View>
+                  </Pressable>
                 ))
+              )}
+            </View>
+          )}
+
+          {activeTab === "adk" && (
+            <View style={styles.lessonsContainer}>
+              {/* ADK Overall Stats */}
+              {isAdkLoading ? (
+                <View style={styles.emptyLessons}>
+                  <Skeleton width={200} height={16} borderRadius={8} />
+                </View>
+              ) : adkProgress ? (
+                <>
+                  {/* Summary Card */}
+                  <View style={styles.adkSummaryCard}>
+                    <View style={styles.adkSummaryRow}>
+                      <View style={styles.adkSummaryItem}>
+                        <Text style={styles.adkSummaryValue}>
+                          {adkProgress.totalTopicsPracticed}/{adkProgress.totalTopics}
+                        </Text>
+                        <Text style={styles.adkSummaryLabel}>{t("adk.progress.practiced")}</Text>
+                      </View>
+                      <View style={styles.adkSummaryItem}>
+                        <AdkStarRating rating={adkProgress.overallAverageRating} />
+                        <Text style={[styles.adkSummaryLabel, { marginTop: 4 }]}>
+                          {t("adk.progress.average")}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* Stages / GFA Toggle */}
+                  <View style={styles.adkTabRow}>
+                    <Pressable
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        setAdkShowGfa(false);
+                      }}
+                      style={[styles.adkTab, !adkShowGfa && styles.adkTabActive]}
+                    >
+                      <Text style={[styles.adkTabText, !adkShowGfa && styles.adkTabTextActive]}>
+                        {t("adk.progress.allStages")}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        setAdkShowGfa(true);
+                      }}
+                      style={[styles.adkTab, adkShowGfa && styles.adkTabActive]}
+                    >
+                      <Text style={[styles.adkTabText, adkShowGfa && styles.adkTabTextActive]}>
+                        {t("adk.grundfahraufgaben.title")}
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {/* Stages or GFA Content — key forces remount for clean animations */}
+                  <View key={adkShowGfa ? "gfa" : "stages"}>
+                    {!adkShowGfa ? (
+                      adkProgress.stages.map((stage, idx) => (
+                        <AdkStageCard
+                          key={stage.stage}
+                          stage={stage}
+                          index={idx}
+                          expanded={expandedStages[stage.stage] ?? false}
+                          onToggle={() => toggleAdkStage(stage.stage)}
+                          showNotes
+                        />
+                      ))
+                    ) : (
+                      <AdkGfaChecklist checklist={gfaChecklist} isLoading={gfaLoading} />
+                    )}
+                  </View>
+
+                  {/* View Full ADK Button */}
+                  <Pressable
+                    style={styles.adkFullButton}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push({
+                        pathname: "/(instructor)/adk/[studentId]",
+                        params: {
+                          studentId: id || "",
+                          classId: selectedClassId,
+                          studentName,
+                        },
+                      });
+                    }}
+                  >
+                    <Text style={styles.adkFullButtonText}>
+                      {t("instructor.students.viewFullAdk")}
+                    </Text>
+                  </Pressable>
+                </>
+              ) : (
+                <View style={styles.emptyLessons}>
+                  <Text style={styles.emptyLessonsText}>{t("adk.progress.noRatingsYet")}</Text>
+                </View>
               )}
             </View>
           )}
@@ -2490,7 +2619,7 @@ export default function StudentProfileScreen() {
             leftIcon={<Calendar size={18} color="#FFFFFF" />}
           />
         </View>
-      </ScrollView>
+      </BlurredHeaderScreen>
 
       {/* Note Input Bottom Sheet */}
       <BottomSheet
@@ -2570,7 +2699,7 @@ export default function StudentProfileScreen() {
 
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </BlurredHeaderScreen>
+    </>
   );
 }
 
@@ -3644,5 +3773,78 @@ const useScreenStyles = createThemedStyles((colors) => ({
     color: colors.text,
     minHeight: 150,
     textAlignVertical: "top",
+  },
+
+  // ADK Tab Styles
+  adkSummaryCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  adkSummaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    alignItems: "center",
+  },
+  adkSummaryItem: {
+    alignItems: "center",
+    flex: 1,
+  },
+  adkSummaryValue: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  adkSummaryLabel: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  adkTabRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 16,
+  },
+  adkTab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+  },
+  adkTabActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  adkTabText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
+  adkTabTextActive: {
+    color: colors.textInverse,
+  },
+  adkFullButton: {
+    marginTop: 16,
+    marginBottom: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: colors.primary + "10",
+    borderWidth: 1,
+    borderColor: colors.primary + "30",
+    alignItems: "center",
+  },
+  adkFullButtonText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.primary,
   },
 }));

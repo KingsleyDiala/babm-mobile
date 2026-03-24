@@ -632,7 +632,7 @@ export default function StudentProgressScreen() {
           ) : null)}
 
         {/* ADK Navigation Card */}
-        {adkSettings?.adk_enabled !== false && (
+        {adkSettings?.adkEnabled !== false && (
           <Pressable
             style={({ pressed }) => [styles.adkCard, pressed && { opacity: 0.85 }]}
             onPress={() => {

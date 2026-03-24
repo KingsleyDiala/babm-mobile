@@ -123,6 +123,8 @@ export interface InstructorStudent extends Omit<Student, "classes"> {
   total_hours?: number;
   /** Selected class ID for booking (set by UI when student has multiple classes) */
   class_id?: string;
+  /** Student's branch ID */
+  branch_id?: string;
   /** All classes the student is enrolled in */
   classes?: Array<{
     id: string;
@@ -561,6 +563,23 @@ export const withdrawRescheduleRequest = async (
     data: RescheduleRequestResponse;
   }>(`/fahrschule/booking-requests/${requestId}/withdraw-reschedule`);
   return response.data;
+};
+
+/**
+ * Check if an appointment has an existing successful Stripe payment
+ */
+export const checkAppointmentPaymentStatus = async (
+  appointmentId: string
+): Promise<{ isPaid: boolean; paymentIntentId?: string }> => {
+  try {
+    const response = await apiClient.get<{
+      success: boolean;
+      data: { isPaid: boolean; paymentIntentId?: string };
+    }>(`/stripe/appointments/${appointmentId}/payment-status`);
+    return response.data.data;
+  } catch {
+    return { isPaid: false };
+  }
 };
 
 export const instructorApi = {

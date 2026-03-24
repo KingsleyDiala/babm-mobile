@@ -10,11 +10,11 @@
  */
 
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig, AxiosResponse } from "axios";
-import Constants from "expo-constants";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 import { tokenManager } from "./token-manager";
+import { API_BASE_URL } from "./api-config";
 import { getCurrentLocale, t } from "@/i18n";
 import { logger } from "@/utils/logger";
 
@@ -24,17 +24,17 @@ import { logger } from "@/utils/logger";
  * - Allows HTTP only in development for local testing
  */
 function getSecureApiUrl(): string {
-  const configuredUrl =
-    process.env.EXPO_PUBLIC_API_URL ||
-    Constants.expoConfig?.extra?.apiUrl ||
-    "http://localhost:8000/api/v1";
+  // Primary source: api-config.ts (modified by scripts/set-remote-api.sh and
+  // scripts/update-ip.sh). This is a regular source file import, so Metro
+  // always picks up changes — unlike EXPO_PUBLIC_* env vars which get cached
+  // by Babel transforms across builds.
+  const configuredUrl = API_BASE_URL || "http://localhost:8000/api/v1";
 
-  // In development, the configured LAN IP can become stale (DHCP changes)
-  // because it's baked at build time. Replace the IP with a stable hostname:
-  // - Simulator: use localhost (runs on the same machine as the backend)
+  // In development, local IPs (192.168.*) can become stale after DHCP changes.
+  // Replace with a stable hostname so the app keeps working:
+  // - Simulator: use localhost (same machine as backend)
   // - Physical device: use mDNS hostname (.local) which resolves via Bonjour
-  //   regardless of the current IP address
-  if (__DEV__ && configuredUrl.includes("://192.168.")) {
+  if (__DEV__ && configuredUrl.startsWith("http://") && configuredUrl.includes("://192.168.")) {
     const url = new URL(configuredUrl);
     url.hostname = Device.isDevice
       ? process.env.EXPO_PUBLIC_DEV_HOSTNAME || "localhost"
@@ -42,11 +42,9 @@ function getSecureApiUrl(): string {
     return url.toString().replace(/\/$/, "");
   }
 
-  // In production, enforce HTTPS
-  if (configuredUrl.startsWith("http://") && !configuredUrl.includes("localhost")) {
-    // Upgrade HTTP to HTTPS for non-localhost URLs in production
-    const secureUrl = configuredUrl.replace("http://", "https://");
-    return secureUrl;
+  // In production, enforce HTTPS for non-localhost URLs
+  if (!__DEV__ && configuredUrl.startsWith("http://") && !configuredUrl.includes("localhost")) {
+    return configuredUrl.replace("http://", "https://");
   }
 
   return configuredUrl;

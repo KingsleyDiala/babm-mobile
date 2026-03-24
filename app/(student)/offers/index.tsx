@@ -15,7 +15,17 @@ import {
   UIManager,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Clock, CheckCircle, XCircle, Calendar, Car, MapPin, Gift } from "lucide-react-native";
+import {
+  Clock,
+  CheckCircle,
+  XCircle,
+  Calendar,
+  Car,
+  MapPin,
+  Gift,
+  Euro,
+  FileText,
+} from "lucide-react-native";
 import { format, parseISO, differenceInHours, differenceInMinutes } from "date-fns";
 import { de } from "date-fns/locale";
 import * as Haptics from "expo-haptics";
@@ -29,6 +39,8 @@ import {
   SkeletonBox,
   Avatar,
   BlurredHeaderScreen,
+  BottomSheet,
+  Button,
 } from "@/components/ui";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useConfirmation } from "@/hooks/useConfirmation";
@@ -105,12 +117,14 @@ function OfferCard({
   offer,
   onAccept,
   onDecline,
+  onPress,
   isAccepting,
   isDeclining,
 }: {
   offer: LessonOffer;
   onAccept: () => void;
   onDecline: () => void;
+  onPress: () => void;
   isAccepting: boolean;
   isDeclining: boolean;
 }) {
@@ -141,87 +155,89 @@ function OfferCard({
 
   return (
     <Animated.View style={[styles.offerCard, { transform: [{ scale: scaleAnim }] }]}>
-      {/* Header */}
-      <View style={styles.cardHeader}>
-        <View style={styles.lessonTypeBadge}>
-          <Text style={styles.lessonTypeText}>{getLessonTypeLabel(offer.lesson_type)}</Text>
-        </View>
-        <View style={[styles.expiryBadge, isExpiringSoon && styles.expiryBadgeUrgent]}>
-          <Clock size={12} color={isExpiringSoon ? colors.error : colors.textSecondary} />
-          <Text style={[styles.expiryText, isExpiringSoon && styles.expiryTextUrgent]}>
-            {formatTimeRemaining(offer.expires_at, t)}
-          </Text>
-        </View>
-      </View>
-
-      {/* Instructor Info */}
-      <View style={styles.instructorRow}>
-        <Avatar
-          source={null}
-          name={`${offer.instructor.first_name} ${offer.instructor.last_name}`}
-          size="md"
-        />
-        <View style={styles.instructorInfo}>
-          <Text style={styles.instructorName}>
-            {offer.instructor.first_name} {offer.instructor.last_name}
-          </Text>
-          <Text style={styles.instructorLabel}>{t("student.offers.yourInstructor")}</Text>
-        </View>
-      </View>
-
-      {/* Lesson Details */}
-      <View style={styles.detailsGrid}>
-        <View style={styles.detailItem}>
-          <View style={[styles.detailIcon, { backgroundColor: colors.primary + "15" }]}>
-            <Calendar size={14} color={colors.primary} />
+      <Pressable onPress={onPress} onPressIn={handlePressIn} onPressOut={handlePressOut}>
+        {/* Header */}
+        <View style={styles.cardHeader}>
+          <View style={styles.lessonTypeBadge}>
+            <Text style={styles.lessonTypeText}>{getLessonTypeLabel(offer.lesson_type)}</Text>
           </View>
-          <Text style={styles.detailText}>
-            {format(lessonDate, "EEEE, d. MMMM", { locale: de })}
-          </Text>
-        </View>
-        <View style={styles.detailItem}>
-          <View style={[styles.detailIcon, { backgroundColor: colors.info + "15" }]}>
-            <Clock size={14} color={colors.info} />
-          </View>
-          <Text style={styles.detailText}>
-            {format(lessonDate, "HH:mm")} - {format(lessonEndDate, "HH:mm")} Uhr
-          </Text>
-        </View>
-        {offer.vehicle && (
-          <View style={styles.detailItem}>
-            <View style={[styles.detailIcon, { backgroundColor: colors.success + "15" }]}>
-              <Car size={14} color={colors.success} />
-            </View>
-            <Text style={styles.detailText}>{offer.vehicle.name}</Text>
-          </View>
-        )}
-        {offer.pickup_location && (
-          <View style={styles.detailItem}>
-            <View style={[styles.detailIcon, { backgroundColor: colors.error + "15" }]}>
-              <MapPin size={14} color={colors.error} />
-            </View>
-            <Text style={styles.detailText} numberOfLines={1}>
-              {offer.pickup_location}
+          <View style={[styles.expiryBadge, isExpiringSoon && styles.expiryBadgeUrgent]}>
+            <Clock size={12} color={isExpiringSoon ? colors.error : colors.textSecondary} />
+            <Text style={[styles.expiryText, isExpiringSoon && styles.expiryTextUrgent]}>
+              {formatTimeRemaining(offer.expires_at, t)}
             </Text>
           </View>
+        </View>
+
+        {/* Instructor Info */}
+        <View style={styles.instructorRow}>
+          <Avatar
+            source={null}
+            name={`${offer.instructor.first_name} ${offer.instructor.last_name}`}
+            size="md"
+          />
+          <View style={styles.instructorInfo}>
+            <Text style={styles.instructorName}>
+              {offer.instructor.first_name} {offer.instructor.last_name}
+            </Text>
+            <Text style={styles.instructorLabel}>{t("student.offers.yourInstructor")}</Text>
+          </View>
+        </View>
+
+        {/* Lesson Details */}
+        <View style={styles.detailsGrid}>
+          <View style={styles.detailItem}>
+            <View style={[styles.detailIcon, { backgroundColor: colors.primary + "15" }]}>
+              <Calendar size={14} color={colors.primary} />
+            </View>
+            <Text style={styles.detailText}>
+              {format(lessonDate, "EEEE, d. MMMM", { locale: de })}
+            </Text>
+          </View>
+          <View style={styles.detailItem}>
+            <View style={[styles.detailIcon, { backgroundColor: colors.info + "15" }]}>
+              <Clock size={14} color={colors.info} />
+            </View>
+            <Text style={styles.detailText}>
+              {format(lessonDate, "HH:mm")} - {format(lessonEndDate, "HH:mm")} {t("common.oclock")}
+            </Text>
+          </View>
+          {offer.vehicle && (
+            <View style={styles.detailItem}>
+              <View style={[styles.detailIcon, { backgroundColor: colors.success + "15" }]}>
+                <Car size={14} color={colors.success} />
+              </View>
+              <Text style={styles.detailText}>{offer.vehicle.name}</Text>
+            </View>
+          )}
+          {offer.pickup_location && (
+            <View style={styles.detailItem}>
+              <View style={[styles.detailIcon, { backgroundColor: colors.error + "15" }]}>
+                <MapPin size={14} color={colors.error} />
+              </View>
+              <Text style={styles.detailText} numberOfLines={1}>
+                {offer.pickup_location}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Price */}
+        {offer.price !== null && offer.price !== undefined && (
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>{t("student.offers.price")}</Text>
+            <Text style={styles.priceValue}>{Number(offer.price).toFixed(2)} EUR</Text>
+          </View>
         )}
-      </View>
 
-      {/* Price */}
-      {offer.price !== null && offer.price !== undefined && (
-        <View style={styles.priceRow}>
-          <Text style={styles.priceLabel}>{t("student.offers.price")}</Text>
-          <Text style={styles.priceValue}>{Number(offer.price).toFixed(2)} EUR</Text>
-        </View>
-      )}
-
-      {/* Notes */}
-      {offer.notes && (
-        <View style={styles.notesContainer}>
-          <Text style={styles.notesLabel}>{t("student.offers.instructorNotes")}</Text>
-          <Text style={styles.notesText}>{offer.notes}</Text>
-        </View>
-      )}
+        {/* Notes */}
+        {offer.notes && (
+          <View style={styles.notesContainer}>
+            <Text style={styles.notesLabel}>{t("student.offers.instructorNotes")}</Text>
+            <Text style={styles.notesText}>{offer.notes}</Text>
+          </View>
+        )}
+      </Pressable>
 
       {/* Action Buttons */}
       <View style={styles.actionButtons}>
@@ -229,8 +245,6 @@ function OfferCard({
           style={[styles.declineButton, isProcessing && styles.buttonDisabled]}
           onPress={onDecline}
           disabled={isProcessing}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
         >
           <XCircle size={18} color={colors.error} />
           <Text style={styles.declineButtonText}>
@@ -241,10 +255,8 @@ function OfferCard({
           style={[styles.acceptButton, isProcessing && styles.buttonDisabled]}
           onPress={onAccept}
           disabled={isProcessing}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
         >
-          <CheckCircle size={18} color="#FFFFFF" />
+          <CheckCircle size={18} color={colors.textInverse} />
           <Text style={styles.acceptButtonText}>
             {isAccepting ? t("common.loading") : t("student.offers.accept")}
           </Text>
@@ -263,6 +275,7 @@ export default function StudentOffersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [processingOfferId, setProcessingOfferId] = useState<string | null>(null);
   const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
+  const [selectedOffer, setSelectedOffer] = useState<LessonOffer | null>(null);
 
   // Animation value for content entrance
   const contentAnim = useRef(new Animated.Value(0)).current;
@@ -377,6 +390,12 @@ export default function StudentOffersScreen() {
     [offers]
   );
 
+  // Compute selected offer expiry once to avoid repeated inline calculations
+  const selectedOfferExpiringSoon = useMemo(() => {
+    if (!selectedOffer) return false;
+    return differenceInHours(parseISO(selectedOffer.expires_at), new Date()) < 2;
+  }, [selectedOffer]);
+
   // Right element: pending count badge
   const rightElement =
     pendingOffers.length > 0 ? (
@@ -463,6 +482,10 @@ export default function StudentOffersScreen() {
               >
                 <OfferCard
                   offer={offer}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setSelectedOffer(offer);
+                  }}
                   onAccept={() => handleAcceptOffer(offer)}
                   onDecline={() => handleDeclineOffer(offer)}
                   isAccepting={processingOfferId === offer.id && processingAction === "accept"}
@@ -473,6 +496,212 @@ export default function StudentOffersScreen() {
           )}
         </ScrollView>
       </Animated.View>
+
+      {/* Offer Detail Sheet */}
+      <BottomSheet
+        visible={!!selectedOffer}
+        onClose={() => setSelectedOffer(null)}
+        title={selectedOffer ? getLessonTypeLabel(selectedOffer.lesson_type) : ""}
+        footer={
+          selectedOffer ? (
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title={
+                    processingOfferId === selectedOffer.id && processingAction === "decline"
+                      ? t("common.loading")
+                      : t("student.offers.decline")
+                  }
+                  variant="outline"
+                  color="danger"
+                  onPress={() => {
+                    const offer = selectedOffer;
+                    setSelectedOffer(null);
+                    setTimeout(() => handleDeclineOffer(offer), 350);
+                  }}
+                  disabled={processingOfferId === selectedOffer.id}
+                  fullWidth
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title={
+                    processingOfferId === selectedOffer.id && processingAction === "accept"
+                      ? t("common.loading")
+                      : t("student.offers.accept")
+                  }
+                  color="success"
+                  onPress={() => {
+                    const offer = selectedOffer;
+                    setSelectedOffer(null);
+                    setTimeout(() => handleAcceptOffer(offer), 350);
+                  }}
+                  disabled={processingOfferId === selectedOffer.id}
+                  fullWidth
+                />
+              </View>
+            </View>
+          ) : undefined
+        }
+      >
+        {selectedOffer && (
+          <View style={{ gap: 16 }}>
+            {/* Instructor */}
+            <View style={styles.sheetRow}>
+              <Avatar
+                source={selectedOffer.instructor.image?.url || null}
+                name={`${selectedOffer.instructor.first_name} ${selectedOffer.instructor.last_name}`}
+                size="lg"
+              />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.sheetInstructorName}>
+                  {selectedOffer.instructor.first_name} {selectedOffer.instructor.last_name}
+                </Text>
+                <Text style={styles.sheetLabel}>{t("student.offers.yourInstructor")}</Text>
+              </View>
+            </View>
+
+            {/* Details */}
+            <View style={[styles.sheetCard, { backgroundColor: colors.surface }]}>
+              {/* Date */}
+              <View style={styles.sheetDetailRow}>
+                <View style={[styles.sheetDetailIcon, { backgroundColor: colors.primary + "15" }]}>
+                  <Calendar size={16} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sheetDetailLabel}>{t("common.date")}</Text>
+                  <Text style={styles.sheetDetailValue}>
+                    {format(parseISO(selectedOffer.requested_start), "EEEE, d. MMMM yyyy", {
+                      locale: de,
+                    })}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Time */}
+              <View style={styles.sheetDetailRow}>
+                <View style={[styles.sheetDetailIcon, { backgroundColor: colors.info + "15" }]}>
+                  <Clock size={16} color={colors.info} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sheetDetailLabel}>{t("common.time")}</Text>
+                  <Text style={styles.sheetDetailValue}>
+                    {format(parseISO(selectedOffer.requested_start), "HH:mm")} –{" "}
+                    {format(parseISO(selectedOffer.requested_end), "HH:mm")} {t("common.oclock")} (
+                    {differenceInMinutes(
+                      parseISO(selectedOffer.requested_end),
+                      parseISO(selectedOffer.requested_start)
+                    )}{" "}
+                    {t("common.minutes")})
+                  </Text>
+                </View>
+              </View>
+
+              {/* Vehicle */}
+              {selectedOffer.vehicle && (
+                <View style={styles.sheetDetailRow}>
+                  <View
+                    style={[styles.sheetDetailIcon, { backgroundColor: colors.success + "15" }]}
+                  >
+                    <Car size={16} color={colors.success} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.sheetDetailLabel}>{t("student.lessons.vehicle")}</Text>
+                    <Text style={styles.sheetDetailValue}>{selectedOffer.vehicle.name}</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Pickup location */}
+              {selectedOffer.pickup_location && (
+                <View style={styles.sheetDetailRow}>
+                  <View style={[styles.sheetDetailIcon, { backgroundColor: colors.error + "15" }]}>
+                    <MapPin size={16} color={colors.error} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.sheetDetailLabel}>
+                      {t("student.lessons.pickupLocation")}
+                    </Text>
+
+                    <Text style={styles.sheetDetailValue}>{selectedOffer.pickup_location}</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Class */}
+              {selectedOffer.class && (
+                <View style={styles.sheetDetailRow}>
+                  <View
+                    style={[styles.sheetDetailIcon, { backgroundColor: colors.warning + "15" }]}
+                  >
+                    <FileText size={16} color={colors.warning} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.sheetDetailLabel}>{t("lessonDetail.class")}</Text>
+                    <Text style={styles.sheetDetailValue}>{selectedOffer.class.name}</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Price */}
+              {selectedOffer.price !== null && selectedOffer.price !== undefined && (
+                <View style={styles.sheetDetailRow}>
+                  <View
+                    style={[styles.sheetDetailIcon, { backgroundColor: colors.success + "15" }]}
+                  >
+                    <Euro size={16} color={colors.success} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.sheetDetailLabel}>{t("student.offers.price")}</Text>
+                    <Text
+                      style={[
+                        styles.sheetDetailValue,
+                        { fontWeight: "700", color: colors.success },
+                      ]}
+                    >
+                      {new Intl.NumberFormat("de-DE", {
+                        style: "currency",
+                        currency: "EUR",
+                      }).format(Number(selectedOffer.price))}
+                    </Text>
+                  </View>
+                </View>
+              )}
+            </View>
+
+            {/* Notes */}
+            {selectedOffer.notes && (
+              <View style={[styles.sheetCard, { backgroundColor: colors.surface }]}>
+                <Text style={styles.sheetNotesLabel}>{t("student.offers.instructorNotes")}</Text>
+                <Text style={styles.sheetNotesText}>{selectedOffer.notes}</Text>
+              </View>
+            )}
+
+            {/* Expiry */}
+            <View
+              style={[
+                styles.sheetExpiryRow,
+                {
+                  backgroundColor: selectedOfferExpiringSoon ? colors.error + "12" : colors.surface,
+                },
+              ]}
+            >
+              <Clock
+                size={14}
+                color={selectedOfferExpiringSoon ? colors.error : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.sheetExpiryText,
+                  selectedOfferExpiringSoon && { color: colors.error },
+                ]}
+              >
+                {formatTimeRemaining(selectedOffer.expires_at, t)}
+              </Text>
+            </View>
+          </View>
+        )}
+      </BottomSheet>
 
       {/* Modals */}
       <FeedbackModalComponent />
@@ -491,7 +720,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
     alignItems: "center",
   },
   totalBadgeText: {
-    color: "#FFFFFF",
+    color: colors.textInverse,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -713,7 +942,7 @@ const useScreenStyles = createThemedStyles((colors) => ({
   acceptButtonText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#FFFFFF",
+    color: colors.textInverse,
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -727,5 +956,75 @@ const useScreenStyles = createThemedStyles((colors) => ({
     borderColor: colors.border,
     padding: 16,
     marginBottom: 12,
+  },
+  // Sheet styles
+  sheetRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+  },
+  sheetInstructorName: {
+    fontSize: 17,
+    fontWeight: "600" as const,
+    color: colors.text,
+  },
+  sheetLabel: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  sheetCard: {
+    borderRadius: 12,
+    padding: 14,
+    gap: 14,
+  },
+  sheetDetailRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 12,
+  },
+  sheetDetailIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+  sheetDetailLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    textTransform: "uppercase" as const,
+    letterSpacing: 0.5,
+  },
+  sheetDetailValue: {
+    fontSize: 15,
+    color: colors.text,
+    fontWeight: "500" as const,
+    marginTop: 1,
+  },
+  sheetNotesLabel: {
+    fontSize: 11,
+    fontWeight: "600" as const,
+    color: colors.textSecondary,
+    textTransform: "uppercase" as const,
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  sheetNotesText: {
+    fontSize: 14,
+    color: colors.text,
+    lineHeight: 20,
+  },
+  sheetExpiryRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+  },
+  sheetExpiryText: {
+    fontSize: 13,
+    fontWeight: "500" as const,
+    color: colors.textSecondary,
   },
 }));

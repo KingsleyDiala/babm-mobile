@@ -8,23 +8,17 @@
  */
 
 import { useState, useCallback, useMemo } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  TextInput,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-} from "react-native";
+import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Star, ChevronDown, ChevronUp, MessageSquare } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useTranslation } from "@/i18n";
 import { useStyles, useComponentPresets, createThemedStyles } from "@/styles";
-import { ScreenContainer } from "@/components/ui";
-import { Button } from "@/components/ui";
+import { BlurredHeaderScreen, Button } from "@/components/ui";
+import { getErrorMessage } from "@/api/client";
+import { useFeedback } from "@/hooks/useFeedback";
+import { useConfirmation } from "@/hooks/useConfirmation";
 import { useAdkCurriculum, useAdkRating } from "@/hooks/useAdkRating";
 import type { AdkCurriculumTopic, AdkStage, CreateRatingInput } from "@/api/adk.api";
 
@@ -50,10 +44,24 @@ export default function AdkRatingScreen() {
   const presets = useComponentPresets();
   const styles = useRatingStyles();
 
+  const { showSuccess, showError, showWarning, FeedbackModalComponent } = useFeedback();
+  const { confirm, ConfirmationModalComponent } = useConfirmation();
+
   const { curriculum, isLoading: curriculumLoading } = useAdkCurriculum({ classId });
-  const { submitRatings, isSubmitting } = useAdkRating({
+  const {
+    ratings: existingRatings,
+    isLoading: ratingsLoading,
+    submitRatings,
+    isSubmitting,
+  } = useAdkRating({
     appointmentId: appointmentId || "",
   });
+
+  // Set of topic IDs already rated for this appointment
+  const alreadyRatedTopicIds = useMemo(
+    () => new Set(existingRatings.map((r) => r.topicId)),
+    [existingRatings]
+  );
 
   // Track selected topics and their ratings
   const [selectedTopics, setSelectedTopics] = useState<
@@ -77,20 +85,25 @@ export default function AdkRatingScreen() {
   const selectedCount = Object.keys(selectedTopics).length;
 
   const toggleStage = useCallback((stage: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setExpandedStages((prev) => ({ ...prev, [stage]: !prev[stage] }));
   }, []);
 
-  const toggleTopic = useCallback((topicId: string) => {
-    Haptics.selectionAsync();
-    setSelectedTopics((prev) => {
-      if (prev[topicId]) {
-        const next = { ...prev };
-        delete next[topicId];
-        return next;
-      }
-      return { ...prev, [topicId]: { rating: 3, note: "" } };
-    });
-  }, []);
+  const toggleTopic = useCallback(
+    (topicId: string) => {
+      if (alreadyRatedTopicIds.has(topicId)) return;
+      Haptics.selectionAsync();
+      setSelectedTopics((prev) => {
+        if (prev[topicId]) {
+          const next = { ...prev };
+          delete next[topicId];
+          return next;
+        }
+        return { ...prev, [topicId]: { rating: 3, note: "" } };
+      });
+    },
+    [alreadyRatedTopicIds]
+  );
 
   const setRating = useCallback((topicId: string, rating: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -109,7 +122,10 @@ export default function AdkRatingScreen() {
 
   const handleSubmit = useCallback(async () => {
     if (selectedCount === 0) {
-      Alert.alert(t("adk.rating.noTopicsSelected"));
+      showWarning({
+        title: t("adk.rating.title"),
+        message: t("adk.rating.noTopicsSelected"),
+      });
       return;
     }
 
@@ -128,44 +144,70 @@ export default function AdkRatingScreen() {
         ratings,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showSuccess({
+        title: t("adk.rating.saved"),
+        message: t("adk.rating.subtitle"),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 500));
       router.back();
-    } catch {
+    } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const message = getErrorMessage(error);
+      showError({
+        title: t("common.error"),
+        message: message || t("adk.rating.noTopicsSelected"),
+      });
     }
-  }, [selectedTopics, selectedCount, submitRatings, studentId, classId, router, t]);
+  }, [
+    selectedTopics,
+    selectedCount,
+    submitRatings,
+    studentId,
+    classId,
+    router,
+    t,
+    showSuccess,
+    showError,
+    showWarning,
+  ]);
 
-  const handleSkip = useCallback(() => {
-    Alert.alert(t("adk.rating.confirmSkip"), undefined, [
-      { text: t("adk.rating.confirmSkipNo"), style: "cancel" },
-      {
-        text: t("adk.rating.confirmSkipYes"),
-        onPress: () => router.back(),
-      },
-    ]);
-  }, [router, t]);
+  const handleSkip = useCallback(async () => {
+    const confirmed = await confirm({
+      title: t("adk.rating.confirmSkip"),
+      confirmText: t("adk.rating.confirmSkipYes"),
+      cancelText: t("adk.rating.confirmSkipNo"),
+    });
+    if (confirmed) {
+      router.back();
+    }
+  }, [router, t, confirm]);
 
-  if (curriculumLoading) {
+  if (curriculumLoading || ratingsLoading) {
     return (
-      <ScreenContainer>
+      <BlurredHeaderScreen title={t("adk.rating.title")} onBack={() => router.back()}>
         <View
           style={[presets.container.screen, { justifyContent: "center", alignItems: "center" }]}
         >
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
-      </ScreenContainer>
+      </BlurredHeaderScreen>
     );
   }
 
   return (
-    <ScreenContainer>
-      <ScrollView contentContainerStyle={{ padding: spacing[4], paddingBottom: spacing[8] + 80 }}>
-        {/* Header */}
+    <>
+      <BlurredHeaderScreen
+        title={t("adk.rating.title")}
+        onBack={() => router.back()}
+        contentPadding={16}
+        extraBottomPadding={100}
+      >
+        {/* Subtitle */}
         <Animated.View entering={FadeIn.duration(300)}>
-          <Text style={presets.header.screenTitle}>{t("adk.rating.title")}</Text>
           {studentName && (
             <Text style={[presets.text.caption, { marginTop: spacing[1] }]}>{studentName}</Text>
           )}
-          <Text style={[presets.text.body, { marginTop: spacing[2], marginBottom: spacing[4] }]}>
+          <Text style={[presets.text.body, { marginTop: spacing[1], marginBottom: spacing[4] }]}>
             {t("adk.rating.subtitle")}
           </Text>
         </Animated.View>
@@ -180,7 +222,8 @@ export default function AdkRatingScreen() {
             <Animated.View
               key={stage}
               entering={FadeInDown.delay(stageIdx * 50).duration(300)}
-              style={[presets.card.base, { marginBottom: spacing[3] }]}
+              layout={LinearTransition.duration(250)}
+              style={[presets.card.base, { marginBottom: spacing[3], overflow: "hidden" }]}
             >
               {/* Stage Header */}
               <Pressable
@@ -193,7 +236,12 @@ export default function AdkRatingScreen() {
                 <Text style={presets.header.itemTitle}>{t(`adk.stages.${stage}`)}</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[2] }}>
                   <Text style={presets.text.caption}>
-                    {topics.filter((tp) => selectedTopics[tp.id]).length}/{topics.length}
+                    {
+                      topics.filter(
+                        (tp) => selectedTopics[tp.id] || alreadyRatedTopicIds.has(tp.id)
+                      ).length
+                    }
+                    /{topics.length}
                   </Text>
                   {isExpanded ? (
                     <ChevronUp size={18} color={colors.textSecondary} />
@@ -204,103 +252,154 @@ export default function AdkRatingScreen() {
               </Pressable>
 
               {/* Topics */}
-              {isExpanded &&
-                topics.map((topic) => {
-                  const isSelected = !!selectedTopics[topic.id];
-                  const topicData = selectedTopics[topic.id];
+              {isExpanded && (
+                <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)}>
+                  {topics.map((topic) => {
+                    const isAlreadyRated = alreadyRatedTopicIds.has(topic.id);
+                    const existingRating = isAlreadyRated
+                      ? existingRatings.find((r) => r.topicId === topic.id)
+                      : null;
+                    const isSelected = !!selectedTopics[topic.id];
+                    const topicData = selectedTopics[topic.id];
 
-                  return (
-                    <View key={topic.id} style={styles.topicContainer}>
-                      {/* Topic Checkbox Row */}
-                      <Pressable onPress={() => toggleTopic(topic.id)} style={styles.topicRow}>
-                        <View
-                          style={[
-                            styles.checkbox,
-                            {
-                              backgroundColor: isSelected ? colors.primary : "transparent",
-                              borderColor: isSelected ? colors.primary : colors.border,
-                            },
-                          ]}
+                    return (
+                      <View
+                        key={topic.id}
+                        style={[styles.topicContainer, isAlreadyRated && { opacity: 0.6 }]}
+                      >
+                        {/* Topic Checkbox Row */}
+                        <Pressable
+                          onPress={() => toggleTopic(topic.id)}
+                          style={styles.topicRow}
+                          disabled={isAlreadyRated}
                         >
-                          {isSelected && (
-                            <Text style={{ color: colors.textInverse, fontSize: 12 }}>✓</Text>
-                          )}
-                        </View>
-                        <Text
-                          style={[
-                            presets.text.body,
-                            { flex: 1 },
-                            isSelected && { fontWeight: "600" },
-                          ]}
-                          numberOfLines={2}
-                        >
-                          {locale === "en" && topic.nameEn ? topic.nameEn : topic.nameDe}
-                        </Text>
-                        {topic.isGrundfahraufgabe && (
                           <View
-                            style={[styles.gfaBadge, { backgroundColor: colors.primary + "15" }]}
+                            style={[
+                              styles.checkbox,
+                              {
+                                backgroundColor: isAlreadyRated
+                                  ? colors.success
+                                  : isSelected
+                                    ? colors.primary
+                                    : "transparent",
+                                borderColor: isAlreadyRated
+                                  ? colors.success
+                                  : isSelected
+                                    ? colors.primary
+                                    : colors.border,
+                              },
+                            ]}
                           >
-                            <Text style={[styles.gfaBadgeText, { color: colors.primary }]}>
-                              GFA
-                            </Text>
+                            {(isSelected || isAlreadyRated) && (
+                              <Text style={{ color: colors.textInverse, fontSize: 12 }}>✓</Text>
+                            )}
                           </View>
-                        )}
-                      </Pressable>
-
-                      {/* Rating + Note (when selected) */}
-                      {isSelected && topicData && (
-                        <Animated.View entering={FadeIn.duration(200)} style={styles.ratingSection}>
-                          {/* Star Rating */}
-                          <View style={styles.starRow}>
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <Pressable
-                                key={star}
-                                onPress={() => setRating(topic.id, star)}
-                                hitSlop={8}
-                              >
-                                <Star
-                                  size={28}
-                                  color={star <= topicData.rating ? "#F59E0B" : colors.border}
-                                  fill={star <= topicData.rating ? "#F59E0B" : "transparent"}
-                                />
-                              </Pressable>
-                            ))}
-                            <Text style={[presets.text.caption, { marginLeft: spacing[2] }]}>
-                              {t(`adk.stars.${topicData.rating}`)}
-                            </Text>
-                          </View>
-
-                          {/* Note Input */}
-                          <View style={styles.noteRow}>
-                            <MessageSquare size={14} color={colors.textSecondary} />
-                            <TextInput
+                          <View style={{ flex: 1 }}>
+                            <Text
                               style={[
-                                styles.noteInput,
-                                {
-                                  color: colors.text,
-                                  backgroundColor: colors.surface,
-                                  borderColor: colors.border,
-                                },
+                                presets.text.body,
+                                (isSelected || isAlreadyRated) && { fontWeight: "600" },
                               ]}
-                              value={topicData.note}
-                              onChangeText={(text) => setNote(topic.id, text)}
-                              placeholder={t("adk.rating.notePlaceholder")}
-                              placeholderTextColor={colors.textSecondary}
-                              maxLength={1000}
-                              multiline
-                            />
+                              numberOfLines={2}
+                            >
+                              {locale === "en" && topic.nameEn ? topic.nameEn : topic.nameDe}
+                            </Text>
+                            {/* Show existing rating inline */}
+                            {isAlreadyRated && existingRating && (
+                              <View
+                                style={{
+                                  flexDirection: "row",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  marginTop: 2,
+                                }}
+                              >
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                  <Star
+                                    key={star}
+                                    size={12}
+                                    color={
+                                      star <= existingRating.rating ? "#F59E0B" : colors.border
+                                    }
+                                    fill={star <= existingRating.rating ? "#F59E0B" : "transparent"}
+                                  />
+                                ))}
+                                <Text style={[presets.text.caption, { marginLeft: 2 }]}>
+                                  {t(`adk.stars.${existingRating.rating}`)}
+                                </Text>
+                              </View>
+                            )}
                           </View>
-                        </Animated.View>
-                      )}
-                    </View>
-                  );
-                })}
+                          {topic.isGrundfahraufgabe && (
+                            <View
+                              style={[styles.gfaBadge, { backgroundColor: colors.primary + "15" }]}
+                            >
+                              <Text style={[styles.gfaBadgeText, { color: colors.primary }]}>
+                                GFA
+                              </Text>
+                            </View>
+                          )}
+                        </Pressable>
+
+                        {/* Rating + Note (when selected — new topics only) */}
+                        {isSelected && topicData && !isAlreadyRated && (
+                          <Animated.View
+                            entering={FadeIn.duration(200)}
+                            style={styles.ratingSection}
+                          >
+                            {/* Star Rating */}
+                            <View style={styles.starRow}>
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <Pressable
+                                  key={star}
+                                  onPress={() => setRating(topic.id, star)}
+                                  hitSlop={8}
+                                >
+                                  <Star
+                                    size={28}
+                                    color={star <= topicData.rating ? "#F59E0B" : colors.border}
+                                    fill={star <= topicData.rating ? "#F59E0B" : "transparent"}
+                                  />
+                                </Pressable>
+                              ))}
+                              <Text style={[presets.text.caption, { marginLeft: spacing[2] }]}>
+                                {t(`adk.stars.${topicData.rating}`)}
+                              </Text>
+                            </View>
+
+                            {/* Note Input */}
+                            <View style={styles.noteRow}>
+                              <MessageSquare size={14} color={colors.textSecondary} />
+                              <TextInput
+                                style={[
+                                  styles.noteInput,
+                                  {
+                                    color: colors.text,
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                  },
+                                ]}
+                                value={topicData.note}
+                                onChangeText={(text) => setNote(topic.id, text)}
+                                placeholder={t("adk.rating.notePlaceholder")}
+                                placeholderTextColor={colors.textSecondary}
+                                maxLength={1000}
+                                multiline
+                              />
+                            </View>
+                          </Animated.View>
+                        )}
+                      </View>
+                    );
+                  })}
+                </Animated.View>
+              )}
             </Animated.View>
           );
         })}
-      </ScrollView>
+      </BlurredHeaderScreen>
 
-      {/* Bottom Actions */}
+      {/* Bottom Actions — fixed at bottom, outside BlurredHeaderScreen */}
       <View
         style={[
           styles.bottomBar,
@@ -324,7 +423,10 @@ export default function AdkRatingScreen() {
           disabled={selectedCount === 0}
         />
       </View>
-    </ScreenContainer>
+
+      <FeedbackModalComponent />
+      <ConfirmationModalComponent />
+    </>
   );
 }
 

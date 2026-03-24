@@ -3,7 +3,7 @@
  * Modern, refined UI showing all lesson information
  */
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import { View, Text, Pressable, Linking } from "react-native";
 import { useLocalSearchParams, router, Stack } from "expo-router";
 import { useSetAtom } from "jotai";
@@ -166,18 +166,29 @@ interface MoreOptionItem {
 interface MoreOptionsSheetProps {
   visible: boolean;
   onClose: () => void;
+  onDismissed?: () => void;
   options: MoreOptionItem[];
 }
 
-function MoreOptionsSheet({ visible, onClose, options }: MoreOptionsSheetProps) {
+function MoreOptionsSheet({ visible, onClose, onDismissed, options }: MoreOptionsSheetProps) {
   const styles = useDetailStyles();
   const { colors } = useStyles();
   const { t } = useTranslation();
+  const pendingActionRef = useRef<(() => void) | null>(null);
 
   return (
     <BottomSheet
       visible={visible}
       onClose={onClose}
+      onDismissed={() => {
+        onDismissed?.();
+        // Execute pending action after sheet is fully dismissed
+        if (pendingActionRef.current) {
+          const action = pendingActionRef.current;
+          pendingActionRef.current = null;
+          action();
+        }
+      }}
       title={t("student.lessons.detail.options.title")}
       showCloseButton={false}
       showHandle={true}
@@ -189,7 +200,9 @@ function MoreOptionsSheet({ visible, onClose, options }: MoreOptionsSheetProps) 
             style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              option.onPress();
+              // Store the action and close the sheet — action fires after dismiss
+              pendingActionRef.current = option.onPress;
+              onClose();
             }}
           >
             <View style={[styles.optionIconContainer, { backgroundColor: option.color + "15" }]}>
@@ -391,10 +404,6 @@ export default function LessonDetailScreen() {
   // Handle contact instructor - ask user preference
   const handleContactInstructor = useCallback(async () => {
     if (!lesson?.instructor) return;
-    setShowMoreOptions(false);
-
-    // Wait for sheet to close before showing confirmation
-    await new Promise((resolve) => setTimeout(resolve, 300));
 
     // Ask if user wants to call
     const wantsToCall = await confirm({
@@ -426,24 +435,19 @@ export default function LessonDetailScreen() {
 
   // Handle rate lesson
   const handleRateLesson = useCallback(() => {
-    setShowMoreOptions(false);
-    setTimeout(() => setShowRatingSheet(true), 300);
+    setShowRatingSheet(true);
   }, []);
 
   // Handle view invoice
   const handleViewInvoice = useCallback(() => {
-    setShowMoreOptions(false);
-    setTimeout(() => setShowInvoiceViewer(true), 300);
+    setShowInvoiceViewer(true);
   }, []);
 
   // Handle pay invoice - navigate to payment screen
   const handlePayInvoice = useCallback(() => {
     if (!lesson?.invoice) return;
-    setShowMoreOptions(false);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setTimeout(() => {
-      router.push(`/(student)/payments/pay-invoice?invoiceId=${lesson.invoice?.id ?? ""}` as never);
-    }, 300);
+    router.push(`/(student)/payments/pay-invoice?invoiceId=${lesson.invoice?.id ?? ""}` as never);
   }, [lesson?.invoice]);
 
   // Handle submit rating
@@ -517,10 +521,7 @@ export default function LessonDetailScreen() {
         icon: CalendarPlus,
         label: t("student.lessons.detail.options.bookAgain"),
         description: t("student.lessons.detail.options.bookAgainDescription"),
-        onPress: () => {
-          setShowMoreOptions(false);
-          setTimeout(handleBookAgain, 300);
-        },
+        onPress: handleBookAgain,
         color: colors.primary,
       });
     }
@@ -578,8 +579,7 @@ export default function LessonDetailScreen() {
           rating: lesson.rating.rating,
         }),
         onPress: () => {
-          setShowMoreOptions(false);
-          setTimeout(() => setShowViewRatingSheet(true), 300);
+          setShowViewRatingSheet(true);
         },
         color: colors.success,
       });
@@ -592,8 +592,7 @@ export default function LessonDetailScreen() {
         label: t("student.lessons.detail.options.cancelLesson"),
         description: t("student.lessons.detail.options.cancelLessonDescription"),
         onPress: () => {
-          setShowMoreOptions(false);
-          setTimeout(() => setShowCancelModal(true), 300);
+          setShowCancelModal(true);
         },
         color: colors.error,
         danger: true,

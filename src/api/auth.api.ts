@@ -125,6 +125,46 @@ export async function completeOnboardingWizard(): Promise<{ message: string }> {
   return response.data;
 }
 
+/**
+ * Request a 6-digit password reset code via email
+ */
+export async function requestPasswordResetCode(email: string): Promise<{ message: string }> {
+  const response = await apiClient.post<{ message: string }>(
+    "/accounts/password-reset/request-code",
+    { email }
+  );
+  return response.data;
+}
+
+/**
+ * Verify the 6-digit password reset code
+ * Returns a reset token for the final password reset step
+ */
+export async function verifyPasswordResetCode(
+  email: string,
+  code: string
+): Promise<{ resetToken: string }> {
+  const response = await apiClient.post<{ data: { resetToken: string } }>(
+    "/accounts/password-reset/verify-code",
+    { email, code }
+  );
+  return response.data.data;
+}
+
+/**
+ * Confirm password reset with token and new password
+ */
+export async function confirmPasswordReset(
+  token: string,
+  newPassword: string
+): Promise<{ message: string }> {
+  const response = await apiClient.post<{ message: string }>("/accounts/password-reset/confirm", {
+    token,
+    new_password: newPassword,
+  });
+  return response.data;
+}
+
 export const authApi = {
   changePassword,
   logout: logoutFromServer,
@@ -134,4 +174,7 @@ export const authApi = {
   cancelDeletionRequest,
   requestDataExport,
   completeOnboardingWizard,
+  requestPasswordResetCode,
+  verifyPasswordResetCode,
+  confirmPasswordReset,
 };

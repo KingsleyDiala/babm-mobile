@@ -125,7 +125,11 @@ export function useAdkCurriculum({ classId, enabled = true }: UseAdkCurriculumOp
     queryKey: adkQueryKeys.curriculum(classId),
     queryFn: async () => {
       const response = await getAdkCurriculum(classId);
-      return response.data.data;
+      // Backend returns topics grouped by stage: Record<string, Topic[]>
+      // Flatten into a single array for the UI
+      const grouped = response.data.data;
+      if (Array.isArray(grouped)) return grouped;
+      return Object.values(grouped).flat();
     },
     enabled,
     staleTime: STALE_TIME,

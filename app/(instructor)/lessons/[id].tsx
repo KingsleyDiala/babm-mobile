@@ -46,6 +46,7 @@ import {
   Euro,
   CreditCard,
   User,
+  Star,
 } from "lucide-react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO, differenceInMinutes } from "date-fns";
@@ -56,11 +57,16 @@ import { Avatar, BlurredHeaderScreen, SwipeToAction } from "@/components/ui";
 import { useStyles } from "@/styles";
 import { ANIMATION_DURATION, STAGGER_DELAY, ANIMATION_EASING } from "@/utils/animations";
 import { sanitizeMileage, sanitizeTextInput } from "@/utils/validation";
-import { instructorApi, completeAppointment } from "@/api/instructor.api";
+import {
+  instructorApi,
+  completeAppointment,
+  checkAppointmentPaymentStatus,
+} from "@/api/instructor.api";
 import { getErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { instructorQueryKeys } from "@/hooks/useInstructorProfile";
 import { useAdkSettings } from "@/hooks/useAdkProgress";
+import { useAdkRating } from "@/hooks/useAdkRating";
 import { useMobileRestrictions } from "@/hooks/useMobileRestrictions";
 import { useAtom } from "jotai";
 import { useStripeTerminal } from "@/hooks/useStripeTerminal";
@@ -447,6 +453,32 @@ function LessonCompletionSheet({
     // Clear any previous error
     setTranslatedPaymentError(null);
 
+    // Check if payment already exists (e.g., from a previous failed completion)
+    try {
+      const paymentStatus2 = await checkAppointmentPaymentStatus(appointmentId || "");
+      if (paymentStatus2.isPaid && paymentStatus2.paymentIntentId) {
+        // Payment already exists — skip Stripe, go straight to completion
+        setIsCompletingLesson(true);
+        try {
+          await onComplete({
+            mileage,
+            remarks: sanitizeTextInput(remarks),
+            signature: signaturePng,
+            paymentIntentId: paymentStatus2.paymentIntentId,
+          });
+          setIsCompletingLesson(false);
+          handlePaymentSuccess(paymentStatus2.paymentIntentId);
+        } catch (completeError) {
+          setIsCompletingLesson(false);
+          const errorMessage = getErrorMessage(completeError);
+          setTranslatedPaymentError(errorMessage || t("lessonDetail.completion.errorMessage"));
+        }
+        return;
+      }
+    } catch {
+      // If check fails, proceed with normal flow
+    }
+
     try {
       // Step 1: Process payment via Tap to Pay
       const result = await collectPayment({
@@ -476,7 +508,9 @@ function LessonCompletionSheet({
           // Step 3: Show success sheet - at this point everything is done
           handlePaymentSuccess(result.paymentIntentId);
         } catch (completeError) {
-          // If lesson completion fails, show error but payment was successful
+          // Payment succeeded but completion failed
+          // Store the payment intent ID so retry skips payment
+          setPaymentIntentId(result.paymentIntentId);
           setIsCompletingLesson(false);
           const errorMessage = getErrorMessage(completeError);
           setTranslatedPaymentError(errorMessage || t("lessonDetail.completion.errorMessage"));
@@ -814,6 +848,47 @@ function LessonCompletionSheet({
                 </View>
               )}
 
+              {/* Retry completion button - shows when payment succeeded but completion failed */}
+              {paymentIntentId && translatedPaymentError && (
+                <Pressable
+                  style={[styles.retryCompletionButton, { backgroundColor: colors.primary }]}
+                  onPress={async () => {
+                    setTranslatedPaymentError(null);
+                    setIsCompletingLesson(true);
+                    try {
+                      await onComplete({
+                        mileage,
+                        remarks: sanitizeTextInput(remarks),
+                        signature: signaturePng ?? "",
+                        paymentIntentId,
+                      });
+                      setIsCompletingLesson(false);
+                      handlePaymentSuccess(paymentIntentId);
+                    } catch (retryError) {
+                      setIsCompletingLesson(false);
+                      const errorMessage = getErrorMessage(retryError);
+                      setTranslatedPaymentError(
+                        errorMessage || t("lessonDetail.completion.errorMessage")
+                      );
+                    }
+                  }}
+                  disabled={isCompletingLesson}
+                >
+                  <Text
+                    style={{
+                      color: "#FFFFFF",
+                      fontWeight: "600",
+                      fontSize: 15,
+                      textAlign: "center",
+                    }}
+                  >
+                    {isCompletingLesson
+                      ? t("common.loading")
+                      : t("lessonDetail.payment.retryCompletion")}
+                  </Text>
+                </Pressable>
+              )}
+
               {/* Skip Payment Button */}
               <Pressable
                 style={styles.skipPaymentButton}
@@ -1000,6 +1075,12 @@ export default function LessonDetailScreen() {
     };
   }, [lesson, t]);
 
+  // ADK ratings for completed lessons
+  const { ratings: adkRatings } = useAdkRating({
+    appointmentId: lessonDisplay?.id || "",
+    enabled: !!lessonDisplay?.isCompleted && !!adkSettings?.adkEnabled,
+  });
+
   // Entry animations
   useEffect(() => {
     if (lessonDisplay) {
@@ -1078,12 +1159,12 @@ export default function LessonDetailScreen() {
     }
   }, [lessonDisplay?.studentEmail, t, showError]);
 
-  // Handle contact - navigate to student profile
+  // Handle contact - navigate to student profile (standalone, outside tabs)
   const handleContact = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (lesson?.student_id) {
       router.push({
-        pathname: "/(instructor)/(tabs)/students/[id]",
+        pathname: "/(instructor)/students/[id]",
         params: { id: lesson.student_id },
       });
     }
@@ -1168,8 +1249,8 @@ export default function LessonDetailScreen() {
 
         // Navigate to ADK rating screen if enabled and lesson has a student + class
         if (
-          adkSettings?.adk_enabled &&
-          adkSettings?.adk_prompt_after_completion &&
+          adkSettings?.adkEnabled &&
+          adkSettings?.promptAfterCompletion &&
           lessonDisplay?.studentId &&
           lessonDisplay?.classId
         ) {
@@ -1195,9 +1276,10 @@ export default function LessonDetailScreen() {
         // For non-payment completion, close sheet and show error feedback
         setShowCompletionSheet(false);
 
-        // Wait for sheet close animation before showing error modal
-        // This prevents modal race conditions that can freeze the UI
-        await new Promise((resolve) => setTimeout(resolve, 350));
+        // Wait for the sheet Modal to fully dismiss (280ms animation + 320ms native dismiss buffer)
+        // before opening the error modal. Opening two native Modals simultaneously on iOS
+        // causes the UI thread to freeze.
+        await new Promise((resolve) => setTimeout(resolve, 700));
 
         // Show error feedback with actual error message from backend
         const errorMessage = getErrorMessage(error);
@@ -1219,8 +1301,8 @@ export default function LessonDetailScreen() {
       t,
       showSuccess,
       showError,
-      adkSettings?.adk_enabled,
-      adkSettings?.adk_prompt_after_completion,
+      adkSettings?.adkEnabled,
+      adkSettings?.promptAfterCompletion,
     ]
   );
 
@@ -1285,23 +1367,18 @@ export default function LessonDetailScreen() {
   };
 
   return (
-    <BlurredHeaderScreen
-      title={t("lessonDetail.title")}
-      onBack={() => router.back()}
-      scrollable={false}
-      contentPadding={0}
-      rightElement={
-        !isReadOnly ? (
-          <Pressable style={styles.moreButton} onPress={handleMorePress}>
-            <MoreHorizontal size={20} color={colors.text} />
-          </Pressable>
-        ) : undefined
-      }
-    >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        style={styles.scrollView}
+    <>
+      <BlurredHeaderScreen
+        title={t("lessonDetail.title")}
+        onBack={() => router.back()}
+        extraBottomPadding={140}
+        rightElement={
+          !isReadOnly ? (
+            <Pressable style={styles.moreButton} onPress={handleMorePress}>
+              <MoreHorizontal size={20} color={colors.text} />
+            </Pressable>
+          ) : undefined
+        }
       >
         {/* Student Hero Section */}
         <Animated.View
@@ -1665,6 +1742,81 @@ export default function LessonDetailScreen() {
           </Animated.View>
         )}
 
+        {/* ADK Ratings Card - shown for completed lessons when ADK is enabled */}
+        {lessonDisplay.isCompleted &&
+          adkSettings?.adkEnabled &&
+          lessonDisplay.studentId &&
+          lessonDisplay.classId && (
+            <Animated.View style={[styles.infoCard, { opacity: routeCardAnim, marginTop: 16 }]}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: 0,
+                }}
+              >
+                <Text style={[styles.cardTitle, { marginBottom: 0 }]}>
+                  {t("lessonDetail.adkRating")}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push({
+                      pathname: "/(instructor)/adk/rating",
+                      params: {
+                        appointmentId: lessonDisplay.id,
+                        studentId: lessonDisplay.studentId,
+                        classId: lessonDisplay.classId,
+                        studentName: lessonDisplay.studentName,
+                      },
+                    });
+                  }}
+                  style={({ pressed }) => [
+                    { flexDirection: "row", alignItems: "center", gap: 4 },
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: "600", color: colors.primary }}>
+                    {adkRatings.length > 0
+                      ? t("lessonDetail.adkRatingDesc")
+                      : t("lessonDetail.adkRating")}
+                  </Text>
+                  <ChevronRight size={16} color={colors.primary} />
+                </Pressable>
+              </View>
+
+              {/* Existing ratings list */}
+              {adkRatings.length > 0 ? (
+                <View style={{ marginTop: 12 }}>
+                  {adkRatings.map((rating) => (
+                    <View key={rating.id} style={styles.adkRatingRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.infoValue, { fontSize: 14 }]} numberOfLines={1}>
+                          {rating.topicNameDe}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            size={12}
+                            color={star <= rating.rating ? "#F59E0B" : colors.border}
+                            fill={star <= rating.rating ? "#F59E0B" : "transparent"}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text style={[styles.infoLabel, { marginTop: 8 }]}>
+                  {t("adk.progress.noRatingsYet")}
+                </Text>
+              )}
+            </Animated.View>
+          )}
+
         {/* Pickup Location / Route Card */}
         {lessonDisplay.hasPickupLocation && (
           <Animated.View style={[styles.routeCard, { opacity: routeCardAnim }]}>
@@ -1698,7 +1850,7 @@ export default function LessonDetailScreen() {
             </Pressable>
           </Animated.View>
         )}
-      </ScrollView>
+      </BlurredHeaderScreen>
 
       {/* Bottom Action - Button that opens completion flow (hidden in read-only mode) */}
       {!isReadOnly &&
@@ -1729,6 +1881,21 @@ export default function LessonDetailScreen() {
         onCancel={() => setShowCancelSheet(true)}
         onContact={handleContact}
         onNoShow={() => setShowNoShowSheet(true)}
+        onAdkRating={
+          adkSettings?.adkEnabled && lessonDisplay.studentId && lessonDisplay.classId
+            ? () => {
+                router.push({
+                  pathname: "/(instructor)/adk/rating",
+                  params: {
+                    appointmentId: lessonDisplay.id,
+                    studentId: lessonDisplay.studentId,
+                    classId: lessonDisplay.classId,
+                    studentName: lessonDisplay.studentName,
+                  },
+                });
+              }
+            : undefined
+        }
         lessonStatus={lessonDisplay.status}
         isFuture={lessonDisplay.isFuture}
       />
@@ -1773,6 +1940,6 @@ export default function LessonDetailScreen() {
 
       <FeedbackModalComponent />
       <ConfirmationModalComponent />
-    </BlurredHeaderScreen>
+    </>
   );
 }

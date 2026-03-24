@@ -36,14 +36,14 @@ export interface AdkCurriculumTopic {
 export interface AdkTopicRating {
   id: string;
   topicId: string;
-  appointmentId: string;
-  studentId: string;
-  instructorId: string;
-  classId: string;
+  topicNameDe: string;
+  topicNameEn: string | null;
+  stage: AdkStage;
+  topicNumber: number;
   rating: number;
   note: string | null;
+  isGrundfahraufgabe: boolean;
   createdAt: string;
-  topic?: AdkCurriculumTopic;
 }
 
 export interface AdkTopicProgress {
@@ -84,9 +84,9 @@ export interface GrundfahraufgabenChecklist {
 }
 
 export interface AdkSettings {
-  adk_enabled: boolean;
-  adk_student_notes_visible: boolean;
-  adk_prompt_after_completion: boolean;
+  adkEnabled: boolean;
+  studentNotesVisible: boolean;
+  promptAfterCompletion: boolean;
 }
 
 export interface CreateRatingInput {
@@ -142,7 +142,15 @@ export const getGrundfahraufgaben = (studentId: string, classId: string) =>
 export const createRatings = (appointmentId: string, data: CreateRatingsInput) =>
   apiClient.post<ApiResponse<{ created: number }>>(
     `/fahrschule/adk/appointments/${appointmentId}/ratings`,
-    data
+    {
+      student_id: data.studentId,
+      class_id: data.classId,
+      ratings: data.ratings.map((r) => ({
+        topic_id: r.topicId,
+        rating: r.rating,
+        note: r.note,
+      })),
+    }
   );
 
 /**
